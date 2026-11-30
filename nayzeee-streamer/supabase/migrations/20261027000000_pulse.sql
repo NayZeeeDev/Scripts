@@ -486,3 +486,1043 @@ begin
   end if;
 end;
 $$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Core helpers: time, envelopes, settings
+-- -------------------------------------------------------------------------------------------------
+
+-- ISO 8601 UTC with milliseconds, independent of the session time zone.
+create or replace function public.pulse_iso(p_ts timestamptz) returns text
+language sql immutable parallel safe security invoker set search_path = public as $$
+  select to_char(p_ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+$$;
+
+-- Success envelope. Empty / null fx entries are dropped so the gateway only sees real work.
+create or replace function public.pulse_ok(p_data jsonb default '{}'::jsonb, p_fx jsonb default null) returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_fx jsonb;
+begin
+  if p_fx is not null and jsonb_typeof(p_fx) = 'object' then
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into v_fx
+    from jsonb_each(p_fx) as e(key, value)
+    where e.value <> 'null'::jsonb
+      and not (jsonb_typeof(e.value) = 'array' and jsonb_array_length(e.value) = 0);
+  end if;
+  if v_fx is null or v_fx = '{}'::jsonb then
+    return jsonb_build_object('ok', true, 'data', coalesce(p_data, '{}'::jsonb));
+  end if;
+  return jsonb_build_object('ok', true, 'data', coalesce(p_data, '{}'::jsonb), 'fx', v_fx);
+end;
+$$;
+
+-- Error envelope with extra fields (wait, until, ...). Used where the caller needs the extras;
+-- plain guard failures raise exception '<code>' instead.
+create or replace function public.pulse_err(p_code text, p_message text default null, p_extra jsonb default '{}'::jsonb)
+returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select coalesce(p_extra, '{}'::jsonb)
+    || jsonb_build_object('ok', false, 'error', p_code, 'message', coalesce(p_message, replace(p_code, '_', ' ')))
+$$;
+
+create or replace function public.pulse_net_settings() returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_default_settings()
+    || coalesce((select s.value from public.pulse_settings s where s.key = 'network'), '{}'::jsonb)
+$$;
+
+create or replace function public.pulse_cfg_num(p_settings jsonb, p_key text, p_default numeric) returns numeric
+language sql immutable security invoker set search_path = public as $$
+  select case when jsonb_typeof(p_settings -> p_key) = 'number' then (p_settings ->> p_key)::numeric else p_default end
+$$;
+
+create or replace function public.pulse_cfg_words(p_settings jsonb, p_key text) returns text[]
+language sql immutable security invoker set search_path = public as $$
+  select coalesce(array_agg(distinct lower(btrim(w))) filter (where btrim(w) <> ''), '{}'::text[])
+  from jsonb_array_elements_text(case when jsonb_typeof(p_settings -> p_key) = 'array' then p_settings -> p_key
+                                      else '[]'::jsonb end) as t(w)
+$$;
+
+create or replace function public.pulse_sub_price(p_settings jsonb, p_tier integer) returns bigint
+language sql immutable security invoker set search_path = public as $$
+  select greatest(1, floor(case when jsonb_typeof(p_settings -> 'subPrices' -> (p_tier::text)) = 'number'
+                                then (p_settings -> 'subPrices' ->> (p_tier::text))::numeric
+                                else (array[500, 1000, 2500])[p_tier] end))::bigint
+$$;
+
+create or replace function public.pulse_revenue_share(p_settings jsonb) returns numeric
+language sql immutable security invoker set search_path = public as $$
+  select least(1, greatest(0, public.pulse_cfg_num(p_settings, 'revenueShare', 0.7)))
+$$;
+
+create or replace function public.pulse_category(p_settings jsonb, p_id text) returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select c from jsonb_array_elements(case when jsonb_typeof(p_settings -> 'categories') = 'array'
+                                          then p_settings -> 'categories' else '[]'::jsonb end) as t(c)
+  where c ->> 'id' = p_id
+  limit 1
+$$;
+
+create or replace function public.pulse_default_chat_settings() returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select '{"slowMode":0,"followersOnly":-1,"subsOnly":false,"emoteOnly":false,"linksAllowed":false,"bannedWords":[]}'::jsonb
+$$;
+
+create or replace function public.pulse_default_sub_badges() returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select '{"1":{"name":"Tier 1","icon":"star","color":"#08afa2"},"2":{"name":"Tier 2","icon":"gem","color":"#e5a50a"},"3":{"name":"Tier 3","icon":"crown","color":"#e5484d"}}'::jsonb
+$$;
+
+-- 2n random hex characters (gen_random_uuid material, no pgcrypto).
+create or replace function public.pulse_rand_hex(p_len integer) returns text
+language sql volatile security invoker set search_path = public as $$
+  select left(encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text || clock_timestamp()::text, 'UTF8')), 'hex'),
+              least(greatest(p_len, 1), 64))
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Parameter validation. Every failure raises '<code>' (default bad_request) with a readable detail.
+-- -------------------------------------------------------------------------------------------------
+
+create or replace function public.pulse_params(p_params jsonb) returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select case when jsonb_typeof(p_params) = 'object' then p_params else '{}'::jsonb end
+$$;
+
+create or replace function public.pulse_bad(p_detail text, p_code text default 'bad_request') returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  raise exception using message = p_code, detail = p_detail;
+end;
+$$;
+
+create or replace function public.pulse_clean_text(p_text text, p_multiline boolean default false) returns text
+language sql immutable security invoker set search_path = public as $$
+  select case when p_text is null then null
+              when p_multiline then btrim(regexp_replace(regexp_replace(regexp_replace(replace(replace(p_text, E'\r\n', E'\n'), E'\r', E'\n'),
+                     E'[\\x01-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\u200B\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF]', '', 'g'),
+                     E'\t', ' ', 'g'), E'\n{3,}', E'\n\n', 'g'), E' \n\t')
+              else btrim(regexp_replace(regexp_replace(p_text, E'[\\u200B\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF]', '', 'g'),
+                     E'[\\x01-\\x1F\\x7F]+', ' ', 'g'))
+         end
+$$;
+
+create or replace function public.pulse_p_text(
+  p jsonb, p_key text, p_max integer, p_required boolean default true, p_min integer default 1,
+  p_empty_code text default 'bad_request', p_long_code text default 'bad_request', p_multiline boolean default false)
+returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+  v_txt text;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key), p_empty_code);
+    end if;
+    return null;
+  end if;
+  if jsonb_typeof(v_val) <> 'string' then
+    perform public.pulse_bad(format('params.%s must be a string', p_key));
+  end if;
+  v_txt := public.pulse_clean_text(v_val #>> '{}', p_multiline);
+  if v_txt = '' and not p_required and p_min > 0 then
+    return null;
+  end if;
+  if char_length(v_txt) = 0 and p_min > 0 then
+    perform public.pulse_bad(format('params.%s must not be empty', p_key), p_empty_code);
+  end if;
+  if char_length(v_txt) < p_min then
+    perform public.pulse_bad(format('params.%s must be at least %s characters', p_key, p_min));
+  end if;
+  if char_length(v_txt) > p_max then
+    perform public.pulse_bad(format('params.%s must be at most %s characters', p_key, p_max), p_long_code);
+  end if;
+  return v_txt;
+end;
+$$;
+
+create or replace function public.pulse_p_num(
+  p jsonb, p_key text, p_min numeric, p_max numeric, p_required boolean default true, p_default numeric default null)
+returns numeric
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+  v_num numeric;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key));
+    end if;
+    return p_default;
+  end if;
+  if jsonb_typeof(v_val) <> 'number' then
+    perform public.pulse_bad(format('params.%s must be a number', p_key));
+  end if;
+  v_num := (v_val #>> '{}')::numeric;
+  if v_num < p_min or v_num > p_max then
+    perform public.pulse_bad(format('params.%s must be between %s and %s', p_key, p_min, p_max));
+  end if;
+  return v_num;
+end;
+$$;
+
+create or replace function public.pulse_p_int(
+  p jsonb, p_key text, p_min bigint, p_max bigint, p_required boolean default true, p_default bigint default null)
+returns bigint
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_num numeric := public.pulse_p_num(p, p_key, p_min, p_max, p_required, p_default);
+begin
+  if v_num is not null and v_num <> trunc(v_num) then
+    perform public.pulse_bad(format('params.%s must be an integer', p_key));
+  end if;
+  return v_num::bigint;
+end;
+$$;
+
+create or replace function public.pulse_p_bool(p jsonb, p_key text, p_required boolean default false, p_default boolean default null)
+returns boolean
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key));
+    end if;
+    return p_default;
+  end if;
+  if jsonb_typeof(v_val) <> 'boolean' then
+    perform public.pulse_bad(format('params.%s must be true or false', p_key));
+  end if;
+  return (v_val #>> '{}')::boolean;
+end;
+$$;
+
+create or replace function public.pulse_p_uuid(p jsonb, p_key text, p_required boolean default true) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+  v_txt text;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key));
+    end if;
+    return null;
+  end if;
+  v_txt := btrim(coalesce(case when jsonb_typeof(v_val) = 'string' then v_val #>> '{}' end, ''));
+  if v_txt !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    perform public.pulse_bad(format('params.%s must be a uuid', p_key));
+  end if;
+  return v_txt::uuid;
+end;
+$$;
+
+-- Positive bigint id given as a number or a digit string (chat, activity and ledger ids).
+create or replace function public.pulse_p_bigid(p jsonb, p_key text, p_required boolean default true) returns bigint
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+  v_txt text;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key));
+    end if;
+    return null;
+  end if;
+  if jsonb_typeof(v_val) in ('string', 'number') then
+    v_txt := btrim(v_val #>> '{}');
+  end if;
+  if v_txt is null or v_txt !~ '^[1-9][0-9]{0,17}$' then
+    perform public.pulse_bad(format('params.%s must be a numeric id', p_key));
+  end if;
+  return v_txt::bigint;
+end;
+$$;
+
+create or replace function public.pulse_p_enum(p jsonb, p_key text, p_allowed text[], p_required boolean default true,
+  p_default text default null) returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key));
+    end if;
+    return p_default;
+  end if;
+  if jsonb_typeof(v_val) <> 'string' or not ((v_val #>> '{}') = any (p_allowed)) then
+    perform public.pulse_bad(format('params.%s must be one of %s', p_key, array_to_string(p_allowed, ', ')));
+  end if;
+  return v_val #>> '{}';
+end;
+$$;
+
+create or replace function public.pulse_p_handle(p jsonb, p_key text, p_required boolean default true,
+  p_code text default 'bad_request') returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_val jsonb := p -> p_key;
+  v_txt text;
+begin
+  if v_val is null or jsonb_typeof(v_val) = 'null' then
+    if p_required then
+      perform public.pulse_bad(format('params.%s is required', p_key), p_code);
+    end if;
+    return null;
+  end if;
+  v_txt := btrim(coalesce(case when jsonb_typeof(v_val) = 'string' then v_val #>> '{}' end, ''));
+  if v_txt !~ '^[A-Za-z0-9_]{3,20}$' then
+    perform public.pulse_bad(format('params.%s must be 3-20 characters of letters, numbers and underscores', p_key), p_code);
+  end if;
+  return v_txt;
+end;
+$$;
+
+create or replace function public.pulse_check_color(p_val jsonb, p_path text) returns text
+language plpgsql security invoker set search_path = public as $$
+begin
+  if jsonb_typeof(p_val) <> 'string' or btrim(p_val #>> '{}') !~ '^#[0-9a-fA-F]{6}$' then
+    perform public.pulse_bad(format('%s must be a hex color like #08afa2', p_path));
+  end if;
+  return lower(btrim(p_val #>> '{}'));
+end;
+$$;
+
+create or replace function public.pulse_check_icon(p_val jsonb, p_path text) returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_txt text;
+begin
+  if jsonb_typeof(p_val) <> 'string' then
+    perform public.pulse_bad(format('%s must be a Font Awesome icon name', p_path));
+  end if;
+  v_txt := lower(btrim(p_val #>> '{}'));
+  if v_txt like 'fa-%' then
+    v_txt := substr(v_txt, 4);
+  end if;
+  if v_txt !~ '^[a-z0-9][a-z0-9-]{0,39}$' then
+    perform public.pulse_bad(format('%s must be a Font Awesome icon name like "bolt"', p_path));
+  end if;
+  return v_txt;
+end;
+$$;
+
+-- Image URL (avatar, banner, panel image). Host allow-listing is the gateway's job; SQL only
+-- refuses anything that is not a plain absolute http(s) URL.
+create or replace function public.pulse_check_image(p_val jsonb, p_path text) returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_txt text;
+begin
+  if p_val is null or jsonb_typeof(p_val) = 'null' then
+    return null;
+  end if;
+  if jsonb_typeof(p_val) <> 'string' then
+    perform public.pulse_bad(format('%s must be a URL string', p_path));
+  end if;
+  v_txt := btrim(p_val #>> '{}');
+  if v_txt = '' then
+    return null;
+  end if;
+  if char_length(v_txt) > 500 then
+    perform public.pulse_bad(format('%s must be at most 500 characters', p_path), 'too_long');
+  end if;
+  if v_txt !~* '^https?://[a-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]]*)?$' then
+    perform public.pulse_bad(format('%s must be an https image URL', p_path), 'bad_image_host');
+  end if;
+  return v_txt;
+end;
+$$;
+
+create or replace function public.pulse_check_tags(p_val jsonb, p_path text, p_max integer default 6) returns text[]
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_out text[] := '{}';
+  v_item jsonb;
+  v_tag text;
+begin
+  if jsonb_typeof(p_val) <> 'array' then
+    perform public.pulse_bad(format('%s must be an array', p_path));
+  end if;
+  if jsonb_array_length(p_val) > p_max then
+    perform public.pulse_bad(format('%s must have at most %s items', p_path, p_max));
+  end if;
+  for v_item in select e from jsonb_array_elements(p_val) as t(e) loop
+    if jsonb_typeof(v_item) <> 'string' then
+      perform public.pulse_bad(format('%s items must be strings', p_path));
+    end if;
+    v_tag := lower(public.pulse_clean_text(v_item #>> '{}'));
+    if v_tag !~ '^[a-z0-9- ]{1,20}$' then
+      perform public.pulse_bad(format('%s items may only contain a-z, 0-9, - and spaces (max 20)', p_path));
+    end if;
+    if not (v_tag = any (v_out)) then
+      v_out := v_out || v_tag;
+    end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+create or replace function public.pulse_check_language(p_val jsonb, p_path text) returns text
+language plpgsql security invoker set search_path = public as $$
+begin
+  if jsonb_typeof(p_val) <> 'string' or lower(btrim(p_val #>> '{}')) !~ '^[a-z]{2,3}(-[a-z0-9]{2,8})?$' then
+    perform public.pulse_bad(format('%s must be a language code like "en"', p_path));
+  end if;
+  return lower(btrim(p_val #>> '{}'));
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actors, accounts, channels
+-- -------------------------------------------------------------------------------------------------
+
+create or replace function public.pulse_actor_ref(p_actor jsonb) returns text
+language plpgsql immutable security invoker set search_path = public as $$
+declare
+  v_ref text;
+begin
+  if p_actor is null or jsonb_typeof(p_actor) <> 'object' or jsonb_typeof(p_actor -> 'ref') <> 'string' then
+    raise exception using message = 'bad_request', detail = 'actor is required';
+  end if;
+  v_ref := btrim(p_actor ->> 'ref');
+  if v_ref !~ '^[^[:space:][:cntrl:]]{3,128}$' then
+    raise exception using message = 'bad_request', detail = 'actor.ref must be 3-128 characters without spaces';
+  end if;
+  return v_ref;
+end;
+$$;
+
+create or replace function public.pulse_actor_name(p_actor jsonb) returns text
+language sql immutable security invoker set search_path = public as $$
+  select coalesce(nullif(left(public.pulse_clean_text(
+           case when jsonb_typeof(p_actor -> 'name') = 'string' then p_actor ->> 'name' end), 64), ''), 'Player')
+$$;
+
+-- The actor's account on the calling server (all-null row when there is none).
+create or replace function public.pulse_account_of(p_server uuid, p_actor jsonb) returns public.pulse_accounts
+language sql stable security invoker set search_path = public as $$
+  select a.* from public.pulse_accounts a where a.server_id = p_server and a.ref = public.pulse_actor_ref(p_actor)
+$$;
+
+create or replace function public.pulse_me(p_server uuid, p_actor jsonb, p_lock boolean default false)
+returns public.pulse_accounts
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_ref text := public.pulse_actor_ref(p_actor);
+  v_me public.pulse_accounts;
+begin
+  if p_lock then
+    select a.* into v_me from public.pulse_accounts a where a.server_id = p_server and a.ref = v_ref for update;
+  else
+    select a.* into v_me from public.pulse_accounts a where a.server_id = p_server and a.ref = v_ref;
+  end if;
+  if v_me.id is null then
+    raise exception using message = 'no_account', detail = 'Create your channel first';
+  end if;
+  return v_me;
+end;
+$$;
+
+create or replace function public.pulse_channel(p_id uuid) returns public.pulse_accounts
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_ch public.pulse_accounts;
+begin
+  select a.* into v_ch from public.pulse_accounts a where a.id = p_id;
+  if v_ch.id is null then
+    raise exception using message = 'not_found', detail = 'Channel not found';
+  end if;
+  return v_ch;
+end;
+$$;
+
+create or replace function public.pulse_account_by_handle(p_handle text) returns public.pulse_accounts
+language sql stable security invoker set search_path = public as $$
+  select a.* from public.pulse_accounts a where lower(a.handle) = lower(btrim(p_handle))
+$$;
+
+-- Row locks on up to two accounts in a fixed order (no deadlocks between concurrent transfers).
+create or replace function public.pulse_lock_accounts(p_a uuid, p_b uuid default null) returns void
+language sql security invoker set search_path = public as $$
+  select null::void from (
+    select a.id from public.pulse_accounts a where a.id in (p_a, p_b) order by a.id for update
+  ) locked
+$$;
+
+create or replace function public.pulse_is_mod(p_channel uuid, p_account uuid) returns boolean
+language sql stable security invoker set search_path = public as $$
+  select p_account is not null
+     and exists (select 1 from public.pulse_mods m where m.channel_id = p_channel and m.account_id = p_account)
+$$;
+
+create or replace function public.pulse_require_mod(p_channel uuid, p_me uuid) returns void
+language plpgsql stable security invoker set search_path = public as $$
+begin
+  if p_channel is distinct from p_me and not public.pulse_is_mod(p_channel, p_me) then
+    raise exception using message = 'forbidden', detail = 'Only the channel owner or a moderator can do that';
+  end if;
+end;
+$$;
+
+create or replace function public.pulse_active_ban(p_channel uuid, p_account uuid) returns public.pulse_bans
+language sql stable security invoker set search_path = public as $$
+  select b.* from public.pulse_bans b
+  where b.channel_id = p_channel and b.account_id = p_account and (b.until is null or b.until > now())
+$$;
+
+create or replace function public.pulse_live_stream(p_channel uuid) returns public.pulse_streams
+language sql stable security invoker set search_path = public as $$
+  select s.* from public.pulse_streams s where s.channel_id = p_channel and s.status = 'live'
+$$;
+
+create or replace function public.pulse_active_sub(p_subscriber uuid, p_channel uuid) returns public.pulse_subs
+language sql stable security invoker set search_path = public as $$
+  select s.* from public.pulse_subs s
+  where s.subscriber_id = p_subscriber and s.channel_id = p_channel and s.expires_at > now()
+$$;
+
+-- Sparks an account spent on a channel (cheers, subs, gifts, renewals), optionally since a time.
+create or replace function public.pulse_sparks_given(p_account uuid, p_channel uuid, p_since timestamptz default null)
+returns bigint
+language sql stable security invoker set search_path = public as $$
+  select coalesce(-sum(l.sparks), 0)::bigint from public.pulse_ledger l
+  where l.counterparty_id = p_channel and l.account_id = p_account
+    and l.kind in ('cheer', 'sub', 'gift', 'renew')
+    and (p_since is null or l.created_at >= p_since)
+$$;
+
+-- Sparks every account spent on a channel, optionally since a time (goals, dashboards).
+create or replace function public.pulse_sparks_received(p_channel uuid, p_since timestamptz default null) returns bigint
+language sql stable security invoker set search_path = public as $$
+  select coalesce(-sum(l.sparks), 0)::bigint from public.pulse_ledger l
+  where l.counterparty_id = p_channel and l.kind in ('cheer', 'sub', 'gift', 'renew')
+    and (p_since is null or l.created_at >= p_since)
+$$;
+
+create or replace function public.pulse_recount_subs(p_channel uuid) returns integer
+language sql security invoker set search_path = public as $$
+  update public.pulse_accounts a
+     set subs_count = (select count(*) from public.pulse_subs s where s.channel_id = p_channel and s.expires_at > now())
+   where a.id = p_channel
+  returning a.subs_count
+$$;
+
+-- Earnings that may be cashed out under a mode: eligible earn credits (all servers, trusted
+-- servers, or the account's own server) plus cashouts (negative) and refunds, clamped to
+-- [0, earnings].
+create or replace function public.pulse_cashoutable(p_account uuid, p_mode text default 'trusted') returns bigint
+language sql stable security invoker set search_path = public as $$
+  select greatest(0, least(a.earnings, coalesce((
+    select sum(case
+      when l.kind in ('cheer_earn', 'sub_earn', 'gift_earn', 'renew_earn') then
+        case p_mode
+          when 'all' then l.earnings
+          when 'trusted' then case when srv.trusted then l.earnings else 0 end
+          when 'own' then case when l.server_id = a.server_id then l.earnings else 0 end
+          else 0
+        end
+      when l.kind in ('cashout', 'cashout_refund') then l.earnings
+      else 0 end)
+    from public.pulse_ledger l
+    left join public.pulse_servers srv on srv.id = l.server_id
+    where l.account_id = a.id and l.earnings <> 0), 0)))::bigint
+  from public.pulse_accounts a
+  where a.id = p_account
+$$;
+
+-- The only way balances change: one ledger row per change, the balance update in the same
+-- statement. Refuses to go below zero (insufficient_sparks / insufficient_earnings).
+create or replace function public.pulse_ledger_apply(
+  p_account uuid, p_kind text, p_sparks bigint, p_earnings bigint, p_server uuid,
+  p_counterparty uuid default null, p_ref text default null, p_note text default null, p_money numeric default null)
+returns public.pulse_ledger
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.pulse_ledger;
+  v_sparks bigint := coalesce(p_sparks, 0);
+  v_earn bigint := coalesce(p_earnings, 0);
+  v_have public.pulse_accounts;
+begin
+  if v_sparks = 0 and v_earn = 0 then
+    return null;
+  end if;
+  update public.pulse_accounts a
+     set sparks = a.sparks + v_sparks,
+         earnings = a.earnings + v_earn,
+         lifetime_earnings = a.lifetime_earnings
+           + case when p_kind in ('cheer_earn', 'sub_earn', 'gift_earn', 'renew_earn') then greatest(v_earn, 0) else 0 end
+   where a.id = p_account and a.sparks + v_sparks >= 0 and a.earnings + v_earn >= 0;
+  if not found then
+    select a.* into v_have from public.pulse_accounts a where a.id = p_account;
+    if v_have.id is null then
+      raise exception using message = 'not_found', detail = 'Account not found';
+    elsif v_have.sparks + v_sparks < 0 then
+      raise exception using message = 'insufficient_sparks',
+        detail = format('You need %s more Sparks', -(v_have.sparks + v_sparks));
+    else
+      raise exception using message = 'insufficient_earnings',
+        detail = format('You only have %s earnings', v_have.earnings);
+    end if;
+  end if;
+  insert into public.pulse_ledger (account_id, kind, sparks, earnings, money, server_id, counterparty_id, ref, note)
+  values (p_account, p_kind, v_sparks, v_earn, p_money, p_server, p_counterparty, p_ref, left(p_note, 200))
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- DTO builders (ARCHITECTURE §2.1). Every action builds its output through these.
+-- -------------------------------------------------------------------------------------------------
+
+-- ServerRef = { id, slug, tag, name, color }
+create or replace function public.pulse_dto_server(p_id uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('id', s.id, 'slug', s.slug, 'tag', s.tag, 'name', s.name, 'color', s.color)
+  from public.pulse_servers s where s.id = p_id
+$$;
+
+-- { id, handle, name, avatar } (activity actors, redemptions)
+create or replace function public.pulse_dto_mini(p_id uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('id', a.id, 'handle', a.handle, 'name', a.display_name, 'avatar', a.avatar_url)
+  from public.pulse_accounts a where a.id = p_id
+$$;
+
+-- StreamCard
+create or replace function public.pulse_dto_stream(s public.pulse_streams) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'id', s.id, 'channelId', s.channel_id, 'handle', a.handle, 'name', a.display_name, 'avatar', a.avatar_url,
+    'accent', a.accent, 'verified', a.verified, 'partner', a.partner, 'title', s.title, 'category', s.category,
+    'tags', to_jsonb(s.tags), 'language', s.language, 'mature', s.mature, 'viewers', s.viewers,
+    'startedAt', public.pulse_iso(s.started_at), 'thumbnail', s.thumbnail_url, 'vertical', s.vertical,
+    'scene', s.scene, 'server', public.pulse_dto_server(a.server_id))
+  from public.pulse_accounts a where a.id = s.channel_id
+$$;
+
+create or replace function public.pulse_dto_stream_id(p_id uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_dto_stream(s) from public.pulse_streams s where s.id = p_id
+$$;
+
+-- ChannelCard
+create or replace function public.pulse_dto_card(a public.pulse_accounts) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select case when a.id is null then null else jsonb_build_object(
+    'id', a.id, 'handle', a.handle, 'name', a.display_name, 'avatar', a.avatar_url, 'accent', a.accent,
+    'verified', a.verified, 'partner', a.partner, 'followers', a.followers_count,
+    'live', st.id is not null, 'stream', case when st.id is null then null else public.pulse_dto_stream(st) end,
+    'server', public.pulse_dto_server(a.server_id), 'lastLiveAt', public.pulse_iso(a.last_live_at)) end
+  from (select 1) as one
+  left join public.pulse_streams st on st.channel_id = a.id and st.status = 'live'
+$$;
+
+create or replace function public.pulse_dto_card_id(p_id uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_dto_card(a) from public.pulse_accounts a where a.id = p_id
+$$;
+
+-- Sub = { tier, months, streak, startedAt, expiresAt, autoRenew, gifted }
+create or replace function public.pulse_dto_sub(s public.pulse_subs) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select case when s.id is null then null else jsonb_build_object(
+    'tier', s.tier, 'months', s.months, 'streak', s.streak, 'startedAt', public.pulse_iso(s.started_at),
+    'expiresAt', public.pulse_iso(s.expires_at), 'autoRenew', s.auto_renew, 'gifted', s.gifted_by is not null) end
+$$;
+
+-- Goal[] with live `current` values.
+create or replace function public.pulse_dto_goals(a public.pulse_accounts) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', g ->> 'id', 'type', g ->> 'type', 'title', coalesce(g ->> 'title', ''),
+      'target', coalesce((g ->> 'target')::bigint, 1),
+      'current', case g ->> 'type'
+                   when 'followers' then a.followers_count::bigint
+                   when 'subs' then a.subs_count::bigint
+                   else public.pulse_sparks_received(a.id, (g ->> 'since')::timestamptz) end)
+    order by e.ord), '[]'::jsonb)
+  from jsonb_array_elements(coalesce(a.goals, '[]'::jsonb)) with ordinality as e(g, ord)
+$$;
+
+-- Channel without `viewer` (shared by Channel and Me).
+create or replace function public.pulse_dto_channel_base(a public.pulse_accounts) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_dto_card(a) || jsonb_build_object(
+    'bio', a.bio, 'banner', a.banner_url, 'socials', a.socials, 'panels', a.panels, 'schedule', a.schedule,
+    'tags', to_jsonb(a.tags), 'language', a.language, 'mature', a.mature, 'pointsName', a.points_name,
+    'pointsIcon', a.points_icon, 'subBadges', public.pulse_default_sub_badges() || a.sub_badges,
+    'chatSettings', public.pulse_default_chat_settings() || a.chat_settings, 'goals', public.pulse_dto_goals(a),
+    'stats', jsonb_build_object('followers', a.followers_count, 'subs', a.subs_count,
+                                'totalStreams', a.total_streams, 'totalMinutes', a.total_minutes),
+    'createdAt', public.pulse_iso(a.created_at))
+$$;
+
+-- Channel.viewer for a (possibly absent) viewing account.
+create or replace function public.pulse_dto_viewer(p_channel uuid, p_viewer uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'following', f.follower_id is not null,
+    'notify', coalesce(f.notify, false),
+    'isOwner', p_viewer is not null and p_viewer = p_channel,
+    'isMod', public.pulse_is_mod(p_channel, p_viewer),
+    'isBanned', b.account_id is not null,
+    'bannedUntil', public.pulse_iso(b.until),
+    'points', coalesce(pt.points, 0),
+    'sub', case when sb.id is null then null else public.pulse_dto_sub(sb) end)
+  from (select 1) as one
+  left join public.pulse_follows f on f.follower_id = p_viewer and f.channel_id = p_channel
+  left join public.pulse_bans b on b.channel_id = p_channel and b.account_id = p_viewer
+                                and (b.until is null or b.until > now())
+  left join public.pulse_points pt on pt.account_id = p_viewer and pt.channel_id = p_channel
+  left join public.pulse_subs sb on sb.subscriber_id = p_viewer and sb.channel_id = p_channel and sb.expires_at > now()
+$$;
+
+-- Channel
+create or replace function public.pulse_dto_channel(a public.pulse_accounts, p_viewer uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_dto_channel_base(a) || jsonb_build_object('viewer', public.pulse_dto_viewer(a.id, p_viewer))
+$$;
+
+-- Me (cashoutable is shown for the default 'trusted' mode; wallet.get also lists every mode)
+create or replace function public.pulse_dto_me(a public.pulse_accounts) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select case when a.id is null then null else public.pulse_dto_channel_base(a) || jsonb_build_object(
+    'ref', a.ref, 'sparks', a.sparks, 'earnings', a.earnings, 'cashoutable', public.pulse_cashoutable(a.id, 'trusted'),
+    'handleChangedAt', public.pulse_iso(a.handle_changed_at), 'notificationsOn', a.notifications_on) end
+$$;
+
+-- PastStream
+create or replace function public.pulse_dto_past(s public.pulse_streams) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select case when s.id is null then null else jsonb_build_object(
+    'id', s.id, 'title', s.title, 'category', s.category, 'startedAt', public.pulse_iso(s.started_at),
+    'endedAt', public.pulse_iso(s.ended_at),
+    'durationMin', floor(extract(epoch from coalesce(s.ended_at, now()) - s.started_at) / 60)::integer,
+    'peakViewers', s.peak_viewers,
+    'avgViewers', case when s.viewer_samples > 0 then round(s.viewer_sum::numeric / s.viewer_samples)::integer
+                       else s.viewers end,
+    'newFollowers', s.new_followers, 'newSubs', s.new_subs, 'sparks', s.sparks, 'chatMessages', s.chat_messages,
+    'thumbnail', s.thumbnail_url) end
+$$;
+
+-- Chat badges of a sender in a channel, in contract order.
+create or replace function public.pulse_badges(p_sender public.pulse_accounts, p_channel uuid) returns jsonb
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_out jsonb := '[]'::jsonb;
+  v_sub public.pulse_subs;
+  v_given bigint;
+begin
+  if p_sender.id is null then
+    return v_out;
+  end if;
+  if p_sender.id = p_channel then
+    v_out := v_out || to_jsonb('broadcaster'::text);
+  end if;
+  if public.pulse_is_mod(p_channel, p_sender.id) then
+    v_out := v_out || to_jsonb('mod'::text);
+  end if;
+  if p_sender.verified then
+    v_out := v_out || to_jsonb('verified'::text);
+  end if;
+  if p_sender.partner then
+    v_out := v_out || to_jsonb('partner'::text);
+  end if;
+  v_sub := public.pulse_active_sub(p_sender.id, p_channel);
+  if v_sub.id is not null then
+    v_out := v_out || to_jsonb(format('sub:%s:%s', v_sub.tier, v_sub.months));
+  end if;
+  if p_sender.id <> p_channel then
+    v_given := public.pulse_sparks_given(p_sender.id, p_channel);
+    if v_given >= 100 then
+      v_out := v_out || to_jsonb('sparks:' || case when v_given >= 100000 then 100000 when v_given >= 10000 then 10000
+                                                   when v_given >= 5000 then 5000 when v_given >= 1000 then 1000
+                                                   else 100 end);
+    end if;
+  end if;
+  if v_sub.id is not null and v_sub.founder then
+    v_out := v_out || to_jsonb('founder'::text);
+  end if;
+  return v_out;
+end;
+$$;
+
+-- ChatMessage
+create or replace function public.pulse_dto_chat(c public.pulse_chat) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+      'id', c.id::text, 'kind', c.kind, 'channelId', c.channel_id, 'streamId', c.stream_id, 'body', c.body,
+      'sender', case when a.id is null then null else jsonb_build_object(
+        'id', a.id, 'handle', a.handle, 'name', a.display_name, 'color', a.accent,
+        'badges', public.pulse_badges(a, c.channel_id),
+        'server', jsonb_build_object('tag', sv.tag, 'color', sv.color)) end,
+      'at', public.pulse_iso(c.created_at))
+    || case when c.amount is not null then jsonb_build_object('amount', c.amount) else '{}'::jsonb end
+    || case when c.meta is not null then jsonb_build_object('meta', c.meta) else '{}'::jsonb end
+  from (select 1) as one
+  left join public.pulse_accounts a on a.id = c.sender_id
+  left join public.pulse_servers sv on sv.id = a.server_id
+$$;
+
+-- Poll (myVote for p_viewer; winner once closed)
+create or replace function public.pulse_dto_poll(p public.pulse_polls, p_viewer uuid default null) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  with counts as (
+    select v.option, count(*)::integer as n from public.pulse_poll_votes v where v.poll_id = p.id group by v.option
+  ), opts as (
+    select (o.ord - 1)::integer as idx, o.txt, coalesce(c.n, 0) as votes
+    from jsonb_array_elements_text(p.options) with ordinality as o(txt, ord)
+    left join counts c on c.option = o.ord - 1
+  ), state as (
+    select case when p.status = 'open' and p.ends_at > now() then 'open' else 'closed' end as status
+  )
+  select case when p.id is null then null else jsonb_build_object(
+    'id', p.id, 'channelId', p.channel_id, 'question', p.question,
+    'options', (select coalesce(jsonb_agg(jsonb_build_object('text', o.txt, 'votes', o.votes) order by o.idx), '[]'::jsonb) from opts o),
+    'totalVotes', (select coalesce(sum(o.votes), 0)::integer from opts o),
+    'endsAt', public.pulse_iso(p.ends_at),
+    'status', st.status,
+    'myVote', (select v.option::integer from public.pulse_poll_votes v where v.poll_id = p.id and v.account_id = p_viewer),
+    'winner', case when st.status = 'closed'
+                   then (select o.idx from opts o where o.votes > 0 order by o.votes desc, o.idx limit 1) end) end
+  from state st
+$$;
+
+-- Reward
+create or replace function public.pulse_dto_reward(r public.pulse_rewards) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('id', r.id, 'title', r.title, 'cost', r.cost, 'prompt', r.prompt, 'color', r.color,
+    'icon', r.icon, 'cooldown', r.cooldown, 'maxPerStream', r.max_per_stream, 'enabled', r.enabled, 'sort', r.sort)
+$$;
+
+-- Redemption
+create or replace function public.pulse_dto_redemption(r public.pulse_redemptions) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object(
+    'id', r.id,
+    'reward', jsonb_build_object('id', r.reward_id, 'title', r.reward_title, 'cost', r.cost, 'color', r.reward_color,
+                                 'icon', r.reward_icon),
+    'account', public.pulse_dto_mini(r.account_id),
+    'input', r.input, 'status', r.status, 'at', public.pulse_iso(r.created_at))
+$$;
+
+-- Activity
+create or replace function public.pulse_dto_activity(x public.pulse_activity) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('id', x.id::text, 'kind', x.kind, 'actor', public.pulse_dto_mini(x.actor_id), 'data', x.data,
+                            'at', public.pulse_iso(x.created_at))
+$$;
+
+-- LedgerEntry
+create or replace function public.pulse_dto_ledger(l public.pulse_ledger) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('id', l.id::text, 'kind', l.kind, 'sparks', l.sparks, 'earnings', l.earnings,
+                            'money', l.money, 'note', l.note, 'at', public.pulse_iso(l.created_at))
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- fx helpers (§2.3 realtime packets) and shared writers
+-- -------------------------------------------------------------------------------------------------
+
+-- Topic `event` → Event = { type, channelId, data, at }
+create or replace function public.pulse_fx_event(p_room text, p_type text, p_channel uuid, p_data jsonb) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('room', p_room, 'topic', 'event', 'payload', jsonb_build_object(
+    'type', p_type, 'channelId', p_channel, 'data', coalesce(p_data, '{}'::jsonb), 'at', public.pulse_iso(now())))
+$$;
+
+-- Topic `chat` → one ChatMessage
+create or replace function public.pulse_fx_chat(p_room text, p_message jsonb) returns jsonb
+language sql immutable security invoker set search_path = public as $$
+  select jsonb_build_object('room', p_room, 'topic', 'chat', 'payload', p_message)
+$$;
+
+-- [goal event] when the channel is live and has goals, else [].
+create or replace function public.pulse_fx_goals(p_channel uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce((
+    select jsonb_build_array(public.pulse_fx_event(s.room, 'goal', a.id, jsonb_build_object('goals', public.pulse_dto_goals(a))))
+    from public.pulse_accounts a
+    join public.pulse_streams s on s.channel_id = a.id and s.status = 'live'
+    where a.id = p_channel and jsonb_array_length(a.goals) > 0), '[]'::jsonb)
+$$;
+
+create or replace function public.pulse_chat_add(p_channel uuid, p_sender uuid, p_server uuid, p_kind text, p_body text,
+  p_amount bigint default null, p_meta jsonb default null) returns public.pulse_chat
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.pulse_chat;
+  v_stream uuid;
+begin
+  select s.id into v_stream from public.pulse_streams s where s.channel_id = p_channel and s.status = 'live';
+  insert into public.pulse_chat (channel_id, stream_id, sender_id, server_id, kind, body, amount, meta)
+  values (p_channel, v_stream, p_sender, p_server, p_kind, left(coalesce(p_body, ''), 1000), p_amount, p_meta)
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+
+create or replace function public.pulse_activity_add(p_channel uuid, p_kind text, p_actor uuid, p_data jsonb)
+returns public.pulse_activity
+language sql security invoker set search_path = public as $$
+  insert into public.pulse_activity (channel_id, kind, actor_id, data)
+  values (p_channel, p_kind, p_actor, coalesce(p_data, '{}'::jsonb))
+  returning *
+$$;
+
+-- A chat-kind announcement (follow, sparks, sub, gift, redeem, raid): pulse_chat row + activity row,
+-- returns the broadcast list (chat message + event) for the channel's live room, if any.
+create or replace function public.pulse_announce(p_channel uuid, p_sender uuid, p_server uuid, p_chat_kind text,
+  p_body text, p_amount bigint, p_meta jsonb, p_activity_kind text, p_activity_data jsonb, p_event_type text,
+  p_event_data jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_msg public.pulse_chat;
+  v_room text;
+  v_out jsonb := '[]'::jsonb;
+begin
+  v_msg := public.pulse_chat_add(p_channel, p_sender, p_server, p_chat_kind, p_body, p_amount, p_meta);
+  if p_activity_kind is not null then
+    perform public.pulse_activity_add(p_channel, p_activity_kind, p_sender, p_activity_data);
+  end if;
+  select s.room into v_room from public.pulse_streams s where s.id = v_msg.stream_id;
+  if v_room is not null then
+    v_out := v_out || jsonb_build_array(public.pulse_fx_chat(v_room, public.pulse_dto_chat(v_msg)));
+    if p_event_type is not null then
+      v_out := v_out || jsonb_build_array(public.pulse_fx_event(v_room, p_event_type, p_channel, p_event_data));
+    end if;
+  end if;
+  return v_out;
+end;
+$$;
+
+-- Ends a live stream (idempotent) and returns its row. Callers add the stream_end broadcast and
+-- deleteRoom fx (pulse_fx_stream_end).
+create or replace function public.pulse_stream_finish(p_stream uuid, p_reason text) returns public.pulse_streams
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.pulse_streams;
+begin
+  update public.pulse_streams s
+     set status = 'ended', ended_at = now(), end_reason = left(coalesce(nullif(btrim(p_reason), ''), 'ended'), 40),
+         viewers = 0
+   where s.id = p_stream and s.status = 'live'
+  returning * into v_row;
+  if v_row.id is not null then
+    update public.pulse_accounts a
+       set total_minutes = a.total_minutes + floor(extract(epoch from v_row.ended_at - v_row.started_at) / 60)::bigint,
+           last_live_at = v_row.ended_at
+     where a.id = v_row.channel_id;
+    update public.pulse_polls p set status = 'closed', closed_at = now()
+     where p.channel_id = v_row.channel_id and p.status = 'open';
+    return v_row;
+  end if;
+  select s.* into v_row from public.pulse_streams s where s.id = p_stream;
+  return v_row;
+end;
+$$;
+
+create or replace function public.pulse_fx_stream_end(s public.pulse_streams) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select public.pulse_fx_event(s.room, 'stream_end', s.channel_id, jsonb_build_object('reason', s.end_reason))
+$$;
+
+-- Subscription renewals: renews due auto-renew subs when the subscriber can pay, otherwise ends
+-- them, and keeps subs_count in step. Safe to call concurrently (one runner at a time).
+create or replace function public.pulse_renew_subs() returns integer
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_set jsonb := public.pulse_net_settings();
+  v_share numeric := public.pulse_revenue_share(v_set);
+  v_days integer := greatest(1, floor(public.pulse_cfg_num(v_set, 'subDays', 30)))::integer;
+  v_due record;
+  v_sub public.pulse_subs;
+  v_payer public.pulse_accounts;
+  v_channel public.pulse_accounts;
+  v_price bigint;
+  v_count integer := 0;
+  v_channels uuid[] := '{}';
+  v_ch uuid;
+begin
+  if not pg_try_advisory_xact_lock(hashtext('pulse_renew_subs')) then
+    return 0;
+  end if;
+  for v_due in
+    select s.id, s.subscriber_id, s.channel_id from public.pulse_subs s
+    where s.ended_at is null and s.expires_at <= now()
+    order by s.expires_at
+    limit 500
+  loop
+    perform public.pulse_lock_accounts(v_due.subscriber_id, v_due.channel_id);
+    select s.* into v_sub from public.pulse_subs s
+     where s.id = v_due.id and s.ended_at is null and s.expires_at <= now() for update;
+    continue when v_sub.id is null;
+    v_channels := v_channels || v_sub.channel_id;
+    v_count := v_count + 1;
+    select a.* into v_payer from public.pulse_accounts a where a.id = v_sub.subscriber_id;
+    select a.* into v_channel from public.pulse_accounts a where a.id = v_sub.channel_id;
+    v_price := public.pulse_sub_price(v_set, v_sub.tier);
+    if v_sub.auto_renew and not v_payer.banned and not v_channel.banned and v_payer.sparks >= v_price then
+      perform public.pulse_ledger_apply(v_payer.id, 'renew', -v_price, 0, v_payer.server_id, v_channel.id, v_sub.id::text,
+                                        format('Tier %s renewal', v_sub.tier));
+      perform public.pulse_ledger_apply(v_channel.id, 'renew_earn', 0, floor(v_price * v_share)::bigint, v_payer.server_id,
+                                        v_payer.id, v_sub.id::text, format('Tier %s renewal', v_sub.tier));
+      update public.pulse_subs s
+         set months = s.months + 1,
+             streak = case when s.expires_at < now() - interval '3 days' then 1 else s.streak + 1 end,
+             expires_at = greatest(now(), s.expires_at) + make_interval(days => v_days)
+       where s.id = v_sub.id
+      returning * into v_sub;
+      perform public.pulse_activity_add(v_channel.id, 'resub', v_payer.id, jsonb_build_object(
+        'tier', v_sub.tier, 'months', v_sub.months, 'streak', v_sub.streak, 'renewed', true));
+    else
+      update public.pulse_subs s set ended_at = s.expires_at where s.id = v_sub.id;
+    end if;
+  end loop;
+  foreach v_ch in array (select coalesce(array_agg(distinct c), '{}') from unnest(v_channels) as t(c)) loop
+    perform public.pulse_recount_subs(v_ch);
+  end loop;
+  return v_count;
+end;
+$$;
+
+-- Housekeeping shared by live.poll and the optional pg_cron job: ends streams without a heartbeat
+-- for 60 s (reason 'stale'), closes polls past their end, renews / expires subscriptions.
+create or replace function public.pulse_sweep() returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_id uuid;
+  v_row public.pulse_streams;
+  v_poll public.pulse_polls;
+  v_ended jsonb := '[]'::jsonb;
+  v_polls jsonb := '[]'::jsonb;
+  v_subs integer;
+begin
+  for v_id in
+    select s.id from public.pulse_streams s
+    where s.status = 'live' and s.last_heartbeat < now() - interval '60 seconds'
+    order by s.last_heartbeat
+    for update skip locked
+  loop
+    v_row := public.pulse_stream_finish(v_id, 'stale');
+    v_ended := v_ended || jsonb_build_array(jsonb_build_object('id', v_row.id, 'room', v_row.room,
+                                                               'channelId', v_row.channel_id, 'reason', v_row.end_reason));
+  end loop;
+  for v_poll in
+    update public.pulse_polls p set status = 'closed', closed_at = now()
+     where p.status = 'open' and p.ends_at <= now()
+    returning *
+  loop
+    v_polls := v_polls || jsonb_build_array(jsonb_build_object('id', v_poll.id, 'channelId', v_poll.channel_id));
+  end loop;
+  v_subs := public.pulse_renew_subs();
+  return jsonb_build_object('ended', v_ended, 'polls', v_polls, 'subs', v_subs);
+end;
+$$;
