@@ -236,7 +236,7 @@ end
 local CREATE_SQL = [[
 CREATE TABLE IF NOT EXISTS `nayzeee_streamer_gear` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `owner` VARCHAR(100) NOT NULL,
+    `owner` VARCHAR(128) NOT NULL,
     `owner_name` VARCHAR(64) NULL DEFAULT NULL,
     `type` VARCHAR(16) NOT NULL,
     `item` VARCHAR(64) NOT NULL,
@@ -445,7 +445,7 @@ local function place(src, params, actor)
     end
 
     local ref = refOf(src, actor)
-    if not ref then return Handlers.Err('unknown') end
+    if not ref then return Handlers.Err('busy') end
     if not waitLoaded() then return Handlers.Err('busy') end
 
     local coords = Utils.ToVec3(params.coords)
@@ -586,7 +586,7 @@ local function withGear(src, params, actor, fn, ...)
     local g = gear[id]
     if not g then return Handlers.Err('not_found') end
     local ref = refOf(src, actor)
-    if not ref then return Handlers.Err('unknown') end
+    if not ref then return Handlers.Err('busy') end
     local extra = table.pack(...)
     return locked(busyGear, id, function()
         -- The gear may have been picked up while we waited for the lock.

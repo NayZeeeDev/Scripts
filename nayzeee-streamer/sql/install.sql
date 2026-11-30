@@ -9,7 +9,7 @@
 --   laptop    {}
 CREATE TABLE IF NOT EXISTS `nayzeee_streamer_gear` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `owner` VARCHAR(100) NOT NULL,
+    `owner` VARCHAR(128) NOT NULL,
     `owner_name` VARCHAR(64) NULL DEFAULT NULL,
     `type` VARCHAR(16) NOT NULL,
     `item` VARCHAR(64) NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `nayzeee_streamer_gear` (
 
 -- Earnings cashed out per channel per day on this server (Config.Economy.Cashout.DailyMax).
 CREATE TABLE IF NOT EXISTS `nayzeee_streamer_cashouts` (
-    `owner` VARCHAR(100) NOT NULL,
+    `owner` VARCHAR(128) NOT NULL,
     `day` DATE NOT NULL,
     `amount` BIGINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`owner`, `day`),
