@@ -386,19 +386,17 @@ function GearServer.FindNear(coords, kind, maxDist, owner)
     maxDist = num(maxDist) or math.huge
     local best, bestDist
     for _, g in pairs(gear) do
-        if (kind == nil or g.type == kind) then
-            local match = true
-            if type(owner) == 'string' then
-                match = g.owner == owner
-            elseif type(owner) == 'function' then
-                local ok, res = pcall(owner, g)
-                match = ok and res == true
-            end
-            if match then
-                local dist = #(pos - gearPos(g))
-                if dist <= maxDist and (not bestDist or dist < bestDist) then
-                    best, bestDist = g, dist
+        if kind == nil or g.type == kind then
+            local dist = #(pos - gearPos(g))
+            if dist <= maxDist and (not bestDist or dist < bestDist) then
+                local match = true
+                if type(owner) == 'string' then
+                    match = g.owner == owner
+                elseif type(owner) == 'function' then
+                    local ok, res = pcall(owner, g)
+                    match = ok and res == true
                 end
+                if match then best, bestDist = g, dist end
             end
         end
     end
