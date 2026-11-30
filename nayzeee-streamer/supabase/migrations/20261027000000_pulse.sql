@@ -1526,3 +1526,608 @@ begin
   return jsonb_build_object('ended', v_ended, 'polls', v_polls, 'subs', v_subs);
 end;
 $$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Operator helpers
+-- -------------------------------------------------------------------------------------------------
+
+-- Creates a server or rotates its key. Returns the plaintext key ONCE ('pk_' + 48 hex); only
+-- sha256(key) is stored.
+create or replace function public.pulse_register_server(p_slug text, p_name text, p_tag text,
+  p_color text default '#08afa2', p_network_admin boolean default false) returns text
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_slug text := lower(btrim(coalesce(p_slug, '')));
+  v_name text := btrim(coalesce(p_name, ''));
+  v_tag text := upper(btrim(coalesce(p_tag, '')));
+  v_color text := lower(btrim(coalesce(p_color, '#08afa2')));
+  v_key text;
+begin
+  if v_slug !~ '^[a-z0-9][a-z0-9_-]{0,39}$' then
+    raise exception using message = 'bad_request', detail = 'slug must be 1-40 characters of a-z, 0-9, - and _';
+  end if;
+  if char_length(v_name) not between 1 and 64 then
+    raise exception using message = 'bad_request', detail = 'name must be 1-64 characters';
+  end if;
+  if v_tag !~ '^[A-Z0-9]{2,6}$' then
+    raise exception using message = 'bad_request', detail = 'tag must be 2-6 letters or digits';
+  end if;
+  if v_color !~ '^#[0-9a-f]{6}$' then
+    raise exception using message = 'bad_request', detail = 'color must be a hex color like #08afa2';
+  end if;
+  v_key := 'pk_' || public.pulse_rand_hex(48);
+  insert into public.pulse_servers (slug, name, tag, color, key_hash, network_admin)
+  values (v_slug, v_name, v_tag, v_color, encode(sha256(convert_to(v_key, 'UTF8')), 'hex'), coalesce(p_network_admin, false))
+  on conflict (slug) do update
+    set name = excluded.name, tag = excluded.tag, color = excluded.color, key_hash = excluded.key_hash,
+        network_admin = excluded.network_admin;
+  return v_key;
+end;
+$$;
+
+-- Gateway authentication: the server for a plaintext key (no row when unknown). Inactive servers
+-- are returned too; the gateway refuses them.
+create or replace function public.pulse_server_by_key(p_key text)
+returns table (id uuid, slug text, name text, tag text, color text, trusted boolean, network_admin boolean, active boolean)
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_hash text;
+begin
+  if p_key is null or p_key !~ '^[A-Za-z0-9_-]{8,128}$' then
+    return;
+  end if;
+  v_hash := encode(sha256(convert_to(p_key, 'UTF8')), 'hex');
+  update public.pulse_servers s set last_seen = now()
+   where s.key_hash = v_hash and (s.last_seen is null or s.last_seen < now() - interval '1 minute');
+  return query
+    select s.id, s.slug, s.name, s.tag, s.color, s.trusted, s.network_admin, s.active
+    from public.pulse_servers s where s.key_hash = v_hash;
+end;
+$$;
+
+create or replace function public.pulse_server_row(p_server uuid) returns public.pulse_servers
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers;
+begin
+  select s.* into v_srv from public.pulse_servers s where s.id = p_server;
+  if v_srv.id is null or not v_srv.active then
+    raise exception using message = 'unauthorized', detail = 'Unknown or disabled server';
+  end if;
+  return v_srv;
+end;
+$$;
+
+-- Admin scope: a server manages its own accounts; a network admin server manages every account.
+create or replace function public.pulse_admin_scope(p_server public.pulse_servers, p_target_server uuid) returns void
+language plpgsql stable security invoker set search_path = public as $$
+begin
+  if not p_server.network_admin and p_target_server is distinct from p_server.id then
+    raise exception using message = 'forbidden', detail = 'That account belongs to another server';
+  end if;
+end;
+$$;
+
+create or replace function public.pulse_p_time(p jsonb, p_key text, p_required boolean default false) returns timestamptz
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_txt text := public.pulse_p_text(p, p_key, 40, p_required);
+begin
+  if v_txt is null then
+    return null;
+  end if;
+  if v_txt !~ '^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}(:?\d{2})?)?$' then
+    perform public.pulse_bad(format('params.%s must be an ISO 8601 timestamp', p_key));
+  end if;
+  begin
+    return v_txt::timestamptz;
+  exception when others then
+    perform public.pulse_bad(format('params.%s must be an ISO 8601 timestamp', p_key));
+  end;
+  return null;
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Profile field validators (account.update)
+-- -------------------------------------------------------------------------------------------------
+
+create or replace function public.pulse_check_socials(p_val jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_out jsonb := '{}'::jsonb;
+  v_key text;
+  v_item jsonb;
+  v_txt text;
+begin
+  if jsonb_typeof(p_val) = 'array' and jsonb_array_length(p_val) = 0 then
+    return v_out;
+  end if;
+  if jsonb_typeof(p_val) <> 'object' then
+    perform public.pulse_bad('params.socials must be an object');
+  end if;
+  for v_key, v_item in select e.key, e.value from jsonb_each(p_val) as e(key, value) loop
+    if lower(btrim(v_key)) !~ '^[a-z0-9_]{1,20}$' then
+      perform public.pulse_bad(format('params.socials key "%s" must be 1-20 characters of a-z, 0-9 and _', left(v_key, 40)));
+    end if;
+    continue when v_item is null or jsonb_typeof(v_item) = 'null';
+    if jsonb_typeof(v_item) <> 'string' then
+      perform public.pulse_bad(format('params.socials.%s must be a string', v_key));
+    end if;
+    v_txt := public.pulse_clean_text(v_item #>> '{}');
+    continue when v_txt = '';
+    if char_length(v_txt) > 80 then
+      perform public.pulse_bad(format('params.socials.%s must be at most 80 characters', v_key), 'too_long');
+    end if;
+    v_out := v_out || jsonb_build_object(lower(btrim(v_key)), v_txt);
+  end loop;
+  if (select count(*) from jsonb_object_keys(v_out)) > 8 then
+    perform public.pulse_bad('params.socials must have at most 8 entries');
+  end if;
+  return v_out;
+end;
+$$;
+
+create or replace function public.pulse_check_panels(p_val jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_out jsonb := '[]'::jsonb;
+  v_item jsonb;
+  v_panel jsonb;
+  v_id text;
+  v_link text;
+  v_idx integer := 0;
+begin
+  if jsonb_typeof(p_val) <> 'array' then
+    perform public.pulse_bad('params.panels must be an array');
+  end if;
+  if jsonb_array_length(p_val) > 6 then
+    perform public.pulse_bad('params.panels must have at most 6 items');
+  end if;
+  for v_item in select e from jsonb_array_elements(p_val) as t(e) loop
+    if jsonb_typeof(v_item) <> 'object' then
+      perform public.pulse_bad(format('params.panels[%s] must be an object', v_idx));
+    end if;
+    v_id := case when jsonb_typeof(v_item -> 'id') = 'string' then btrim(v_item ->> 'id') end;
+    if v_id is null or v_id = '' then
+      v_id := public.pulse_rand_hex(12);
+    elsif v_id !~ '^[A-Za-z0-9_-]{1,40}$' then
+      perform public.pulse_bad(format('params.panels[%s].id must be a short id', v_idx));
+    end if;
+    v_panel := jsonb_build_object(
+      'id', v_id,
+      'title', coalesce(public.pulse_p_text(v_item, 'title', 60, false, 0, 'bad_request', 'too_long'), ''),
+      'body', coalesce(public.pulse_p_text(v_item, 'body', 600, false, 0, 'bad_request', 'too_long', true), ''));
+    if v_item ? 'link' then
+      v_link := public.pulse_p_text(v_item, 'link', 300, false, 0, 'bad_request', 'too_long');
+      if v_link is not null and v_link <> '' and v_link !~* '^https://[a-z0-9.-]+(:[0-9]{1,5})?(/[^[:space:]]*)?$' then
+        perform public.pulse_bad(format('params.panels[%s].link must be an https URL', v_idx));
+      end if;
+      v_panel := v_panel || jsonb_build_object('link', nullif(v_link, ''));
+    end if;
+    if v_item ? 'image' then
+      v_panel := v_panel || jsonb_build_object('image',
+        public.pulse_check_image(v_item -> 'image', format('params.panels[%s].image', v_idx)));
+    end if;
+    v_out := v_out || jsonb_build_array(v_panel);
+    v_idx := v_idx + 1;
+  end loop;
+  return v_out;
+end;
+$$;
+
+create or replace function public.pulse_check_schedule(p_val jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_out jsonb := '[]'::jsonb;
+  v_item jsonb;
+  v_idx integer := 0;
+begin
+  if jsonb_typeof(p_val) <> 'array' then
+    perform public.pulse_bad('params.schedule must be an array');
+  end if;
+  if jsonb_array_length(p_val) > 21 then
+    perform public.pulse_bad('params.schedule must have at most 21 items');
+  end if;
+  for v_item in select e from jsonb_array_elements(p_val) as t(e) loop
+    if jsonb_typeof(v_item) <> 'object' then
+      perform public.pulse_bad(format('params.schedule[%s] must be an object', v_idx));
+    end if;
+    if coalesce(v_item ->> 'start', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+       or coalesce(v_item ->> 'end', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then
+      perform public.pulse_bad(format('params.schedule[%s] start and end must be times "HH:MM"', v_idx));
+    end if;
+    v_out := v_out || jsonb_build_array(jsonb_build_object(
+      'day', public.pulse_p_int(v_item, 'day', 0, 6),
+      'start', v_item ->> 'start',
+      'end', v_item ->> 'end',
+      'title', coalesce(public.pulse_p_text(v_item, 'title', 60, false, 0, 'bad_request', 'too_long'), '')));
+    v_idx := v_idx + 1;
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- Partial SubBadges merged over the current ones. A Lua array [b1, b2, b3] is keyed by tier.
+create or replace function public.pulse_check_sub_badges(p_val jsonb, p_current jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_in jsonb := p_val;
+  v_out jsonb := public.pulse_default_sub_badges() || coalesce(p_current, '{}'::jsonb);
+  v_tier text;
+  v_badge jsonb;
+begin
+  if jsonb_typeof(v_in) = 'array' then
+    if jsonb_array_length(v_in) > 3 then
+      perform public.pulse_bad('params.subBadges must have at most 3 tiers');
+    end if;
+    select coalesce(jsonb_object_agg(e.ord::text, e.b), '{}'::jsonb) into v_in
+    from jsonb_array_elements(p_val) with ordinality as e(b, ord);
+  end if;
+  if jsonb_typeof(v_in) <> 'object' then
+    perform public.pulse_bad('params.subBadges must be an object');
+  end if;
+  for v_tier, v_badge in select e.key, e.value from jsonb_each(v_in) as e(key, value) loop
+    continue when v_badge is null or jsonb_typeof(v_badge) = 'null';
+    if v_tier not in ('1', '2', '3') then
+      perform public.pulse_bad('params.subBadges keys must be "1", "2" or "3"');
+    end if;
+    if jsonb_typeof(v_badge) <> 'object' then
+      perform public.pulse_bad(format('params.subBadges.%s must be an object', v_tier));
+    end if;
+    v_out := v_out || jsonb_build_object(v_tier, jsonb_build_object(
+      'name', public.pulse_p_text(v_badge, 'name', 24, true, 1, 'bad_request', 'too_long'),
+      'icon', public.pulse_check_icon(v_badge -> 'icon', format('params.subBadges.%s.icon', v_tier)),
+      'color', public.pulse_check_color(v_badge -> 'color', format('params.subBadges.%s.color', v_tier))));
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- Goals [{ id?, type, title, target }] → stored [{ id, type, title, target, since }]. Existing ids
+-- keep their start time (Sparks goals count from it).
+create or replace function public.pulse_check_goals(p_val jsonb, p_current jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_out jsonb := '[]'::jsonb;
+  v_item jsonb;
+  v_id uuid;
+  v_since text;
+  v_idx integer := 0;
+begin
+  if jsonb_typeof(p_val) <> 'array' then
+    perform public.pulse_bad('params.goals must be an array');
+  end if;
+  if jsonb_array_length(p_val) > 5 then
+    perform public.pulse_bad('params.goals must have at most 5 items');
+  end if;
+  for v_item in select e from jsonb_array_elements(p_val) as t(e) loop
+    if jsonb_typeof(v_item) <> 'object' then
+      perform public.pulse_bad(format('params.goals[%s] must be an object', v_idx));
+    end if;
+    v_id := public.pulse_p_uuid(v_item, 'id', false);
+    v_since := null;
+    if v_id is not null then
+      select g ->> 'since' into v_since
+      from jsonb_array_elements(coalesce(p_current, '[]'::jsonb)) as t(g) where g ->> 'id' = v_id::text limit 1;
+    end if;
+    v_out := v_out || jsonb_build_array(jsonb_build_object(
+      'id', coalesce(v_id, gen_random_uuid()),
+      'type', public.pulse_p_enum(v_item, 'type', array['followers', 'subs', 'sparks']),
+      'title', coalesce(public.pulse_p_text(v_item, 'title', 60, false, 0, 'bad_request', 'too_long'), ''),
+      'target', public.pulse_p_int(v_item, 'target', 1, 100000000),
+      'since', coalesce(v_since, public.pulse_iso(now()))));
+    v_idx := v_idx + 1;
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- Creates the actor's account with a unique handle derived from the display name.
+create or replace function public.pulse_account_create(p_server uuid, p_ref text, p_name text) returns public.pulse_accounts
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_set jsonb := public.pulse_net_settings();
+  v_min integer := least(20, greatest(3, floor(public.pulse_cfg_num(v_set, 'handleMin', 3))))::integer;
+  v_max integer := greatest(v_min, least(20, floor(public.pulse_cfg_num(v_set, 'handleMax', 20))))::integer;
+  v_name text := coalesce(nullif(left(public.pulse_clean_text(p_name), 40), ''), 'Player');
+  v_base text;
+  v_try text;
+  v_n integer := 1;
+  v_row public.pulse_accounts;
+begin
+  v_base := regexp_replace(v_name, '[^A-Za-z0-9_]+', '', 'g');
+  if char_length(v_base) < v_min then
+    v_base := v_base || 'Live';
+  end if;
+  if char_length(v_base) < v_min then
+    v_base := rpad(v_base, v_min, '0');
+  end if;
+  v_base := left(v_base, v_max);
+  loop
+    v_try := case when v_n = 1 then v_base
+                  when v_n <= 200 then left(v_base, v_max - char_length(v_n::text)) || v_n::text
+                  else left(v_base, greatest(0, v_max - 6)) || public.pulse_rand_hex(6) end;
+    if char_length(v_try) < 3 then
+      v_try := rpad(v_try, 3, '0');
+    end if;
+    if not exists (select 1 from public.pulse_accounts a where lower(a.handle) = lower(v_try)) then
+      insert into public.pulse_accounts (server_id, ref, handle, display_name)
+      values (p_server, p_ref, v_try, v_name)
+      on conflict do nothing
+      returning * into v_row;
+      if v_row.id is not null then
+        return v_row;
+      end if;
+      select a.* into v_row from public.pulse_accounts a where a.server_id = p_server and a.ref = p_ref;
+      if v_row.id is not null then
+        return v_row;
+      end if;
+    end if;
+    v_n := v_n + 1;
+    if v_n > 260 then
+      raise exception using message = 'internal', detail = 'Could not derive a unique handle';
+    end if;
+  end loop;
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: server and discovery
+-- -------------------------------------------------------------------------------------------------
+
+-- server.hello [S] {} → { server: ServerRef & { trusted, networkAdmin }, settings }
+create or replace function public.pulse_act_server_hello(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+begin
+  return public.pulse_ok(jsonb_build_object(
+    'server', public.pulse_dto_server(v_srv.id) || jsonb_build_object('trusted', v_srv.trusted, 'networkAdmin', v_srv.network_admin),
+    'settings', public.pulse_net_settings()));
+end;
+$$;
+
+-- live.poll [S] { since? } → { cursor, live, wentLive: [{ stream, refs }] }
+create or replace function public.pulse_act_live_poll(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_since timestamptz := public.pulse_p_time(v_p, 'since');
+  v_sweep jsonb;
+  v_item jsonb;
+  v_broadcast jsonb := '[]'::jsonb;
+  v_rooms jsonb := '[]'::jsonb;
+  v_live jsonb;
+  v_went jsonb := '[]'::jsonb;
+  v_poll public.pulse_polls;
+  v_room text;
+begin
+  v_sweep := public.pulse_sweep();
+  for v_item in select e from jsonb_array_elements(v_sweep -> 'ended') as t(e) loop
+    v_broadcast := v_broadcast || jsonb_build_array(public.pulse_fx_event(v_item ->> 'room', 'stream_end',
+      (v_item ->> 'channelId')::uuid, jsonb_build_object('reason', v_item ->> 'reason')));
+    v_rooms := v_rooms || jsonb_build_array(v_item ->> 'room');
+  end loop;
+  for v_item in select e from jsonb_array_elements(v_sweep -> 'polls') as t(e) loop
+    select p.* into v_poll from public.pulse_polls p where p.id = (v_item ->> 'id')::uuid;
+    select s.room into v_room from public.pulse_streams s where s.channel_id = v_poll.channel_id and s.status = 'live';
+    if v_room is not null then
+      v_broadcast := v_broadcast || jsonb_build_array(public.pulse_fx_event(v_room, 'poll_end', v_poll.channel_id,
+        public.pulse_dto_poll(v_poll, null)));
+    end if;
+  end loop;
+
+  select coalesce(jsonb_agg(public.pulse_dto_stream(s) order by s.viewers desc, s.started_at desc), '[]'::jsonb)
+    into v_live
+  from public.pulse_streams s where s.status = 'live';
+
+  if v_since is not null then
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'stream', public.pulse_dto_stream(s),
+             'refs', coalesce((
+               select jsonb_agg(f_acc.ref order by f_acc.ref)
+               from public.pulse_follows f
+               join public.pulse_accounts f_acc on f_acc.id = f.follower_id
+               where f.channel_id = s.channel_id and f.notify and f_acc.server_id = v_srv.id
+                 and f_acc.notifications_on and not f_acc.banned), '[]'::jsonb))
+           order by s.started_at), '[]'::jsonb)
+      into v_went
+    from public.pulse_streams s
+    where s.status = 'live' and s.started_at > v_since;
+  end if;
+
+  return public.pulse_ok(
+    jsonb_build_object('cursor', public.pulse_iso(now()), 'live', v_live, 'wentLive', v_went),
+    jsonb_build_object('broadcast', v_broadcast, 'deleteRoom', case when jsonb_array_length(v_rooms) > 0 then v_rooms end));
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: accounts and profile
+-- -------------------------------------------------------------------------------------------------
+
+-- account.me [A] { create?, name? } → { account: Me|null }
+create or replace function public.pulse_act_account_me(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_create boolean := public.pulse_p_bool(v_p, 'create', false, false);
+  v_name text := public.pulse_p_text(v_p, 'name', 64, false);
+  v_me public.pulse_accounts := public.pulse_account_of(p_server, p_actor);
+begin
+  if v_me.id is null and v_create then
+    v_me := public.pulse_account_create(v_srv.id, public.pulse_actor_ref(p_actor), coalesce(v_name, public.pulse_actor_name(p_actor)));
+  end if;
+  return public.pulse_ok(jsonb_build_object('account', public.pulse_dto_me(v_me)));
+end;
+$$;
+
+-- account.update [A] partial profile → { account: Me }
+create or replace function public.pulse_act_account_update(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_me public.pulse_accounts;
+  v_handle text;
+  v_min integer;
+  v_max integer;
+  v_days integer;
+  v_handle_changed boolean := false;
+  v_goals jsonb;
+  v_fx jsonb := '[]'::jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor, true);
+  if not (v_p ?| array['handle', 'name', 'bio', 'avatar', 'banner', 'accent', 'socials', 'panels', 'schedule', 'tags',
+                       'language', 'mature', 'pointsName', 'pointsIcon', 'subBadges', 'goals', 'notificationsOn']) then
+    perform public.pulse_bad('params must include at least one profile field');
+  end if;
+
+  if v_p ? 'handle' and v_p -> 'handle' <> 'null' then
+    v_handle := public.pulse_p_handle(v_p, 'handle', true, 'handle_invalid');
+    v_min := greatest(3, floor(public.pulse_cfg_num(v_set, 'handleMin', 3)))::integer;
+    v_max := least(20, floor(public.pulse_cfg_num(v_set, 'handleMax', 20)))::integer;
+    if char_length(v_handle) < v_min or char_length(v_handle) > v_max then
+      raise exception using message = 'handle_invalid', detail = format('Handles are %s-%s characters', v_min, v_max);
+    end if;
+    if lower(v_handle) <> lower(v_me.handle) then
+      if exists (select 1 from public.pulse_accounts a where lower(a.handle) = lower(v_handle) and a.id <> v_me.id) then
+        raise exception using message = 'handle_taken', detail = 'That handle is taken';
+      end if;
+      v_days := greatest(0, floor(public.pulse_cfg_num(v_set, 'handleCooldownDays', 30)))::integer;
+      if v_me.handle_changed_at is not null and v_me.handle_changed_at + make_interval(days => v_days) > now() then
+        raise exception using message = 'handle_cooldown', detail = format('You can change your handle again on %s',
+          to_char((v_me.handle_changed_at + make_interval(days => v_days)) at time zone 'UTC', 'YYYY-MM-DD'));
+      end if;
+      v_handle_changed := true;
+    elsif v_handle = v_me.handle then
+      v_handle := null;
+    end if;
+  end if;
+
+  if v_p ? 'goals' and jsonb_typeof(v_p -> 'goals') <> 'null' then
+    v_goals := public.pulse_check_goals(v_p -> 'goals', v_me.goals);
+  end if;
+
+  update public.pulse_accounts a set
+    handle = coalesce(v_handle, a.handle),
+    handle_changed_at = case when v_handle_changed then now() else a.handle_changed_at end,
+    display_name = coalesce(public.pulse_p_text(v_p, 'name', 40, false, 1, 'bad_request', 'too_long'), a.display_name),
+    bio = case when v_p ? 'bio'
+               then coalesce(public.pulse_p_text(v_p, 'bio', 400, false, 0, 'bad_request', 'too_long', true), '')
+               else a.bio end,
+    avatar_url = case when v_p ? 'avatar' then public.pulse_check_image(v_p -> 'avatar', 'params.avatar') else a.avatar_url end,
+    banner_url = case when v_p ? 'banner' then public.pulse_check_image(v_p -> 'banner', 'params.banner') else a.banner_url end,
+    accent = case when v_p ? 'accent' and v_p -> 'accent' <> 'null'
+                  then public.pulse_check_color(v_p -> 'accent', 'params.accent') else a.accent end,
+    socials = case when v_p ? 'socials' and v_p -> 'socials' <> 'null' then public.pulse_check_socials(v_p -> 'socials')
+                   else a.socials end,
+    panels = case when v_p ? 'panels' and v_p -> 'panels' <> 'null' then public.pulse_check_panels(v_p -> 'panels')
+                  else a.panels end,
+    schedule = case when v_p ? 'schedule' and v_p -> 'schedule' <> 'null' then public.pulse_check_schedule(v_p -> 'schedule')
+                    else a.schedule end,
+    tags = case when v_p ? 'tags' and v_p -> 'tags' <> 'null' then public.pulse_check_tags(v_p -> 'tags', 'params.tags', 6)
+                else a.tags end,
+    language = case when v_p ? 'language' and v_p -> 'language' <> 'null'
+                    then public.pulse_check_language(v_p -> 'language', 'params.language') else a.language end,
+    mature = coalesce(public.pulse_p_bool(v_p, 'mature'), a.mature),
+    points_name = coalesce(public.pulse_p_text(v_p, 'pointsName', 24, false, 1, 'bad_request', 'too_long'), a.points_name),
+    points_icon = case when v_p ? 'pointsIcon' and v_p -> 'pointsIcon' <> 'null'
+                       then public.pulse_check_icon(v_p -> 'pointsIcon', 'params.pointsIcon') else a.points_icon end,
+    sub_badges = case when v_p ? 'subBadges' and v_p -> 'subBadges' <> 'null'
+                      then public.pulse_check_sub_badges(v_p -> 'subBadges', a.sub_badges) else a.sub_badges end,
+    goals = coalesce(v_goals, a.goals),
+    notifications_on = coalesce(public.pulse_p_bool(v_p, 'notificationsOn'), a.notifications_on)
+  where a.id = v_me.id
+  returning * into v_me;
+
+  if v_goals is not null then
+    v_fx := public.pulse_fx_goals(v_me.id);
+  end if;
+  return public.pulse_ok(jsonb_build_object('account', public.pulse_dto_me(v_me)), jsonb_build_object('broadcast', v_fx));
+end;
+$$;
+
+-- account.handle_check [A] { handle } → { available, reason?: "taken"|"invalid"|"cooldown" }
+create or replace function public.pulse_act_account_handle_check(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_handle text;
+  v_me public.pulse_accounts;
+  v_min integer := greatest(3, floor(public.pulse_cfg_num(v_set, 'handleMin', 3)))::integer;
+  v_max integer := least(20, floor(public.pulse_cfg_num(v_set, 'handleMax', 20)))::integer;
+  v_days integer := greatest(0, floor(public.pulse_cfg_num(v_set, 'handleCooldownDays', 30)))::integer;
+begin
+  perform public.pulse_server_row(p_server);
+  v_handle := public.pulse_p_text(v_p, 'handle', 64);
+  v_me := public.pulse_account_of(p_server, p_actor);
+  if v_handle !~ '^[A-Za-z0-9_]+$' or char_length(v_handle) < v_min or char_length(v_handle) > v_max then
+    return public.pulse_ok(jsonb_build_object('available', false, 'reason', 'invalid'));
+  end if;
+  if v_me.id is not null and lower(v_handle) = lower(v_me.handle) then
+    return public.pulse_ok(jsonb_build_object('available', true));
+  end if;
+  if exists (select 1 from public.pulse_accounts a where lower(a.handle) = lower(v_handle)) then
+    return public.pulse_ok(jsonb_build_object('available', false, 'reason', 'taken'));
+  end if;
+  if v_me.id is not null and v_me.handle_changed_at is not null
+     and v_me.handle_changed_at + make_interval(days => v_days) > now() then
+    return public.pulse_ok(jsonb_build_object('available', false, 'reason', 'cooldown',
+      'until', public.pulse_iso(v_me.handle_changed_at + make_interval(days => v_days))));
+  end if;
+  return public.pulse_ok(jsonb_build_object('available', true));
+end;
+$$;
+
+-- media.upload [A] { kind, contentType, streamId?, _publicBase } → { uploadUrl, method, headers, publicUrl } (via fx.upload)
+create or replace function public.pulse_act_media_upload(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_me public.pulse_accounts;
+  v_kind text := public.pulse_p_enum(v_p, 'kind', array['avatar', 'banner', 'thumbnail', 'panel']);
+  v_type text := public.pulse_p_enum(v_p, 'contentType', array['image/jpeg', 'image/png', 'image/webp']);
+  v_stream_id uuid := public.pulse_p_uuid(v_p, 'streamId', v_kind = 'thumbnail');
+  v_base text := rtrim(public.pulse_p_text(v_p, '_publicBase', 500, false), '/');
+  v_stream public.pulse_streams;
+  v_path text;
+  v_public text;
+  v_upsert boolean := false;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  if v_base is not null and v_base !~* '^https?://' then
+    perform public.pulse_bad('params._publicBase must be an http(s) URL');
+  end if;
+  if v_kind = 'thumbnail' then
+    select s.* into v_stream from public.pulse_streams s where s.id = v_stream_id for update;
+    if v_stream.id is null then
+      raise exception using message = 'not_found', detail = 'Stream not found';
+    end if;
+    if v_stream.channel_id <> v_me.id then
+      raise exception using message = 'forbidden', detail = 'That is not your stream';
+    end if;
+    if v_base is null then
+      perform public.pulse_bad('params._publicBase is required for thumbnails');
+    end if;
+    v_path := 'thumbs/' || v_stream.id::text || '.jpg';
+    v_public := v_base || '/' || v_path || '?v=' || floor(extract(epoch from now()))::bigint::text;
+    v_upsert := true;
+    update public.pulse_streams s set thumbnail_url = v_public where s.id = v_stream.id;
+  else
+    v_path := case v_kind when 'avatar' then 'avatars' when 'banner' then 'banners' else 'panels' end
+              || '/' || v_me.id::text || '/' || public.pulse_rand_hex(16) || '.jpg';
+    v_public := case when v_base is not null then v_base || '/' || v_path end;
+  end if;
+  return public.pulse_ok(
+    jsonb_build_object('path', v_path, 'publicUrl', v_public),
+    jsonb_build_object('upload', jsonb_build_object('bucket', 'pulse-media', 'path', v_path, 'contentType', v_type,
+                                                    'upsert', v_upsert)));
+end;
+$$;
