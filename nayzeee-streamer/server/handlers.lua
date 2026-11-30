@@ -272,16 +272,13 @@ exports('Api', function(action, params, src)
     src = tonumber(src)
     if src and src <= 0 then src = nil end
 
-    local handler = registry[action]
-    if handler then
-        if not src or not GetPlayerName(src) then return Handlers.Err('bad_request') end
-        return runHandler(handler, src, action, params, Api.actor(src))
-    end
+    if not src then return gateway(action, params, nil) end
+    if not GetPlayerName(src) then return Handlers.Err('bad_request') end
 
-    local actor
-    if src then
-        actor = Api.actor(src)
-        if not actor then return Handlers.Err('busy') end
-    end
+    local handler = registry[action]
+    if handler then return runHandler(handler, src, action, params, Api.actor(src)) end
+
+    local actor = Api.actor(src)
+    if not actor then return Handlers.Err('busy') end
     return gateway(action, params, actor)
 end)

@@ -137,8 +137,9 @@ function LiveState.SetStreamer(src, info)
     src = tonumber(src)
     if not src or src <= 0 or type(info) ~= 'table' or type(info.streamId) ~= 'string' then return false end
     local previous = streamers[src]
-    local actor = Api.actor(src) or (previous and previous.actor) or actors[src]
-    if actor then actors[src] = actor end
+    local given = type(info.actor) == 'table' and type(info.actor.ref) == 'string' and info.actor or nil
+    local actor = given or Api.actor(src) or (previous and previous.actor) or actors[src]
+    if actor then actors[src] = { ref = actor.ref, name = actor.name } end
     local entry = {}
     for k, v in pairs(info) do entry[k] = v end
     entry.streamId = info.streamId:lower()
@@ -152,11 +153,13 @@ function LiveState.GetStreamer(src)
     return streamers[tonumber(src) or -1]
 end
 
+--- The stream ended (by the player, staff or the network): forget it and drop it from the cache.
 function LiveState.ClearStreamer(src)
     src = tonumber(src)
     if not src then return nil end
     local entry = streamers[src]
     streamers[src] = nil
+    if entry then LiveState.DropStream(entry.streamId) end
     return entry
 end
 
