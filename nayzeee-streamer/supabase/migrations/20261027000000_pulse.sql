@@ -2831,3 +2831,345 @@ begin
   return public.pulse_ok(jsonb_build_object('earnings', (select a.earnings from public.pulse_accounts a where a.id = v_me.id)));
 end;
 $$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: streams
+-- -------------------------------------------------------------------------------------------------
+
+-- quality = { width, height, fps, tier, bitrate?, filter? }
+create or replace function public.pulse_check_quality(p_val jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_in jsonb := case when jsonb_typeof(p_val) = 'array' and jsonb_array_length(p_val) = 0 then '{}'::jsonb else p_val end;
+  v_out jsonb;
+  v_filter text;
+begin
+  if jsonb_typeof(v_in) <> 'object' then
+    perform public.pulse_bad('params.quality must be an object');
+  end if;
+  v_out := jsonb_build_object(
+    'width', public.pulse_p_int(v_in, 'width', 16, 7680),
+    'height', public.pulse_p_int(v_in, 'height', 16, 7680),
+    'fps', public.pulse_p_int(v_in, 'fps', 1, 120),
+    'tier', public.pulse_p_int(v_in, 'tier', 0, 3, false, 0));
+  if v_in ? 'bitrate' and v_in -> 'bitrate' <> 'null' then
+    v_out := v_out || jsonb_build_object('bitrate', public.pulse_p_int(v_in, 'bitrate', 50, 100000));
+  end if;
+  v_filter := public.pulse_p_text(v_in, 'filter', 24, false);
+  if v_filter is not null then
+    if v_filter !~ '^[a-z0-9_-]+$' then
+      perform public.pulse_bad('params.quality.filter must be a filter name');
+    end if;
+    v_out := v_out || jsonb_build_object('filter', v_filter);
+  end if;
+  return v_out;
+end;
+$$;
+
+create or replace function public.pulse_check_category(p_settings jsonb, p_category text) returns text
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_cat text := lower(btrim(coalesce(p_category, '')));
+begin
+  if v_cat !~ '^[a-z0-9][a-z0-9_-]{0,39}$' or public.pulse_category(p_settings, v_cat) is null then
+    perform public.pulse_bad(format('Unknown category "%s"', left(v_cat, 40)));
+  end if;
+  return v_cat;
+end;
+$$;
+
+-- The caller's own stream, locked. not_found / forbidden otherwise.
+create or replace function public.pulse_own_stream(p_stream uuid, p_me uuid) returns public.pulse_streams
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_row public.pulse_streams;
+begin
+  select s.* into v_row from public.pulse_streams s where s.id = p_stream for update;
+  if v_row.id is null then
+    raise exception using message = 'not_found', detail = 'Stream not found';
+  end if;
+  if v_row.channel_id <> p_me then
+    raise exception using message = 'forbidden', detail = 'That is not your stream';
+  end if;
+  return v_row;
+end;
+$$;
+
+-- stream.start [S+A] { title, category, tags, language, mature, scene, vertical, quality, micTier }
+--   → { stream, livekit } (fx: createRoom + publisher token; ends the previous live stream)
+create or replace function public.pulse_act_stream_start(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_title text := public.pulse_p_text(v_p, 'title', 120, true, 1, 'title_invalid', 'title_invalid');
+  v_category text := public.pulse_check_category(v_set, public.pulse_p_text(v_p, 'category', 40));
+  v_tags text[] := case when v_p ? 'tags' and v_p -> 'tags' <> 'null'
+                        then public.pulse_check_tags(v_p -> 'tags', 'params.tags', 6) else '{}'::text[] end;
+  v_language text := case when v_p ? 'language' and v_p -> 'language' <> 'null'
+                          then public.pulse_check_language(v_p -> 'language', 'params.language') else 'en' end;
+  v_mature boolean := public.pulse_p_bool(v_p, 'mature', false, false);
+  v_scene text := public.pulse_p_enum(v_p, 'scene', array['gameplay', 'tripod', 'handheld', 'phone', 'orbit'], false, 'gameplay');
+  v_vertical boolean := public.pulse_p_bool(v_p, 'vertical', false, false);
+  v_quality jsonb := case when v_p ? 'quality' and v_p -> 'quality' <> 'null'
+                          then public.pulse_check_quality(v_p -> 'quality')
+                          else '{"width":1280,"height":720,"fps":30,"tier":0}'::jsonb end;
+  v_mic integer := public.pulse_p_int(v_p, 'micTier', 0, 3, false, 0);
+  v_me public.pulse_accounts;
+  v_old public.pulse_streams;
+  v_new public.pulse_streams;
+  v_broadcast jsonb := '[]'::jsonb;
+  v_delete text;
+begin
+  v_me := public.pulse_me(p_server, p_actor, true);
+  if v_me.banned then
+    raise exception using message = 'banned', detail = 'Your channel is banned from the network';
+  end if;
+  select s.* into v_old from public.pulse_streams s where s.channel_id = v_me.id and s.status = 'live' for update;
+  if v_old.id is not null then
+    v_old := public.pulse_stream_finish(v_old.id, 'replaced');
+    v_broadcast := jsonb_build_array(public.pulse_fx_stream_end(v_old));
+    v_delete := v_old.room;
+  end if;
+  insert into public.pulse_streams (channel_id, server_id, title, category, tags, language, mature, scene, vertical,
+                                    quality, mic_tier)
+  values (v_me.id, v_me.server_id, v_title, v_category, v_tags, v_language, v_mature, v_scene, v_vertical, v_quality, v_mic)
+  returning * into v_new;
+  update public.pulse_accounts a set total_streams = a.total_streams + 1, last_live_at = now() where a.id = v_me.id;
+  return public.pulse_ok(
+    jsonb_build_object('stream', public.pulse_dto_stream(v_new)),
+    jsonb_build_object(
+      'createRoom', jsonb_build_object('name', v_new.room, 'emptyTimeout', 600, 'maxParticipants', 0),
+      'token', jsonb_build_object('room', v_new.room, 'identity', 'ch_' || v_me.id::text, 'name', v_me.display_name,
+                                  'publish', true, 'ttl', 43200,
+                                  'metadata', jsonb_build_object('role', 'broadcaster', 'channelId', v_me.id,
+                                                                 'streamId', v_new.id, 'handle', v_me.handle)),
+      'broadcast', v_broadcast,
+      'deleteRoom', v_delete));
+end;
+$$;
+
+-- stream.update [O] { streamId, title?, category?, tags?, mature?, scene?, vertical?, quality? } → { stream }
+create or replace function public.pulse_act_stream_update(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_stream_id uuid := public.pulse_p_uuid(v_p, 'streamId');
+  v_me public.pulse_accounts;
+  v_row public.pulse_streams;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  if not (v_p ?| array['title', 'category', 'tags', 'mature', 'scene', 'vertical', 'quality']) then
+    perform public.pulse_bad('params must include at least one of: title, category, tags, mature, scene, vertical, quality');
+  end if;
+  v_row := public.pulse_own_stream(v_stream_id, v_me.id);
+  if v_row.status <> 'live' then
+    raise exception using message = 'offline', detail = 'This stream has ended';
+  end if;
+  update public.pulse_streams s set
+    title = coalesce(public.pulse_p_text(v_p, 'title', 120, false, 1, 'title_invalid', 'title_invalid'), s.title),
+    category = case when v_p ? 'category' and v_p -> 'category' <> 'null'
+                    then public.pulse_check_category(v_set, public.pulse_p_text(v_p, 'category', 40)) else s.category end,
+    tags = case when v_p ? 'tags' and v_p -> 'tags' <> 'null'
+                then public.pulse_check_tags(v_p -> 'tags', 'params.tags', 6) else s.tags end,
+    mature = coalesce(public.pulse_p_bool(v_p, 'mature'), s.mature),
+    scene = coalesce(public.pulse_p_enum(v_p, 'scene', array['gameplay', 'tripod', 'handheld', 'phone', 'orbit'], false), s.scene),
+    vertical = coalesce(public.pulse_p_bool(v_p, 'vertical'), s.vertical),
+    quality = case when v_p ? 'quality' and v_p -> 'quality' <> 'null'
+                   then public.pulse_check_quality(v_p -> 'quality') else s.quality end
+  where s.id = v_row.id
+  returning * into v_row;
+  return public.pulse_ok(
+    jsonb_build_object('stream', public.pulse_dto_stream(v_row)),
+    jsonb_build_object('broadcast', jsonb_build_array(public.pulse_fx_event(v_row.room, 'stream_update', v_row.channel_id,
+      jsonb_build_object('stream', public.pulse_dto_stream(v_row))))));
+end;
+$$;
+
+create or replace function public.pulse_stream_stats(s public.pulse_streams) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select jsonb_build_object('viewers', s.viewers, 'peak', s.peak_viewers, 'followers', s.new_followers, 'subs', s.new_subs,
+    'sparks', s.sparks, 'chatters', s.chatters,
+    'uptime', floor(extract(epoch from coalesce(s.ended_at, now()) - s.started_at))::bigint)
+$$;
+
+-- stream.heartbeat [O] { streamId, viewers, health? } → { status, reason?, stats }
+create or replace function public.pulse_act_stream_heartbeat(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_stream_id uuid := public.pulse_p_uuid(v_p, 'streamId');
+  v_viewers integer := public.pulse_p_int(v_p, 'viewers', 0, 10000000);
+  v_health jsonb;
+  v_me public.pulse_accounts;
+  v_row public.pulse_streams;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  if v_p ? 'health' and v_p -> 'health' <> 'null' then
+    if jsonb_typeof(v_p -> 'health') = 'array' and jsonb_array_length(v_p -> 'health') = 0 then
+      v_health := '{}'::jsonb;
+    elsif jsonb_typeof(v_p -> 'health') <> 'object' then
+      perform public.pulse_bad('params.health must be an object');
+    else
+      v_health := jsonb_strip_nulls(jsonb_build_object(
+        'bitrate', public.pulse_p_num(v_p -> 'health', 'bitrate', 0, 1000000, false),
+        'fps', public.pulse_p_num(v_p -> 'health', 'fps', 0, 240, false),
+        'packetLoss', public.pulse_p_num(v_p -> 'health', 'packetLoss', 0, 100, false)));
+    end if;
+  end if;
+  v_row := public.pulse_own_stream(v_stream_id, v_me.id);
+  if v_row.status = 'live' and v_me.banned then
+    v_row := public.pulse_stream_finish(v_row.id, 'banned');
+    return public.pulse_ok(
+      jsonb_build_object('status', 'ended', 'reason', v_row.end_reason, 'stats', public.pulse_stream_stats(v_row)),
+      jsonb_build_object('broadcast', jsonb_build_array(public.pulse_fx_stream_end(v_row)), 'deleteRoom', v_row.room));
+  end if;
+  if v_row.status <> 'live' then
+    return public.pulse_ok(jsonb_build_object('status', 'ended', 'reason', v_row.end_reason,
+                                              'stats', public.pulse_stream_stats(v_row)));
+  end if;
+  update public.pulse_streams s
+     set last_heartbeat = now(), viewers = v_viewers, peak_viewers = greatest(s.peak_viewers, v_viewers),
+         viewer_sum = s.viewer_sum + v_viewers, viewer_samples = s.viewer_samples + 1,
+         health = coalesce(v_health, s.health)
+   where s.id = v_row.id
+  returning * into v_row;
+  return public.pulse_ok(jsonb_build_object('status', 'live', 'stats', public.pulse_stream_stats(v_row)));
+end;
+$$;
+
+-- stream.end [O] { streamId, reason? } → { summary: PastStream } (broadcast stream_end, deleteRoom)
+create or replace function public.pulse_act_stream_end(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_stream_id uuid := public.pulse_p_uuid(v_p, 'streamId');
+  v_reason text := coalesce(public.pulse_p_text(v_p, 'reason', 40, false), 'ended');
+  v_me public.pulse_accounts;
+  v_row public.pulse_streams;
+  v_fx jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_row := public.pulse_own_stream(v_stream_id, v_me.id);
+  if v_row.status = 'live' then
+    v_row := public.pulse_stream_finish(v_row.id, v_reason);
+    v_fx := jsonb_build_object('broadcast', jsonb_build_array(public.pulse_fx_stream_end(v_row)), 'deleteRoom', v_row.room);
+  end if;
+  return public.pulse_ok(jsonb_build_object('summary', public.pulse_dto_past(v_row)), v_fx);
+end;
+$$;
+
+-- stream.watch [A] { streamId } → { stream, livekit (fx token), chat (50, oldest first), poll, goals, channel }
+create or replace function public.pulse_act_stream_watch(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_stream_id uuid := public.pulse_p_uuid(v_p, 'streamId');
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_row public.pulse_streams;
+  v_poll public.pulse_polls;
+  v_chat jsonb;
+  v_identity text;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_account_of(p_server, p_actor);
+  select s.* into v_row from public.pulse_streams s where s.id = v_stream_id;
+  if v_row.id is null then
+    raise exception using message = 'not_found', detail = 'Stream not found';
+  end if;
+  if v_row.status <> 'live' then
+    raise exception using message = 'offline', detail = 'This stream has ended';
+  end if;
+  select a.* into v_ch from public.pulse_accounts a where a.id = v_row.channel_id;
+  select coalesce(jsonb_agg(public.pulse_dto_chat(c) order by c.id), '[]'::jsonb) into v_chat
+  from (select x.* from public.pulse_chat x where x.channel_id = v_ch.id and not x.deleted order by x.id desc limit 50) c;
+  select p.* into v_poll from public.pulse_polls p
+   where p.channel_id = v_ch.id and p.status = 'open' and p.ends_at > now()
+   order by p.created_at desc limit 1;
+  v_identity := case when v_me.id is not null then 'v_' || v_me.id::text || '_' || public.pulse_rand_hex(4)
+                     else 'v_anon_' || public.pulse_rand_hex(8) end;
+  return public.pulse_ok(
+    jsonb_build_object(
+      'stream', public.pulse_dto_stream(v_row),
+      'chat', v_chat,
+      'poll', case when v_poll.id is null then null else public.pulse_dto_poll(v_poll, v_me.id) end,
+      'goals', public.pulse_dto_goals(v_ch),
+      'channel', public.pulse_dto_channel(v_ch, v_me.id)),
+    jsonb_build_object('token', jsonb_build_object(
+      'room', v_row.room, 'identity', v_identity,
+      'name', coalesce(v_me.display_name, public.pulse_actor_name(p_actor)),
+      'publish', false, 'ttl', 21600,
+      'metadata', jsonb_build_object('role', 'viewer', 'accountId', v_me.id, 'handle', v_me.handle))));
+end;
+$$;
+
+-- points.tick [S] { viewers: [{ ref, streamId }] } → { awarded: [{ ref, channelId, points, total }] }
+-- Each viewer earns pointsPerMinute per minute since their last tick in that channel (first tick and
+-- gaps over 10 minutes count as one minute, at most 10 minutes per tick), x pointsSubMultiplier when
+-- subscribed. Broadcasters do not earn in their own channel.
+create or replace function public.pulse_act_points_tick(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_ppm numeric := greatest(0, public.pulse_cfg_num(v_set, 'pointsPerMinute', 10));
+  v_mult numeric := greatest(0, public.pulse_cfg_num(v_set, 'pointsSubMultiplier', 1.2));
+  v_item jsonb;
+  v_idx integer := 0;
+  v_ref text;
+  v_stream_id uuid;
+  v_acc public.pulse_accounts;
+  v_stream public.pulse_streams;
+  v_pt public.pulse_points;
+  v_minutes integer;
+  v_award bigint;
+  v_out jsonb := '[]'::jsonb;
+begin
+  if jsonb_typeof(v_p -> 'viewers') <> 'array' then
+    perform public.pulse_bad('params.viewers must be an array');
+  end if;
+  if jsonb_array_length(v_p -> 'viewers') > 2000 then
+    perform public.pulse_bad('params.viewers must have at most 2000 items');
+  end if;
+  for v_item in select e from jsonb_array_elements(v_p -> 'viewers') as t(e) loop
+    if jsonb_typeof(v_item) <> 'object' then
+      perform public.pulse_bad(format('params.viewers[%s] must be an object', v_idx));
+    end if;
+    v_ref := public.pulse_p_text(v_item, 'ref', 128);
+    if v_ref ~ '[[:space:]]' then
+      perform public.pulse_bad(format('params.viewers[%s].ref must not contain spaces', v_idx));
+    end if;
+    v_stream_id := public.pulse_p_uuid(v_item, 'streamId');
+    v_idx := v_idx + 1;
+
+    select a.* into v_acc from public.pulse_accounts a where a.server_id = v_srv.id and a.ref = v_ref;
+    continue when v_acc.id is null or v_acc.banned;
+    select s.* into v_stream from public.pulse_streams s where s.id = v_stream_id and s.status = 'live';
+    continue when v_stream.id is null or v_stream.channel_id = v_acc.id;
+
+    insert into public.pulse_points (account_id, channel_id) values (v_acc.id, v_stream.channel_id)
+    on conflict (account_id, channel_id) do nothing;
+    select pt.* into v_pt from public.pulse_points pt
+     where pt.account_id = v_acc.id and pt.channel_id = v_stream.channel_id for update;
+    v_minutes := case when v_pt.last_watch_at is null or v_pt.last_watch_at < now() - interval '10 minutes' then 1
+                      else least(10, floor((extract(epoch from now() - v_pt.last_watch_at) + 5) / 60))::integer end;
+    continue when v_minutes < 1;
+    v_award := round(v_ppm * v_minutes
+                     * case when (public.pulse_active_sub(v_acc.id, v_stream.channel_id)).id is not null then v_mult else 1 end)::bigint;
+    update public.pulse_points pt
+       set points = pt.points + v_award, watch_minutes = pt.watch_minutes + v_minutes, last_watch_at = now(), updated_at = now()
+     where pt.account_id = v_acc.id and pt.channel_id = v_stream.channel_id
+    returning * into v_pt;
+    v_out := v_out || jsonb_build_array(jsonb_build_object('ref', v_ref, 'channelId', v_stream.channel_id,
+                                                           'points', v_award, 'total', v_pt.points));
+  end loop;
+  return public.pulse_ok(jsonb_build_object('awarded', v_out));
+end;
+$$;
