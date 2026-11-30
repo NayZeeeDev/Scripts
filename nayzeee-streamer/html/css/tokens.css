@@ -1,0 +1,92 @@
+/* ═══════════════════════════════════════════════════════════
+   PULSE · design tokens
+   House style (docs.nayzeeedev.com): black · white · teal #08afa2 · red #e5484d · amber #e5a50a · Lexend
+   Dark by default. Light with <html data-theme="light">.
+   ═══════════════════════════════════════════════════════════ */
+:root{
+  /* design scale, set by js/core/layers.js: min(innerWidth/1920, innerHeight/1080) */
+  --s:1;
+
+  /* surfaces (dark) */
+  --bg:#000000; --base:#08090a; --panel:#0e1011; --raise:#15181a; --raise-2:#1c2023; --inset:#0b0c0d;
+  --line:rgba(255,255,255,.10); --line-soft:rgba(255,255,255,.06); --line-hair:rgba(255,255,255,.035); --lift:rgba(255,255,255,.055);
+  --head:#ffffff; --ink:#f2f4f5; --text:#b8bec2; --ink-2:#9ea5aa; --ink-3:#63696d;
+
+  /* accent (overridable from the init payload brand.accent; keep --teal-rgb in sync) */
+  --teal:#08afa2; --teal-rgb:8,175,162; --teal-hi:#0fd4c4; --teal-ink:#0fd4c4;
+  --teal-wash:rgba(var(--teal-rgb),.11); --teal-edge:rgba(var(--teal-rgb),.34); --teal-glow:rgba(var(--teal-rgb),.35);
+  --on-teal:#00201d;
+
+  --red:#e5484d; --red-lo:#b8262b; --red-ink:#f07a7e; --red-wash:rgba(229,72,77,.11); --red-edge:rgba(229,72,77,.34);
+  --amber:#e5a50a; --amber-hi:#ffc53d; --amber-ink:#f0b938; --amber-wash:rgba(229,165,10,.10); --amber-edge:rgba(229,165,10,.34);
+  --on-amber:#241800;
+
+  --code-bg:#0b0c0d; --code-bar:#101213; --code-line:rgba(255,255,255,.06);
+  --topbar:rgba(0,0,0,.72);
+  --ds:0 2px 4px rgba(0,0,0,.5),0 12px 28px rgba(0,0,0,.45);
+  --ds-lg:0 4px 10px rgba(0,0,0,.45),0 24px 64px rgba(0,0,0,.55);
+  --scrim:rgba(0,0,0,.62);
+  --grain-o:.035;
+  --skel-a:rgba(255,255,255,.04); --skel-b:rgba(255,255,255,.085);
+
+  /* product colours */
+  --live:#e5484d; --live-lo:#b8262b; --live-glow:rgba(229,72,77,.55); --live-wash:rgba(229,72,77,.14);
+  --spark:#e5a50a; --spark-hi:#ffc53d; --spark-wash:rgba(229,165,10,.12); --spark-edge:rgba(229,165,10,.38);   /* Sparks (paid) */
+  --charge:var(--teal); --charge-wash:var(--teal-wash); --charge-edge:var(--teal-edge);                       /* Charge (points) */
+  --tier-1:#08afa2; --tier-2:#9b8afb; --tier-3:#e5a50a;                                                       /* sub tiers */
+  --tier-1-wash:rgba(8,175,162,.14); --tier-2-wash:rgba(155,138,251,.15); --tier-3-wash:rgba(229,165,10,.14);
+  --bucket-100:#9ea5aa; --bucket-1000:#e5a50a; --bucket-5000:#f08a3e; --bucket-10000:#e5484d; --bucket-100000:#0fd4c4; /* Sparks given */
+  --ok:#0fd4c4; --warn:#e5a50a; --bad:#e5484d;
+
+  /* chart series (validated: CVD-separated, inside the lightness band for this surface) */
+  --series-1:#0aa89c; --series-2:#c99208; --series-3:#8576f2; --series-4:#d45c62;
+
+  /* radii */
+  --r-xs:4px; --r-sm:6px; --r-md:10px; --r-lg:14px; --r-xl:20px; --r-pill:999px;
+  --cut:12px;
+
+  /* type */
+  --font:'Lexend',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:ui-monospace,'SF Mono','Cascadia Code',Consolas,monospace;
+
+  /* motion */
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --ease-std:cubic-bezier(.4,0,.2,1);
+  --ease-in:cubic-bezier(.4,0,1,1);
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --d-1:140ms; --d-2:220ms; --d-3:360ms; --d-4:600ms;
+  --fast:140ms cubic-bezier(.4,0,.2,1);
+
+  /* z-index scale */
+  --z-base:1; --z-raised:5; --z-sticky:10; --z-top:20; --z-rail:15;
+  --z-hud:100; --z-app:200; --z-modal:400; --z-menu:500; --z-toast:600; --z-tip:700;
+
+  /* layout (design px inside the device screen) */
+  --top:60px; --side:248px; --side-mini:76px; --rail:360px; --tabbar:70px;
+
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme:dark;
+}
+
+:root[data-theme="light"]{
+  --bg:#f4f6f6; --base:#ffffff; --panel:#ffffff; --raise:#eef1f1; --raise-2:#e4e8e8; --inset:#f2f4f4;
+  --line:rgba(10,14,16,.13); --line-soft:rgba(10,14,16,.08); --line-hair:rgba(10,14,16,.05); --lift:rgba(255,255,255,.7);
+  --head:#07090a; --ink:#1b1f21; --text:#3b4246; --ink-2:#555d62; --ink-3:#848c91;
+  --teal-ink:#067d74; --teal-wash:rgba(var(--teal-rgb),.10); --teal-edge:rgba(var(--teal-rgb),.38); --teal-glow:rgba(var(--teal-rgb),.22);
+  --red-ink:#c9363b; --red-wash:rgba(229,72,77,.09); --red-edge:rgba(229,72,77,.36);
+  --amber:#c98d00; --amber-ink:#a87600; --amber-wash:rgba(229,165,10,.12); --amber-edge:rgba(229,165,10,.4);
+  --code-bg:#0e1011; --code-bar:#15181a; --code-line:rgba(255,255,255,.08);
+  --topbar:rgba(255,255,255,.82);
+  --ds:0 1px 2px rgba(10,14,16,.06),0 8px 24px rgba(10,14,16,.06);
+  --ds-lg:0 2px 6px rgba(10,14,16,.08),0 24px 56px rgba(10,14,16,.14);
+  --scrim:rgba(10,14,16,.34);
+  --grain-o:0;
+  --skel-a:rgba(10,14,16,.05); --skel-b:rgba(10,14,16,.09);
+  --live-glow:rgba(229,72,77,.35); --live-wash:rgba(229,72,77,.10);
+  --spark:#c98d00; --spark-wash:rgba(229,165,10,.12); --spark-edge:rgba(201,141,0,.4);
+  --tier-3:#c98d00;
+  --bucket-100:#848c91; --bucket-1000:#c98d00; --bucket-100000:#067d74;
+  --ok:#067d74; --warn:#c98d00;
+  --series-1:#08afa2; --series-2:#c98d00; --series-3:#7a66e8; --series-4:#d6454a;
+  color-scheme:light;
+}
