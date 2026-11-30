@@ -1,0 +1,168 @@
+/* ═══════════════════════════════════════════════════════════
+   NAYZEEE RADIO LIST · channel bar (top middle, no focus)
+   Speaker portrait on the left, pixel channel header, the
+   speaker's name with a signal-noise trail, and a strip of
+   portraits on the right. Whoever talks slides to the front
+   of the strip; several talkers slide over together.
+   ═══════════════════════════════════════════════════════════ */
+.hud{position:fixed;inset:0;pointer-events:none;--acc:var(--teal);--acc-hi:var(--teal-hi);--acc-lo:var(--teal-lo)}
+
+.bar{position:absolute;left:calc(var(--bx,.5) * 100%);top:calc(var(--by,.024) * 100%);
+  transform:translateX(-50%) scale(var(--s,1));transform-origin:top center;opacity:var(--o,1);
+  filter:drop-shadow(0 10px 22px rgba(0,0,0,.45));
+  transition:opacity 260ms ease,transform 320ms cubic-bezier(.2,.7,.2,1)}
+.bar.out{opacity:0;transform:translate(-50%,-16px) scale(var(--s,1))}
+
+/* frame: 1px line + chamfer, inner glass */
+.bc{--cut:18px;position:relative;padding:1px;min-width:560px;
+  background:linear-gradient(100deg,var(--acc-edge,rgba(8,175,162,.5)),rgba(255,255,255,.1) 32%,rgba(255,255,255,.08));
+  clip-path:var(--nz-shape)}
+.bc-in{--cut:17px;position:relative;display:flex;align-items:stretch;gap:14px;padding:10px 12px 10px 10px;overflow:hidden;
+  background:linear-gradient(180deg,rgba(15,17,18,.93),rgba(7,8,9,.92));clip-path:var(--nz-shape)}
+.bc-in::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;z-index:2;
+  background:linear-gradient(90deg,var(--acc),rgba(8,175,162,0) 70%)}
+.bc-in::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;opacity:.55;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px)}
+
+/* ── avatars (shared by lead, strip, list, expanded roster) ── */
+.av{position:relative;width:100%;height:100%;overflow:hidden;display:grid;place-items:center;
+  background:radial-gradient(120% 90% at 50% 15%,var(--av-hi,#262b2e),var(--av-lo,#0b0d0e))}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.av[data-mono]::before{content:attr(data-mono);position:relative;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.92);
+  font-size:calc(var(--avs,44px) * .36);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.av .ic{width:46%;height:46%;color:var(--acc-hi)}
+.av.idle .ic{animation:scan 2.4s ease-in-out infinite}
+@keyframes scan{50%{opacity:.35;transform:scale(.92)}}
+.av.enc{background:repeating-linear-gradient(45deg,rgba(229,72,77,.12) 0 6px,transparent 6px 12px),#120b0c}
+.av.enc .ic{color:var(--red)}
+
+/* ── lead portrait ── */
+.lead{--cut:14px;--avs:74px;position:relative;width:74px;height:74px;flex:none;padding:1.5px;
+  background:rgba(255,255,255,.12);clip-path:var(--nz-shape);transition:background 200ms ease}
+.lead .av{--cut:13px;clip-path:var(--nz-shape)}
+.lead.talk{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
+.lead.talk .av::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 18px rgba(8,175,162,.45)}
+.lead.swap .av{animation:lead-swap 380ms steps(1,end)}
+@keyframes lead-swap{
+  0%{filter:hue-rotate(0) contrast(1.6);transform:translateX(-3px)}
+  20%{filter:none;transform:translateX(2px);clip-path:inset(30% 0 40% 0)}
+  40%{transform:translateX(-1px);clip-path:inset(0 0 60% 0)}
+  60%{transform:none;clip-path:inset(55% 0 0 0)}
+  80%{clip-path:var(--nz-shape)}}
+.lead-eq{position:absolute;left:6px;bottom:6px;display:flex;align-items:flex-end;gap:2px;height:14px;opacity:0;transition:opacity 160ms}
+.lead.talk .lead-eq{opacity:1}
+.lead-eq i,.tile .eq i,.row .eq i{display:block;width:3px;height:100%;border-radius:1px;background:var(--acc-hi);box-shadow:0 0 6px var(--acc);
+  transform-origin:bottom;animation:eq 900ms ease-in-out infinite}
+.lead-eq i:nth-child(2),.tile .eq i:nth-child(2),.row .eq i:nth-child(2){animation-delay:-.3s;animation-duration:700ms}
+.lead-eq i:nth-child(3),.tile .eq i:nth-child(3),.row .eq i:nth-child(3){animation-delay:-.55s;animation-duration:1100ms}
+.lead-eq i:nth-child(4){animation-delay:-.15s;animation-duration:800ms}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+
+/* ── body ── */
+.body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:1px 4px 0 0}
+.head{display:flex;align-items:center;gap:8px;height:20px;white-space:nowrap}
+.head .nz-mark{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
+.chan{font:400 23px/1 var(--lcd);letter-spacing:.07em;color:var(--acc-hi);text-shadow:0 0 12px rgba(8,175,162,.5);transform:translateY(1px)}
+.freq{font:500 9.5px/1 var(--mono);color:var(--ink-2);padding:3px 6px;border-radius:4px;background:rgba(0,0,0,.35);border:1px solid var(--line-soft)}
+.mon{font:700 8.5px/1 var(--font);letter-spacing:.16em;color:var(--red);padding:3px 6px;border-radius:4px;background:var(--red-wash);border:1px solid var(--red-edge);animation:nz-pulse 1.6s ease-in-out infinite}
+
+.who{display:flex;align-items:center;gap:10px;height:36px;min-width:0}
+.name{position:relative;font-size:28px;font-weight:600;letter-spacing:-.012em;line-height:1;color:var(--white);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:380px;text-shadow:0 1px 0 rgba(0,0,0,.6),0 0 18px rgba(255,255,255,.08)}
+.name.dim{color:var(--ink-2)}
+.name.enc{color:var(--red);font-family:var(--lcd);font-weight:400;font-size:30px;letter-spacing:.06em}
+
+/* glitch: two offset copies, sliced */
+.name.glitch::before,.name.glitch::after{content:attr(data-text);position:absolute;left:0;top:0;width:100%;overflow:hidden;pointer-events:none}
+.name.glitch::before{color:var(--acc-hi);transform:translateX(-2px);animation:gl-a 420ms steps(2,end) both;mix-blend-mode:screen}
+.name.glitch::after{color:var(--red);transform:translateX(2px);animation:gl-b 420ms steps(2,end) both;mix-blend-mode:screen}
+@keyframes gl-a{0%{clip-path:inset(0 0 70% 0)}25%{clip-path:inset(40% 0 30% 0)}50%{clip-path:inset(75% 0 0 0)}75%{clip-path:inset(10% 0 60% 0)}100%{clip-path:inset(100% 0 0 0)}}
+@keyframes gl-b{0%{clip-path:inset(60% 0 0 0)}25%{clip-path:inset(0 0 75% 0)}50%{clip-path:inset(30% 0 45% 0)}75%{clip-path:inset(80% 0 5% 0)}100%{clip-path:inset(100% 0 0 0)}}
+
+/* the signal-noise trail after the name (only while someone talks) */
+.noise{position:relative;flex:none;display:flex;align-items:center;gap:3px;height:22px;width:120px;opacity:0;transition:opacity 180ms}
+.bar.talk .noise{opacity:1}
+.noise i{display:block;height:100%;flex:1;
+  background:
+    linear-gradient(90deg,transparent 0 30%,rgba(255,255,255,.75) 30% 34%,transparent 34% 62%,rgba(255,255,255,.5) 62% 64%,transparent 64%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.55) 0 1px,transparent 1px 3px,rgba(255,255,255,.25) 3px 4px,transparent 4px 7px);
+  -webkit-mask:linear-gradient(90deg,#000,rgba(0,0,0,.2));mask:linear-gradient(90deg,#000,rgba(0,0,0,.2));
+  animation:noise 360ms steps(3,end) infinite}
+.noise i:nth-child(2){animation-delay:-.12s;opacity:.8}
+.noise i:nth-child(3){animation-delay:-.24s;opacity:.65;flex:.6}
+.noise i:nth-child(4){animation-delay:-.06s;opacity:.5}
+.noise i:nth-child(5){animation-delay:-.18s;opacity:.35;flex:.5}
+.noise i:nth-child(6){animation-delay:-.3s;opacity:.2}
+@keyframes noise{
+  0%{transform:scaleY(.4) translateX(0);background-position:0 0,0 0}
+  33%{transform:scaleY(1) translateX(2px);background-position:3px 0,0 4px}
+  66%{transform:scaleY(.7) translateX(-2px);background-position:-4px 0,0 9px}
+  100%{transform:scaleY(.9);background-position:1px 0,0 2px}}
+
+.meta{display:flex;align-items:center;gap:6px;height:18px;min-width:0;font-size:10.5px;font-weight:400;color:var(--ink-3);white-space:nowrap}
+.meta .sep{width:3px;height:3px;border-radius:50%;background:var(--ink-3);opacity:.6}
+
+/* chips */
+.cs{font:700 10px/1 var(--mono);color:var(--ink);padding:3px 6px;border-radius:4px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
+.talk .cs,.cs.hot{color:var(--acc-hi);border-color:var(--acc-edge,var(--teal-edge));background:var(--acc-wash,rgba(8,175,162,.12))}
+.tag{--jc:var(--ink-2);font:700 8.5px/1 var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--jc);padding:3px 5px;border-radius:4px;
+  background:var(--jcw,rgba(255,255,255,.06));border:1px solid var(--jce,rgba(255,255,255,.12))}
+.flag{--fc:var(--red);font:700 8.5px/1 var(--font);letter-spacing:.12em;color:#fff;padding:3px 5px;border-radius:4px;background:var(--fc)}
+.sid{font:500 10px/1 var(--mono);color:var(--ink-3)}
+.air{font:700 8.5px/1 var(--font);letter-spacing:.14em;color:#00201d;padding:3px 6px;border-radius:4px;background:linear-gradient(var(--acc-hi),var(--acc))}
+.tmr{font:500 10px/1 var(--mono);color:var(--acc-hi)}
+
+/* ── side: key hint + strip ── */
+.side{flex:none;display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:7px}
+.hint{display:flex;align-items:center;gap:6px;height:18px;font-size:10.5px;font-weight:400;color:var(--ink-2);white-space:nowrap}
+.hint .k{display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--white);color:#0a0b0c;font:700 8.5px/1 var(--mono)}
+.hint.nokey .k{display:none}
+
+.strip{position:relative;height:46px;width:46px;transition:width 320ms cubic-bezier(.2,.7,.2,1)}
+.tile{--cut:9px;--avs:44px;position:absolute;left:0;top:0;width:46px;height:46px;padding:1px;background:rgba(255,255,255,.12);
+  clip-path:var(--nz-shape);transform:translateX(calc(var(--i,0) * 52px));
+  transition:transform 380ms cubic-bezier(.2,.8,.2,1),opacity 240ms ease,background 200ms ease}
+.tile .av{--cut:8px;clip-path:var(--nz-shape)}
+.tile .av img{filter:saturate(.7) brightness(.82);transition:filter 200ms}
+.tile .av[data-mono]{opacity:.85}
+.tile.talk{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
+.tile.talk .av img{filter:none}
+.tile.talk .av[data-mono]{opacity:1}
+.tile.lead1{transform:translateX(calc(var(--i,0) * 52px)) translateY(-1px)}
+.tile.me{background:linear-gradient(155deg,rgba(8,175,162,.75),rgba(8,175,162,.25))}
+.tile.me.talk{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
+.tile .jb{position:absolute;left:1px;right:1px;bottom:1px;height:2px;background:var(--jc,transparent);opacity:.9}
+.tile .id{position:absolute;left:3px;top:3px;font:700 8px/1 var(--mono);color:rgba(255,255,255,.85);padding:2px 3px;border-radius:2px;background:rgba(0,0,0,.55)}
+.tile .eq{position:absolute;right:5px;bottom:5px;display:flex;align-items:flex-end;gap:1.5px;height:11px;opacity:0;transition:opacity 150ms}
+.tile .eq i{width:2.5px}
+.tile.talk .eq{opacity:1}
+.tile.in{animation:tile-in 380ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes tile-in{from{opacity:0;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:var(--nz-shape)}}
+.tile.gone{opacity:0;transform:translateX(calc(var(--i,0) * 52px)) translateY(10px) scale(.85)}
+.tile.over{display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.tile.over .av{background:rgba(10,11,12,.95);font:700 12px/1 var(--mono);color:var(--ink-2)}
+.hud:not(.show-ids) .tile .id{display:none}
+
+/* talking state on the whole bar */
+.bar.talk .bc{background:linear-gradient(100deg,var(--acc),rgba(8,175,162,.25) 36%,rgba(255,255,255,.1))}
+
+/* ── expanded roster (tap the key) ── */
+.xr{--cut:14px;margin-top:6px;padding:1px;background:rgba(255,255,255,.09);clip-path:var(--nz-shape);animation:nz-rise 260ms both}
+.xr-in{--cut:13px;display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:3px;padding:8px;max-height:360px;overflow:hidden;
+  background:rgba(8,9,10,.92);clip-path:var(--nz-shape)}
+.xr .row{height:34px}
+
+/* ── join / leave feed ── */
+.feed{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:7px}
+.fl{display:flex;align-items:center;gap:7px;height:22px;padding:0 10px 0 8px;border-radius:4px;background:rgba(8,9,10,.82);box-shadow:inset 0 0 0 1px var(--line-soft);
+  font:400 15px/1 var(--lcd);letter-spacing:.08em;color:var(--ink-2);animation:fl-in 260ms cubic-bezier(.2,.7,.2,1) both}
+.fl b{font-weight:400;color:var(--white)}
+.fl i{width:6px;height:6px;border-radius:1px;background:var(--teal-hi);box-shadow:0 0 6px var(--teal)}
+.fl.left i{background:var(--red);box-shadow:0 0 6px var(--red)}
+.fl.out{animation:fl-out 300ms ease-in both}
+@keyframes fl-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes fl-out{to{opacity:0;transform:translateY(-4px)}}
+
+/* ── states ── */
+.hud.is-hidden .bar,.hud.is-paused .bar,.hud.is-idle .bar{opacity:0;transform:translate(-50%,-16px) scale(var(--s,1))}
+.hud.compact .meta{display:none}

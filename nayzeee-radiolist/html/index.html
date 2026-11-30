@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-shape="cut">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAYZEEE Radio List</title>
+<!--
+  NAYZEEE RADIO LIST · NUI
+  HUD (never takes focus): the channel bar (top middle) and the side list.
+  Panel (takes focus): settings and the admin monitor.
+  Open this file in a browser for a live demo: index.html?panel=1&layout=both
+-->
+<link rel="stylesheet" href="css/core.css">
+<link rel="stylesheet" href="css/bar.css">
+<link rel="stylesheet" href="css/list.css">
+<link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+
+<div id="hud" class="hud">
+
+  <!-- ── channel bar ─────────────────────────────────────────── -->
+  <section id="bar" class="bar out" aria-live="polite">
+    <div class="bc">
+      <div class="bc-in">
+        <div class="lead" id="lead">
+          <div class="av" id="lead-av"></div>
+          <div class="lead-eq"><i></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="body">
+          <div class="head">
+            <i class="nz-mark xs"></i>
+            <span class="chan" id="bar-chan">CH4NNEL</span>
+            <span class="freq" id="bar-freq"></span>
+            <span class="mon" id="bar-mon" hidden>MONITOR</span>
+          </div>
+          <div class="who">
+            <b class="name" id="bar-name" data-text=""></b>
+            <span class="noise" id="bar-noise"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="meta" id="bar-meta"></div>
+        </div>
+
+        <div class="side">
+          <div class="hint" id="bar-hint"><span class="k" id="bar-key">HOME</span><span>(Hold) Hide</span></div>
+          <div class="strip" id="bar-strip"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="xr" id="bar-xr" hidden></div>
+    <div class="feed" id="feed"></div>
+  </section>
+
+  <!-- ── side list ───────────────────────────────────────────── -->
+  <section id="list" class="list out">
+    <div class="lc">
+      <div class="lc-in">
+        <div class="lh">
+          <i class="nz-mark sm"></i>
+          <div class="lh-t">
+            <b id="list-chan">CH4NNEL</b>
+            <small id="list-label"></small>
+          </div>
+          <span class="lh-n" id="list-count">0</span>
+        </div>
+        <div class="rows" id="list-rows"></div>
+        <div class="lf">
+          <span class="more" id="list-more"></span>
+          <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- move mode -->
+  <div class="mover" id="mover" hidden>
+    <div class="mover-card">
+      <span class="nz-mark xs"></span>
+      <span>Drag the bar and the list where you want them</span>
+      <button class="btn pri" id="mover-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── panel: settings + admin ─────────────────────────────────── -->
+<div id="panel" class="scrim" hidden>
+  <div class="win">
+    <div class="win-in">
+      <header class="win-h">
+        <span class="nz-mark"></span>
+        <div>
+          <div class="nz-title">RADIO LIST</div>
+          <div class="nz-sub">Channel bar · roster · monitor</div>
+        </div>
+        <span class="nz-ver">v1.0.0</span>
+        <button class="x" id="panel-x" title="Close (Esc)"></button>
+      </header>
+
+      <nav class="tabs" id="tabs">
+        <button data-tab="display" class="on">Display</button>
+        <button data-tab="admin" id="tab-admin" hidden>Monitor</button>
+      </nav>
+
+      <div class="pane" id="pane-display"></div>
+      <div class="pane" id="pane-admin" hidden></div>
+
+      <footer class="win-f">
+        <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE <em>radiolist</em></span>
+        <button class="btn" id="btn-reset">Reset all</button>
+        <button class="btn pri" id="btn-close">Close</button>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<div id="demo" class="demo" hidden></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
