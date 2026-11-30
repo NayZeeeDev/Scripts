@@ -2131,3 +2131,703 @@ begin
                                                     'upsert', v_upsert)));
 end;
 $$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: browse
+-- -------------------------------------------------------------------------------------------------
+
+-- Categories from settings with live totals: [{ id, label, icon, viewers, streams }], optionally
+-- filtered by a search term (id or label).
+create or replace function public.pulse_category_stats(p_settings jsonb, p_like text default null) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', c ->> 'id', 'label', coalesce(c ->> 'label', c ->> 'id'), 'icon', coalesce(c ->> 'icon', 'tv'),
+      'viewers', coalesce(x.viewers, 0), 'streams', coalesce(x.streams, 0))
+    order by coalesce(x.viewers, 0) desc, coalesce(x.streams, 0) desc, e.ord), '[]'::jsonb)
+  from jsonb_array_elements(case when jsonb_typeof(p_settings -> 'categories') = 'array'
+                                 then p_settings -> 'categories' else '[]'::jsonb end) with ordinality as e(c, ord)
+  left join (
+    select s.category, sum(s.viewers)::bigint as viewers, count(*)::integer as streams
+    from public.pulse_streams s where s.status = 'live' group by s.category
+  ) x on x.category = c ->> 'id'
+  where p_like is null or (c ->> 'id') ilike p_like or (c ->> 'label') ilike p_like
+$$;
+
+create or replace function public.pulse_like_pattern(p_q text) returns text
+language sql immutable security invoker set search_path = public as $$
+  select '%' || replace(replace(replace(p_q, '\', '\\'), '%', '\%'), '_', '\_') || '%'
+$$;
+
+-- browse.home [A] {} → { live (40), following, categories, recommended (12), servers }
+create or replace function public.pulse_act_browse_home(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_me public.pulse_accounts;
+  v_set jsonb := public.pulse_net_settings();
+  v_live jsonb;
+  v_following jsonb;
+  v_recommended jsonb;
+  v_servers jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_account_of(p_server, p_actor);
+
+  select coalesce(jsonb_agg(public.pulse_dto_stream(s) order by s.viewers desc, s.started_at desc), '[]'::jsonb) into v_live
+  from (select st.* from public.pulse_streams st where st.status = 'live'
+        order by st.viewers desc, st.started_at desc limit 40) s;
+
+  select coalesce(jsonb_agg(public.pulse_dto_stream(s) order by s.viewers desc, s.started_at desc), '[]'::jsonb)
+    into v_following
+  from public.pulse_streams s
+  join public.pulse_follows f on f.channel_id = s.channel_id and f.follower_id = v_me.id
+  where s.status = 'live';
+
+  select coalesce(jsonb_agg(public.pulse_dto_card(a) order by a.live desc, a.followers_count desc, a.created_at desc), '[]'::jsonb)
+    into v_recommended
+  from (
+    select acc.*, exists (select 1 from public.pulse_streams st where st.channel_id = acc.id and st.status = 'live') as live
+    from public.pulse_accounts acc
+    where not acc.banned and acc.id is distinct from v_me.id
+      and not exists (select 1 from public.pulse_follows f where f.follower_id = v_me.id and f.channel_id = acc.id)
+    order by live desc, acc.followers_count desc, acc.created_at desc
+    limit 12
+  ) a;
+
+  select coalesce(jsonb_agg(public.pulse_dto_server(srv.id) || jsonb_build_object('live', srv.live)
+                            order by srv.live desc, srv.name), '[]'::jsonb)
+    into v_servers
+  from (
+    select s.id, s.name,
+           (select count(*) from public.pulse_streams st where st.server_id = s.id and st.status = 'live')::integer as live
+    from public.pulse_servers s where s.active
+  ) srv;
+
+  return public.pulse_ok(jsonb_build_object('live', v_live, 'following', v_following,
+    'categories', public.pulse_category_stats(v_set), 'recommended', v_recommended, 'servers', v_servers));
+end;
+$$;
+
+-- browse.live [A] { category?, server?, sort?, limit?, offset? } → { streams, total }
+create or replace function public.pulse_act_browse_live(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_category text := lower(public.pulse_p_text(v_p, 'category', 40, false));
+  v_slug text := lower(public.pulse_p_text(v_p, 'server', 40, false));
+  v_sort text := public.pulse_p_enum(v_p, 'sort', array['viewers', 'recent'], false, 'viewers');
+  v_limit integer := public.pulse_p_int(v_p, 'limit', 1, 100, false, 60);
+  v_offset integer := public.pulse_p_int(v_p, 'offset', 0, 1000000, false, 0);
+  v_total integer;
+  v_streams jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  perform public.pulse_actor_ref(p_actor);
+  if v_category is not null and v_category !~ '^[a-z0-9][a-z0-9_-]{0,39}$' then
+    perform public.pulse_bad('params.category must be a slug');
+  end if;
+  if v_slug is not null and v_slug !~ '^[a-z0-9][a-z0-9_-]{0,39}$' then
+    perform public.pulse_bad('params.server must be a slug');
+  end if;
+  with filtered as (
+    select s.* from public.pulse_streams s
+    join public.pulse_servers srv on srv.id = s.server_id
+    where s.status = 'live'
+      and (v_category is null or s.category = v_category)
+      and (v_slug is null or srv.slug = v_slug)
+  )
+  select (select count(*) from filtered)::integer,
+         coalesce((select jsonb_agg(public.pulse_dto_stream(page) order by page.rn)
+                   from (select f.*, row_number() over (
+                           order by case when v_sort = 'recent' then extract(epoch from f.started_at) else f.viewers end desc,
+                                    f.started_at desc, f.id) as rn
+                         from filtered f
+                         order by rn
+                         limit v_limit offset v_offset) page), '[]'::jsonb)
+    into v_total, v_streams;
+  return public.pulse_ok(jsonb_build_object('streams', v_streams, 'total', v_total));
+end;
+$$;
+
+-- browse.search [A] { q } → { channels, streams, categories }
+create or replace function public.pulse_act_browse_search(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_q text := public.pulse_p_text(v_p, 'q', 64);
+  v_like text := public.pulse_like_pattern(v_q);
+  v_channels jsonb;
+  v_streams jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  perform public.pulse_actor_ref(p_actor);
+  select coalesce(jsonb_agg(public.pulse_dto_card(a) order by a.exact desc, a.live desc, a.followers_count desc, a.handle), '[]'::jsonb)
+    into v_channels
+  from (
+    select acc.*, lower(acc.handle) = lower(v_q) as exact,
+           exists (select 1 from public.pulse_streams st where st.channel_id = acc.id and st.status = 'live') as live
+    from public.pulse_accounts acc
+    where not acc.banned and (acc.handle ilike v_like or acc.display_name ilike v_like)
+    order by lower(acc.handle) = lower(v_q) desc, acc.followers_count desc
+    limit 20
+  ) a;
+
+  select coalesce(jsonb_agg(public.pulse_dto_stream(s) order by s.viewers desc, s.started_at desc), '[]'::jsonb) into v_streams
+  from (
+    select st.* from public.pulse_streams st
+    join public.pulse_accounts acc on acc.id = st.channel_id
+    where st.status = 'live'
+      and (st.title ilike v_like or st.category ilike v_like or acc.handle ilike v_like or acc.display_name ilike v_like
+           or exists (select 1 from unnest(st.tags) as t(tag) where t.tag ilike v_like))
+    order by st.viewers desc, st.started_at desc
+    limit 20
+  ) s;
+
+  return public.pulse_ok(jsonb_build_object('channels', v_channels, 'streams', v_streams,
+    'categories', public.pulse_category_stats(public.pulse_net_settings(), v_like)));
+end;
+$$;
+
+-- browse.following [A] {} → { live: StreamCard[], offline: ChannelCard[] }
+create or replace function public.pulse_act_browse_following(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_me public.pulse_accounts;
+  v_live jsonb;
+  v_offline jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_account_of(p_server, p_actor);
+  select coalesce(jsonb_agg(public.pulse_dto_stream(s) order by s.viewers desc, s.started_at desc), '[]'::jsonb) into v_live
+  from public.pulse_streams s
+  join public.pulse_follows f on f.channel_id = s.channel_id and f.follower_id = v_me.id
+  where s.status = 'live';
+
+  select coalesce(jsonb_agg(public.pulse_dto_card(a) order by a.last_live_at desc nulls last, a.handle), '[]'::jsonb)
+    into v_offline
+  from public.pulse_accounts a
+  join public.pulse_follows f on f.channel_id = a.id and f.follower_id = v_me.id
+  where not exists (select 1 from public.pulse_streams s where s.channel_id = a.id and s.status = 'live');
+
+  return public.pulse_ok(jsonb_build_object('live', v_live, 'offline', v_offline));
+end;
+$$;
+
+-- channel.get [A] { handle? | id? } → { channel: Channel, stream: StreamCard|null, past: PastStream[] (10) }
+create or replace function public.pulse_act_channel_get(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_handle text := public.pulse_p_handle(v_p, 'handle', false);
+  v_id uuid := public.pulse_p_uuid(v_p, 'id', false);
+  v_ch public.pulse_accounts;
+  v_me public.pulse_accounts;
+  v_past jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_account_of(p_server, p_actor);
+  if v_id is not null then
+    select a.* into v_ch from public.pulse_accounts a where a.id = v_id;
+  elsif v_handle is not null then
+    v_ch := public.pulse_account_by_handle(v_handle);
+  else
+    perform public.pulse_bad('params must include handle or id');
+  end if;
+  if v_ch.id is null then
+    raise exception using message = 'not_found', detail = 'Channel not found';
+  end if;
+  select coalesce(jsonb_agg(public.pulse_dto_past(s) order by s.started_at desc), '[]'::jsonb) into v_past
+  from (select st.* from public.pulse_streams st where st.channel_id = v_ch.id and st.status = 'ended'
+        order by st.started_at desc limit 10) s;
+  return public.pulse_ok(jsonb_build_object(
+    'channel', public.pulse_dto_channel(v_ch, v_me.id),
+    'stream', (select public.pulse_dto_stream(s) from public.pulse_streams s where s.channel_id = v_ch.id and s.status = 'live'),
+    'past', v_past));
+end;
+$$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: follow, wallet, Sparks, subscriptions, cash out
+-- -------------------------------------------------------------------------------------------------
+
+-- follow.set [A] { channelId, follow, notify? } → { following, notify, followers }
+create or replace function public.pulse_act_follow_set(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_follow boolean := public.pulse_p_bool(v_p, 'follow', true);
+  v_notify boolean := public.pulse_p_bool(v_p, 'notify');
+  v_set jsonb := public.pulse_net_settings();
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_row public.pulse_follows;
+  v_first boolean;
+  v_followers integer;
+  v_fx jsonb := '[]'::jsonb;
+  v_bonus bigint;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_ch := public.pulse_channel(v_channel_id);
+  if v_ch.id = v_me.id then
+    raise exception using message = 'self', detail = 'You cannot follow your own channel';
+  end if;
+
+  if v_follow then
+    insert into public.pulse_follows (follower_id, channel_id, notify)
+    values (v_me.id, v_ch.id, coalesce(v_notify, true))
+    on conflict (follower_id, channel_id) do nothing
+    returning * into v_row;
+    if v_row.follower_id is not null then
+      update public.pulse_accounts a set followers_count = a.followers_count + 1 where a.id = v_ch.id
+      returning a.followers_count into v_followers;
+      update public.pulse_streams s set new_followers = s.new_followers + 1 where s.channel_id = v_ch.id and s.status = 'live';
+      v_bonus := greatest(0, floor(public.pulse_cfg_num(v_set, 'pointsFollowBonus', 50)))::bigint;
+      insert into public.pulse_points as pt (account_id, channel_id, points, follow_bonus)
+      values (v_me.id, v_ch.id, v_bonus, true)
+      on conflict (account_id, channel_id) do update
+        set points = pt.points + excluded.points, follow_bonus = true, updated_at = now()
+        where not pt.follow_bonus
+      returning true into v_first;
+      if v_first then
+        v_fx := public.pulse_announce(v_ch.id, v_me.id, v_me.server_id, 'follow', 'Followed the channel', null, null,
+          'follow', jsonb_build_object('followers', v_followers),
+          'follow', jsonb_build_object('actor', public.pulse_dto_mini(v_me.id), 'followers', v_followers))
+          || public.pulse_fx_goals(v_ch.id);
+      end if;
+    else
+      update public.pulse_follows f set notify = coalesce(v_notify, f.notify)
+       where f.follower_id = v_me.id and f.channel_id = v_ch.id
+      returning * into v_row;
+    end if;
+  else
+    delete from public.pulse_follows f where f.follower_id = v_me.id and f.channel_id = v_ch.id
+    returning * into v_row;
+    if v_row.follower_id is not null then
+      update public.pulse_accounts a set followers_count = greatest(0, a.followers_count - 1) where a.id = v_ch.id;
+      v_fx := public.pulse_fx_goals(v_ch.id);
+    end if;
+    v_row := null;
+  end if;
+
+  select a.followers_count into v_followers from public.pulse_accounts a where a.id = v_ch.id;
+  return public.pulse_ok(
+    jsonb_build_object('following', v_follow, 'notify', coalesce(v_row.notify, false), 'followers', v_followers),
+    jsonb_build_object('broadcast', v_fx));
+end;
+$$;
+
+-- wallet.get [A] {} → { sparks, earnings, cashoutable, lifetimeEarnings, ledger (25), cashoutModes }
+create or replace function public.pulse_act_wallet_get(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_me public.pulse_accounts;
+  v_ledger jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  select coalesce(jsonb_agg(public.pulse_dto_ledger(l) order by l.id desc), '[]'::jsonb) into v_ledger
+  from (select x.* from public.pulse_ledger x where x.account_id = v_me.id order by x.id desc limit 25) l;
+  return public.pulse_ok(jsonb_build_object(
+    'sparks', v_me.sparks, 'earnings', v_me.earnings, 'cashoutable', public.pulse_cashoutable(v_me.id, 'trusted'),
+    'lifetimeEarnings', v_me.lifetime_earnings, 'ledger', v_ledger,
+    'cashoutModes', jsonb_build_object('all', public.pulse_cashoutable(v_me.id, 'all'),
+                                       'trusted', public.pulse_cashoutable(v_me.id, 'trusted'),
+                                       'own', public.pulse_cashoutable(v_me.id, 'own'))));
+end;
+$$;
+
+-- sparks.credit [S+A] { amount, reason, money?, note?, accountId? } → { sparks }
+create or replace function public.pulse_act_sparks_credit(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_amount bigint := public.pulse_p_int(v_p, 'amount', 1, 10000000);
+  v_reason text := public.pulse_p_enum(v_p, 'reason', array['purchase', 'card', 'admin']);
+  v_money numeric := public.pulse_p_num(v_p, 'money', 0, 1000000000000, false);
+  v_note text := public.pulse_p_text(v_p, 'note', 200, false);
+  v_target_id uuid := public.pulse_p_uuid(v_p, 'accountId', false);
+  v_target public.pulse_accounts;
+  v_row public.pulse_ledger;
+begin
+  perform public.pulse_actor_ref(p_actor);
+  if v_target_id is not null then
+    if v_reason <> 'admin' then
+      perform public.pulse_bad('params.accountId is only allowed with reason "admin"');
+    end if;
+    select a.* into v_target from public.pulse_accounts a where a.id = v_target_id;
+    if v_target.id is null then
+      raise exception using message = 'not_found', detail = 'Account not found';
+    end if;
+    if v_target.server_id <> v_srv.id then
+      raise exception using message = 'forbidden', detail = 'That account belongs to another server';
+    end if;
+  else
+    v_target := public.pulse_me(p_server, p_actor);
+  end if;
+  perform public.pulse_lock_accounts(v_target.id);
+  v_row := public.pulse_ledger_apply(v_target.id, v_reason, v_amount, 0, v_srv.id, null, null, v_note, v_money);
+  return public.pulse_ok(jsonb_build_object('sparks', (select a.sparks from public.pulse_accounts a where a.id = v_target.id)));
+end;
+$$;
+
+-- Banned words: network list + the channel's list, lower-case.
+create or replace function public.pulse_banned_words(p_settings jsonb, p_chat_settings jsonb) returns text[]
+language sql immutable security invoker set search_path = public as $$
+  select array(select distinct w from unnest(public.pulse_cfg_words(p_settings, 'bannedWords')
+                                             || public.pulse_cfg_words(coalesce(p_chat_settings, '{}'::jsonb), 'bannedWords')) as t(w)
+               where w <> '')
+$$;
+
+-- Whole-word, case-insensitive pattern for one banned word.
+create or replace function public.pulse_word_pattern(p_word text) returns text
+language sql immutable security invoker set search_path = public as $$
+  select '(?<![[:alnum:]_])' || regexp_replace(p_word, '([.*+?^${}()|\[\]\\/-])', '\\\1', 'g') || '(?![[:alnum:]_])'
+$$;
+
+create or replace function public.pulse_find_banned(p_text text, p_words text[]) returns text
+language sql immutable security invoker set search_path = public as $$
+  select w from unnest(coalesce(p_words, '{}'::text[])) as t(w)
+  where p_text ~* public.pulse_word_pattern(w)
+  limit 1
+$$;
+
+create or replace function public.pulse_mask_words(p_text text, p_words text[]) returns text
+language plpgsql immutable security invoker set search_path = public as $$
+declare
+  v_out text := p_text;
+  v_word text;
+begin
+  if v_out is null then
+    return null;
+  end if;
+  foreach v_word in array coalesce(p_words, '{}'::text[]) loop
+    v_out := regexp_replace(v_out, public.pulse_word_pattern(v_word), repeat('*', char_length(v_word)), 'gi');
+  end loop;
+  return v_out;
+end;
+$$;
+
+-- sparks.cheer [A] { channelId, amount, message? } → { sparks }
+create or replace function public.pulse_act_sparks_cheer(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_max_len integer := least(500, greatest(1, floor(public.pulse_cfg_num(v_set, 'chatMaxLength', 300))))::integer;
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_amount bigint := public.pulse_p_int(v_p, 'amount', 1, 1000000);
+  v_message text := public.pulse_p_text(v_p, 'message', v_max_len, false, 1, 'empty', 'too_long');
+  v_min bigint := greatest(1, floor(public.pulse_cfg_num(v_set, 'minCheer', 10)))::bigint;
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_masked text;
+  v_fx jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_ch := public.pulse_channel(v_channel_id);
+  if v_ch.id = v_me.id then
+    raise exception using message = 'self', detail = 'You cannot cheer in your own channel';
+  end if;
+  if v_me.banned or (public.pulse_active_ban(v_ch.id, v_me.id)).channel_id is not null then
+    raise exception using message = 'banned', detail = 'You are banned from this channel';
+  end if;
+  if v_amount < v_min then
+    raise exception using message = 'min_cheer', detail = format('The smallest cheer is %s Sparks', v_min);
+  end if;
+  perform public.pulse_lock_accounts(v_me.id, v_ch.id);
+  perform public.pulse_ledger_apply(v_me.id, 'cheer', -v_amount, 0, v_me.server_id, v_ch.id, null, null);
+  perform public.pulse_ledger_apply(v_ch.id, 'cheer_earn', 0, floor(v_amount * public.pulse_revenue_share(v_set))::bigint,
+                                    v_me.server_id, v_me.id, null, null);
+  update public.pulse_streams s set sparks = s.sparks + v_amount where s.channel_id = v_ch.id and s.status = 'live';
+  v_masked := public.pulse_mask_words(v_message, public.pulse_banned_words(v_set, v_ch.chat_settings));
+  v_fx := public.pulse_announce(v_ch.id, v_me.id, v_me.server_id, 'sparks', coalesce(v_masked, ''), v_amount, null,
+            'sparks', jsonb_build_object('amount', v_amount, 'message', v_masked),
+            'sparks', jsonb_build_object('actor', public.pulse_dto_mini(v_me.id), 'amount', v_amount)
+                      || case when v_masked is not null then jsonb_build_object('message', v_masked) else '{}'::jsonb end)
+          || public.pulse_fx_goals(v_ch.id);
+  return public.pulse_ok(jsonb_build_object('sparks', (select a.sparks from public.pulse_accounts a where a.id = v_me.id)),
+                         jsonb_build_object('broadcast', v_fx));
+end;
+$$;
+
+-- Buys / extends / gifts one subscription period. months += 1, streak resets when the previous
+-- period ended more than 3 days ago, tier changes immediately. Caller holds the account locks.
+create or replace function public.pulse_sub_extend(p_subscriber uuid, p_channel uuid, p_tier integer, p_auto_renew boolean,
+  p_gifted_by uuid, p_days integer) returns public.pulse_subs
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_sub public.pulse_subs;
+begin
+  select s.* into v_sub from public.pulse_subs s
+   where s.subscriber_id = p_subscriber and s.channel_id = p_channel for update;
+  if v_sub.id is null then
+    insert into public.pulse_subs (subscriber_id, channel_id, tier, months, streak, started_at, expires_at, auto_renew,
+                                   gifted_by, founder)
+    values (p_subscriber, p_channel, p_tier, 1, 1, now(), now() + make_interval(days => p_days),
+            coalesce(p_auto_renew, p_gifted_by is null), p_gifted_by,
+            (select count(*) from public.pulse_subs x where x.channel_id = p_channel) < 10)
+    returning * into v_sub;
+    return v_sub;
+  end if;
+  update public.pulse_subs s
+     set tier = p_tier,
+         months = s.months + 1,
+         streak = case when s.expires_at < now() - interval '3 days' then 1 else s.streak + 1 end,
+         started_at = case when s.expires_at < now() - interval '3 days' then now() else s.started_at end,
+         expires_at = greatest(now(), s.expires_at) + make_interval(days => p_days),
+         auto_renew = coalesce(p_auto_renew, case when p_gifted_by is not null then false else s.auto_renew end),
+         gifted_by = p_gifted_by,
+         ended_at = null
+   where s.id = v_sub.id
+  returning * into v_sub;
+  return v_sub;
+end;
+$$;
+
+-- sub.buy [A] { channelId, tier, autoRenew? } → { sub, sparks }
+create or replace function public.pulse_act_sub_buy(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_tier integer := public.pulse_p_int(v_p, 'tier', 1, 3);
+  v_auto boolean := public.pulse_p_bool(v_p, 'autoRenew');
+  v_days integer := greatest(1, floor(public.pulse_cfg_num(v_set, 'subDays', 30)))::integer;
+  v_price bigint := public.pulse_sub_price(v_set, v_tier);
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_sub public.pulse_subs;
+  v_fx jsonb;
+  v_note text := format('Tier %s', v_tier);
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_ch := public.pulse_channel(v_channel_id);
+  if v_ch.id = v_me.id then
+    raise exception using message = 'self', detail = 'You cannot subscribe to your own channel';
+  end if;
+  if v_me.banned or (public.pulse_active_ban(v_ch.id, v_me.id)).channel_id is not null then
+    raise exception using message = 'banned', detail = 'You are banned from this channel';
+  end if;
+  perform public.pulse_lock_accounts(v_me.id, v_ch.id);
+  perform public.pulse_ledger_apply(v_me.id, 'sub', -v_price, 0, v_me.server_id, v_ch.id, null, v_note);
+  perform public.pulse_ledger_apply(v_ch.id, 'sub_earn', 0, floor(v_price * public.pulse_revenue_share(v_set))::bigint,
+                                    v_me.server_id, v_me.id, null, v_note);
+  v_sub := public.pulse_sub_extend(v_me.id, v_ch.id, v_tier, v_auto, null, v_days);
+  perform public.pulse_recount_subs(v_ch.id);
+  update public.pulse_streams s set new_subs = s.new_subs + 1 where s.channel_id = v_ch.id and s.status = 'live';
+  v_fx := public.pulse_announce(v_ch.id, v_me.id, v_me.server_id, 'sub',
+            case when v_sub.months > 1 then format('Resubscribed at Tier %s for %s months', v_tier, v_sub.months)
+                 else format('Subscribed at Tier %s', v_tier) end,
+            v_tier, jsonb_build_object('tier', v_tier, 'months', v_sub.months, 'streak', v_sub.streak),
+            case when v_sub.months > 1 then 'resub' else 'sub' end,
+            jsonb_build_object('tier', v_tier, 'months', v_sub.months, 'streak', v_sub.streak),
+            'sub', jsonb_build_object('actor', public.pulse_dto_mini(v_me.id), 'tier', v_tier, 'months', v_sub.months,
+                                      'streak', v_sub.streak))
+          || public.pulse_fx_goals(v_ch.id);
+  return public.pulse_ok(
+    jsonb_build_object('sub', public.pulse_dto_sub(v_sub),
+                       'sparks', (select a.sparks from public.pulse_accounts a where a.id = v_me.id)),
+    jsonb_build_object('broadcast', v_fx));
+end;
+$$;
+
+-- sub.gift [A] { channelId, tier, count, handle? } → { gifted: handles[], sparks }
+create or replace function public.pulse_act_sub_gift(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_tier integer := public.pulse_p_int(v_p, 'tier', 1, 3);
+  v_count integer := public.pulse_p_int(v_p, 'count', 1, 100);
+  v_handle text := public.pulse_p_handle(v_p, 'handle', false);
+  v_max integer := greatest(1, floor(public.pulse_cfg_num(v_set, 'maxGiftCount', 20)))::integer;
+  v_days integer := greatest(1, floor(public.pulse_cfg_num(v_set, 'subDays', 30)))::integer;
+  v_price bigint := public.pulse_sub_price(v_set, v_tier);
+  v_share numeric := public.pulse_revenue_share(v_set);
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_target public.pulse_accounts;
+  v_recipients uuid[];
+  v_rid uuid;
+  v_handles jsonb := '[]'::jsonb;
+  v_n integer;
+  v_have bigint;
+  v_note text := format('Tier %s gift', v_tier);
+  v_fx jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_ch := public.pulse_channel(v_channel_id);
+  if v_ch.id = v_me.id then
+    raise exception using message = 'self', detail = 'You cannot gift subs in your own channel';
+  end if;
+  if v_me.banned or (public.pulse_active_ban(v_ch.id, v_me.id)).channel_id is not null then
+    raise exception using message = 'banned', detail = 'You are banned from this channel';
+  end if;
+  if v_count > v_max then
+    perform public.pulse_bad(format('You can gift at most %s subs at once', v_max));
+  end if;
+
+  if v_handle is not null then
+    v_target := public.pulse_account_by_handle(v_handle);
+    if v_target.id is null then
+      raise exception using message = 'not_found', detail = 'No channel with that handle';
+    end if;
+    if v_target.id in (v_me.id, v_ch.id) or v_target.banned
+       or (public.pulse_active_sub(v_target.id, v_ch.id)).id is not null
+       or (public.pulse_active_ban(v_ch.id, v_target.id)).channel_id is not null then
+      raise exception using message = 'no_recipients', detail = 'That account cannot receive a gift sub';
+    end if;
+    v_recipients := array[v_target.id];
+  else
+    select coalesce(array_agg(c.id), '{}') into v_recipients
+    from (
+      select a.id from public.pulse_accounts a
+      where a.id in (
+          select ch.sender_id from public.pulse_chat ch
+          where ch.channel_id = v_ch.id and ch.kind = 'chat' and ch.created_at > now() - interval '15 minutes'
+          union
+          select pt.account_id from public.pulse_points pt
+          where pt.channel_id = v_ch.id and pt.last_watch_at > now() - interval '15 minutes')
+        and a.id <> v_me.id and a.id <> v_ch.id and not a.banned
+        and not exists (select 1 from public.pulse_subs s
+                        where s.subscriber_id = a.id and s.channel_id = v_ch.id and s.expires_at > now())
+        and not exists (select 1 from public.pulse_bans b
+                        where b.channel_id = v_ch.id and b.account_id = a.id and (b.until is null or b.until > now()))
+      order by random()
+      limit v_count
+    ) c;
+  end if;
+  v_n := coalesce(array_length(v_recipients, 1), 0);
+  if v_n = 0 then
+    raise exception using message = 'no_recipients', detail = 'Nobody active in this channel can receive a gift sub right now';
+  end if;
+
+  perform public.pulse_lock_accounts(v_me.id, v_ch.id);
+  select a.sparks into v_have from public.pulse_accounts a where a.id = v_me.id;
+  if v_have < v_price * v_n then
+    raise exception using message = 'insufficient_sparks', detail = format('You need %s more Sparks', v_price * v_n - v_have);
+  end if;
+  foreach v_rid in array v_recipients loop
+    perform public.pulse_ledger_apply(v_me.id, 'gift', -v_price, 0, v_me.server_id, v_ch.id, v_rid::text, v_note);
+    perform public.pulse_ledger_apply(v_ch.id, 'gift_earn', 0, floor(v_price * v_share)::bigint, v_me.server_id, v_me.id,
+                                      v_rid::text, v_note);
+    perform public.pulse_sub_extend(v_rid, v_ch.id, v_tier, false, v_me.id, v_days);
+    v_handles := v_handles || to_jsonb((select a.handle from public.pulse_accounts a where a.id = v_rid));
+  end loop;
+  perform public.pulse_recount_subs(v_ch.id);
+  update public.pulse_streams s set new_subs = s.new_subs + v_n where s.channel_id = v_ch.id and s.status = 'live';
+  v_fx := public.pulse_announce(v_ch.id, v_me.id, v_me.server_id, 'gift',
+            format('Gifted %s Tier %s sub%s', v_n, v_tier, case when v_n = 1 then '' else 's' end),
+            v_n, jsonb_build_object('tier', v_tier, 'count', v_n, 'recipients', v_handles),
+            'gift', jsonb_build_object('tier', v_tier, 'count', v_n, 'recipients', v_handles),
+            'gift', jsonb_build_object('actor', public.pulse_dto_mini(v_me.id), 'tier', v_tier, 'count', v_n,
+                                       'recipients', v_handles))
+          || public.pulse_fx_goals(v_ch.id);
+  return public.pulse_ok(
+    jsonb_build_object('gifted', v_handles, 'sparks', (select a.sparks from public.pulse_accounts a where a.id = v_me.id)),
+    jsonb_build_object('broadcast', v_fx));
+end;
+$$;
+
+-- sub.cancel [A] { channelId } → { sub } (stops auto-renew; the period runs out)
+create or replace function public.pulse_act_sub_cancel(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_me public.pulse_accounts;
+  v_sub public.pulse_subs;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  update public.pulse_subs s set auto_renew = false
+   where s.subscriber_id = v_me.id and s.channel_id = v_channel_id and s.expires_at > now()
+  returning * into v_sub;
+  if v_sub.id is null then
+    raise exception using message = 'not_found', detail = 'You are not subscribed to this channel';
+  end if;
+  return public.pulse_ok(jsonb_build_object('sub', public.pulse_dto_sub(v_sub)));
+end;
+$$;
+
+-- subs.mine [A] {} → { subs: [ChannelCard & { sub }] }
+create or replace function public.pulse_act_subs_mine(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_me public.pulse_accounts;
+  v_subs jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  select coalesce(jsonb_agg(public.pulse_dto_card(a) || jsonb_build_object('sub', public.pulse_dto_sub(s))
+                            order by s.expires_at), '[]'::jsonb) into v_subs
+  from public.pulse_subs s
+  join public.pulse_accounts a on a.id = s.channel_id
+  where s.subscriber_id = v_me.id and s.expires_at > now();
+  return public.pulse_ok(jsonb_build_object('subs', v_subs));
+end;
+$$;
+
+-- cashout.request [S+A] { amount, mode } → { txId, amount, earnings, cashoutable }
+create or replace function public.pulse_act_cashout_request(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_srv public.pulse_servers := public.pulse_server_row(p_server);
+  v_p jsonb := public.pulse_params(p_params);
+  v_amount bigint := public.pulse_p_int(v_p, 'amount', 1, 10000000);
+  v_mode text := public.pulse_p_enum(v_p, 'mode', array['all', 'trusted', 'own']);
+  v_min bigint := greatest(1, floor(public.pulse_cfg_num(public.pulse_net_settings(), 'minCashout', 1)))::bigint;
+  v_me public.pulse_accounts;
+  v_available bigint;
+  v_row public.pulse_ledger;
+begin
+  v_me := public.pulse_me(p_server, p_actor, true);
+  if v_amount < v_min then
+    raise exception using message = 'min_cashout', detail = format('The smallest cash out is %s', v_min);
+  end if;
+  v_available := public.pulse_cashoutable(v_me.id, v_mode);
+  if v_amount > v_available then
+    raise exception using message = 'insufficient_earnings', detail = format('You can cash out %s right now', v_available);
+  end if;
+  v_row := public.pulse_ledger_apply(v_me.id, 'cashout', 0, -v_amount, v_srv.id, null, null, 'Cash out (' || v_mode || ')');
+  select a.* into v_me from public.pulse_accounts a where a.id = v_me.id;
+  return public.pulse_ok(jsonb_build_object('txId', v_row.id::text, 'amount', v_amount, 'earnings', v_me.earnings,
+                                            'cashoutable', public.pulse_cashoutable(v_me.id, v_mode)));
+end;
+$$;
+
+-- cashout.refund [S+A] { txId } → { earnings } (the game could not pay; puts the earnings back once)
+create or replace function public.pulse_act_cashout_refund(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_raw text := public.pulse_p_text(v_p, 'txId', 64);
+  v_me public.pulse_accounts;
+  v_tx public.pulse_ledger;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor, true);
+  if v_raw ~ '^[1-9][0-9]{0,17}$' then
+    select l.* into v_tx from public.pulse_ledger l
+     where l.id = v_raw::bigint and l.account_id = v_me.id and l.kind = 'cashout';
+  elsif v_raw !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    perform public.pulse_bad('params.txId must be a transaction id');
+  end if;
+  if v_tx.id is null then
+    raise exception using message = 'not_found', detail = 'Cash out not found';
+  end if;
+  if exists (select 1 from public.pulse_ledger l where l.kind = 'cashout_refund' and l.ref = v_tx.id::text) then
+    raise exception using message = 'already_refunded', detail = 'That cash out was already refunded';
+  end if;
+  perform public.pulse_ledger_apply(v_me.id, 'cashout_refund', 0, -v_tx.earnings, v_tx.server_id, null, v_tx.id::text,
+                                    'Refund of cash out #' || v_tx.id::text);
+  return public.pulse_ok(jsonb_build_object('earnings', (select a.earnings from public.pulse_accounts a where a.id = v_me.id)));
+end;
+$$;
