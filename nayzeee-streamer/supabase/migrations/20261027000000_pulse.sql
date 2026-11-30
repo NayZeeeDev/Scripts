@@ -3173,3 +3173,466 @@ begin
   return public.pulse_ok(jsonb_build_object('awarded', v_out));
 end;
 $$;
+
+-- -------------------------------------------------------------------------------------------------
+-- Actions: chat and moderation
+-- -------------------------------------------------------------------------------------------------
+
+-- A URL or a bare domain with a common TLD.
+create or replace function public.pulse_has_link(p_text text) returns boolean
+language sql immutable security invoker set search_path = public as $$
+  select p_text ~* ('(https?://|www\.|(?<![[:alnum:]_@.-])[a-z0-9-]{2,63}(\.[a-z0-9-]{1,63})*\.'
+                    || '(com|net|org|gg|tv|io|me|co|app|dev|xyz|ly|be|gl|to|link|live|info|biz|us|uk|de|fr|ru|nl|eu|ca|au'
+                    || '|gov|edu|shop|store|site|online|stream|club|fun|gift|ink|lol)(?![[:alnum:]_-]))')
+$$;
+
+-- A message made only of :emote: tokens.
+create or replace function public.pulse_is_emote_only(p_text text) returns boolean
+language sql immutable security invoker set search_path = public as $$
+  select p_text ~ '^[[:space:]]*(:[A-Za-z0-9_+-]{1,32}:[[:space:]]*)+$'
+$$;
+
+create or replace function public.pulse_room_of(p_channel uuid) returns text
+language sql stable security invoker set search_path = public as $$
+  select s.room from public.pulse_streams s where s.channel_id = p_channel and s.status = 'live'
+$$;
+
+-- [event] for the channel's live room, or [] when offline.
+create or replace function public.pulse_fx_room_event(p_channel uuid, p_type text, p_data jsonb) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce((select jsonb_build_array(public.pulse_fx_event(s.room, p_type, p_channel, p_data))
+                   from public.pulse_streams s where s.channel_id = p_channel and s.status = 'live'), '[]'::jsonb)
+$$;
+
+-- chat.send [A] { channelId, body } → { message }
+create or replace function public.pulse_act_chat_send(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_set jsonb := public.pulse_net_settings();
+  v_max_len integer := least(500, greatest(1, floor(public.pulse_cfg_num(v_set, 'chatMaxLength', 300))))::integer;
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_body text := public.pulse_p_text(v_p, 'body', v_max_len, true, 1, 'empty', 'too_long');
+  v_me public.pulse_accounts;
+  v_ch public.pulse_accounts;
+  v_stream public.pulse_streams;
+  v_ban public.pulse_bans;
+  v_cs jsonb;
+  v_privileged boolean;
+  v_slow integer;
+  v_followers_only integer;
+  v_last timestamptz;
+  v_wait integer;
+  v_since timestamptz;
+  v_words text[];
+  v_first boolean;
+  v_msg public.pulse_chat;
+  v_dto jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_ch := public.pulse_channel(v_channel_id);
+  if v_me.banned then
+    raise exception using message = 'banned', detail = 'Your account is banned from the network';
+  end if;
+  v_ban := public.pulse_active_ban(v_ch.id, v_me.id);
+  if v_ban.channel_id is not null and v_ban.until is null then
+    raise exception using message = 'banned', detail = 'You are banned from this chat';
+  end if;
+  if v_ban.channel_id is not null then
+    return public.pulse_err('timeout', format('You are timed out until %s UTC',
+             to_char(v_ban.until at time zone 'UTC', 'HH24:MI:SS')), jsonb_build_object('until', public.pulse_iso(v_ban.until)));
+  end if;
+  v_stream := public.pulse_live_stream(v_ch.id);
+  if v_stream.id is null then
+    raise exception using message = 'offline', detail = 'This channel is offline';
+  end if;
+
+  v_cs := public.pulse_default_chat_settings() || v_ch.chat_settings;
+  v_privileged := v_me.id = v_ch.id or public.pulse_is_mod(v_ch.id, v_me.id);
+  if not v_privileged then
+    v_slow := floor(public.pulse_cfg_num(v_cs, 'slowMode', 0))::integer;
+    if v_slow > 0 then
+      select max(c.created_at) into v_last from public.pulse_chat c
+       where c.channel_id = v_ch.id and c.sender_id = v_me.id and c.kind = 'chat';
+      if v_last is not null and v_last > now() - make_interval(secs => v_slow) then
+        v_wait := greatest(1, ceil(v_slow - extract(epoch from now() - v_last)))::integer;
+        return public.pulse_err('slow', format('Slow mode is on. Wait %s s.', v_wait), jsonb_build_object('wait', v_wait));
+      end if;
+    end if;
+    v_followers_only := floor(public.pulse_cfg_num(v_cs, 'followersOnly', -1))::integer;
+    if v_followers_only >= 0 then
+      select f.created_at into v_since from public.pulse_follows f where f.follower_id = v_me.id and f.channel_id = v_ch.id;
+      if v_since is null then
+        raise exception using message = 'followers_only', detail = 'Only followers can chat';
+      elsif v_since > now() - make_interval(mins => v_followers_only) then
+        raise exception using message = 'followers_only',
+          detail = format('Only followers of at least %s minutes can chat', v_followers_only);
+      end if;
+    end if;
+    if (v_cs ->> 'subsOnly') = 'true' and (public.pulse_active_sub(v_me.id, v_ch.id)).id is null then
+      raise exception using message = 'subs_only', detail = 'Only subscribers can chat';
+    end if;
+    if (v_cs ->> 'emoteOnly') = 'true' and not public.pulse_is_emote_only(v_body) then
+      raise exception using message = 'emote_only', detail = 'Only emotes are allowed';
+    end if;
+    if (v_cs ->> 'linksAllowed') is distinct from 'true' and public.pulse_has_link(v_body) then
+      raise exception using message = 'links', detail = 'Links are not allowed in this chat';
+    end if;
+  end if;
+  v_words := case when v_me.id = v_ch.id then public.pulse_cfg_words(v_set, 'bannedWords')
+                  else public.pulse_banned_words(v_set, v_cs) end;
+  if public.pulse_find_banned(v_body, v_words) is not null then
+    raise exception using message = 'filtered', detail = 'Your message contains a blocked word';
+  end if;
+
+  v_first := not exists (select 1 from public.pulse_chat c
+                         where c.stream_id = v_stream.id and c.sender_id = v_me.id and c.kind = 'chat');
+  v_msg := public.pulse_chat_add(v_ch.id, v_me.id, v_me.server_id, 'chat', v_body, null, null);
+  update public.pulse_streams s
+     set chat_messages = s.chat_messages + 1, chatters = s.chatters + case when v_first then 1 else 0 end
+   where s.id = v_stream.id;
+  v_dto := public.pulse_dto_chat(v_msg);
+  return public.pulse_ok(jsonb_build_object('message', v_dto),
+                         jsonb_build_object('broadcast', jsonb_build_array(public.pulse_fx_chat(v_stream.room, v_dto))));
+end;
+$$;
+
+-- chat.history [A] { channelId, limit? } → { messages } (oldest first)
+create or replace function public.pulse_act_chat_history(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_ch public.pulse_accounts;
+  v_limit integer := public.pulse_p_int(v_p, 'limit', 1, 100, false, 50);
+  v_messages jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  perform public.pulse_actor_ref(p_actor);
+  v_ch := public.pulse_channel(public.pulse_p_uuid(v_p, 'channelId'));
+  select coalesce(jsonb_agg(public.pulse_dto_chat(c) order by c.id), '[]'::jsonb) into v_messages
+  from (select x.* from public.pulse_chat x where x.channel_id = v_ch.id and not x.deleted order by x.id desc limit v_limit) c;
+  return public.pulse_ok(jsonb_build_object('messages', v_messages));
+end;
+$$;
+
+-- chat.delete [M] { channelId, messageId } → {} (broadcast chat_delete)
+create or replace function public.pulse_act_chat_delete(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_message_id bigint := public.pulse_p_bigid(v_p, 'messageId');
+  v_me public.pulse_accounts;
+  v_msg public.pulse_chat;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  select c.* into v_msg from public.pulse_chat c where c.id = v_message_id and c.channel_id = v_channel_id for update;
+  if v_msg.id is null then
+    raise exception using message = 'not_found', detail = 'Message not found';
+  end if;
+  if v_msg.sender_id = v_channel_id and v_me.id <> v_channel_id then
+    raise exception using message = 'forbidden', detail = 'Moderators cannot delete the broadcaster''s messages';
+  end if;
+  update public.pulse_chat c set deleted = true where c.id = v_msg.id;
+  return public.pulse_ok('{}'::jsonb, jsonb_build_object('broadcast',
+    public.pulse_fx_room_event(v_channel_id, 'chat_delete', jsonb_build_object('messageId', v_msg.id::text))));
+end;
+$$;
+
+-- Shared checks for timeout / ban: target exists, is not the caller, not the broadcaster, and only
+-- the broadcaster can act on a moderator.
+create or replace function public.pulse_mod_target(p_channel uuid, p_me uuid, p_target uuid) returns public.pulse_accounts
+language plpgsql stable security invoker set search_path = public as $$
+declare
+  v_target public.pulse_accounts;
+begin
+  select a.* into v_target from public.pulse_accounts a where a.id = p_target;
+  if v_target.id is null then
+    raise exception using message = 'not_found', detail = 'Account not found';
+  end if;
+  if v_target.id = p_me then
+    raise exception using message = 'self', detail = 'You cannot do that to yourself';
+  end if;
+  if v_target.id = p_channel then
+    raise exception using message = 'forbidden', detail = 'You cannot do that to the broadcaster';
+  end if;
+  if p_me <> p_channel and public.pulse_is_mod(p_channel, v_target.id) then
+    raise exception using message = 'forbidden', detail = 'Only the broadcaster can do that to a moderator';
+  end if;
+  return v_target;
+end;
+$$;
+
+-- Hides a user's recent chat (last 24 h) and returns the chat_purge broadcast.
+create or replace function public.pulse_purge_chat(p_channel uuid, p_account uuid) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+begin
+  update public.pulse_chat c set deleted = true
+   where c.channel_id = p_channel and c.sender_id = p_account and c.kind = 'chat' and not c.deleted
+     and c.created_at > now() - interval '24 hours';
+  return public.pulse_fx_room_event(p_channel, 'chat_purge', jsonb_build_object('accountId', p_account));
+end;
+$$;
+
+-- chat.timeout [M] { channelId, accountId, seconds, reason? } → { until }
+create or replace function public.pulse_act_chat_timeout(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_target_id uuid := public.pulse_p_uuid(v_p, 'accountId');
+  v_seconds integer := public.pulse_p_int(v_p, 'seconds', 1, 1209600);
+  v_reason text := public.pulse_p_text(v_p, 'reason', 200, false);
+  v_me public.pulse_accounts;
+  v_target public.pulse_accounts;
+  v_ban public.pulse_bans;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  v_target := public.pulse_mod_target(v_channel_id, v_me.id, v_target_id);
+  insert into public.pulse_bans as b (channel_id, account_id, until, reason, by_id)
+  values (v_channel_id, v_target.id, now() + make_interval(secs => v_seconds), v_reason, v_me.id)
+  on conflict (channel_id, account_id) do update
+    set until = excluded.until, reason = excluded.reason, by_id = excluded.by_id, created_at = now()
+    where b.until is not null;
+  select b.* into v_ban from public.pulse_bans b where b.channel_id = v_channel_id and b.account_id = v_target.id;
+  return public.pulse_ok(jsonb_build_object('until', public.pulse_iso(v_ban.until)),
+                         jsonb_build_object('broadcast', public.pulse_purge_chat(v_channel_id, v_target.id)));
+end;
+$$;
+
+-- chat.ban [M] { channelId, accountId, reason? } → {}
+create or replace function public.pulse_act_chat_ban(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_target_id uuid := public.pulse_p_uuid(v_p, 'accountId');
+  v_reason text := public.pulse_p_text(v_p, 'reason', 200, false);
+  v_me public.pulse_accounts;
+  v_target public.pulse_accounts;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  v_target := public.pulse_mod_target(v_channel_id, v_me.id, v_target_id);
+  insert into public.pulse_bans (channel_id, account_id, until, reason, by_id)
+  values (v_channel_id, v_target.id, null, v_reason, v_me.id)
+  on conflict (channel_id, account_id) do update
+    set until = null, reason = excluded.reason, by_id = excluded.by_id, created_at = now();
+  delete from public.pulse_mods m where m.channel_id = v_channel_id and m.account_id = v_target.id;
+  return public.pulse_ok('{}'::jsonb, jsonb_build_object('broadcast', public.pulse_purge_chat(v_channel_id, v_target.id)));
+end;
+$$;
+
+-- chat.unban [M] { channelId, accountId } → {} (also lifts timeouts)
+create or replace function public.pulse_act_chat_unban(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_target_id uuid := public.pulse_p_uuid(v_p, 'accountId');
+  v_me public.pulse_accounts;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  delete from public.pulse_bans b where b.channel_id = v_channel_id and b.account_id = v_target_id;
+  return public.pulse_ok('{}'::jsonb);
+end;
+$$;
+
+-- chat.clear [M] { channelId } → {} (broadcast chat_clear)
+create or replace function public.pulse_act_chat_clear(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_me public.pulse_accounts;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  update public.pulse_chat c set deleted = true where c.channel_id = v_channel_id and not c.deleted;
+  return public.pulse_ok('{}'::jsonb, jsonb_build_object('broadcast',
+    public.pulse_fx_room_event(v_channel_id, 'chat_clear', '{}'::jsonb)));
+end;
+$$;
+
+-- chat.settings [O] ChatSettings (partial) → { chatSettings } (broadcast settings)
+create or replace function public.pulse_act_chat_settings(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_me public.pulse_accounts;
+  v_cs jsonb;
+  v_words text[] := '{}';
+  v_item jsonb;
+  v_word text;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor, true);
+  if not (v_p ?| array['slowMode', 'followersOnly', 'subsOnly', 'emoteOnly', 'linksAllowed', 'bannedWords']) then
+    perform public.pulse_bad('params must include at least one chat setting');
+  end if;
+  v_cs := public.pulse_default_chat_settings() || v_me.chat_settings;
+  if v_p ? 'slowMode' and v_p -> 'slowMode' <> 'null' then
+    v_cs := v_cs || jsonb_build_object('slowMode', public.pulse_p_int(v_p, 'slowMode', 0, 3600));
+  end if;
+  if v_p ? 'followersOnly' and v_p -> 'followersOnly' <> 'null' then
+    v_cs := v_cs || jsonb_build_object('followersOnly', public.pulse_p_int(v_p, 'followersOnly', -1, 129600));
+  end if;
+  if v_p ? 'subsOnly' and v_p -> 'subsOnly' <> 'null' then
+    v_cs := v_cs || jsonb_build_object('subsOnly', public.pulse_p_bool(v_p, 'subsOnly', true));
+  end if;
+  if v_p ? 'emoteOnly' and v_p -> 'emoteOnly' <> 'null' then
+    v_cs := v_cs || jsonb_build_object('emoteOnly', public.pulse_p_bool(v_p, 'emoteOnly', true));
+  end if;
+  if v_p ? 'linksAllowed' and v_p -> 'linksAllowed' <> 'null' then
+    v_cs := v_cs || jsonb_build_object('linksAllowed', public.pulse_p_bool(v_p, 'linksAllowed', true));
+  end if;
+  if v_p ? 'bannedWords' and v_p -> 'bannedWords' <> 'null' then
+    if jsonb_typeof(v_p -> 'bannedWords') <> 'array' then
+      perform public.pulse_bad('params.bannedWords must be an array');
+    end if;
+    if jsonb_array_length(v_p -> 'bannedWords') > 200 then
+      perform public.pulse_bad('params.bannedWords must have at most 200 items');
+    end if;
+    for v_item in select e from jsonb_array_elements(v_p -> 'bannedWords') as t(e) loop
+      if jsonb_typeof(v_item) <> 'string' then
+        perform public.pulse_bad('params.bannedWords items must be strings');
+      end if;
+      v_word := lower(public.pulse_clean_text(v_item #>> '{}'));
+      if v_word = '' or char_length(v_word) > 40 then
+        perform public.pulse_bad('params.bannedWords items must be 1-40 characters');
+      end if;
+      if not (v_word = any (v_words)) then
+        v_words := v_words || v_word;
+      end if;
+    end loop;
+    v_cs := v_cs || jsonb_build_object('bannedWords', to_jsonb(v_words));
+  end if;
+  update public.pulse_accounts a set chat_settings = v_cs where a.id = v_me.id;
+  return public.pulse_ok(jsonb_build_object('chatSettings', v_cs), jsonb_build_object('broadcast',
+    public.pulse_fx_room_event(v_me.id, 'settings', jsonb_build_object('chatSettings', v_cs))));
+end;
+$$;
+
+create or replace function public.pulse_mods_of(p_channel uuid) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(public.pulse_dto_card(a) order by m.created_at, a.handle), '[]'::jsonb)
+  from public.pulse_mods m join public.pulse_accounts a on a.id = m.account_id
+  where m.channel_id = p_channel
+$$;
+
+-- mods.list [O] {} → { mods: ChannelCard[] }
+create or replace function public.pulse_act_mods_list(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_me public.pulse_accounts;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  return public.pulse_ok(jsonb_build_object('mods', public.pulse_mods_of(v_me.id)));
+end;
+$$;
+
+-- mods.set [O] { handle, mod } → { mods }
+create or replace function public.pulse_act_mods_set(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_handle text := public.pulse_p_handle(v_p, 'handle');
+  v_mod boolean := public.pulse_p_bool(v_p, 'mod', true);
+  v_me public.pulse_accounts;
+  v_target public.pulse_accounts;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_target := public.pulse_account_by_handle(v_handle);
+  if v_target.id is null then
+    raise exception using message = 'not_found', detail = 'No channel with that handle';
+  end if;
+  if v_target.id = v_me.id then
+    raise exception using message = 'self', detail = 'You are already the broadcaster';
+  end if;
+  if v_mod then
+    insert into public.pulse_mods (channel_id, account_id) values (v_me.id, v_target.id) on conflict do nothing;
+    delete from public.pulse_bans b where b.channel_id = v_me.id and b.account_id = v_target.id;
+  else
+    delete from public.pulse_mods m where m.channel_id = v_me.id and m.account_id = v_target.id;
+  end if;
+  return public.pulse_ok(jsonb_build_object('mods', public.pulse_mods_of(v_me.id)));
+end;
+$$;
+
+-- bans.list [M] { channelId? } → { bans: [{ account, until, reason, by, at }] } (active bans and timeouts)
+create or replace function public.pulse_act_bans_list(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_me public.pulse_accounts;
+  v_channel_id uuid;
+  v_bans jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_me(p_server, p_actor);
+  v_channel_id := coalesce(public.pulse_p_uuid(v_p, 'channelId', false), v_me.id);
+  perform public.pulse_channel(v_channel_id);
+  perform public.pulse_require_mod(v_channel_id, v_me.id);
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'account', public.pulse_dto_card(a), 'until', public.pulse_iso(b.until), 'reason', b.reason,
+           'by', public.pulse_dto_mini(b.by_id), 'at', public.pulse_iso(b.created_at))
+         order by b.created_at desc), '[]'::jsonb) into v_bans
+  from public.pulse_bans b join public.pulse_accounts a on a.id = b.account_id
+  where b.channel_id = v_channel_id and (b.until is null or b.until > now());
+  return public.pulse_ok(jsonb_build_object('bans', v_bans));
+end;
+$$;
+
+-- user.card [A] { channelId, accountId } → { account, followingSince, sub, isMod, isBanned, bannedUntil, messages }
+create or replace function public.pulse_act_user_card(p_server uuid, p_actor jsonb, p_params jsonb) returns jsonb
+language plpgsql security invoker set search_path = public as $$
+declare
+  v_p jsonb := public.pulse_params(p_params);
+  v_channel_id uuid := public.pulse_p_uuid(v_p, 'channelId');
+  v_target_id uuid := public.pulse_p_uuid(v_p, 'accountId');
+  v_me public.pulse_accounts;
+  v_target public.pulse_accounts;
+  v_ban public.pulse_bans;
+  v_messages jsonb := '[]'::jsonb;
+begin
+  perform public.pulse_server_row(p_server);
+  v_me := public.pulse_account_of(p_server, p_actor);
+  perform public.pulse_channel(v_channel_id);
+  select a.* into v_target from public.pulse_accounts a where a.id = v_target_id;
+  if v_target.id is null then
+    raise exception using message = 'not_found', detail = 'Account not found';
+  end if;
+  v_ban := public.pulse_active_ban(v_channel_id, v_target.id);
+  if v_me.id is not null and (v_me.id = v_channel_id or public.pulse_is_mod(v_channel_id, v_me.id)) then
+    select coalesce(jsonb_agg(public.pulse_dto_chat(c) order by c.id), '[]'::jsonb) into v_messages
+    from (select x.* from public.pulse_chat x
+          where x.channel_id = v_channel_id and x.sender_id = v_target.id and x.kind = 'chat' and not x.deleted
+          order by x.id desc limit 20) c;
+  end if;
+  return public.pulse_ok(jsonb_build_object(
+    'account', public.pulse_dto_card(v_target),
+    'followingSince', (select public.pulse_iso(f.created_at) from public.pulse_follows f
+                       where f.follower_id = v_target.id and f.channel_id = v_channel_id),
+    'sub', public.pulse_dto_sub(public.pulse_active_sub(v_target.id, v_channel_id)),
+    'isMod', public.pulse_is_mod(v_channel_id, v_target.id),
+    'isBanned', v_ban.channel_id is not null,
+    'bannedUntil', public.pulse_iso(v_ban.until),
+    'messages', v_messages));
+end;
+$$;
