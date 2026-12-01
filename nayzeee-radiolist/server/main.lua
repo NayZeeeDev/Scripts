@@ -58,6 +58,19 @@ function RL.CanEnter(src, key, ch)
 end
 
 local voice = Config.VoiceResource or 'pma-voice'
+
+-- Where channel membership + talking come from:
+--   'pma'      pma-voice (mm_radio, ac_radio, qb-radio, most radio scripts)
+--   'nayzeee'  nayzeee-radio (its own voice routing; see integrations/nayzeee-radio)
+local function detectSource()
+    local want = Config.RadioSource or 'auto'
+    if want ~= 'auto' then return want end
+    local st = GetResourceState('nayzeee-radio')
+    if st == 'started' or st == 'starting' then return 'nayzeee' end
+    return 'pma'
+end
+RL.Source = detectSource()
+function RL.DetectSource() RL.Source = detectSource() return RL.Source end
 function RL.Voice() return exports[voice] end
 
 -- ── persistence (resource KVP, no database needed) ─────────────────
@@ -251,6 +264,7 @@ function RL.ViewerFor(src, fw)
         v.presets = v.tagger and G.presets and G.presets[fw.job] or nil
     end
     v.admin = Bridge.IsAdmin(src)
+    v.source = RL.Source
     return v
 end
 local Viewer = {} -- [src] = last viewer table sent
@@ -389,6 +403,7 @@ function RL.SetChannel(src, ch)
     end
     if oldKey then leave(src, newKey ~= nil) end
     if newKey then join(src, ch) end
+    if oldKey and not newKey then RL.Fire('radiooff', src, oldKey) end
 end
 
 -- Recompute one player's row (job, duty, callsign, name...) and push it if it changed.
@@ -434,6 +449,7 @@ end
 
 -- ── pma-voice hook ──────────────────────────────────────────────────
 AddStateBagChangeHandler('radioChannel', nil, function(bagName, _, value)
+    if RL.Source ~= 'pma' then return end
     local src = GetPlayerFromStateBagName(bagName)
     if not src or src == 0 then return end
     RL.SetChannel(src, value)
@@ -447,7 +463,7 @@ RegisterNetEvent('nzrl:s:resync', function()
     local now = GetGameTimer()
     if (lastResync[src] or 0) > now then return end
     lastResync[src] = now + 2000
-    local ch = tonumber(Player(src).state.radioChannel) or 0
+    local ch = RL.CurrentChannel and RL.CurrentChannel(src) or tonumber(Player(src).state.radioChannel) or 0
     local key = ch > 0 and NZRL.Key(ch) or nil
     if PlayerKey[src] ~= key then
         RL.SetChannel(src, ch)
@@ -512,12 +528,14 @@ end
 -- ── start up: pick up everyone already on a channel ─────────────────
 CreateThread(function()
     Wait(1000)
+    RL.DetectSource()
+    print(('^5[nayzeee-radiolist]^7 radio source: ^2%s^7'):format(RL.Source))
     for _, s in ipairs(GetPlayers()) do
         local src = tonumber(s)
-        local ch = tonumber(Player(src).state.radioChannel) or 0
+        local ch = (RL.CurrentChannel and RL.CurrentChannel(src)) or tonumber(Player(src).state.radioChannel) or 0
         if ch > 0 then RL.SetChannel(src, ch) end
     end
-    if GetResourceState(voice) ~= 'started' then
+    if RL.Source == 'pma' and GetResourceState(voice) ~= 'started' then
         print(('^1[nayzeee-radiolist] %s is not started. Set Config.VoiceResource or start it before this resource.^7'):format(voice))
     end
 

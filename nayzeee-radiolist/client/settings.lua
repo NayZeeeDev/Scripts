@@ -14,7 +14,18 @@ local SCHEMA = {
     barStyle = { 'enum', { full = true, slim = true, dock = true } },
     listStyle = { 'enum', { roster = true, overlay = true, compact = true, cards = true } },
     talkStyle = { 'enum', { wave = true, noise = true, ring = true } },
-    ringColor = { 'enum', { accent = true, green = true } },
+    ringColor = { 'enum', { accent = true, green = true, custom = true } },
+    accentColor = { 'color' }, textColor = { 'color' }, ringCustom = { 'color' }, bgColor = { 'color' },
+    bgOpacity = { 'num', 0, 1.5 }, fontScale = { 'num', 0.8, 1.4 }, portraitScale = { 'num', 0.7, 1.5 },
+    listWidth = { 'int', 220, 420 }, nameMax = { 'int', 8, 32 }, shadow = { 'num', 0, 1.5 }, alertVolume = { 'num', 0, 1 },
+    nameFont = { 'enum', { lexend = true, mono = true, pixel = true } },
+    nameMode = { 'enum', { full = true, first = true, initials = true, callsign = true } },
+    sortMode = { 'enum', { join = true, name = true, callsign = true, distance = true } },
+    selfMode = { 'enum', { first = true, order = true, hide = true } },
+    motion = { 'enum', { full = true, reduced = true, off = true } },
+    soundPack = { 'enum', { soft = true, radio = true, hacker = true, off = true } },
+    namesUpper = { 'bool' }, showHeader = { 'bool' }, showFreq = { 'bool' }, showTimer = { 'bool' },
+    showHint = { 'bool' }, showMeta = { 'bool' }, showCount = { 'bool' },
     showDistance = { 'bool' }, showTags = { 'bool' }, jobTheme = { 'bool' }, history = { 'bool' },
     avatarShape = { 'enum', { circle = true, square = true, octagon = true, hexagon = true, chamfer = true } },
     avatarSource = { 'enum', { auto = true, discord = true, headshot = true, initials = true } },
@@ -50,6 +61,8 @@ local function clean(input, base)
         if v ~= nil then
             if t == 'bool' then
                 out[k] = v == true
+            elseif t == 'color' then
+                if v == '' or (type(v) == 'string' and v:match('^#%x%x%x%x%x%x$')) then out[k] = v end
             elseif t == 'enum' then
                 if rule[2][v] then out[k] = v end
             elseif t == 'num' or t == 'int' then
@@ -252,6 +265,47 @@ RegisterNetEvent('nzrl:c:admin:stats', function(d) NZ.Send('stats', { d = d or f
 CreateThread(function()
     Wait(2500)
     if NZ.SetDistance then NZ.SetDistance(NZ.Settings.showDistance) end
+end)
+
+-- ── profiles: 3 saved looks per player (client KVP) ─────────────────
+local PROFILES = 'nzrl_profiles_v1'
+local function loadProfiles()
+    local raw = GetResourceKvpString(PROFILES)
+    local ok, t = pcall(json.decode, raw or '')
+    return ok and type(t) == 'table' and t or {}
+end
+
+RegisterNUICallback('profile', function(data, cb)
+    local list = loadProfiles()
+    local slot = type(data) == 'table' and tonumber(data.slot)
+    if not slot or slot < 1 or slot > 3 then return cb(list) end
+    slot = tostring(slot)
+    if data.op == 'save' then
+        list[slot] = { name = tostring(data.name or ('Profile ' .. slot)):sub(1, 20), s = clean(NZ.Settings, {}) }
+        SetResourceKvp(PROFILES, json.encode(list))
+    elseif data.op == 'delete' then
+        list[slot] = nil
+        SetResourceKvp(PROFILES, json.encode(list))
+    elseif data.op == 'load' and list[slot] then
+        NZ.Settings = clean(list[slot].s, NZ.Settings)
+        SetResourceKvp(KVP, json.encode(NZ.Settings))
+        pushConfig()
+    end
+    cb(loadProfiles())
+end)
+
+RegisterNUICallback('profiles', function(_, cb) cb(loadProfiles()) end)
+
+-- import a shared look (a JSON string the NUI produced with Export)
+RegisterNUICallback('import', function(data, cb)
+    local ok, t = pcall(json.decode, type(data) == 'table' and data.code or '')
+    if ok and type(t) == 'table' then
+        NZ.Settings = clean(t, NZ.Settings)
+        SetResourceKvp(KVP, json.encode(NZ.Settings))
+        pushConfig()
+        return cb({ ok = true })
+    end
+    cb({ ok = false })
 end)
 
 RegisterNUICallback('reset', function(_, cb)

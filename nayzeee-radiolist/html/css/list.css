@@ -3,22 +3,22 @@
    Rows slide to the top while their player talks. In the clear
    skin it is just portraits and names floating on the edge.
    ═══════════════════════════════════════════════════════════ */
-.list{position:absolute;right:22px;top:36%;width:300px;transform:scale(var(--ls,1));transform-origin:top right;opacity:var(--o,1);
+.list{position:absolute;right:22px;top:36%;width:var(--lw,300px);transform:scale(var(--ls,1));transform-origin:top right;opacity:var(--o,1);
   transition:opacity 260ms ease,transform 320ms cubic-bezier(.2,.7,.2,1)}
 
 .list.free{right:auto;left:calc(var(--lx) * 100%);top:calc(var(--ly) * 100%);transform-origin:top left}
 .list.out,.hud.is-hidden .list,.hud.is-paused .list{opacity:0;transform:translateX(24px) scale(var(--ls,1))}
 
 .lc{--cut:16px;padding:1px;background:linear-gradient(160deg,rgba(8,175,162,.45),rgba(255,255,255,.08) 40%);clip-path:var(--nz-shape)}
-.lc-in{--cut:15px;position:relative;overflow:hidden;background:rgba(9,10,11,.92);clip-path:var(--nz-shape)}
+.lc-in{--cut:15px;position:relative;overflow:hidden;background:rgba(var(--bg-rgb,9,10,11),calc(.92 * var(--bg-k,1)));clip-path:var(--nz-shape)}
 .lc-in::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--acc),rgba(8,175,162,0))}
 .hud[data-skin="glass"] .lc,.hud[data-skin="clear"] .lc{background:none;clip-path:none;padding:0}
-.hud[data-skin="glass"] .lc-in{clip-path:none;border-radius:2px;background:linear-gradient(270deg,rgba(5,6,7,.6),rgba(5,6,7,.3) 70%,rgba(5,6,7,.05))}
+.hud[data-skin="glass"] .lc-in{clip-path:none;border-radius:2px;background:linear-gradient(270deg,rgba(var(--bg-rgb,5,6,7),calc(.6 * var(--bg-k,1))),rgba(var(--bg-rgb,5,6,7),calc(.3 * var(--bg-k,1))) 70%,rgba(var(--bg-rgb,5,6,7),calc(.05 * var(--bg-k,1))))}
 .hud[data-skin="clear"] .lc-in{clip-path:none;background:none;overflow:visible}
 .hud[data-skin="clear"] .lc-in::before{top:auto;bottom:0;height:1px;background:linear-gradient(270deg,var(--acc),rgba(255,255,255,0))}
 
 .lh{display:flex;align-items:center;gap:10px;padding:12px 12px 10px}
-.lh .nz-mark{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
+.lh .chico{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
 .lh-t{flex:1;min-width:0}
 .lh-t b{display:block;font:400 19px/1 var(--lcd);letter-spacing:.07em;color:var(--acc-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lh-t small{display:block;margin-top:3px;font-size:9.5px;color:var(--ink-2);font-weight:300;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -37,7 +37,7 @@
   transform:scaleY(0);transition:transform 200ms cubic-bezier(.2,.7,.2,1)}
 .row.talk{background:linear-gradient(90deg,rgba(8,175,162,.22),rgba(8,175,162,.05) 78%,rgba(8,175,162,0))}
 .row.talk::before{transform:none}
-.row .pf{--sz:32px;--rw:1.5px;margin-left:6px}
+.row .pf{--sz:calc(32px * var(--ps,1));--rw:1.5px;margin-left:6px}
 .row .rx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px}
 .row .nm{min-width:0;display:flex;align-items:center;gap:5px}
 .row .nm .cs,.row .nm .tag,.row .nm .sid,.row .nm .flag{flex:none}
@@ -56,7 +56,5 @@
 
 .lf{display:flex;align-items:center;gap:8px;height:28px;margin-top:4px;padding:0 12px;border-top:1px solid var(--line-hair);background:rgba(0,0,0,.2)}
 .hud[data-skin="clear"] .lf,.hud[data-skin="glass"] .lf{background:none;border-top:0}
-.hud[data-skin="clear"] .lf .nz-sig{display:none}
 .lf .more{font:600 10px var(--mono);color:var(--ink-2);padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.45);border:1px solid var(--line-soft)}
 .lf .more:empty{display:none}
-.lf .nz-sig{margin-left:auto;font-size:8.5px}

@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   NAYZEEE RADIO LIST · NUI  (v1.1)
+   NAYZEEE RADIO LIST · NUI  (v1.3)
    Event driven: Lua sends roster diffs, talk states, activities
    and shots; this file keeps one view per channel and only
    touches the DOM nodes that changed. Timers run only while
@@ -120,6 +120,10 @@ const DEF = {
   feed: true, sounds: true, volume: 0.35, autoHide: false, autoHideLinger: 6, headshots: true,
   showActivity: true, activityLabels: true, showShots: true, shotFeed: false, weaponStyle: 'image',
   barPos: null, listPos: null,
+  accentColor: '', textColor: '', ringCustom: '#23d18b', bgColor: '', bgOpacity: 1, fontScale: 1, portraitScale: 1,
+  listWidth: 300, nameFont: 'lexend', nameMode: 'full', namesUpper: false, nameMax: 22, sortMode: 'join', selfMode: 'first',
+  showHeader: true, showFreq: true, showTimer: true, showHint: true, showMeta: true, showCount: true,
+  motion: 'full', shadow: 1, soundPack: 'soft', alertVolume: 0.6,
 };
 
 const S = {
@@ -137,6 +141,17 @@ const S = {
   chan: null, stats: null, tagOpen: null,
 };
 
+function tileDims() {
+  const [sz, st] = TILE[S.set.barStyle] || TILE.full;
+  const ps = S.set.portraitScale || 1;
+  return [Math.round(sz * ps), Math.round(st - sz + sz * ps)];
+}
+const PFBASE = { roster: 32, overlay: 32, compact: 20, cards: 34 };
+function rowStep() {
+  const ls = S.set.listStyle;
+  return Math.round((ROWSTEP[ls] || 44) + (PFBASE[ls] || 32) * ((S.set.portraitScale || 1) - 1));
+}
+
 // tile size / step per bar design, row step per list design
 const TILE = { full: [48, 54], slim: [32, 38], dock: [54, 66] };
 const ROWSTEP = { roster: 44, overlay: 42, compact: 28, cards: 56 };
@@ -150,6 +165,19 @@ function rgba(hex, a) {
   const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || '');
   if (!m) return `rgba(255,255,255,${a})`;
   return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+}
+
+// how a member's name is shown (player preference)
+function shownName(m) {
+  if (!m) return '';
+  let n = String(m.name || '');
+  const mode = S.set.nameMode;
+  if (mode === 'first') n = n.split(' ')[0];
+  else if (mode === 'initials') n = n.split(/\s+/).map((p) => p[0] || '').join('.') + '.';
+  else if (mode === 'callsign' && m.cs) n = m.cs;
+  if (S.set.namesUpper) n = n.toUpperCase();
+  const max = S.set.nameMax || 22;
+  return n.length > max ? n.slice(0, max - 1) + '…' : n;
 }
 
 function initials(name) {
@@ -210,19 +238,21 @@ function retrigger(node, cls) {
 
 // ── sounds (generated, no files) ──────────────────────────────────
 let actx = null;
+const PACKS = { soft: ['sine', 1, 0.09], radio: ['square', 0.75, 0.06], hacker: ['triangle', 1.5, 0.05] };
 function blip(freqs) {
-  if (!S.set.sounds || S.set.volume <= 0) return;
+  if (!S.set.sounds || S.set.volume <= 0 || S.set.soundPack === 'off') return;
+  const [wave, mul, len] = PACKS[S.set.soundPack] || PACKS.soft;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = actx.currentTime;
     freqs.forEach((f, i) => {
       const o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine';
-      o.frequency.value = f;
+      o.type = wave;
+      o.frequency.value = f * mul;
       const t = t0 + i * 0.07;
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(0.18 * S.set.volume, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
       o.connect(g).connect(actx.destination);
       o.start(t);
       o.stop(t + 0.1);
@@ -265,15 +295,22 @@ const talkers = (v) => [...v.talk.entries()].sort((a, b) => a[1] - b[1]).map((e)
 
 function ordered(v) {
   const meId = S.me;
-  return [...v.members.values()].filter((m) => !S.hiddenIds.has(m.id)).sort((a, b) => {
+  const self = S.set.selfMode, sort = S.set.sortMode;
+  const dist = (m) => { const d = S.dist.get(m.id); return d ? d.d : 1e9; };
+  return [...v.members.values()].filter((m) => !S.hiddenIds.has(m.id) && !(self === 'hide' && m.id === meId)).sort((a, b) => {
     if (S.set.talkersFirst) {
       const ta = v.talk.get(a.id), tb = v.talk.get(b.id);
       if (ta && tb) return ta - tb;
       if (ta) return -1;
       if (tb) return 1;
+    }
+    if (self === 'first') {
       if (a.id === meId) return -1;
       if (b.id === meId) return 1;
     }
+    if (sort === 'name') return shownName(a).localeCompare(shownName(b));
+    if (sort === 'callsign') return String(a.cs || '~').localeCompare(String(b.cs || '~'), undefined, { numeric: true });
+    if (sort === 'distance') return dist(a) - dist(b);
     return v.order.get(a.id) - v.order.get(b.id);
   });
 }
@@ -495,7 +532,7 @@ function drawStrip(v) {
     t.classList.toggle('talk', v.talk.has(m.id));
     t.style.setProperty('--jc', m.color || 'transparent');
     t.children[1].textContent = m.id;
-    const first = String(m.name).split(' ')[0];
+    const first = S.set.nameMode === 'full' ? shownName({ ...m, name: String(m.name).split(' ')[0] }) : shownName(m);
     if (t._tn.textContent !== first) t._tn.textContent = first;
     const tg = m.btag && S.set.showTags ? m.bicon + m.bcolor : '';
     if (t._tgi._sig !== tg) {
@@ -535,7 +572,7 @@ function drawStrip(v) {
     overTile.remove();
     overTile = null;
   }
-  const [size, step] = TILE[S.set.barStyle] || TILE.full;
+  const [size, step] = tileDims();
   strip.style.width = Math.max(size, n * step - (step - size)) + 'px';
 }
 
@@ -568,7 +605,7 @@ function drawLead(v) {
   lead.classList.toggle('fire', !!who && S.shots.has(who.id) && S.set.showShots);
   lead.classList.toggle('panic', !!who && S.panics.has(who.id));
 
-  const name = enc ? 'ENCRYPTED' : who ? who.name : (v.meta.label || header(v.meta));
+  const name = enc ? 'ENCRYPTED' : who ? shownName(who) : (v.meta.label || header(v.meta));
   const changed = sig.slice(1) !== v.leadSig.slice(1) || (v.leadSig[0] === 'C') !== (sig[0] === 'C');
   if (enc) setAvIcon(leadAv, 'lock');
   else if (who) setAv(leadAv, who);
@@ -656,7 +693,7 @@ function drawBar(v) {
   if (v.meta.lock && lk._m !== v.meta.lock) { lk._m = v.meta.lock; lk.innerHTML = ICON.padlock + (v.meta.lock === 'password' ? 'PASSWORD' : 'LOCKED'); }
   // open channels take the viewer's job / gang theme colour
   const th = S.viewer && S.viewer.theme;
-  const c = (!v.meta.configured && S.set.jobTheme && th && th.color) || v.meta.color || '#08afa2';
+  const c = S.set.accentColor || (!v.meta.configured && S.set.jobTheme && th && th.color) || v.meta.color || '#08afa2';
   hud.style.setProperty('--acc', c);
   hud.style.setProperty('--acc-hi', c);
   hud.style.setProperty('--acc-lo', rgba(c, 0.55));
@@ -671,11 +708,11 @@ function drawBar(v) {
 
 // ── rows (list + expanded roster) ─────────────────────────────────
 function rowInner(m) {
-  return `${PF}<div class="rx"><div class="nm"><b>${esc(m.name)}</b>${m.id === S.me ? '<span class="you">YOU</span>' : ''}${chips(m)}</div><div class="sub"><span class="acx"></span><span class="dist"></span></div></div><span class="eq"><i></i><i></i><i></i></span>`;
+  return `${PF}<div class="rx"><div class="nm"><b>${esc(shownName(m))}</b>${m.id === S.me ? '<span class="you">YOU</span>' : ''}${chips(m)}</div><div class="sub"><span class="acx"></span><span class="dist"></span></div></div><span class="eq"><i></i><i></i><i></i></span>`;
 }
 
 function paintRow(r, m, v) {
-  const sig = [m.name, m.cs, m.tag, m.flag, m.btag, m.bicon, m.id === S.me, S.set.showCallsign, S.set.showJob, S.set.showServerId, S.set.showTags].join('|');
+  const sig = [shownName(m), m.cs, m.tag, m.flag, m.btag, m.bicon, m.id === S.me, S.set.showCallsign, S.set.showJob, S.set.showServerId, S.set.showTags].join('|');
   if (r._sig !== sig) {
     r._sig = sig;
     r.innerHTML = rowInner(m);
@@ -773,8 +810,8 @@ function drawList(v) {
     r.classList.add('gone');
     setTimeout(() => r.remove(), 240);
   });
-  const step = ROWSTEP[S.set.listStyle] || 44;
-  rows.forEach((r) => r.style.setProperty('--step', step + 'px'));
+  const step = rowStep();
+  rows.forEach((r) => { r.style.setProperty('--step', step + 'px'); r.style.height = (step - (S.set.listStyle === 'cards' ? 6 : 2)) + 'px'; });
   rowsEl.style.height = (shown.length * step + 6) + 'px';
   const hiddenN = [...v.members.keys()].filter((id) => S.hiddenIds.has(id)).length;
   const extra = total(v) - shown.length - hiddenN;
@@ -792,7 +829,7 @@ function addFeed(html, kind) {
   while (feed.children.length > 4) feed.lastChild.remove();
   setTimeout(() => { line.classList.add('out'); setTimeout(() => line.remove(), 300); }, 3200);
 }
-const feedName = (n) => `<b>${esc(String(n).toUpperCase())}</b>`;
+const feedName = (n) => `<b>${esc(String(typeof n === 'object' ? shownName(n) : n).toUpperCase())}</b>`;
 
 // ── shots ─────────────────────────────────────────────────────────
 const shotFeedAt = new Map();
@@ -828,7 +865,7 @@ function onShot(v, id, d) {
       shotFeedAt.set(id, now());
       const url = weaponUrl(shot.w);
       const pic = url ? `<span class="wpi"><img alt="" src="${esc(url)}"></span>` : `<span class="wpi">${gunSvg(shot.cls)}</span>`;
-      addFeed(`${feedName(m.name)} FIRING ${pic} ${esc(shot.label.toUpperCase())}`, 'shot');
+      addFeed(`${feedName(m)} FIRING ${pic} ${esc(shot.label.toUpperCase())}`, 'shot');
     }
   }
 }
@@ -873,6 +910,23 @@ function applySettings() {
   hud.dataset.list = s.listStyle || 'roster';
   hud.dataset.talk = s.talkStyle || 'wave';
   hud.dataset.ring = s.ringColor || 'accent';
+  hud.dataset.font = s.nameFont || 'lexend';
+  hud.dataset.motion = s.motion || 'full';
+  const hs = hud.style;
+  const [tsz, tstep] = tileDims();
+  hs.setProperty('--tsz', tsz + 'px');
+  hs.setProperty('--tstep', tstep + 'px');
+  hs.setProperty('--ps', s.portraitScale || 1);
+  hs.setProperty('--fs', s.fontScale || 1);
+  hs.setProperty('--lw', (s.listWidth || 300) + 'px');
+  hs.setProperty('--ring-custom', s.ringCustom || '#23d18b');
+  hs.setProperty('--bg-k', s.bgOpacity == null ? 1 : s.bgOpacity);
+  const bg = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(s.bgColor || '');
+  if (bg) hs.setProperty('--bg-rgb', `${parseInt(bg[1], 16)},${parseInt(bg[2], 16)},${parseInt(bg[3], 16)}`); else hs.removeProperty('--bg-rgb');
+  if (s.textColor) { hs.setProperty('--white', s.textColor); hs.setProperty('--ink', s.textColor); } else { hs.removeProperty('--white'); hs.removeProperty('--ink'); }
+  const k = s.shadow == null ? 1 : s.shadow;
+  hs.setProperty('--ts', k > 0 ? `0 1px 2px rgba(0,0,0,${Math.min(1, 0.95 * k)}),0 0 10px rgba(0,0,0,${Math.min(1, 0.55 * k)})` : 'none');
+  ['Header', 'Freq', 'Timer', 'Hint', 'Meta', 'Count'].forEach((n) => hud.classList.toggle('no-' + n.toLowerCase(), s['show' + n] === false));
   metaEl._sig = '';
   bar.style.setProperty('--s', s.scale);
   list.style.setProperty('--ls', s.listScale);
@@ -921,7 +975,7 @@ function setTalk(v, id, on) {
 const panicsEl = $('#panics');
 let panicTimer = null;
 function alarm() {
-  if (S.set.volume <= 0) return;
+  if ((S.set.alertVolume == null ? 0.6 : S.set.alertVolume) <= 0) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = actx.currentTime;
@@ -931,7 +985,7 @@ function alarm() {
       o.frequency.value = i % 2 ? 660 : 980;
       const t = t0 + i * 0.22;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.07 * Math.max(0.4, S.set.volume), t + 0.02);
+      g.gain.linearRampToValueAtTime(0.12 * (S.set.alertVolume == null ? 0.6 : S.set.alertVolume), t + 0.02);
       g.gain.linearRampToValueAtTime(0, t + 0.2);
       o.connect(g).connect(actx.destination);
       o.start(t);
@@ -994,7 +1048,7 @@ function setAct(v, id, code, label, passenger, spd, sir) {
   m.actp = !!passenger;
   m.spd = spd == null || spd === false ? null : spd;
   m.sir = sir || null;
-  if (v === cur() && code === 'down' && was !== 'down' && S.set.showActivity) addFeed(`${feedName(m.name)} IS DOWN`, 'down');
+  if (v === cur() && code === 'down' && was !== 'down' && S.set.showActivity) addFeed(`${feedName(m)} IS DOWN`, 'down');
 }
 
 const H = {
@@ -1041,7 +1095,7 @@ const H = {
     viewsFor(d.key).forEach((v) => {
       const fresh = !v.members.has(Number(d.m.id));
       addMember(v, d.m);
-      if (fresh && v === cur() && d.m.id !== S.me) { addFeed(`${feedName(d.m.name)} JOINED`); blip([660, 990]); poke(3500); }
+      if (fresh && v === cur() && d.m.id !== S.me) { addFeed(`${feedName(d.m)} JOINED`); blip([660, 990]); poke(3500); }
     });
     render();
   },
@@ -1052,7 +1106,7 @@ const H = {
       v.members.delete(id);
       v.order.delete(id);
       v.talk.delete(id);
-      if (m && v === cur()) { addFeed(`${feedName(m.name)} LEFT`, 'left'); blip([740, 440]); poke(3500); }
+      if (m && v === cur()) { addFeed(`${feedName(m)} LEFT`, 'left'); blip([740, 440]); poke(3500); }
     });
     S.avatars.delete(id);
     S.shots.delete(id);
@@ -1109,7 +1163,7 @@ const H = {
     const v = cur();
     const m = v && v.members.get(Number(d.id));
     if (!m) return;
-    addFeed(`${feedName(m.name)} PINGED ${distOf({ d: d.d, a: d.a })}`, 'ping');
+    addFeed(`${feedName(m)} PINGED ${distOf({ d: d.d, a: d.a })}`, 'ping');
     blip([880, 1320, 880]);
     const t = tiles.get(m.id);
     if (t) { retrigger(t._pf, 'ping'); setTimeout(() => t._pf.classList.remove('ping'), 2100); }
@@ -1186,7 +1240,7 @@ window.addEventListener('message', (e) => {
 function startPreview() {
   if (S.preview) return;
   S.preview = true;
-  const v = newView('preview', { label: 'Preview', short: 'NAYZEEE', color: '#08afa2', freq: '1.00 MHz', count: 5 }, false);
+  const v = newView('preview', { label: 'Preview', short: 'RADIO', color: '#08afa2', freq: '1.00 MHz', count: 5 }, false);
   Demo.people.slice(0, 5).forEach((p, i) => addMember(v, { ...p, id: i === 0 ? (S.me || 1) : p.id }));
   S.views.set('p:preview', v);
   Demo.loop(v, 'preview', true);
@@ -1231,7 +1285,7 @@ const AVSHAPES = [
   ['square', 'Square', 'inset(0 round 16%)'],
   ['octagon', 'Octagon', 'polygon(29.3% 0,70.7% 0,100% 29.3%,100% 70.7%,70.7% 100%,29.3% 100%,0 70.7%,0 29.3%)'],
   ['hexagon', 'Hexagon', 'polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%)'],
-  ['chamfer', 'NAYZEEE', 'polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)'],
+  ['chamfer', 'Cut corner', 'polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)'],
 ];
 const SOURCES = [['auto', 'Auto'], ['discord', 'Discord'], ['headshot', 'Ped'], ['initials', 'Initials']];
 const SHAPES = ['cut', 'twin', 'mirror', 'bevel', 'crest', 'flip', 'step', 'blade', 'notch', 'round'];
@@ -1271,9 +1325,11 @@ const TOGGLES = [
 function drawPanel() {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('#pane-display').hidden = S.tab !== 'display';
+  $('#pane-custom').hidden = S.tab !== 'custom';
   $('#pane-channel').hidden = S.tab !== 'channel';
   $('#pane-admin').hidden = S.tab !== 'admin';
   if (S.tab === 'display') drawDisplay();
+  else if (S.tab === 'custom') drawCustom();
   else if (S.tab === 'channel') drawChannel();
   else drawAdmin();
 }
@@ -1317,6 +1373,118 @@ function resetPositions() {
   S.set.listPos = null;
   applySettings();
   post('save', { ...S.set, barPos: false, listPos: false });
+}
+
+// ── customize tab: colours, sizes, names, elements, motion, sound, presets, profiles ──
+const SWATCH = ['#08afa2', '#0fd4c4', '#23d18b', '#84cc16', '#e5a50a', '#f97316', '#e5484d', '#ec4899', '#a855f7', '#6366f1', '#3b82f6', '#5ad1ff', '#ffffff', '#9ea5aa', '#1c2023', '#000000'];
+let profiles = {};
+
+function colorRow(key, label, allowAuto) {
+  const v = S.set[key] || '';
+  return `<div class="crow"><label>${label}</label><div class="sw8">${allowAuto ? `<button class="sw0 ${!v ? 'on' : ''}" data-c="${key}" data-v="">Auto</button>` : ''}
+    ${SWATCH.map((c) => `<button class="${v.toLowerCase() === c ? 'on' : ''}" data-c="${key}" data-v="${c}" style="--c:${c}"></button>`).join('')}
+    <input class="inp hex" data-hex="${key}" maxlength="7" placeholder="#rrggbb" value="${esc(v)}"></div></div>`;
+}
+
+function slider(k, l, mn, mx, st, f) {
+  const v = S.set[k];
+  return `<div class="sl"><label>${l}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${f(v)}</output></div>`;
+}
+
+const POS_BAR = [['tl', 'Top left', { x: 0.2, y: 0.02 }], ['tc', 'Top', null], ['tr', 'Top right', { x: 0.8, y: 0.02 }], ['bc', 'Bottom', { x: 0.5, y: 0.8 }]];
+const POS_LIST = [['l', 'Left', { x: 0.012, y: 0.34 }], ['r', 'Right', null], ['tr', 'Top right', { x: 0.8, y: 0.06 }], ['br', 'Bottom right', { x: 0.8, y: 0.6 }]];
+
+function drawCustom() {
+  const s = S.set;
+  const pane = $('#pane-custom');
+  if (!S.allow) { pane.innerHTML = '<div class="empty">Settings are locked by the server.</div>'; return; }
+  const scroll = pane.scrollTop;
+  const pct = (v) => Math.round(v * 100) + '%';
+  pane.innerHTML = `
+    <div class="grp"><h4>COLOURS</h4>
+      ${colorRow('accentColor', 'Accent', true)}
+      ${colorRow('textColor', 'Text', true)}
+      ${colorRow('bgColor', 'Background', true)}
+      ${slider('bgOpacity', 'Background strength', 0, 1.5, 0.05, pct)}
+      <div class="crow"><label>Speaking ring</label>${seg('ringColor', [['accent', 'Accent'], ['green', 'Discord green'], ['custom', 'Custom']])}</div>
+      ${s.ringColor === 'custom' ? colorRow('ringCustom', 'Ring colour', false) : ''}
+    </div>
+    <div class="grp"><h4>SIZE</h4>
+      ${slider('fontScale', 'Text size', 0.8, 1.4, 0.05, pct)}
+      ${slider('portraitScale', 'Portrait size', 0.7, 1.5, 0.05, pct)}
+      ${slider('listWidth', 'List width', 220, 420, 10, (v) => v + 'px')}
+      ${slider('scale', 'Bar size', 0.6, 1.6, 0.05, pct)}
+      ${slider('listScale', 'List size', 0.6, 1.6, 0.05, pct)}
+    </div>
+    <div class="grp"><h4>NAMES</h4>
+      <div class="crow"><label>Font</label>${seg('nameFont', [['lexend', 'Clean'], ['mono', 'Mono'], ['pixel', 'Pixel']])}</div>
+      <div class="crow"><label>Show as</label>${seg('nameMode', [['full', 'Full'], ['first', 'First'], ['initials', 'Initials'], ['callsign', 'Callsign']])}</div>
+      <div class="crow"><label>Sort by</label>${seg('sortMode', [['join', 'Joined'], ['name', 'Name'], ['callsign', 'Callsign'], ['distance', 'Distance']])}</div>
+      <div class="crow"><label>You</label>${seg('selfMode', [['first', 'First'], ['order', 'In order'], ['hide', 'Hidden']])}</div>
+      ${slider('nameMax', 'Max name length', 8, 32, 1, (v) => v)}
+      <div class="tg"><div class="sw ${s.namesUpper ? 'on' : ''}" data-t="namesUpper"><span>UPPERCASE names</span><i></i></div></div>
+    </div>
+    <div class="grp"><h4>SHOW</h4><div class="tg">
+      ${[['showHeader', 'Channel header'], ['showFreq', 'Frequency'], ['showTimer', 'Talk timer'], ['showHint', 'Key hint'], ['showMeta', 'Info line'], ['showCount', 'Member count']]
+        .map(([k, l]) => `<div class="sw ${s[k] !== false ? 'on' : ''}" data-t="${k}"><span>${l}</span><i></i></div>`).join('')}
+    </div></div>
+    <div class="grp"><h4>MOTION &amp; SOUND</h4>
+      <div class="crow"><label>Animations</label>${seg('motion', [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])}</div>
+      <div class="crow"><label>Blip sounds</label>${seg('soundPack', [['soft', 'Soft'], ['radio', 'Radio'], ['hacker', 'Hacker'], ['off', 'Off']])}</div>
+      ${slider('volume', 'Blip volume', 0, 1, 0.05, pct)}
+      ${slider('alertVolume', 'Panic / ping volume', 0, 1, 0.05, pct)}
+      ${slider('shadow', 'Text shadow', 0, 1.5, 0.05, pct)}
+    </div>
+    <div class="grp"><h4>QUICK POSITION</h4>
+      <div class="crow"><label>Bar</label><div class="acts">${POS_BAR.map(([k, l]) => `<button class="btn sm" data-pb="${k}">${l}</button>`).join('')}</div></div>
+      <div class="crow"><label>List</label><div class="acts">${POS_LIST.map(([k, l]) => `<button class="btn sm" data-pl="${k}">${l}</button>`).join('')}</div></div>
+      <div class="acts" style="margin-top:6px"><button class="btn pri" id="c-move">${ICON.move}Drag it yourself</button></div>
+    </div>
+    <div class="grp"><h4>PROFILES</h4>
+      ${[1, 2, 3].map((n) => { const p = profiles[String(n)]; return `<div class="prof"><b>${p ? esc(p.name) : 'Empty slot ' + n}</b>
+        <input class="inp sm" data-pname="${n}" maxlength="20" placeholder="name" value="${p ? esc(p.name) : ''}">
+        <button class="btn sm" data-psave="${n}">Save</button>${p ? `<button class="btn sm pri" data-pload="${n}">Load</button><button class="btn sm red" data-pdel="${n}">×</button>` : ''}</div>`; }).join('')}
+      <div class="crow" style="margin-top:8px"><label>Share</label><div class="acts"><button class="btn sm" id="c-export">Export code</button><button class="btn sm" id="c-import">Import code</button></div></div>
+      <textarea class="inp code" id="c-code" rows="3" placeholder="Paste a look code here, then Import" spellcheck="false"></textarea>
+    </div>`;
+  pane.scrollTop = scroll;
+
+  const redraw = () => drawCustom();
+  pane.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => { setOpt(b.dataset.seg, b.dataset.v); redraw(); });
+  pane.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { setOpt(b.dataset.c, b.dataset.v); redraw(); });
+  pane.querySelectorAll('[data-hex]').forEach((i) => i.onchange = () => {
+    const v = i.value.trim();
+    if (v === '' || /^#[\da-f]{6}$/i.test(v)) { setOpt(i.dataset.hex, v.toLowerCase()); redraw(); } else i.classList.add('bad');
+  });
+  pane.querySelectorAll('input[type=range]').forEach((r) => {
+    const paint = () => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
+    paint();
+    r.oninput = () => {
+      paint();
+      const k = r.dataset.k, v = Number(r.value);
+      r.nextElementSibling.textContent = k === 'listWidth' ? v + 'px' : k === 'nameMax' ? v : Math.round(v * 100) + '%';
+      setOpt(k, v);
+    };
+  });
+  pane.querySelectorAll('.sw').forEach((t) => t.onclick = () => { const k = t.dataset.t; setOpt(k, S.set[k] === false ? true : !S.set[k]); t.classList.toggle('on', S.set[k] !== false); });
+  pane.querySelectorAll('[data-pb]').forEach((b) => b.onclick = () => { const p = POS_BAR.find((x) => x[0] === b.dataset.pb); setOpt('barPos', p[2]); if (!p[2]) post('save', { ...S.set, barPos: false }); });
+  pane.querySelectorAll('[data-pl]').forEach((b) => b.onclick = () => { const p = POS_LIST.find((x) => x[0] === b.dataset.pl); setOpt('listPos', p[2]); if (!p[2]) post('save', { ...S.set, listPos: false }); });
+  $('#c-move').onclick = startMove;
+  pane.querySelectorAll('[data-psave]').forEach((b) => b.onclick = () => {
+    const n = b.dataset.psave;
+    post('profile', { op: 'save', slot: Number(n), name: pane.querySelector(`[data-pname="${n}"]`).value || 'Profile ' + n }).then((p) => { if (p) profiles = p; redraw(); });
+  });
+  pane.querySelectorAll('[data-pload]').forEach((b) => b.onclick = () => post('profile', { op: 'load', slot: Number(b.dataset.pload) }).then((p) => { if (p) profiles = p; }));
+  pane.querySelectorAll('[data-pdel]').forEach((b) => b.onclick = () => post('profile', { op: 'delete', slot: Number(b.dataset.pdel) }).then((p) => { if (p) profiles = p; redraw(); }));
+  $('#c-export').onclick = () => {
+    const out = { ...S.set };
+    delete out.barPos; delete out.listPos;
+    const ta = $('#c-code');
+    ta.value = JSON.stringify(out);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* select is enough */ }
+  };
+  $('#c-import').onclick = () => post('import', { code: $('#c-code').value }).then((r) => { if (!r || !r.ok) $('#c-code').classList.add('bad'); });
 }
 
 // ── channel tab: owner lock, requests, hide / mute, boss tags, history ──
@@ -1383,7 +1551,7 @@ function memberRow(m, v, owner, lock, viewer) {
     <div class="acts">
       ${canTag ? `<button class="ico" title="Tag" data-tagopen="${m.id}">${ICON.tag}</button>` : ''}
       ${!me ? `<button class="ico hide ${S.hiddenIds.has(m.id) ? 'on' : ''}" title="Hide from my list" data-hide="${m.id}">${ICON.hide}</button>
-      <button class="ico ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${ICON.mute}</button>` : ''}
+      ${(viewer.source || 'pma') === 'pma' ? `<button class="ico ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${ICON.mute}</button>` : ''}` : ''}
       ${!me && owner && (lock || (viewer.admin)) ? `<button class="ico" title="Remove from channel" data-kick="${m.id}">${ICON.kick}</button>` : ''}
     </div></div>`;
   if (S.tagOpen === m.id && canTag) {
@@ -1585,6 +1753,7 @@ document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   S.tab = b.dataset.tab;
   if (S.tab === 'admin') admin('refresh');
   if (S.tab === 'channel') chanOp('info');
+  if (S.tab === 'custom') post('profiles').then((p) => { if (p && typeof p === 'object') { profiles = p; if (S.tab === 'custom') drawCustom(); } });
   drawPanel();
 });
 window.addEventListener('keydown', (e) => {
@@ -1641,6 +1810,9 @@ const Demo = {
   },
   post(name, data) {
     if (name === 'save') return S.set;
+    if (name === 'profiles') return Demo.prof || {};
+    if (name === 'profile') { Demo.prof = Demo.prof || {}; if (data.op === 'save') Demo.prof[String(data.slot)] = { name: data.name, s: { ...S.set } }; if (data.op === 'delete') delete Demo.prof[String(data.slot)]; if (data.op === 'load' && Demo.prof[String(data.slot)]) { S.set = { ...DEF, ...Demo.prof[String(data.slot)].s }; applySettings(); } return Demo.prof; }
+    if (name === 'import') { try { S.set = { ...DEF, ...JSON.parse(data.code) }; applySettings(); return { ok: true }; } catch (e) { return { ok: false }; } }
     if (name === 'reset') return { ...DEF };
     if (name === 'chan' && data.op === 'info') setTimeout(() => H.chaninfo({ d: { key: '77.7', isOwner: true, lock: S.views.get('o:77.7') && S.views.get('o:77.7').meta.lock, lockable: true, ownerName: 'Marcus Holloway', requests: [...S.reqs.entries()].map(([id, r]) => ({ id, name: r.name, left: Math.ceil((r.until - now()) / 1000) })) } }), 50);
     if (name === 'chan' && data.op === 'lock') { const v = S.views.get('o:77.7'); if (v) { v.meta.lock = data.mode === 'off' ? null : data.mode; render(); Demo.post('chan', { op: 'info' }); } }
@@ -1717,7 +1889,7 @@ const Demo = {
     btn('Edit HUD', () => H.panel({ tab: 'display', edit: true }));
     btn('Monitor', () => H.panel({ tab: 'admin', admin: this.adminList(), watching: false }));
     if (qs.get('panel')) {
-      const tab = ({ admin: 'admin', channel: 'channel' })[qs.get('panel')] || 'display';
+      const tab = ({ admin: 'admin', channel: 'channel', custom: 'custom' })[qs.get('panel')] || 'display';
       H.panel({ tab, admin: this.adminList(), watching: false, edit: qs.get('panel') === 'edit' });
       if (tab === 'channel') Demo.post('chan', { op: 'info' });
     }

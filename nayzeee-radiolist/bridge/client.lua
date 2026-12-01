@@ -8,6 +8,9 @@ Bridge = {}
 
 local function started(res) return GetResourceState(res) == 'started' end
 
+Bridge.Framework = (Config.Framework ~= 'auto' and Config.Framework)
+    or (started('qbx_core') and 'qbox') or (started('qb-core') and 'qb') or (started('es_extended') and 'esx') or 'standalone'
+
 local kinds = { success = 'success', error = 'error', inform = 'inform', warning = 'warning' }
 
 function Bridge.Notify(msg, kind)

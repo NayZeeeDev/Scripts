@@ -135,8 +135,9 @@ RegisterNetEvent('nzrl:c:shot', function(key, id, weapon, count)
     })
 end)
 
--- admin monitor talk relay
+-- server talk relay: admin monitor, and own channel when the radio source is not pma-voice
 RegisterNetEvent('nzrl:c:talk', function(key, id, on)
+    if key == NZ.own and NZ.TalkOwn then return NZ.TalkOwn(id, on) end
     if key ~= NZ.watch then return end
     NZ.talking[id] = on or nil
     NZ.Send('talk', { key = key, id = id, on = on })
@@ -156,6 +157,7 @@ local function talk(id, on)
     if on then NZ.Shots.Want(id) end
 end
 
+NZ.TalkOwn = function(id, on) talk(tonumber(id), on) end
 RegisterNetEvent('pma-voice:setTalkingOnRadio', function(id, on) talk(tonumber(id), on) end)
 AddEventHandler('pma-voice:radioActive', function(on) talk(NZ.Me(), on) end)
 

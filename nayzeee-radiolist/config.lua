@@ -23,6 +23,32 @@ Config.Framework = 'auto'
 -- The resource name of your pma-voice (change it if you renamed the folder).
 Config.VoiceResource = 'pma-voice'
 
+-- Where the list reads channels and talking from:
+--   'auto'     nayzeee-radio when it runs, otherwise pma-voice
+--   'pma'      pma-voice: mm_radio, ac_radio, nn_radio, plt_radio (Pluto Radio 3D), qb-radio...
+--   'nayzeee'  nayzeee-radio (copy integrations/nayzeee-radio/radiolist_bridge.lua into
+--              nayzeee-radio/bridge/server/ once)
+Config.RadioSource = 'auto'
+
+-- Which radio script puts players back on their channel (Config.Persist):
+-- 'auto' | 'mm_radio' | 'pma' (ac_radio, nn_radio, plt_radio and others use pma-voice directly)
+Config.RadioScript = 'auto'
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Persistent radio: after a disconnect, a server restart (txAdmin
+-- schedules too) or a pma-voice restart, players are put back on their
+-- last channel once their character loads. Leaving the radio on purpose
+-- clears it. nayzeee-radio remembers frequencies itself.
+-- ═══════════════════════════════════════════════════════════════════
+Config.Persist = {
+    enabled = true,
+    maxAgeHours = 12,        -- older saves are ignored
+    requireItem = true,      -- must still carry one of these items
+    items = { 'radio', 'radio_pro', 'radio_military', 'radio_fieldpro' },
+    delay = 4000,            -- ms after the character loads
+    notify = true,
+}
+
 -- ═══════════════════════════════════════════════════════════════════
 -- UI defaults. Players can change most of these for themselves in
 -- /radiolist (saved on their PC) unless Config.UI.allowPlayerSettings
@@ -37,7 +63,7 @@ Config.UI = {
     barStyle = 'full',       -- channel bar design: 'full' (speaker + header + strip) | 'slim' (one line) | 'dock' (portraits only)
     listStyle = 'roster',    -- list design: 'roster' | 'overlay' (Discord-overlay style) | 'compact' (one line each) | 'cards'
     talkStyle = 'wave',      -- talking indicator: 'wave' (clean voice bars) | 'noise' (glitch trail) | 'ring' (portrait ring only)
-    ringColor = 'accent',    -- speaking ring: 'accent' (channel / theme colour) | 'green' (Discord green)
+    ringColor = 'accent',    -- speaking ring: 'accent' (channel / theme colour) | 'green' (Discord green) | 'custom' (ringCustom)
     skin = 'clear',          -- 'clear' = fully transparent, text and portraits float over the game
                              -- 'glass' = soft see-through fade behind the text
                              -- 'solid' = dark NAYZEEE card
@@ -77,6 +103,27 @@ Config.UI = {
     showShots = true,        -- gun callout with recoil + muzzle flash when someone fires
     shotFeed = false,        -- also write "WRENCH FIRING CARBINE RIFLE" lines in the feed
     weaponStyle = 'image',   -- 'image' (inventory render, falls back to silhouette) | 'silhouette'
+
+    -- ── personal look (players change these in /radiolist → Customize) ──
+    accentColor = '',        -- '' = channel / job colour, or '#rrggbb'
+    textColor = '',          -- '' = white
+    ringCustom = '#23d18b',  -- speaking ring when ringColor = 'custom'
+    bgColor = '',            -- '' = black glass, or '#rrggbb' for the glass / solid / cards backgrounds
+    bgOpacity = 1.0,         -- 0 - 1.5 (multiplies the background opacity)
+    fontScale = 1.0,         -- 0.8 - 1.4
+    portraitScale = 1.0,     -- 0.7 - 1.5 (strip and list portraits)
+    listWidth = 300,         -- 220 - 420 px
+    nameFont = 'lexend',     -- 'lexend' | 'mono' | 'pixel'
+    nameMode = 'full',       -- 'full' | 'first' | 'initials' | 'callsign' (callsign when they have one)
+    namesUpper = false,
+    nameMax = 22,            -- longer names are cut with …
+    sortMode = 'join',       -- 'join' | 'name' | 'callsign' | 'distance' (talkers still go first)
+    selfMode = 'first',      -- 'first' | 'order' | 'hide'
+    showHeader = true, showFreq = true, showTimer = true, showHint = true, showMeta = true, showCount = true,
+    motion = 'full',         -- 'full' | 'reduced' | 'off'
+    shadow = 1.0,            -- 0 - 1.5 text shadow strength (clear skin)
+    soundPack = 'soft',      -- 'soft' | 'radio' | 'hacker' | 'off'
+    alertVolume = 0.6,       -- panic alarm / ping
 
     showDistance = true,     -- distance + direction arrow to every member (Config.Distance)
     showTags = true,         -- boss-given tags (K9, AIR-1, SUPERVISOR...)

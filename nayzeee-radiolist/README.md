@@ -9,7 +9,7 @@
 
 # NAYZEEE Radio List
 
-**Version 1.2.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
+**Version 1.3.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
 
 See who is on your radio channel and who is talking. The channel bar sits at the top middle of
 the screen: the speaker's portrait on the left, a pixel channel header, the speaker's name with a
@@ -17,6 +17,12 @@ signal-noise trail, and a row of portraits on the right. Whoever keys up slides 
 the row. When several people talk at once they all slide over, in the order they started.
 
 ![NAYZEEE Radio List](preview.jpg)
+
+**New in 1.3:** **persistent radio** (you're put back on your channel after a disconnect or a
+server / pma-voice restart), **full player customization** (colours, sizes, fonts, name style,
+sorting, what to show, animations, sound packs, quick positions, 3 saved profiles, shareable look
+codes), **radio script integrations** (mm_radio, ac_radio, nn_radio, Pluto Radio 3D, nayzeee-radio),
+and a clean UI with no watermark.
 
 **New in 1.2:** a cleaner, lighter talking indicator, **7 designs** (bar: Full / Slim / Dock, list:
 Roster / Overlay / Compact / Cards), a Discord-overlay look, **distance + direction** to every
@@ -53,6 +59,43 @@ eating, drinking, running, on the phone, down and 25 more).
   files).
 - **Hold / tap key** (default `HOME`): hold to hide or show the list, tap to drop down the full
   roster.
+
+### Works with your radio script
+| Radio script | How the list follows it | Back on the channel after a restart |
+|---|---|---|
+| **mm_radio** | pma-voice | through `exports.mm_radio:JoinRadio`, so its screen stays in sync |
+| **ac_radio** | pma-voice | pma-voice (ac_radio reads pma-voice's channel) |
+| **nn_radio** (NANO Scripts) | pma-voice (your TX channel; nn_radio's F2 roster can stay on) | pma-voice |
+| **Pluto Radio 3D** (`plt_radio`) | pma-voice | pma-voice |
+| **nayzeee-radio** | its own voice routing, through the bridge file below | nayzeee-radio remembers its own frequencies |
+| qb-radio, any other pma-voice radio | pma-voice | pma-voice |
+
+**nayzeee-radio:** copy `integrations/nayzeee-radio/radiolist_bridge.lua` to
+`nayzeee-radio/bridge/server/` and restart it. nayzeee-radio already loads that folder and keeps it
+open, so nothing else changes. The list then shows your **TX slot** channel and lights up whoever
+transmits. (`Config.RadioSource = 'auto'` picks nayzeee-radio by itself when it runs.)
+
+### Persistent radio
+- Every time you join a channel it is saved **per character**. After a disconnect, a server restart
+  (scheduled txAdmin restarts too) or a **pma-voice restart**, you're put back on it a few seconds
+  after your character loads, with a "Back on your radio" notification.
+- **Turning the radio off clears it.** Disconnects and restarts never do.
+- **Safe by default:** you must still carry a radio item (`Config.Persist.items`), saves older than
+  `maxAgeHours` are ignored, and job restrictions and locked channels still apply.
+- Your list settings, hidden players and positions are saved on your PC anyway, so the list comes
+  back exactly as you left it.
+
+### Customize (each player, `/radiolist` → Customize)
+| | Options |
+|---|---|
+| Colours | accent, text, background tint + strength, speaking ring (accent / Discord green / any colour), 16 swatches or any hex |
+| Size | text size, portrait size, list width, bar size, list size |
+| Names | font (clean / mono / pixel), show as full / first / initials / callsign, uppercase, max length |
+| Order | sort by joined / name / callsign / distance, you first / in order / hidden |
+| Show | channel header, frequency, talk timer, key hint, info line, member count |
+| Motion and sound | animations full / reduced / off, blip packs (soft / radio / hacker / off), blip volume, panic + ping volume, text shadow |
+| Position | quick spots (top left / top / top right / bottom, left / right...) or drag it yourself |
+| Profiles | 3 saved looks per player, plus **Export / Import** a look code to share with friends |
 
 ### Designs (each player picks, all work with every skin and portrait shape)
 | Bar | Look |
@@ -333,6 +376,8 @@ Everything is commented in `config.lua`. The main sections:
 | `Config.Names` | RP name format, custom names, blacklist, duty lock |
 | `Config.Callsign` | which jobs, framework metadata read / write |
 | `Config.Jobs` | job tag + colour |
+| `Config.RadioSource` · `Config.RadioScript` | which radio the list follows / rejoins through (`'auto'`) |
+| `Config.Persist` | persistent radio: on / off, max age, required items, delay |
 | `Config.Avatars` | Discord avatars on / off, size, cache time |
 | `Config.Distance` | distance + direction, update rate, metres / feet |
 | `Config.Ping` · `Config.Panic` | cooldowns, blip time, who may panic, who else gets panics |
@@ -374,6 +419,7 @@ exports['nayzeee-radiolist']:SetPlayerFlag(src, 'DOWN', '#e5484d')  -- chip next
 exports['nayzeee-radiolist']:RefreshPlayer(src)
 exports['nayzeee-radiolist']:SetPlayerActivity(src, 'phone')        -- push an activity from the server (nil clears)
 exports['nayzeee-radiolist']:SetPlayerTag(src, 'K9', 'dog', '#3b82f6') -- tag from your own scripts (nil clears)
+exports['nayzeee-radiolist']:ClearSavedChannel(src)                 -- forget the channel to restore (e.g. on jail)
 ```
 
 Framework code lives only in `bridge/server.lua`. If your fork differs, that is the one file to
@@ -389,6 +435,11 @@ so players far away show monograms until they come closer. Turn on *Ped portrait
 `/radiolist`.
 
 **pma-voice is renamed on my server.** Set `Config.VoiceResource`.
+
+**Nobody shows up with nayzeee-radio.** Copy `integrations/nayzeee-radio/radiolist_bridge.lua` into
+`nayzeee-radio/bridge/server/` and restart nayzeee-radio. The console prints `radio source: nayzeee`.
+
+**I don't want people back on the radio after a restart.** `Config.Persist.enabled = false`.
 
 **Discord avatars don't show.** Check the console for a token warning, make sure the player has
 Discord linked (open before FiveM), and that `Config.Avatars.discord` is true. Players can also have

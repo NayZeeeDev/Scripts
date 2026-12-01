@@ -175,3 +175,30 @@
 .hx .d{font:600 10px/1 var(--mono);color:var(--acc-hi)}
 .hx .w{font:500 10px/1 var(--mono);color:var(--ink-3);width:44px;text-align:right}
 .hx i{width:5px;height:5px;border-radius:50%;background:var(--talk)}
+
+/* ── channel icon (replaces the brand mark in headers) ── */
+.chico{display:grid;place-items:center;flex:none;width:16px;height:16px;border-radius:4px;color:rgba(0,0,0,.78);
+  background:linear-gradient(155deg,var(--acc-hi,var(--teal-hi)),var(--acc-lo,var(--teal-lo)));text-shadow:none!important}
+.chico svg{width:74%;height:74%}
+.chico.sm{width:24px;height:24px;border-radius:6px}
+.chico.lg{width:34px;height:34px;border-radius:8px}
+.win .chico{--acc-hi:var(--teal-hi);--acc-lo:var(--teal-lo)}
+
+/* ── player customization ── */
+.hud[data-ring="custom"]{--talk:var(--ring-custom,#23d18b);--talk-lo:var(--ring-custom,#23d18b)}
+.hud .name{font-size:calc(28px * var(--fs,1))}
+.hud[data-bar="slim"] .name{font-size:calc(17px * var(--fs,1))}
+.hud .row .nm b{font-size:calc(12.5px * var(--fs,1))}
+.hud[data-list="compact"] .row .nm b{font-size:calc(11.5px * var(--fs,1))}
+.hud .tile .tn{font-size:calc(10px * var(--fs,1))}
+.hud[data-font="mono"] .name,.hud[data-font="mono"] .row .nm b,.hud[data-font="mono"] .tile .tn{font-family:var(--mono);letter-spacing:-.02em}
+.hud[data-font="pixel"] .name,.hud[data-font="pixel"] .row .nm b,.hud[data-font="pixel"] .tile .tn{font-family:var(--lcd);font-weight:400;letter-spacing:.05em}
+.hud[data-font="pixel"] .name{font-size:calc(34px * var(--fs,1))}
+.hud[data-font="pixel"] .row .nm b{font-size:calc(16px * var(--fs,1))}
+.hud.no-header .head,.hud.no-freq .freq,.hud.no-timer .tmr,.hud.no-timer .tmr + .sep,.hud.no-hint .hint,.hud.no-meta .meta,.hud.no-count .lh-n{display:none!important}
+.hud[data-motion="reduced"] .pf .pulse,.hud[data-motion="reduced"] .noise i,.hud[data-motion="reduced"] .av.idle .ic,.hud[data-motion="reduced"] .mon{animation:none!important}
+.hud[data-motion="reduced"] .pf.talk .halo{animation:none!important;opacity:.32}
+.hud[data-motion="reduced"] .wave i,.hud[data-motion="reduced"] .row .eq i{animation-duration:2s!important}
+.hud[data-motion="off"] *,.hud[data-motion="off"] *::before,.hud[data-motion="off"] *::after{animation:none!important;transition:none!important}
+.hud[data-motion="off"] .pf.talk .halo{opacity:.32}
+.hud[data-motion="off"] .wave i{transform:scaleY(.7)}

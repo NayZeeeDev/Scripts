@@ -204,4 +204,35 @@ else
     function Bridge.SetCallsignMeta() end
 end
 
+-- ── inventory: does the player carry one of these items? ───────────
+-- ox_inventory, qs-inventory, then the framework's own inventory.
+function Bridge.HasItem(src, items)
+    if type(items) ~= 'table' or #items == 0 then return true end
+    for _, item in ipairs(items) do
+        if started('ox_inventory') then
+            local ok, n = pcall(function() return exports.ox_inventory:Search(src, 'count', item) end)
+            if ok and (tonumber(n) or 0) > 0 then return true end
+        elseif started('qs-inventory') then
+            local ok, n = pcall(function() return exports['qs-inventory']:GetItemTotalAmount(src, item) end)
+            if ok and (tonumber(n) or 0) > 0 then return true end
+        elseif fw == 'qb' or fw == 'qbox' then
+            local ok, has = pcall(function()
+                local p = fw == 'qbox' and exports.qbx_core:GetPlayer(src) or exports['qb-core']:GetCoreObject().Functions.GetPlayer(src)
+                return p and p.Functions.GetItemByName(item) ~= nil
+            end)
+            if ok and has then return true end
+        elseif fw == 'esx' then
+            local ok, n = pcall(function()
+                local x = exports.es_extended:getSharedObject().GetPlayerFromId(src)
+                local it = x and x.getInventoryItem(item)
+                return it and (it.count or it.amount) or 0
+            end)
+            if ok and (tonumber(n) or 0) > 0 then return true end
+        else
+            return true -- standalone: nothing to check
+        end
+    end
+    return false
+end
+
 print(('^5[nayzeee-radiolist]^7 framework: ^2%s^7'):format(fw))

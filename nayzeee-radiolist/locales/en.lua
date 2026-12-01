@@ -46,6 +46,8 @@ Locales.en = {
     lock_wrong = 'Wrong password',
 
     panic_denied = 'Your job cannot use the panic button',
+    persist_back = 'Back on your radio: %s',
+    persist_noitem = 'You no longer have a radio, so you were not put back on your channel',
     tag_no_player = 'Player not found',
     tag_denied = 'Only your boss can hand out tags',
     tag_job = 'You can only tag people in your job',
