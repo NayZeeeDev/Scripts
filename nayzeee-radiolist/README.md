@@ -9,7 +9,7 @@
 
 # NAYZEEE Radio List
 
-**Version 1.3.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
+**Version 1.4.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
 
 See who is on your radio channel and who is talking. The channel bar sits at the top middle of
 the screen: the speaker's portrait on the left, a pixel channel header, the speaker's name with a
@@ -17,6 +17,11 @@ signal-noise trail, and a row of portraits on the right. Whoever keys up slides 
 the row. When several people talk at once they all slide over, in the order they started.
 
 ![NAYZEEE Radio List](preview.jpg)
+
+**New in 1.4:** a rebuilt **settings window** in the NAYZEEE UI design system: sidebar tabs,
+option rows with descriptions, style cards with **live previews**, pill segmented controls, round
+colour swatches, chips, a Save button with an unsaved-changes dot, and a "save your changes?"
+prompt on close.
 
 **New in 1.3:** **persistent radio** (you're put back on your channel after a disconnect or a
 server / pma-voice restart), **full player customization** (colours, sizes, fonts, name style,
@@ -85,7 +90,19 @@ transmits. (`Config.RadioSource = 'auto'` picks nayzeee-radio by itself when it 
 - Your list settings, hidden players and positions are saved on your PC anyway, so the list comes
   back exactly as you left it.
 
-### Customize (each player, `/radiolist` → Customize)
+### The settings window (`/radiolist`)
+- Tabs:
+  - **Settings:** General, Style, Colours & Text, Size & Position, Roster, Activity, Sound & Motion, Profiles.
+  - **Radio:** Channel, plus Monitor for admins.
+- **Style cards with live previews** for the layout, bar and list designs, skins, portrait shapes
+  and talking indicators.
+- Changes show on the HUD as you click. **Save changes** keeps them; **Close** with unsaved changes
+  asks Save / Discard / Keep editing. **Edit layout** drops you into drag-and-resize.
+- The Channel tab shows a red badge with pending join requests.
+- Built on the NAYZEEE UI design system. Inter and Unbounded ship with the resource, so no CDN is
+  needed in game.
+
+### Customize (each player, `/radiolist`)
 | | Options |
 |---|---|
 | Colours | accent, text, background tint + strength, speaking ring (accent / Discord green / any colour), 16 swatches or any hex |
@@ -459,4 +476,4 @@ A ground-up rewrite of [x-radiolist](https://github.com/XProject/x-radiolist) by
 (Mahan Moulaei), which built on JLRP-RadioList. Released under the same **GPL-3.0** licence
 (see `LICENSE`). Free to use, change and share; keep it open and keep the credits.
 
-Fonts: Lexend, VT323 and JetBrains Mono under the SIL Open Font Licence (`html/fonts/OFL-*.txt`).
+Fonts: Lexend, VT323, JetBrains Mono, Inter and Unbounded under the SIL Open Font Licence (`html/fonts/OFL-*.txt`).

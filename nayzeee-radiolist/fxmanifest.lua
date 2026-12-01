@@ -6,7 +6,7 @@ use_experimental_fxv2_oal 'yes'
 name 'nayzeee-radiolist'
 author 'NAYZEEE'
 description 'NAYZEEE Radio List - live channel bar and roster for pma-voice (ESX, QBCore, Qbox, standalone)'
-version '1.3.0'
+version '1.4.0'
 repository 'https://discord.gg/nayzeeedev'
 
 -- Free and open source (GPL-3.0). A full rewrite of x-radiolist by Project-X, see README.

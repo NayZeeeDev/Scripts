@@ -1037,6 +1037,7 @@ function drawReqs() {
     `<div class="rq">${ICON.padlock.replace('<svg', '<svg width="12" height="12"')}<b>${esc(String(r.name).toUpperCase())}</b> wants in <code>/${esc(cmd)} ${id}</code><span class="t">${Math.ceil((r.until - t) / 1000)}s</span></div>`).join('');
   clearTimeout(reqTimer);
   if (S.reqs.size) reqTimer = setTimeout(drawReqs, 1000);
+  if (S.panel && typeof drawNav === 'function') drawNav();
 }
 
 function setAct(v, id, code, label, passenger, spd, sir) {
@@ -1065,8 +1066,9 @@ const H = {
     S.features = d.features || {};
     S.commands = d.commands || {};
     if (d.viewer) S.viewer = d.viewer;
+    if (d.viewer && d.viewer.admin) S.isAdmin = true;
     applySettings();
-    if (S.panel) drawPanel();
+    if (S.panel) { S.snap = clone(S.set); markDirty(false); drawPanel(); }
   },
   self(d) { S.me = Number(d.id) || S.me; render(); },
   sync(d) {
@@ -1151,7 +1153,7 @@ const H = {
     viewsFor(d.key).forEach((v) => setAct(v, Number(d.id), d.code, d.label, d.p, d.spd, d.sir));
     render();
   },
-  viewer(d) { S.viewer = d.v || {}; render(); if (S.panel) drawPanel(); },
+  viewer(d) { S.viewer = d.v || {}; if (S.viewer.admin) S.isAdmin = true; render(); if (S.panel) drawPanel(); },
   dist(d) {
     S.dist.clear();
     arr(d.list).forEach((e) => S.dist.set(Number(e[0]), { d: e[1], a: e[2] }));
@@ -1215,8 +1217,10 @@ const H = {
   expand() { toggleExpand(); },
   panel(d) {
     S.panel = true;
-    S.tab = d.tab || 'display';
-    if (d.admin) { S.admin = arr(d.admin); S.watching = d.watching || false; $('#tab-admin').hidden = false; }
+    S.tab = OLDTAB[d.tab] || d.tab || 'general';
+    if (d.admin) { S.admin = arr(d.admin); S.watching = d.watching || false; S.isAdmin = true; }
+    S.snap = clone(S.set);
+    markDirty(false);
     $('#panel').hidden = false;
     if (!cur()) startPreview();
     drawPanel();
@@ -1226,7 +1230,7 @@ const H = {
   admin(d) {
     S.admin = arr(d.admin);
     S.watching = d.watching || false;
-    $('#tab-admin').hidden = false;
+    S.isAdmin = true;
     if (S.panel && S.tab === 'admin') drawAdmin();
   },
 };
@@ -1253,33 +1257,58 @@ function stopPreview() {
   Demo.stop();
 }
 
-// ── panel ─────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════
+// Settings window: NAYZEEE UI design system. Sidebar of tabs, header
+// (title, one-line description, Edit layout / Save / Close), scrolling
+// sections of option rows and style cards with live previews.
+// Changes preview live; Save stores them, Close asks if unsaved.
+// ═══════════════════════════════════════════════════════════════════
 const panel = $('#panel');
-let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => post('save', S.set), 250);
-}
+const stBody = $('#st-body'), stNav = $('#st-nav'), stModal = $('#st-modal');
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let dirty = false;
+let profiles = {};
 
-function setOpt(k, v) {
-  S.set[k] = v;
-  applySettings();
-  save();
-}
+const IC = (d, fill) => `<svg class="ic" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
+const NI = {
+  sliders: IC('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
+  palette: IC('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
+  drop: IC('<path d="M12 3s7 7.6 7 12a7 7 0 0 1-14 0c0-4.4 7-12 7-12z"/>'),
+  move: IC('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
+  list: IC('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/>'),
+  bolt: IC('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+  sound: IC('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
+  user: IC('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  radio: IC('<circle cx="12" cy="10" r="1.6"/><path d="M12 12v9M8.6 6.6a4.8 4.8 0 0 0 0 6.8M15.4 6.6a4.8 4.8 0 0 1 0 6.8M5.8 3.8a8.8 8.8 0 0 0 0 12.4M18.2 3.8a8.8 8.8 0 0 1 0 12.4"/>'),
+  eye: IC('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  check: IC('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  reset: IC('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'),
+  lock: IC('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  tag: IC('<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+  hide: IC('<path d="M2 12s3.6-7 10-7c2.1 0 3.9.7 5.4 1.7M22 12s-3.6 7-10 7c-2.1 0-3.9-.7-5.4-1.7M3 3l18 18"/>'),
+  mute: IC('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/>'),
+  kick: IC('<path d="M15 3h4v18h-4M10 17l5-5-5-5M15 12H3"/>'),
+  people: IC('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>'),
+  chart: IC('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  ref: IC('<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>'),
+  warn: IC('<path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'),
+  play: IC('<path d="M7 4l13 8-13 8z"/>', true),
+};
 
-const seg = (key, opts) => `<div class="seg" style="grid-template-columns:repeat(${opts.length},1fr)">${opts.map(([k, l, svg]) =>
-  `<button data-seg="${key}" data-v="${k}" class="${S.set[key] === k ? 'on' : ''}">${svg || ''}${l}</button>`).join('')}</div>`;
-
-const LAYOUTS = [
-  ['bar', 'Channel bar', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect class="h" x="12" y="3" width="20" height="5" rx="1"/></svg>'],
-  ['list', 'Side list', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect class="h" x="33" y="7" width="8" height="12" rx="1"/></svg>'],
-  ['both', 'Both', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect class="h" x="12" y="3" width="20" height="5" rx="1"/><rect class="h" x="33" y="9" width="8" height="12" rx="1"/></svg>'],
+const TABS = [
+  ['general', 'General', 'sliders', 'Layout, designs and how the list behaves', 'Settings'],
+  ['style', 'Style', 'palette', 'Skins, portrait shapes and the talking indicator'],
+  ['colours', 'Colours & Text', 'drop', 'Accent, text, background and how names look'],
+  ['size', 'Size & Position', 'move', 'Scale everything and place it on screen'],
+  ['roster', 'Roster', 'list', 'What each member shows and in which order'],
+  ['activity', 'Activity', 'bolt', 'Activity badges, gun callouts and weapon pictures'],
+  ['sound', 'Sound & Motion', 'sound', 'Blips, alert volume and animations'],
+  ['profiles', 'Profiles', 'user', 'Save, load and share your look'],
+  ['channel', 'Channel', 'radio', 'Lock, join requests, members and recent traffic', 'Radio'],
+  ['admin', 'Monitor', 'eye', 'Every live channel and talk statistics'],
 ];
-const SKINS = [
-  ['clear', 'Clear', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="10" cy="13" r="5"/><rect class="h" x="18" y="9" width="18" height="3" rx="1"/><rect class="h" x="18" y="14" width="12" height="2" rx="1" opacity=".6"/></svg>'],
-  ['glass', 'Glass', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect x="3" y="5" width="34" height="16" rx="2" fill="rgba(255,255,255,.12)"/><circle class="h" cx="10" cy="13" r="5"/><rect class="h" x="18" y="9" width="16" height="3" rx="1"/></svg>'],
-  ['solid', 'Solid', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><path d="M3 5h38v12l-4 4H3z" fill="rgba(0,0,0,.6)"/><circle class="h" cx="10" cy="13" r="5"/><rect class="h" x="18" y="9" width="16" height="3" rx="1"/></svg>'],
-];
+const OLDTAB = { display: 'general', custom: 'colours' };
+
 const AVSHAPES = [
   ['circle', 'Circle', 'circle(50% at 50% 50%)'],
   ['square', 'Square', 'inset(0 round 16%)'],
@@ -1287,213 +1316,310 @@ const AVSHAPES = [
   ['hexagon', 'Hexagon', 'polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%)'],
   ['chamfer', 'Cut corner', 'polygon(0 0,100% 0,100% 72%,72% 100%,0 100%)'],
 ];
-const SOURCES = [['auto', 'Auto'], ['discord', 'Discord'], ['headshot', 'Ped'], ['initials', 'Initials']];
 const SHAPES = ['cut', 'twin', 'mirror', 'bevel', 'crest', 'flip', 'step', 'blade', 'notch', 'round'];
-const SLIDERS = [
-  ['scale', 'Bar size', 0.6, 1.6, 0.05, (v) => Math.round(v * 100) + '%'],
-  ['listScale', 'List size', 0.6, 1.6, 0.05, (v) => Math.round(v * 100) + '%'],
-  ['opacity', 'Opacity', 0.4, 1, 0.05, (v) => Math.round(v * 100) + '%'],
-  ['barTiles', 'Bar portraits', 3, 16, 1, (v) => v],
-  ['listRows', 'List rows', 4, 30, 1, (v) => v],
-  ['volume', 'Blip volume', 0, 1, 0.05, (v) => Math.round(v * 100) + '%'],
-  ['autoHideLinger', 'Auto-hide after', 1, 30, 1, (v) => v + 's'],
-];
-const BARSTYLES = [
-  ['full', 'Full', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="9" cy="13" r="5"/><rect class="h" x="16" y="8" width="12" height="3" rx="1"/><rect class="h" x="16" y="13" width="9" height="4" rx="1"/><circle class="h" cx="33" cy="13" r="2.6"/><circle class="h" cx="39" cy="13" r="2.6"/></svg>'],
-  ['slim', 'Slim', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="7" cy="13" r="3"/><rect class="h" x="12" y="11.5" width="14" height="3" rx="1"/><circle class="h" cx="31" cy="13" r="2"/><circle class="h" cx="36" cy="13" r="2"/><circle class="h" cx="41" cy="13" r="2"/></svg>'],
-  ['dock', 'Dock', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect class="h" x="16" y="4" width="12" height="2.5" rx="1"/><circle class="h" cx="10" cy="14" r="4"/><circle class="h" cx="22" cy="14" r="4"/><circle class="h" cx="34" cy="14" r="4"/><rect class="h" x="7" y="20" width="6" height="1.5"/><rect class="h" x="19" y="20" width="6" height="1.5"/><rect class="h" x="31" y="20" width="6" height="1.5"/></svg>'],
-];
-const LISTSTYLES = [
-  ['roster', 'Roster', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="9" cy="8" r="3"/><rect class="h" x="15" y="6" width="18" height="2.5" rx="1"/><rect class="h" x="15" y="10" width="10" height="2" rx="1" opacity=".6"/><circle class="h" cx="9" cy="18" r="3"/><rect class="h" x="15" y="16" width="16" height="2.5" rx="1"/><rect class="h" x="15" y="20" width="8" height="2" rx="1" opacity=".6"/></svg>'],
-  ['overlay', 'Overlay', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="9" cy="8" r="3.5"/><rect x="15" y="6" width="18" height="4" rx="1.5" fill="rgba(255,255,255,.25)"/><circle class="h" cx="9" cy="18" r="3.5"/><rect x="15" y="16" width="14" height="4" rx="1.5" fill="rgba(255,255,255,.25)"/></svg>'],
-  ['compact', 'Compact', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><circle class="h" cx="8" cy="6" r="2"/><rect class="h" x="12" y="5" width="20" height="2" rx="1"/><circle class="h" cx="8" cy="11" r="2"/><rect class="h" x="12" y="10" width="16" height="2" rx="1"/><circle class="h" cx="8" cy="16" r="2"/><rect class="h" x="12" y="15" width="22" height="2" rx="1"/><circle class="h" cx="8" cy="21" r="2"/><rect class="h" x="12" y="20" width="12" height="2" rx="1"/></svg>'],
-  ['cards', 'Cards', '<svg viewBox="0 0 44 26"><rect width="44" height="26" rx="3"/><rect x="4" y="3" width="36" height="9" rx="2" fill="rgba(255,255,255,.14)"/><circle class="h" cx="10" cy="7.5" r="2.5"/><rect class="h" x="15" y="6.5" width="14" height="2" rx="1"/><rect x="4" y="14" width="36" height="9" rx="2" fill="rgba(255,255,255,.14)"/><circle class="h" cx="10" cy="18.5" r="2.5"/><rect class="h" x="15" y="17.5" width="11" height="2" rx="1"/></svg>'],
-];
-const TALKSTYLES = [['wave', 'Voice wave'], ['noise', 'Glitch trail'], ['ring', 'Ring only']];
-const RINGS = [['accent', 'Channel colour'], ['green', 'Discord green']];
+const SWATCH = ['#08afa2', '#22d3ee', '#23d18b', '#84cc16', '#facc15', '#e5a50a', '#f97316', '#e5484d', '#f472b6', '#a78bfa', '#6366f1', '#60a5fa', '#f5f5f5', '#9ea5aa'];
+const POS_BAR = [['tl', 'Top left', { x: 0.2, y: 0.02 }], ['tc', 'Top centre', null], ['tr', 'Top right', { x: 0.8, y: 0.02 }], ['bc', 'Bottom', { x: 0.5, y: 0.8 }]];
+const POS_LIST = [['l', 'Left edge', { x: 0.012, y: 0.34 }], ['r', 'Right edge', null], ['tr', 'Top right', { x: 0.8, y: 0.06 }], ['br', 'Bottom right', { x: 0.8, y: 0.6 }]];
 
-const TOGGLES = [
-  ['showDistance', 'Distance + direction'], ['showTags', 'Boss tags'], ['jobTheme', 'Job theme colours'], ['history', 'Recent transmissions'],
-  ['animatedAvatars', 'Animated GIF avatars'], ['headshots', 'Ped headshots'],
-  ['showActivity', 'Activity badges'], ['activityLabels', 'Activity labels'],
-  ['showShots', 'Gun callouts'], ['shotFeed', 'Shots in the feed'],
-  ['showServerId', 'Server IDs'], ['showCallsign', 'Callsigns'], ['showJob', 'Job tags'], ['talkersFirst', 'Talkers slide first'],
-  ['leetHeader', 'H4CK3R header'], ['glitch', 'Glitch effects'], ['feed', 'Join / leave feed'], ['sounds', 'Join / leave blips'],
-  ['autoHide', 'Only while talking'],
-];
-
-function drawPanel() {
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
-  $('#pane-display').hidden = S.tab !== 'display';
-  $('#pane-custom').hidden = S.tab !== 'custom';
-  $('#pane-channel').hidden = S.tab !== 'channel';
-  $('#pane-admin').hidden = S.tab !== 'admin';
-  if (S.tab === 'display') drawDisplay();
-  else if (S.tab === 'custom') drawCustom();
-  else if (S.tab === 'channel') drawChannel();
-  else drawAdmin();
+// ── state helpers ──
+function markDirty(on = true) { dirty = on; $('#st-dirty').hidden = !on; }
+function save() {
+  return post('save', S.set).then(() => { S.snap = clone(S.set); markDirty(false); toast('Changes saved'); });
 }
-
-function drawDisplay() {
-  const s = S.set;
-  const pane = $('#pane-display');
-  if (!S.allow) { pane.innerHTML = '<div class="empty">Settings are locked by the server.</div>'; return; }
-  const scroll = pane.scrollTop;
-  pane.innerHTML = `
-    <div class="grp"><h4>LAYOUT</h4>${seg('layout', LAYOUTS)}</div>
-    <div class="grp"><h4>BAR DESIGN</h4>${seg('barStyle', BARSTYLES)}</div>
-    <div class="grp"><h4>LIST DESIGN</h4>${seg('listStyle', LISTSTYLES)}</div>
-    <div class="grp"><h4>STYLE</h4>${seg('skin', SKINS)}</div>
-    <div class="grp"><h4>TALKING INDICATOR</h4>${seg('talkStyle', TALKSTYLES)}<div style="height:6px"></div>${seg('ringColor', RINGS)}</div>
-    <div class="grp"><h4>PORTRAIT SHAPE</h4><div class="avshapes">${AVSHAPES.map(([k, l, clip]) =>
-      `<button data-av="${k}" class="${s.avatarShape === k ? 'on' : ''}"><i style="clip-path:${clip}"></i>${l}</button>`).join('')}</div></div>
-    <div class="grp"><h4>PORTRAIT SOURCE</h4>${seg('avatarSource', SOURCES)}</div>
-    <div class="grp"><h4>WEAPON PICTURES</h4>${seg('weaponStyle', [['image', 'Inventory image'], ['silhouette', 'Silhouette']])}</div>
-    <div class="grp"><h4>SIZE &amp; TUNING</h4>${SLIDERS.map(([k, l, mn, mx, st, f]) => `<div class="sl"><label>${l}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${s[k]}"><output>${f(s[k])}</output></div>`).join('')}</div>
-    <div class="grp"><h4>DETAILS</h4><div class="tg">${TOGGLES.map(([k, l]) => `<div class="sw ${s[k] ? 'on' : ''}" data-t="${k}"><span>${l}</span><i></i></div>`).join('')}</div></div>
-    <div class="grp"><h4>CARD CORNERS <small>glass / solid</small></h4><div class="shapes">${SHAPES.map((k) => `<button data-shape="${k}" class="${s.shape === k ? 'on' : ''}"><i data-shape="${k}"></i>${k}</button>`).join('')}</div></div>
-    <div class="grp"><h4>POSITION</h4><div class="acts"><button class="btn pri" id="btn-move">${ICON.move}Edit HUD</button><button class="btn" id="btn-pos">Reset positions</button></div></div>`;
-  pane.scrollTop = scroll;
-  pane.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => { setOpt(b.dataset.seg, b.dataset.v); drawDisplay(); });
-  pane.querySelectorAll('[data-av]').forEach((b) => b.onclick = () => { setOpt('avatarShape', b.dataset.av); drawDisplay(); });
-  pane.querySelectorAll('.shapes button').forEach((b) => b.onclick = () => { setOpt('shape', b.dataset.shape); drawDisplay(); });
-  pane.querySelectorAll('input[type=range]').forEach((r) => {
-    const def = SLIDERS.find((x) => x[0] === r.dataset.k);
-    const paint = () => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
-    paint();
-    r.oninput = () => { paint(); r.nextElementSibling.textContent = def[5](Number(r.value)); setOpt(r.dataset.k, Number(r.value)); };
-  });
-  pane.querySelectorAll('.sw').forEach((t) => t.onclick = () => { const k = t.dataset.t; setOpt(k, !S.set[k]); t.classList.toggle('on', S.set[k]); });
-  $('#btn-move').onclick = startMove;
-  $('#btn-pos').onclick = resetPositions;
+function setOpt(k, v) {
+  S.set[k] = v;
+  applySettings();
+  markDirty();
 }
-
+function toast(text) {
+  const win = panel.querySelector('.st-win');
+  const old = win.querySelector('.st-toast');
+  if (old) old.remove();
+  const t = document.createElement('div');
+  t.className = 'st-toast';
+  t.innerHTML = NI.check + esc(text);
+  win.appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}
 function resetPositions() {
   S.set.barPos = null;
   S.set.listPos = null;
   applySettings();
-  post('save', { ...S.set, barPos: false, listPos: false });
+  markDirty();
+  post('save', { ...S.set, barPos: false, listPos: false }).then(() => { S.snap = clone(S.set); markDirty(false); });
 }
 
-// ── customize tab: colours, sizes, names, elements, motion, sound, presets, profiles ──
-const SWATCH = ['#08afa2', '#0fd4c4', '#23d18b', '#84cc16', '#e5a50a', '#f97316', '#e5484d', '#ec4899', '#a855f7', '#6366f1', '#3b82f6', '#5ad1ff', '#ffffff', '#9ea5aa', '#1c2023', '#000000'];
-let profiles = {};
+// ── component builders (markup from the design system) ──
+const opt = (title, desc, ctrl, cls) => `<div class="opt${cls ? ' ' + cls : ''}"><div class="opt-t"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</div>${ctrl}</div>`;
+const optCol = (title, desc, ctrl, cls) => `<div class="opt col${cls ? ' ' + cls : ''}"><div class="opt-t"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</div>${ctrl}</div>`;
+const sec = (title, inner, note) => `<section class="sec"><h4>${title}${note ? `<small>${note}</small>` : ''}</h4>${inner}</section>`;
+const tg = (k) => `<button class="tg ${S.set[k] ? 'on' : ''}" data-tg="${k}"><i></i></button>`;
+const segc = (k, opts) => `<div class="segc">${opts.map(([v, l]) => `<button data-segc="${k}" data-v="${v}" class="${S.set[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+const pct = (v) => Math.round(v * 100) + '%';
+const rng = (k, mn, mx, st, f) => `<div class="rng"><input type="range" data-rng="${k}" data-f="${f}" min="${mn}" max="${mx}" step="${st}" value="${S.set[k]}"><span>${FMT[f](S.set[k])}</span></div>`;
+const FMT = { pct, px: (v) => v + 'px', n: (v) => String(v), s: (v) => v + 's' };
+const swatches = (k, auto) => {
+  const v = (S.set[k] || '').toLowerCase();
+  return `<div class="swatches">${auto ? `<button class="swatch auto ${!v ? 'on' : ''}" data-sw="${k}" data-v="">Auto</button>` : ''}
+    ${SWATCH.map((c) => `<button class="swatch ${v === c ? 'on' : ''}" data-sw="${k}" data-v="${c}" style="--sw:${c}"></button>`).join('')}
+    <input class="input hex" data-hex="${k}" maxlength="7" placeholder="#RRGGBB" value="${esc(v)}"></div>`;
+};
+const cards = (k, items, cols) => `<div class="cards c${cols}">${items.map(([v, l, pv, sm]) =>
+  `<button class="card ${S.set[k] === v ? 'on' : ''}" data-card="${k}" data-v="${v}"><div class="pv">${pv}</div><span>${l}</span>${sm ? `<small>${sm}</small>` : ''}</button>`).join('')}</div>`;
+const chipT = (list) => `<div class="chips">${list.map(([k, l, i]) => `<button class="chip ${S.set[k] ? 'on' : ''}" data-chip="${k}">${i ? NI[i] || '' : ''}${l}</button>`).join('')}</div>`;
 
-function colorRow(key, label, allowAuto) {
-  const v = S.set[key] || '';
-  return `<div class="crow"><label>${label}</label><div class="sw8">${allowAuto ? `<button class="sw0 ${!v ? 'on' : ''}" data-c="${key}" data-v="">Auto</button>` : ''}
-    ${SWATCH.map((c) => `<button class="${v.toLowerCase() === c ? 'on' : ''}" data-c="${key}" data-v="${c}" style="--c:${c}"></button>`).join('')}
-    <input class="inp hex" data-hex="${key}" maxlength="7" placeholder="#rrggbb" value="${esc(v)}"></div></div>`;
+// ── live previews ──
+const ringHex = () => (S.set.ringColor === 'green' ? '#23d18b' : S.set.ringColor === 'custom' ? (S.set.ringCustom || '#23d18b') : (S.set.accentColor || '#08afa2'));
+const B = (l, t, w, h, teal, extra) => `<span class="blk${teal ? ' t' : ''}" style="left:${l}px;top:${t}px;width:${w}px;height:${h}px;${extra || ''}"></span>`;
+function pvLayout(v) {
+  const bar = v !== 'list' ? B(48, 14, 70, 9, true) + B(58, 26, 50, 3, false, 'opacity:.6') : '';
+  const list = v !== 'bar' ? B(128, 30, 30, 4, true) + B(128, 38, 30, 4) + B(128, 46, 26, 4) + B(128, 54, 28, 4) : '';
+  return `<span class="scr"></span>${bar}${list}`;
 }
-
-function slider(k, l, mn, mx, st, f) {
-  const v = S.set[k];
-  return `<div class="sl"><label>${l}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${f(v)}</output></div>`;
+function pvBar(v) {
+  const d = (n, t) => Array.from({ length: n }, (_, i) => `<span class="dot${i < t ? ' t' : ''}"></span>`).join('');
+  if (v === 'slim') return `<div class="row1" style="left:12px;top:36px"><span class="dot t"></span><span class="ln" style="width:30px"></span><span class="ln s" style="width:22px"></span>${d(4, 1)}</div>`;
+  if (v === 'dock') return `<div class="row1" style="left:22px;top:28px;gap:9px">${['t', '', '', ''].map((t) => `<span style="display:flex;flex-direction:column;align-items:center;gap:4px"><span class="dot ${t}" style="width:16px;height:16px"></span><span class="ln s" style="width:14px"></span></span>`).join('')}</div>`;
+  return `<div class="row1" style="left:10px;top:22px"><span class="dot t" style="width:26px;height:26px"></span><span style="display:flex;flex-direction:column;gap:4px"><span class="ln" style="width:44px;background:var(--t)"></span><span class="ln" style="width:56px;height:5px"></span><span class="ln s" style="width:36px"></span></span></div><div class="row1" style="right:10px;top:30px">${d(4, 2)}</div>`;
 }
+function pvList(v) {
+  const rows = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+  if (v === 'overlay') return rows(3, (i) => `<div class="row1" style="left:30px;top:${16 + i * 20}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:13px;height:13px"></span><span style="height:11px;width:${48 - i * 8}px;border-radius:3px;background:rgba(0,0,0,.55)"></span></div>`);
+  if (v === 'compact') return rows(5, (i) => `<div class="row1" style="left:26px;top:${14 + i * 12}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:7px;height:7px"></span><span class="ln" style="width:${50 - i * 5}px"></span><span class="ln s" style="width:10px"></span></div>`);
+  if (v === 'cards') return rows(3, (i) => `<div class="row1" style="left:20px;right:20px;top:${12 + i * 22}px;height:18px;padding:0 5px;border-radius:4px;background:rgba(8,9,10,.6);border-left:2px solid ${i === 0 ? 'var(--t)' : 'rgba(255,255,255,.3)'}"><span class="dot${i === 0 ? ' t' : ''}" style="width:9px;height:9px"></span><span class="ln" style="width:38px"></span></div>`);
+  return rows(3, (i) => `<div class="row1" style="left:24px;top:${14 + i * 21}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:13px;height:13px"></span><span style="display:flex;flex-direction:column;gap:3px"><span class="ln" style="width:${52 - i * 6}px"></span><span class="ln s" style="width:28px;background:var(--t)"></span></span></div>`);
+}
+const pvSkin = (v) => `<div class="mbar ${v}"><span class="pp"></span><span class="tx"><i></i><i></i></span></div>`;
+const pvShape = (clip) => `<div class="face" style="--clip:${clip}"><i></i></div>`;
+const pvTalk = (v) => `<div class="talk"><span class="ptk"><i></i></span>${v === 'wave' ? '<span class="wv"><b></b><b></b><b></b><b></b><b></b></span>' : v === 'noise' ? '<span class="nz"><b></b><b></b><b></b></span>' : ''}</div>`;
 
-const POS_BAR = [['tl', 'Top left', { x: 0.2, y: 0.02 }], ['tc', 'Top', null], ['tr', 'Top right', { x: 0.8, y: 0.02 }], ['bc', 'Bottom', { x: 0.5, y: 0.8 }]];
-const POS_LIST = [['l', 'Left', { x: 0.012, y: 0.34 }], ['r', 'Right', null], ['tr', 'Top right', { x: 0.8, y: 0.06 }], ['br', 'Bottom right', { x: 0.8, y: 0.6 }]];
-
-function drawCustom() {
-  const s = S.set;
-  const pane = $('#pane-custom');
-  if (!S.allow) { pane.innerHTML = '<div class="empty">Settings are locked by the server.</div>'; return; }
-  const scroll = pane.scrollTop;
-  const pct = (v) => Math.round(v * 100) + '%';
-  pane.innerHTML = `
-    <div class="grp"><h4>COLOURS</h4>
-      ${colorRow('accentColor', 'Accent', true)}
-      ${colorRow('textColor', 'Text', true)}
-      ${colorRow('bgColor', 'Background', true)}
-      ${slider('bgOpacity', 'Background strength', 0, 1.5, 0.05, pct)}
-      <div class="crow"><label>Speaking ring</label>${seg('ringColor', [['accent', 'Accent'], ['green', 'Discord green'], ['custom', 'Custom']])}</div>
-      ${s.ringColor === 'custom' ? colorRow('ringCustom', 'Ring colour', false) : ''}
-    </div>
-    <div class="grp"><h4>SIZE</h4>
-      ${slider('fontScale', 'Text size', 0.8, 1.4, 0.05, pct)}
-      ${slider('portraitScale', 'Portrait size', 0.7, 1.5, 0.05, pct)}
-      ${slider('listWidth', 'List width', 220, 420, 10, (v) => v + 'px')}
-      ${slider('scale', 'Bar size', 0.6, 1.6, 0.05, pct)}
-      ${slider('listScale', 'List size', 0.6, 1.6, 0.05, pct)}
-    </div>
-    <div class="grp"><h4>NAMES</h4>
-      <div class="crow"><label>Font</label>${seg('nameFont', [['lexend', 'Clean'], ['mono', 'Mono'], ['pixel', 'Pixel']])}</div>
-      <div class="crow"><label>Show as</label>${seg('nameMode', [['full', 'Full'], ['first', 'First'], ['initials', 'Initials'], ['callsign', 'Callsign']])}</div>
-      <div class="crow"><label>Sort by</label>${seg('sortMode', [['join', 'Joined'], ['name', 'Name'], ['callsign', 'Callsign'], ['distance', 'Distance']])}</div>
-      <div class="crow"><label>You</label>${seg('selfMode', [['first', 'First'], ['order', 'In order'], ['hide', 'Hidden']])}</div>
-      ${slider('nameMax', 'Max name length', 8, 32, 1, (v) => v)}
-      <div class="tg"><div class="sw ${s.namesUpper ? 'on' : ''}" data-t="namesUpper"><span>UPPERCASE names</span><i></i></div></div>
-    </div>
-    <div class="grp"><h4>SHOW</h4><div class="tg">
-      ${[['showHeader', 'Channel header'], ['showFreq', 'Frequency'], ['showTimer', 'Talk timer'], ['showHint', 'Key hint'], ['showMeta', 'Info line'], ['showCount', 'Member count']]
-        .map(([k, l]) => `<div class="sw ${s[k] !== false ? 'on' : ''}" data-t="${k}"><span>${l}</span><i></i></div>`).join('')}
-    </div></div>
-    <div class="grp"><h4>MOTION &amp; SOUND</h4>
-      <div class="crow"><label>Animations</label>${seg('motion', [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])}</div>
-      <div class="crow"><label>Blip sounds</label>${seg('soundPack', [['soft', 'Soft'], ['radio', 'Radio'], ['hacker', 'Hacker'], ['off', 'Off']])}</div>
-      ${slider('volume', 'Blip volume', 0, 1, 0.05, pct)}
-      ${slider('alertVolume', 'Panic / ping volume', 0, 1, 0.05, pct)}
-      ${slider('shadow', 'Text shadow', 0, 1.5, 0.05, pct)}
-    </div>
-    <div class="grp"><h4>QUICK POSITION</h4>
-      <div class="crow"><label>Bar</label><div class="acts">${POS_BAR.map(([k, l]) => `<button class="btn sm" data-pb="${k}">${l}</button>`).join('')}</div></div>
-      <div class="crow"><label>List</label><div class="acts">${POS_LIST.map(([k, l]) => `<button class="btn sm" data-pl="${k}">${l}</button>`).join('')}</div></div>
-      <div class="acts" style="margin-top:6px"><button class="btn pri" id="c-move">${ICON.move}Drag it yourself</button></div>
-    </div>
-    <div class="grp"><h4>PROFILES</h4>
-      ${[1, 2, 3].map((n) => { const p = profiles[String(n)]; return `<div class="prof"><b>${p ? esc(p.name) : 'Empty slot ' + n}</b>
-        <input class="inp sm" data-pname="${n}" maxlength="20" placeholder="name" value="${p ? esc(p.name) : ''}">
-        <button class="btn sm" data-psave="${n}">Save</button>${p ? `<button class="btn sm pri" data-pload="${n}">Load</button><button class="btn sm red" data-pdel="${n}">×</button>` : ''}</div>`; }).join('')}
-      <div class="crow" style="margin-top:8px"><label>Share</label><div class="acts"><button class="btn sm" id="c-export">Export code</button><button class="btn sm" id="c-import">Import code</button></div></div>
-      <textarea class="inp code" id="c-code" rows="3" placeholder="Paste a look code here, then Import" spellcheck="false"></textarea>
-    </div>`;
-  pane.scrollTop = scroll;
-
-  const redraw = () => drawCustom();
-  pane.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => { setOpt(b.dataset.seg, b.dataset.v); redraw(); });
-  pane.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { setOpt(b.dataset.c, b.dataset.v); redraw(); });
-  pane.querySelectorAll('[data-hex]').forEach((i) => i.onchange = () => {
-    const v = i.value.trim();
-    if (v === '' || /^#[\da-f]{6}$/i.test(v)) { setOpt(i.dataset.hex, v.toLowerCase()); redraw(); } else i.classList.add('bad');
+// ── navigation ──
+function drawNav() {
+  let h = '';
+  TABS.forEach(([id, label, icon, , group]) => {
+    if (id === 'admin' && !S.isAdmin) return;
+    if (group) h += `<div class="grp">${group}</div>`;
+    const badge = id === 'channel' && S.reqs.size ? `<em>${S.reqs.size}</em>` : '';
+    h += `<button class="nav ${S.tab === id ? 'on' : ''}" data-nav="${id}">${NI[icon]}<span>${label}</span>${badge}</button>`;
   });
-  pane.querySelectorAll('input[type=range]').forEach((r) => {
+  stNav.innerHTML = h;
+  stNav.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => openTab(b.dataset.nav));
+}
+
+function openTab(id) {
+  S.tab = OLDTAB[id] || id;
+  if (S.tab === 'admin') admin('refresh');
+  if (S.tab === 'channel') chanOp('info');
+  if (S.tab === 'profiles') post('profiles').then((p) => { if (p && typeof p === 'object') { profiles = p; if (S.tab === 'profiles') drawPanel(); } });
+  stBody.scrollTop = 0;
+  drawPanel();
+}
+
+function drawPanel() {
+  S.tab = OLDTAB[S.tab] || S.tab || 'general';
+  if (S.tab === 'admin' && !S.isAdmin) S.tab = 'general';
+  const t = TABS.find((x) => x[0] === S.tab) || TABS[0];
+  $('#st-title').textContent = t[1];
+  $('#st-desc').textContent = t[3];
+  $('#st-edit').innerHTML = NI.move + 'Edit layout';
+  $('#st-save').innerHTML = NI.check + 'Save changes';
+  drawNav();
+  const scroll = stBody.scrollTop;
+  if (!S.allow && t[0] !== 'channel' && t[0] !== 'admin') {
+    stBody.innerHTML = `<div class="empty" style="margin-top:20px">${NI.lock}<b>Settings are locked</b><span>The server owner turned player settings off.</span></div>`;
+    return;
+  }
+  const fn = { general: tabGeneral, style: tabStyle, colours: tabColours, size: tabSize, roster: tabRoster, activity: tabActivity, sound: tabSound, profiles: tabProfiles, channel: drawChannelBody, admin: drawAdminBody }[t[0]];
+  stBody.innerHTML = fn();
+  stBody.scrollTop = scroll;
+  bindControls();
+  if (t[0] === 'channel') bindChannel();
+  if (t[0] === 'admin') bindAdmin();
+  if (t[0] === 'profiles') bindProfiles();
+}
+
+// ── tabs ──
+function tabGeneral() {
+  const s = S.set;
+  return sec('Layout', cards('layout', [['bar', 'Channel bar', pvLayout('bar'), 'Top middle'], ['list', 'Side list', pvLayout('list'), 'Right edge'], ['both', 'Both', pvLayout('both'), 'Bar + list']], 3))
+    + sec('Bar design', cards('barStyle', [['full', 'Full', pvBar('full'), 'Speaker, header, strip'], ['slim', 'Slim', pvBar('slim'), 'One line'], ['dock', 'Dock', pvBar('dock'), 'Portraits only']], 3))
+    + sec('List design', cards('listStyle', [['roster', 'Roster', pvList('roster')], ['overlay', 'Overlay', pvList('overlay')], ['compact', 'Compact', pvList('compact')], ['cards', 'Cards', pvList('cards')]], 4))
+    + sec('Behaviour',
+      opt('Talkers slide to the front', 'Whoever talks moves first in the strip and to the top of the list', tg('talkersFirst'))
+      + opt('Only show while someone talks', 'The list fades out when the channel is quiet', tg('autoHide'))
+      + optCol('Hide after', 'Seconds the list stays after the last transmission', rng('autoHideLinger', 1, 30, 1, 's'), s.autoHide ? '' : 'off')
+      + opt('Recent transmissions', 'Show the last speakers in the dropdown and the Channel tab', tg('history'))
+      + opt('Join / leave feed', 'Lines under the bar when people join, leave, go down or ping', tg('feed')))
+    + sec('Keys',
+      opt('Hide or show the list', 'Hold the key', `<kbd>${esc(S.key || 'unbound')}</kbd>`)
+      + opt('Expand the full roster', 'Tap the key', `<kbd>${esc(S.key || 'unbound')}</kbd>`)
+      + opt('Rebind', 'Settings → Key Bindings → FiveM → Radio list', ''));
+}
+
+function tabStyle() {
+  const s = S.set;
+  return sec('Skin', cards('skin', [['clear', 'Clear', pvSkin('clear'), 'No background'], ['glass', 'Glass', pvSkin('glass'), 'Soft fade'], ['solid', 'Solid', pvSkin('solid'), 'Dark card']], 3))
+    + sec('Portrait shape', cards('avatarShape', AVSHAPES.map(([k, l, c]) => [k, l, pvShape(c)]), 5))
+    + sec('Portraits',
+      opt('Picture source', 'Auto uses Discord, then ped headshots, then initials', segc('avatarSource', [['auto', 'Auto'], ['discord', 'Discord'], ['headshot', 'Ped'], ['initials', 'Initials']]))
+      + opt('Animated Discord avatars', 'Play GIF avatars instead of a still frame', tg('animatedAvatars'))
+      + opt('Ped headshots', 'Real faces for players near you', tg('headshots')))
+    + sec('Talking indicator', cards('talkStyle', [['wave', 'Voice wave', pvTalk('wave')], ['noise', 'Glitch trail', pvTalk('noise')], ['ring', 'Ring only', pvTalk('ring')]], 3)
+      + opt('Speaking ring colour', '', segc('ringColor', [['accent', 'Accent'], ['green', 'Discord green'], ['custom', 'Custom']]))
+      + (s.ringColor === 'custom' ? opt('Custom ring', '', swatches('ringCustom', false)) : '')
+      + opt('Glitch effects', 'Scramble and glitch when the speaker changes', tg('glitch'))
+      + opt('H4CK3R header', 'Leet-style channel header like D3DSEC CH4NNEL', tg('leetHeader')))
+    + sec('Card corners', `<div class="chips">${SHAPES.map((k) => `<button class="chip ${s.shape === k ? 'on' : ''}" data-shapec="${k}">${k}</button>`).join('')}</div>`, 'Glass and Solid skins');
+}
+
+function tabColours() {
+  return sec('Accent',
+    optCol('Accent colour', 'Auto uses the channel colour, or your job colour on open channels', swatches('accentColor', true))
+    + opt('Job theme colours', 'Open channels take your job or gang colour', tg('jobTheme')))
+    + sec('Text', optCol('Text colour', '', swatches('textColor', true)) + optCol('Text shadow', 'Keeps names readable over bright scenes', rng('shadow', 0, 1.5, 0.05, 'pct')))
+    + sec('Background', optCol('Background tint', 'Used by Glass, Solid and Cards', swatches('bgColor', true)) + optCol('Background strength', '', rng('bgOpacity', 0, 1.5, 0.05, 'pct')))
+    + sec('Names',
+      opt('Font', '', segc('nameFont', [['lexend', 'Clean'], ['mono', 'Mono'], ['pixel', 'Pixel']]))
+      + opt('Show names as', '', segc('nameMode', [['full', 'Full'], ['first', 'First'], ['initials', 'Initials'], ['callsign', 'Callsign']]))
+      + opt('Uppercase names', '', tg('namesUpper'))
+      + optCol('Text size', '', rng('fontScale', 0.8, 1.4, 0.05, 'pct'))
+      + optCol('Longest name', 'Longer names end in …', rng('nameMax', 8, 32, 1, 'n')));
+}
+
+function tabSize() {
+  return sec('Scale',
+    `<div class="two">${optCol('Bar size', '', rng('scale', 0.6, 1.6, 0.05, 'pct'))}${optCol('List size', '', rng('listScale', 0.6, 1.6, 0.05, 'pct'))}
+    ${optCol('Portrait size', '', rng('portraitScale', 0.7, 1.5, 0.05, 'pct'))}${optCol('List width', '', rng('listWidth', 220, 420, 10, 'px'))}
+    ${optCol('Opacity', '', rng('opacity', 0.4, 1, 0.05, 'pct'))}${optCol('Portraits in the bar', '', rng('barTiles', 3, 16, 1, 'n'))}
+    ${optCol('Rows in the list', '', rng('listRows', 4, 30, 1, 'n'))}</div>`)
+    + sec('Position',
+      optCol('Bar', 'Quick spots', `<div class="chips">${POS_BAR.map(([k, l]) => `<button class="chip" data-pb="${k}">${l}</button>`).join('')}</div>`)
+      + optCol('List', 'Quick spots', `<div class="chips">${POS_LIST.map(([k, l]) => `<button class="chip" data-pl="${k}">${l}</button>`).join('')}</div>`)
+      + opt('Drag it yourself', 'Move both, scroll to resize each one', `<button class="btn-line" data-act="move">${NI.move}Edit layout</button>`)
+      + opt('Snap to guides', 'Snap to the screen centre and edges while dragging', tg('snap'))
+      + opt('Reset positions', 'Back to the default spots', `<button class="btn-line" data-act="resetpos">${NI.reset}Reset</button>`));
+}
+
+function tabRoster() {
+  const v = cur();
+  const hidden = v ? [...v.members.keys()].filter((id) => S.hiddenIds.has(id)).length : 0;
+  return sec('Order',
+    opt('Sort members by', 'Talkers still go first when that is on', segc('sortMode', [['join', 'Joined'], ['name', 'Name'], ['callsign', 'Callsign'], ['distance', 'Distance']]))
+    + opt('Your own row', '', segc('selfMode', [['first', 'First'], ['order', 'In order'], ['hide', 'Hidden']])))
+    + sec('On each member', chipT([['showServerId', 'Server ID', 'list'], ['showCallsign', 'Callsign', 'radio'], ['showJob', 'Job tag', 'people'], ['showTags', 'Boss tag', 'tag'], ['showDistance', 'Distance', 'move']]))
+    + sec('On the bar', chipT([['showHeader', 'Channel header'], ['showFreq', 'Frequency'], ['showTimer', 'Talk timer'], ['showHint', 'Key hint'], ['showMeta', 'Info line'], ['showCount', 'Member count']]))
+    + sec('Hidden players', opt(`${hidden} hidden on this channel`, 'Hide or mute people from the Channel tab', `<button class="btn-line" data-act="tochannel">${NI.people}Open Channel</button>`));
+}
+
+function tabActivity() {
+  const offA = S.canAct ? '' : 'off', offS = S.canShoot ? '' : 'off';
+  return sec('Activity',
+    opt('Activity badges', 'Driving, flying, swimming, eating… on every portrait', tg('showActivity'), offA)
+    + opt('Activity labels', '“DRIVING · Sultan” next to the badge', tg('activityLabels'), offA), S.canAct ? '' : 'Turned off by the server')
+    + sec('Shooting',
+      opt('Gun callouts', 'Weapon picture with recoil and muzzle flash when someone fires', tg('showShots'), offS)
+      + opt('Shots in the feed', '“WRENCH FIRING CARBINE RIFLE”', tg('shotFeed'), offS)
+      + opt('Weapon pictures', 'Your inventory images, or clean silhouettes', segc('weaponStyle', [['image', 'Inventory'], ['silhouette', 'Silhouette']]), offS), S.canShoot ? '' : 'Turned off by the server');
+}
+
+function tabSound() {
+  return sec('Animations', opt('Motion', 'Reduced keeps the rings still; Off stops every animation', segc('motion', [['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']])))
+    + sec('Sounds',
+      opt('Join / leave blips', '', tg('sounds'))
+      + opt('Blip sound', '', segc('soundPack', [['soft', 'Soft'], ['radio', 'Radio'], ['hacker', 'Hacker'], ['off', 'Off']]))
+      + optCol('Blip volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('volume', 0, 1, 0.05, 'pct')}<button class="btn-line sm" data-act="testblip">${NI.play}Test</button></div>`)
+      + optCol('Panic and ping volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('alertVolume', 0, 1, 0.05, 'pct')}<button class="btn-line sm" data-act="testalarm">${NI.play}Test</button></div>`));
+}
+
+function tabProfiles() {
+  return sec('Saved looks', [1, 2, 3].map((n) => {
+    const p = profiles[String(n)];
+    return `<div class="lrow"><span class="av">${n}</span><div class="rt"><b>${p ? esc(p.name) : 'Empty slot'}</b><span>${p ? 'Saved look' : 'Save your current look here'}</span></div>
+      <input class="input" data-pname="${n}" maxlength="20" placeholder="Name" value="${p ? esc(p.name) : ''}" style="width:130px">
+      <button class="btn-line sm" data-psave="${n}">Save</button>${p ? `<button class="btn-teal sm" data-pload="${n}">Load</button><button class="btn-red sm" data-pdel="${n}">Delete</button>` : ''}</div>`;
+  }).join(''))
+    + sec('Share a look', `<p class="desc">Export your look as a code friends can import. Positions stay yours.</p>
+      <div class="acts"><button class="btn-line" id="c-export">Export code</button><button class="btn-teal" id="c-import">Import code</button></div>
+      <textarea class="input" id="c-code" rows="3" placeholder="Paste a look code here, then Import" spellcheck="false" style="margin-top:10px"></textarea>`)
+    + sec('Reset', opt('Reset everything', 'All settings back to the server defaults', `<button class="btn-red" data-act="resetall">${NI.reset}Reset to default</button>`));
+}
+
+// ── wiring for every settings control ──
+function bindControls() {
+  const body = stBody;
+  body.querySelectorAll('[data-tg]').forEach((b) => b.onclick = () => { setOpt(b.dataset.tg, !S.set[b.dataset.tg]); drawPanel(); });
+  body.querySelectorAll('[data-chip]').forEach((b) => b.onclick = () => { setOpt(b.dataset.chip, !S.set[b.dataset.chip]); b.classList.toggle('on', !!S.set[b.dataset.chip]); });
+  body.querySelectorAll('[data-segc]').forEach((b) => b.onclick = () => { setOpt(b.dataset.segc, b.dataset.v); drawPanel(); });
+  body.querySelectorAll('[data-card]').forEach((b) => b.onclick = () => { setOpt(b.dataset.card, b.dataset.v); drawPanel(); });
+  body.querySelectorAll('[data-shapec]').forEach((b) => b.onclick = () => { setOpt('shape', b.dataset.shapec); drawPanel(); });
+  body.querySelectorAll('[data-sw]').forEach((b) => b.onclick = () => { setOpt(b.dataset.sw, b.dataset.v); drawPanel(); });
+  body.querySelectorAll('[data-hex]').forEach((i) => i.onchange = () => {
+    const v = i.value.trim().toLowerCase();
+    if (v === '' || /^#[\da-f]{6}$/.test(v)) { setOpt(i.dataset.hex, v); drawPanel(); } else i.classList.add('bad');
+  });
+  body.querySelectorAll('[data-rng]').forEach((r) => {
     const paint = () => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min)) * 100 + '%');
     paint();
-    r.oninput = () => {
-      paint();
-      const k = r.dataset.k, v = Number(r.value);
-      r.nextElementSibling.textContent = k === 'listWidth' ? v + 'px' : k === 'nameMax' ? v : Math.round(v * 100) + '%';
-      setOpt(k, v);
-    };
+    r.oninput = () => { paint(); const v = Number(r.value); r.nextElementSibling.textContent = FMT[r.dataset.f](v); setOpt(r.dataset.rng, v); };
   });
-  pane.querySelectorAll('.sw').forEach((t) => t.onclick = () => { const k = t.dataset.t; setOpt(k, S.set[k] === false ? true : !S.set[k]); t.classList.toggle('on', S.set[k] !== false); });
-  pane.querySelectorAll('[data-pb]').forEach((b) => b.onclick = () => { const p = POS_BAR.find((x) => x[0] === b.dataset.pb); setOpt('barPos', p[2]); if (!p[2]) post('save', { ...S.set, barPos: false }); });
-  pane.querySelectorAll('[data-pl]').forEach((b) => b.onclick = () => { const p = POS_LIST.find((x) => x[0] === b.dataset.pl); setOpt('listPos', p[2]); if (!p[2]) post('save', { ...S.set, listPos: false }); });
-  $('#c-move').onclick = startMove;
-  pane.querySelectorAll('[data-psave]').forEach((b) => b.onclick = () => {
+  body.querySelectorAll('[data-pb]').forEach((b) => b.onclick = () => { const p = POS_BAR.find((x) => x[0] === b.dataset.pb); setOpt('barPos', p[2]); });
+  body.querySelectorAll('[data-pl]').forEach((b) => b.onclick = () => { const p = POS_LIST.find((x) => x[0] === b.dataset.pl); setOpt('listPos', p[2]); });
+  body.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => ACTIONS[b.dataset.act] && ACTIONS[b.dataset.act]());
+}
+
+const ACTIONS = {
+  move: () => startMove(),
+  resetpos: () => resetPositions(),
+  tochannel: () => openTab('channel'),
+  testblip: () => { const was = S.set.sounds; S.set.sounds = true; blip([660, 990]); S.set.sounds = was; },
+  testalarm: () => alarm(),
+  resetall: () => confirmBox('Reset everything?', 'Every radio list setting goes back to the server defaults. Your saved profiles stay.', 'Reset', () =>
+    post('reset').then((s) => { if (s) { S.set = { ...DEF, ...s }; S.snap = clone(S.set); markDirty(false); applySettings(); drawPanel(); toast('Back to defaults'); } }), true),
+};
+
+function bindProfiles() {
+  stBody.querySelectorAll('[data-psave]').forEach((b) => b.onclick = () => {
     const n = b.dataset.psave;
-    post('profile', { op: 'save', slot: Number(n), name: pane.querySelector(`[data-pname="${n}"]`).value || 'Profile ' + n }).then((p) => { if (p) profiles = p; redraw(); });
+    post('profile', { op: 'save', slot: Number(n), name: stBody.querySelector(`[data-pname="${n}"]`).value || 'Profile ' + n }).then((p) => { if (p) profiles = p; drawPanel(); toast('Look saved to slot ' + n); });
   });
-  pane.querySelectorAll('[data-pload]').forEach((b) => b.onclick = () => post('profile', { op: 'load', slot: Number(b.dataset.pload) }).then((p) => { if (p) profiles = p; }));
-  pane.querySelectorAll('[data-pdel]').forEach((b) => b.onclick = () => post('profile', { op: 'delete', slot: Number(b.dataset.pdel) }).then((p) => { if (p) profiles = p; redraw(); }));
+  stBody.querySelectorAll('[data-pload]').forEach((b) => b.onclick = () => post('profile', { op: 'load', slot: Number(b.dataset.pload) }).then((p) => { if (p) profiles = p; toast('Look loaded'); }));
+  stBody.querySelectorAll('[data-pdel]').forEach((b) => b.onclick = () => post('profile', { op: 'delete', slot: Number(b.dataset.pdel) }).then((p) => { if (p) profiles = p; drawPanel(); }));
   $('#c-export').onclick = () => {
     const out = { ...S.set };
     delete out.barPos; delete out.listPos;
     const ta = $('#c-code');
     ta.value = JSON.stringify(out);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) { /* select is enough */ }
+    try { document.execCommand('copy'); } catch (e) { /* selected is enough */ }
+    toast('Code copied');
   };
-  $('#c-import').onclick = () => post('import', { code: $('#c-code').value }).then((r) => { if (!r || !r.ok) $('#c-code').classList.add('bad'); });
+  $('#c-import').onclick = () => post('import', { code: $('#c-code').value }).then((r) => { if (!r || !r.ok) $('#c-code').classList.add('bad'); else toast('Look imported'); });
+}
+
+// ── confirm modal ──
+function confirmBox(title, text, okLabel, onOk, danger, extra) {
+  stModal.hidden = false;
+  stModal.innerHTML = `<div class="box"><div class="mb"><span class="warn">${NI.warn}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></div>
+    <div class="mf">${extra ? `<button class="btn-line" data-m="extra">${esc(extra[0])}</button>` : ''}<button class="btn-line" data-m="no">Keep editing</button><button class="${danger ? 'btn-red' : 'btn-teal'}" data-m="ok">${esc(okLabel)}</button></div></div>`;
+  const close = () => { stModal.hidden = true; stModal.innerHTML = ''; };
+  stModal.querySelector('[data-m="no"]').onclick = close;
+  stModal.querySelector('[data-m="ok"]').onclick = () => { close(); onOk(); };
+  const ex = stModal.querySelector('[data-m="extra"]');
+  if (ex) ex.onclick = () => { close(); extra[1](); };
 }
 
 // ── channel tab: owner lock, requests, hide / mute, boss tags, history ──
 function chanOp(op, data) { post('chan', { op, ...(data || {}) }); }
+function drawChannel() { if (S.panel && S.tab === 'channel') drawPanel(); }
 
-function drawChannel() {
-  const pane = $('#pane-channel');
+function avHtml(m) {
+  const img = picOf(m);
+  return `<span class="av">${img ? `<img alt="" src="${esc(img)}">` : esc(initials(m.name))}</span>`;
+}
+
+function drawChannelBody() {
   const v = cur();
-  if (!v || v.key === 'preview' || v.watch) { pane.innerHTML = '<div class="empty">Join a radio channel to see it here.</div>'; return; }
+  if (!v || v.key === 'preview' || v.watch) return `<div class="empty" style="margin-top:20px">${NI.radio}<b>You are not on a radio channel</b><span>Tune your radio to a channel and its members, lock and traffic show up here.</span></div>`;
   const c = S.chan && S.chan.key === v.key ? S.chan : null;
   const owner = c && c.isOwner;
   const lock = (c && c.lock) || v.meta.lock || false;
@@ -1501,135 +1627,112 @@ function drawChannel() {
   const viewer = S.viewer || {};
   const members = [...v.members.values()].sort((a, b) => v.order.get(a.id) - v.order.get(b.id));
   const reqs = [...S.reqs.entries()];
+  const hist = (S.history.get(v.key) || []).slice(-10).reverse();
 
-  pane.innerHTML = `
-    <div class="ch-top"><span class="nz-mark sm" style="background:linear-gradient(155deg,${esc(v.meta.color)},${rgba(v.meta.color, 0.5)})"></span>
-      <div class="t"><b>${esc(header(v.meta))}</b><small>${esc(v.meta.label)} · ${esc(v.meta.freq)} · ${total(v)} on · owner ${esc((c && c.ownerName) || '—')}</small></div>
-      ${lock ? `<span class="lockc">${ICON.padlock}${lock === 'password' ? 'PASSWORD' : 'LOCKED'}</span>` : ''}</div>
-    ${canLock ? `<div class="grp"><h4>LOCK</h4><div class="ch-lock">
-        <button class="btn sm ${!lock ? 'on' : ''}" data-lock="off">Open</button>
-        <button class="btn sm ${lock === 'approve' ? 'on' : ''}" data-lock="approve">Approve joins</button>
-        <input class="inp sm" id="ch-pw" type="password" maxlength="24" placeholder="password" style="width:120px">
-        <button class="btn sm ${lock === 'password' ? 'on' : ''}" data-lock="password">Password</button>
-      </div></div>` : ''}
-    ${owner && reqs.length ? `<div class="grp"><h4>JOIN REQUESTS</h4>${reqs.map(([id, r]) => `<div class="rqrow"><b>${esc(r.name)}</b><small>#${id} · ${Math.max(0, Math.ceil((r.until - now()) / 1000))}s</small>
-        <button class="btn sm pri" data-acc="${id}">Accept</button><button class="btn sm red" data-den="${id}">Deny</button></div>`).join('')}</div>` : ''}
-    <div class="grp"><h4>MEMBERS</h4>${members.map((m) => memberRow(m, v, owner, lock, viewer)).join('')}</div>
-    ${S.set.history ? `<div class="grp"><h4>RECENT TRANSMISSIONS</h4>${historyHtml(v, 12) || '<div class="empty" style="padding:10px 0">Nobody has talked yet.</div>'}</div>` : ''}`;
-
-  pane.querySelectorAll('.mem .pf').forEach((pf) => { const m = v.members.get(Number(pf.dataset.id)); if (m) setAv(pf.querySelector('.av'), m); });
-  pane.querySelectorAll('[data-lock]').forEach((b) => b.onclick = () => chanOp('lock', { mode: b.dataset.lock, pass: ($('#ch-pw') || {}).value || '' }));
-  pane.querySelectorAll('[data-acc]').forEach((b) => b.onclick = () => { S.reqs.delete(Number(b.dataset.acc)); chanOp('accept', { id: Number(b.dataset.acc) }); drawReqs(); });
-  pane.querySelectorAll('[data-den]').forEach((b) => b.onclick = () => { S.reqs.delete(Number(b.dataset.den)); chanOp('deny', { id: Number(b.dataset.den) }); drawReqs(); });
-  pane.querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => {
-    const id = Number(b.dataset.hide);
-    if (S.hiddenIds.has(id)) S.hiddenIds.delete(id); else S.hiddenIds.add(id);
-    render(); drawChannel();
-  });
-  pane.querySelectorAll('[data-mute]').forEach((b) => b.onclick = () => {
-    const id = Number(b.dataset.mute);
-    const on = !S.muted.has(id);
-    if (on) S.muted.add(id); else S.muted.delete(id);
-    post('mute', { id, on });
-    drawChannel();
-  });
-  pane.querySelectorAll('[data-kick]').forEach((b) => b.onclick = () => chanOp('kick', { id: Number(b.dataset.kick) }));
-  pane.querySelectorAll('[data-tagopen]').forEach((b) => b.onclick = () => { const id = Number(b.dataset.tagopen); S.tagOpen = S.tagOpen === id ? null : id; drawChannel(); });
-  pane.querySelectorAll('[data-preset]').forEach((b) => b.onclick = () => { post('tag', { id: S.tagOpen, text: b.dataset.preset, icon: b.dataset.icon }); S.tagOpen = null; });
-  const tagSave = $('#tag-save');
-  if (tagSave) tagSave.onclick = () => { post('tag', { id: S.tagOpen, text: $('#tag-text').value, icon: $('#tag-icon').value }); S.tagOpen = null; };
-  const tagClear = $('#tag-clear');
-  if (tagClear) tagClear.onclick = () => { post('tag', { id: S.tagOpen, text: '' }); S.tagOpen = null; };
+  return `<div class="stats">
+      <div class="stat"><span class="stile">${NI.radio}</span><div><span>${esc(v.meta.label)}</span><b>${esc(v.meta.freq || v.key)}</b></div></div>
+      <div class="stat"><span class="stile">${NI.people}</span><div><span>On channel</span><b>${total(v)}</b></div></div>
+      <div class="stat"><span class="stile">${NI.lock}</span><div><span>Owner · ${esc((c && c.ownerName) || '—')}</span><b>${lock === 'password' ? 'Password' : lock ? 'Locked' : 'Open'}</b></div></div>
+    </div>`
+    + (canLock ? sec('Lock', opt('Who can join', 'Approve sends you a request each time someone tunes in', `<div class="segc">${[['off', 'Open'], ['approve', 'Approve joins'], ['password', 'Password']].map(([m, l]) => `<button data-lock="${m}" class="${(lock || 'off') === m ? 'on' : ''}">${l}</button>`).join('')}</div>`)
+      + opt('Password', 'Players join with /radiopass', `<div class="acts"><input class="input" id="ch-pw" type="password" maxlength="24" placeholder="New password" style="width:150px"><button class="btn-teal sm" data-lock="password">Set</button></div>`)) : '')
+    + (owner && reqs.length ? sec('Join requests', reqs.map(([id, r]) => `<div class="lrow req"><span class="av">${esc(initials(r.name))}</span><div class="rt"><b>${esc(r.name)}</b><span>#${id} · expires in ${Math.max(0, Math.ceil((r.until - now()) / 1000))}s</span></div>
+        <button class="btn-teal sm" data-acc="${id}">Accept</button><button class="btn-red sm" data-den="${id}">Deny</button></div>`).join('')) : '')
+    + sec('Members', members.map((m) => memberRow(m, owner, lock, viewer)).join(''), `${members.length}`)
+    + (S.set.history ? sec('Recent transmissions', hist.length ? `<table class="tbl"><tr><th>Speaker</th><th class="n">Length</th><th class="n">When</th></tr>${hist.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="n">${clock(t.dur)}</td><td class="n">${ago(now() - t.at)} ago</td></tr>`).join('')}</table>` : `<div class="empty">${NI.sound}<b>Quiet so far</b><span>Transmissions show up here as people talk.</span></div>`) : '');
 }
 
-function memberRow(m, v, owner, lock, viewer) {
+function memberRow(m, owner, lock, viewer) {
   const me = m.id === S.me;
   const canTag = S.features.tags && (viewer.admin || (viewer.tagger && m.job && m.job === viewer.job));
   const presets = arr(viewer.presets);
-  let h = `<div class="mem"><div class="pf" data-id="${m.id}"><div class="ring"><div class="av"></div></div></div>
-    <div class="nm"><b>${esc(m.name)}</b>${tagChip(m)}${m.cs ? `<span class="cs">${esc(m.cs)}</span>` : ''}<span class="sid">#${m.id}</span></div>
+  const sub = [m.cs, '#' + m.id, m.act && m.act !== 'idle' ? actLabel(m) : null].filter(Boolean).join(' · ');
+  let h = `<div class="lrow">${avHtml(m)}<div class="rt"><b>${esc(m.name)}${me ? ' <span class="tagp live">You</span>' : ''}${m.btag ? ` <span class="tagp amber">${esc(m.btag)}</span>` : ''}</b><span>${esc(sub)}</span></div>
     <div class="acts">
-      ${canTag ? `<button class="ico" title="Tag" data-tagopen="${m.id}">${ICON.tag}</button>` : ''}
-      ${!me ? `<button class="ico hide ${S.hiddenIds.has(m.id) ? 'on' : ''}" title="Hide from my list" data-hide="${m.id}">${ICON.hide}</button>
-      ${(viewer.source || 'pma') === 'pma' ? `<button class="ico ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${ICON.mute}</button>` : ''}` : ''}
-      ${!me && owner && (lock || (viewer.admin)) ? `<button class="ico" title="Remove from channel" data-kick="${m.id}">${ICON.kick}</button>` : ''}
+      ${canTag ? `<button class="ibtn" title="Tag" data-tagopen="${m.id}">${NI.tag}</button>` : ''}
+      ${!me ? `<button class="ibtn amber ${S.hiddenIds.has(m.id) ? 'on' : ''}" title="Hide from my list" data-hide="${m.id}">${NI.hide}</button>` : ''}
+      ${!me && (viewer.source || 'pma') === 'pma' ? `<button class="ibtn ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${NI.mute}</button>` : ''}
+      ${!me && owner && (lock || viewer.admin) ? `<button class="ibtn" title="Remove from channel" data-kick="${m.id}">${NI.kick}</button>` : ''}
     </div></div>`;
   if (S.tagOpen === m.id && canTag) {
-    h += `<div class="tagbox">${presets.map((p) => `<button class="btn" data-preset="${esc(p[0])}" data-icon="${esc(p[1])}">${TAGI[p[1]] ? TAGI[p[1]].replace('<svg', '<svg width="12" height="12"') : ''}${esc(p[0])}</button>`).join('')}
-      <input class="inp" id="tag-text" maxlength="12" placeholder="custom" value="${esc(m.btag || '')}">
+    h += `<div class="tagbox">${presets.map((p) => `<button class="chip" data-preset="${esc(p[0])}" data-icon="${esc(p[1])}">${TAGI[p[1]] ? TAGI[p[1]].replace('<svg', '<svg class="ic"') : ''}${esc(p[0])}</button>`).join('')}
+      <input class="input" id="tag-text" maxlength="12" placeholder="Custom tag" value="${esc(m.btag || '')}" style="width:120px">
       <select id="tag-icon">${Object.keys(TAGI).map((k) => `<option value="${k}" ${m.bicon === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
-      <button class="btn pri" id="tag-save">Save</button>${m.btag ? '<button class="btn red" id="tag-clear">Clear</button>' : ''}</div>`;
+      <button class="btn-teal sm" id="tag-save">Save</button>${m.btag ? '<button class="btn-red sm" id="tag-clear">Clear</button>' : ''}</div>`;
   }
   return h;
 }
 
-// ── admin monitor ─────────────────────────────────────────────────
-function admin(op, data) { post('admin', { op, ...(data || {}) }); }
-
-function statsHtml() {
-  const st = S.stats;
-  if (!st || !arr(st.players).length) return '';
-  const top = arr(st.players);
-  const max = Math.max(1, ...top.map((p) => p.talk));
-  const fmt = (sec) => sec >= 3600 ? `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m` : `${Math.floor(sec / 60)}m ${sec % 60}s`;
-  return `<div class="grp"><h4>TALK TIME · THIS SESSION</h4><table class="stt"><tr><th>PLAYER</th><th></th><th style="text-align:right">TALK</th><th style="text-align:right">TX</th></tr>
-    ${top.slice(0, 10).map((p) => `<tr class="${p.online ? '' : 'off'}"><td><b>${esc(p.name)}</b>${p.id ? ` <span class="sid">#${p.id}</span>` : ''}</td>
-      <td style="width:30%"><div class="meter" style="width:${Math.round(p.talk / max * 100)}%"></div></td><td class="n">${fmt(p.talk)}</td><td class="n">${p.tx}</td></tr>`).join('')}</table>
-    ${arr(st.channels).length ? `<table class="stt"><tr><th>CHANNEL</th><th style="text-align:right">TALK</th><th style="text-align:right">TX</th></tr>
-    ${arr(st.channels).slice(0, 6).map((c) => `<tr><td><b>${esc(c.label)}</b> <span class="sid">${esc(c.key)}</span></td><td class="n">${fmt(c.talk)}</td><td class="n">${c.tx}</td></tr>`).join('')}</table>` : ''}</div>`;
+function bindChannel() {
+  const b = stBody;
+  b.querySelectorAll('[data-lock]').forEach((x) => x.onclick = () => chanOp('lock', { mode: x.dataset.lock, pass: ($('#ch-pw') || {}).value || '' }));
+  b.querySelectorAll('[data-acc]').forEach((x) => x.onclick = () => { S.reqs.delete(Number(x.dataset.acc)); chanOp('accept', { id: Number(x.dataset.acc) }); drawReqs(); drawPanel(); });
+  b.querySelectorAll('[data-den]').forEach((x) => x.onclick = () => { S.reqs.delete(Number(x.dataset.den)); chanOp('deny', { id: Number(x.dataset.den) }); drawReqs(); drawPanel(); });
+  b.querySelectorAll('[data-hide]').forEach((x) => x.onclick = () => { const id = Number(x.dataset.hide); if (S.hiddenIds.has(id)) S.hiddenIds.delete(id); else S.hiddenIds.add(id); render(); drawPanel(); });
+  b.querySelectorAll('[data-mute]').forEach((x) => x.onclick = () => { const id = Number(x.dataset.mute); const on = !S.muted.has(id); if (on) S.muted.add(id); else S.muted.delete(id); post('mute', { id, on }); drawPanel(); });
+  b.querySelectorAll('[data-kick]').forEach((x) => x.onclick = () => chanOp('kick', { id: Number(x.dataset.kick) }));
+  b.querySelectorAll('[data-tagopen]').forEach((x) => x.onclick = () => { const id = Number(x.dataset.tagopen); S.tagOpen = S.tagOpen === id ? null : id; drawPanel(); });
+  b.querySelectorAll('[data-preset]').forEach((x) => x.onclick = () => { post('tag', { id: S.tagOpen, text: x.dataset.preset, icon: x.dataset.icon }); S.tagOpen = null; });
+  const ts = $('#tag-save');
+  if (ts) ts.onclick = () => { post('tag', { id: S.tagOpen, text: $('#tag-text').value, icon: $('#tag-icon').value }); S.tagOpen = null; };
+  const tc = $('#tag-clear');
+  if (tc) tc.onclick = () => { post('tag', { id: S.tagOpen, text: '' }); S.tagOpen = null; };
 }
 
-function drawAdmin() {
-  const pane = $('#pane-admin');
+// ── monitor tab (admins) ──
+function admin(op, data) { post('admin', { op, ...(data || {}) }); }
+function drawAdmin() { if (S.panel && S.tab === 'admin') drawPanel(); }
+
+function drawAdminBody() {
   const chans = S.admin || [];
   const q = S.admFilter.toLowerCase();
   const players = chans.reduce((n, c) => n + (c.count || 0), 0);
   const match = (c) => !q || [c.label, c.short, c.key].concat(arr(c.members).map((m) => m.name + ' ' + m.id + ' ' + (m.cs || ''))).join(' ').toLowerCase().includes(q);
-  pane.innerHTML = `
-    <div class="stat"><div><b>${chans.length}</b><small>CHANNELS</small></div><div><b>${players}</b><small>ON RADIO</small></div><div><b>${S.watching ? esc(S.watching) : '—'}</b><small>MONITORING</small></div></div>
-    <div class="adm-top"><input class="inp" id="adm-q" placeholder="Search channel, player, id, callsign" value="${esc(S.admFilter)}"><button class="btn" id="adm-ref">${ICON.ref}Refresh</button></div>
-    <div id="adm-list">${chans.filter(match).map((c) => chanCard(c)).join('') || '<div class="empty">Nobody is on the radio right now.</div>'}</div>
-    ${statsHtml()}`;
-  const qi = $('#adm-q');
-  qi.oninput = () => { S.admFilter = qi.value; const pos = qi.selectionStart; drawAdmin(); const n = $('#adm-q'); n.focus(); n.setSelectionRange(pos, pos); };
-  $('#adm-ref').onclick = () => admin('refresh');
-  pane.querySelectorAll('.chc').forEach((card) => {
-    const key = card.dataset.key;
-    card.querySelector('.chc-h').onclick = (e) => {
-      if (e.target.closest('button')) return;
-      if (S.admOpen.has(key)) S.admOpen.delete(key); else S.admOpen.add(key);
-      drawAdmin();
-    };
-    const w = card.querySelector('[data-a=watch]');
-    if (w) w.onclick = () => admin('watch', { key: S.watching === key ? false : key });
-    const rn = card.querySelector('[data-a=rename]');
-    if (rn) rn.onclick = () => admin('rename', { key, name: card.querySelector('.rn .inp').value });
-    const rr = card.querySelector('[data-a=unname]');
-    if (rr) rr.onclick = () => admin('rename', { key, name: '' });
-    card.querySelectorAll('[data-a=kick]').forEach((b) => b.onclick = () => admin('kick', { id: Number(b.dataset.id) }));
-    card.querySelectorAll('[data-a=move]').forEach((b) => b.onclick = () => {
-      const ch = Number(b.previousElementSibling.value);
-      if (ch > 0) admin('move', { id: Number(b.dataset.id), ch });
-    });
-  });
+  const st = S.stats;
+  const top = st ? arr(st.players) : [];
+  const max = Math.max(1, ...top.map((p) => p.talk));
+  const fmt = (sec2) => sec2 >= 3600 ? `${Math.floor(sec2 / 3600)}h ${Math.floor(sec2 % 3600 / 60)}m` : `${Math.floor(sec2 / 60)}m ${sec2 % 60}s`;
+  return `<div class="stats">
+      <div class="stat"><span class="stile">${NI.radio}</span><div><span>Live channels</span><b>${chans.length}</b></div></div>
+      <div class="stat"><span class="stile">${NI.people}</span><div><span>On the radio</span><b>${players}</b></div></div>
+      <div class="stat"><span class="stile">${NI.eye}</span><div><span>Monitoring</span><b>${S.watching ? esc(S.watching) : '—'}</b></div></div>
+    </div>`
+    + sec('Channels', `<div class="acts" style="margin-bottom:10px;flex-wrap:nowrap"><input class="input" id="adm-q" placeholder="Search channel, player, ID or callsign" value="${esc(S.admFilter)}" style="flex:1"><button class="btn-line" data-adm="refresh">${NI.ref}Refresh</button></div>
+      ${chans.filter(match).map(chanCard).join('') || `<div class="empty">${NI.radio}<b>Nobody is on the radio</b><span>Live channels show up here.</span></div>`}`)
+    + (top.length ? sec('Talk time · this session', `<table class="tbl"><tr><th>Player</th><th style="width:34%"></th><th class="n">Talk</th><th class="n">TX</th></tr>
+      ${top.slice(0, 10).map((p) => `<tr class="${p.online ? '' : 'offl'}"><td><b>${esc(p.name)}</b>${p.id ? ` · #${p.id}` : ''}</td><td><div class="meter" style="width:${Math.round(p.talk / max * 100)}%"></div></td><td class="n">${fmt(p.talk)}</td><td class="n">${p.tx}</td></tr>`).join('')}</table>
+      ${arr(st.channels).length ? `<table class="tbl" style="margin-top:14px"><tr><th>Channel</th><th class="n">Talk</th><th class="n">TX</th></tr>${arr(st.channels).slice(0, 6).map((c) => `<tr><td><b>${esc(c.label)}</b> · ${esc(c.key)}</td><td class="n">${fmt(c.talk)}</td><td class="n">${c.tx}</td></tr>`).join('')}</table>` : ''}`) : '');
 }
 
 function chanCard(c) {
   const open = S.admOpen.has(c.key);
   const watched = S.watching === c.key;
-  const members = arr(c.members);
-  return `<div class="chc${watched ? ' watched' : ''}" data-key="${esc(c.key)}" style="--cc:${esc(c.color || '#08afa2')}"><div class="chc-in">
-    <div class="chc-h">
-      <div class="t"><b>${esc(header(c))}</b><small>${esc(c.label)} · ${esc(c.freq)}${c.hidden ? ' · roster hidden' : ''}${c.custom ? ' · renamed' : ''}</small></div>
-      <span class="n">${c.count}</span>
-      <button class="btn sm ${watched ? 'on' : ''}" data-a="watch">${ICON.eye}${watched ? 'Stop' : 'Monitor'}</button>
-    </div>
-    ${open ? `<div class="chc-b">
-      ${members.map((m) => `<div class="row"><div class="nm"><b>${esc(m.name)}</b></div>${m.cs ? `<span class="cs">${esc(m.cs)}</span>` : ''}<span class="sid">#${m.id}</span>
-        <div class="acts"><input class="inp sm" type="number" min="0.01" step="0.01" placeholder="ch"><button class="btn sm" data-a="move" data-id="${m.id}">Move</button><button class="btn sm red" data-a="kick" data-id="${m.id}">Kick</button></div></div>`).join('')}
-      <div class="rn"><input class="inp" maxlength="24" placeholder="Rename channel" value="${c.custom ? esc(c.label) : ''}"><button class="btn sm" data-a="rename">Rename</button>${c.custom ? '<button class="btn sm" data-a="unname">Reset</button>' : ''}</div>
-    </div>` : ''}
-  </div></div>`;
+  return `<div class="chc${watched ? ' watched' : ''}" data-key="${esc(c.key)}" style="--cc:${esc(c.color || '#08afa2')}">
+    <div class="chc-h"><div class="t"><b>${esc(c.label)}</b><small>${esc(c.freq)} · ${esc(header(c))}${c.hidden ? ' · roster hidden' : ''}${c.custom ? ' · renamed' : ''}</small></div>
+      <span class="tagp ${c.count ? 'live' : 'off'}">${c.count} on</span>
+      <button class="btn-line sm ${watched ? 'on' : ''}" data-watch="${esc(c.key)}">${NI.eye}${watched ? 'Stop' : 'Monitor'}</button></div>
+    ${open ? `<div class="chc-b">${arr(c.members).map((m) => `<div class="lrow"><span class="av">${esc(initials(m.name))}</span><div class="rt"><b>${esc(m.name)}</b><span>${[m.cs, '#' + m.id].filter(Boolean).join(' · ')}</span></div>
+        <div class="acts"><input class="input" type="number" min="0.01" step="0.01" placeholder="Channel" style="width:90px"><button class="btn-line sm" data-move="${m.id}">Move</button><button class="btn-red sm" data-kickadm="${m.id}">Kick</button></div></div>`).join('')}
+      <div class="acts" style="margin-top:8px;flex-wrap:nowrap"><input class="input" maxlength="24" placeholder="Rename channel" value="${c.custom ? esc(c.label) : ''}" style="flex:1"><button class="btn-teal sm" data-rename="${esc(c.key)}">Rename</button>${c.custom ? `<button class="btn-line sm" data-unname="${esc(c.key)}">Reset</button>` : ''}</div></div>` : ''}
+  </div>`;
+}
+
+function bindAdmin() {
+  const b = stBody;
+  const qi = $('#adm-q');
+  if (qi) qi.oninput = () => { S.admFilter = qi.value; const pos = qi.selectionStart; drawPanel(); const n = $('#adm-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  b.querySelectorAll('[data-adm="refresh"]').forEach((x) => x.onclick = () => admin('refresh'));
+  b.querySelectorAll('.chc-h').forEach((h) => h.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    const key = h.parentElement.dataset.key;
+    if (S.admOpen.has(key)) S.admOpen.delete(key); else S.admOpen.add(key);
+    drawPanel();
+  });
+  b.querySelectorAll('[data-watch]').forEach((x) => x.onclick = () => admin('watch', { key: S.watching === x.dataset.watch ? false : x.dataset.watch }));
+  b.querySelectorAll('[data-rename]').forEach((x) => x.onclick = () => admin('rename', { key: x.dataset.rename, name: x.previousElementSibling.value }));
+  b.querySelectorAll('[data-unname]').forEach((x) => x.onclick = () => admin('rename', { key: x.dataset.unname, name: '' }));
+  b.querySelectorAll('[data-kickadm]').forEach((x) => x.onclick = () => admin('kick', { id: Number(x.dataset.kickadm) }));
+  b.querySelectorAll('[data-move]').forEach((x) => x.onclick = () => { const ch = Number(x.previousElementSibling.value); if (ch > 0) admin('move', { id: Number(x.dataset.move), ch }); });
 }
 
 // ── edit mode: drag, scroll to resize, snap guides ────────────────
@@ -1656,11 +1759,12 @@ function endMove() {
   guideV.classList.remove('on');
   guideH.classList.remove('on');
   panel.hidden = false;
-  save();
+  markDirty();
   render();
+  drawPanel();
 }
 $('#mover-done').onclick = endMove;
-$('#mover-snap').onclick = () => { S.set.snap = !S.set.snap; editTags(); save(); };
+$('#mover-snap').onclick = () => { S.set.snap = !S.set.snap; editTags(); markDirty(); };
 $('#mover-reset').onclick = () => { S.set.scale = 1; S.set.listScale = 1; resetPositions(); editTags(); };
 
 const SNAP = 12, EDGE = 16;
@@ -1738,26 +1842,27 @@ function wheelScale(node, key) {
 wheelScale(bar, 'scale');
 wheelScale(list, 'listScale');
 
-function closePanel() {
+function closePanel(force) {
+  if (dirty && !force) {
+    confirmBox('Save your changes?', 'You changed how your radio list looks. Save them, or close and go back to how it was.', 'Save and close',
+      () => save().then(() => closePanel(true)), false, ['Discard', () => { S.set = clone(S.snap || S.set); applySettings(); markDirty(false); closePanel(true); }]);
+    return;
+  }
   if (S.moving) endMove();
+  markDirty(false);
   S.panel = false;
+  stModal.hidden = true;
   panel.hidden = true;
   stopPreview();
   render();
   post('close');
 }
-$('#panel-x').onclick = closePanel;
-$('#btn-close').onclick = closePanel;
-$('#btn-reset').onclick = () => post('reset').then((s) => { if (s) { S.set = { ...DEF, ...s }; applySettings(); drawPanel(); } });
-document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
-  S.tab = b.dataset.tab;
-  if (S.tab === 'admin') admin('refresh');
-  if (S.tab === 'channel') chanOp('info');
-  if (S.tab === 'custom') post('profiles').then((p) => { if (p && typeof p === 'object') { profiles = p; if (S.tab === 'custom') drawCustom(); } });
-  drawPanel();
-});
+$('#st-close').onclick = () => closePanel();
+$('#st-save').onclick = () => save();
+$('#st-edit').onclick = () => startMove();
 window.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  if (!stModal.hidden) { stModal.hidden = true; stModal.innerHTML = ''; return; }
   if (S.moving) endMove();
   else if (S.panel) closePanel();
 });
