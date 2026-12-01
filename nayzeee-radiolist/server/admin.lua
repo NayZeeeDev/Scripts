@@ -51,12 +51,14 @@ RegisterCommand(Config.Commands.admin, function(src)
     end
     if not guard(src) then return end
     TriggerClientEvent('nzrl:c:admin:open', src, overview(), RL.Watching[src] or false)
+    if RL.Stats then TriggerClientEvent('nzrl:c:admin:stats', src, RL.Stats() or false) end
 end, false)
 
 RegisterNetEvent('nzrl:s:admin:overview', function()
     local src = source
     if not guard(src) then return end
     TriggerClientEvent('nzrl:c:admin:overview', src, overview(), RL.Watching[src] or false)
+    if RL.Stats then TriggerClientEvent('nzrl:c:admin:stats', src, RL.Stats() or false) end
 end)
 
 RegisterNetEvent('nzrl:s:admin:watch', function(key)
@@ -86,6 +88,7 @@ RegisterNetEvent('nzrl:s:admin:move', function(target, ch)
     target, ch = tonumber(target), tonumber(ch)
     if not guard(src) or not target or not GetPlayerName(target) or not ch or ch <= 0 or ch > 10000 then return end
     ServerConfig.LogAdmin(src, 'move', { target = target, channel = ch })
+    if RL.AllowInto then RL.AllowInto(NZRL.Key(ch), target) end
     pcall(function() RL.Voice():setPlayerRadio(target, ch) end)
     TriggerClientEvent('nzrl:c:notify', target, L('moved', RL.Meta(NZRL.Key(ch)).label), 'inform')
     SetTimeout(300, function() TriggerClientEvent('nzrl:c:admin:overview', src, overview(), RL.Watching[src] or false) end)

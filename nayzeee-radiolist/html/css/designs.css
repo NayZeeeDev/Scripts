@@ -1,0 +1,83 @@
+/* ═══════════════════════════════════════════════════════════
+   NAYZEEE RADIO LIST · designs
+   Bar:  full (speaker + header + strip) · slim (one line) · dock (portraits only)
+   List: roster · overlay (Discord-overlay style) · compact (one line) · cards
+   Every design works with the three skins and all portrait shapes.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── bar: slim ── */
+.hud[data-bar="slim"]{--tsz:32px;--tstep:38px}
+.hud[data-bar="slim"] .bc{min-width:0}
+.hud[data-bar="slim"] .bc-in{align-items:center;gap:10px;padding:6px 10px}
+.hud[data-bar="slim"][data-skin="clear"] .bc-in{padding:4px 2px}
+.hud[data-bar="slim"] .lead{--sz:38px;--rw:2px}
+.hud[data-bar="slim"] .lead .act{display:none}
+.hud[data-bar="slim"] .body{flex-direction:row;align-items:center;gap:12px}
+.hud[data-bar="slim"] .head{height:auto}
+.hud[data-bar="slim"] .head .nz-mark,.hud[data-bar="slim"] .freq,.hud[data-bar="slim"] .meta,.hud[data-bar="slim"] .hint{display:none}
+.hud[data-bar="slim"] .chan{font-size:18px}
+.hud[data-bar="slim"] .who{height:auto;gap:8px}
+.hud[data-bar="slim"] .name{font-size:17px;max-width:220px}
+.hud[data-bar="slim"] .wave{height:15px}
+.hud[data-bar="slim"] .noise{width:70px;height:15px}
+.hud[data-bar="slim"] .side{flex-direction:row;align-items:center}
+.hud[data-bar="slim"][data-skin="clear"] .bc::after{left:48px}
+.hud[data-bar="slim"] .tile .id,.hud[data-bar="slim"] .tile .act,.hud[data-bar="slim"] .tile .tgi,.hud[data-bar="slim"] .tile .jb{display:none!important}
+
+/* ── bar: dock (portraits only, names under them) ── */
+.hud[data-bar="dock"]{--tsz:54px;--tstep:66px}
+.hud[data-bar="dock"] .bc{min-width:0}
+.hud[data-bar="dock"] .bc-in{flex-direction:column;align-items:center;gap:9px;padding:8px 16px 26px}
+.hud[data-bar="dock"].show-dist .bc-in{padding-bottom:46px}
+.hud[data-bar="dock"] .tile .id{display:none}
+.hud[data-bar="dock"] .lead,.hud[data-bar="dock"] .who,.hud[data-bar="dock"] .meta,.hud[data-bar="dock"] .hint{display:none}
+.hud[data-bar="dock"] .body{align-items:center;padding:0}
+.hud[data-bar="dock"] .chan{font-size:18px}
+.hud[data-bar="dock"] .side{align-items:center}
+.hud[data-bar="dock"] .tile .tn{display:block}
+.hud[data-bar="dock"] .tile .dist{top:calc(100% + 20px)}
+.hud[data-bar="dock"][data-skin="clear"] .bc::after{left:20%;right:20%;bottom:auto;top:30px}
+.hud[data-bar="dock"] .tile.talk .pf{transform:translateY(-4px) scale(1.1)}
+
+/* ── list: overlay (Discord-overlay style: portrait + name pill) ── */
+.hud[data-list="overlay"] .lc,.hud[data-list="overlay"] .lc-in{background:none!important;clip-path:none!important;padding:0}
+.hud[data-list="overlay"] .lc-in::before,.hud[data-list="overlay"] .lh .nz-mark,.hud[data-list="overlay"] .lh-t small,.hud[data-list="overlay"] .lf .nz-sig{display:none}
+.hud[data-list="overlay"] .lh{padding:0 0 6px}
+.hud[data-list="overlay"] .lh-t b{font-size:15px}
+.hud[data-list="overlay"] .rows{border:0;margin:0}
+.hud[data-list="overlay"] .row{height:38px;padding:0;gap:8px;background:none!important}
+.hud[data-list="overlay"] .row::before,.hud[data-list="overlay"] .row .eq,.hud[data-list="overlay"] .row .sub,
+.hud[data-list="overlay"] .row .cs,.hud[data-list="overlay"] .row .tag,.hud[data-list="overlay"] .row .sid,.hud[data-list="overlay"] .row .you{display:none}
+.hud[data-list="overlay"] .row .pf{--sz:32px;margin-left:0}
+.hud[data-list="overlay"] .row .nm b{padding:4px 9px;border-radius:5px;background:rgba(10,11,12,.62);color:var(--ink-2);font-weight:500;text-shadow:none}
+.hud[data-list="overlay"] .row.talk .nm b{color:#fff;background:rgba(10,11,12,.82)}
+.hud[data-list="overlay"] .row.me .nm b{box-shadow:inset 2px 0 0 var(--teal-hi)}
+.hud[data-list="overlay"] .lf{border:0;background:none;padding:0;height:auto;margin-top:2px}
+
+/* ── list: compact (one line, small) ── */
+.hud[data-list="compact"] .row{height:26px;gap:7px;padding:0 6px 0 2px}
+.hud[data-list="compact"] .row .pf{--sz:20px;--rw:1.5px;margin-left:5px}
+.hud[data-list="compact"] .row .pf .act{display:none}
+.hud[data-list="compact"] .row .rx{flex-direction:row;align-items:center;gap:6px}
+.hud[data-list="compact"] .row .nm{flex:1;min-width:0}
+.hud[data-list="compact"] .row .nm b{font-size:11.5px}
+.hud[data-list="compact"] .row .tag,.hud[data-list="compact"] .row .you{display:none}
+.hud[data-list="compact"] .row .sub{flex:none;height:auto}
+.hud[data-list="compact"] .row .ac{padding:0 3px;height:15px}
+.hud[data-list="compact"] .row .ac span,.hud[data-list="compact"] .row .ac em,.hud[data-list="compact"] .row .sir,.hud[data-list="compact"] .row .spd{display:none}
+.hud[data-list="compact"] .row .gun{width:44px;height:14px}
+.hud[data-list="compact"] .row::before{top:6px;bottom:6px}
+.hud[data-list="compact"] .lh{padding:9px 10px 7px}
+
+/* ── list: cards (each member on their own card) ── */
+.hud[data-list="cards"] .lc,.hud[data-list="cards"] .lc-in{background:none!important;clip-path:none!important;padding:0}
+.hud[data-list="cards"] .lc-in::before{display:none}
+.hud[data-list="cards"] .rows{border:0;margin:0}
+.hud[data-list="cards"] .row{height:50px;padding:0 10px 0 6px;border-radius:6px;background:rgba(8,9,10,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.hud[data-list="cards"][data-skin="solid"] .row{background:rgba(10,11,12,.92)}
+.hud[data-list="cards"][data-skin="clear"] .row{background:rgba(8,9,10,.4)}
+.hud[data-list="cards"] .row::before{top:0;bottom:0;left:0;width:2px;border-radius:6px 0 0 6px;transform:none;background:var(--rc,rgba(255,255,255,.15));box-shadow:none}
+.hud[data-list="cards"] .row.talk{background:rgba(8,9,10,.78);box-shadow:inset 0 0 0 1px var(--talk)}
+.hud[data-list="cards"] .row.talk::before{background:var(--talk)}
+.hud[data-list="cards"] .row .pf{--sz:34px}
+.hud[data-list="cards"] .lf{border:0;background:none}

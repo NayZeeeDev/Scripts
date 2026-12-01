@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/bar.css">
 <link rel="stylesheet" href="css/list.css">
 <link rel="stylesheet" href="css/fx.css">
+<link rel="stylesheet" href="css/designs.css">
 <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
@@ -26,9 +27,8 @@
     <div class="bc">
       <div class="bc-in">
         <div class="pf lead" id="lead">
-          <i class="pulse"></i>
+          <i class="halo"></i><i class="pulse"></i>
           <div class="ring"><div class="av" id="lead-av"></div></div>
-          <div class="lead-eq"><i></i><i></i><i></i><i></i></div>
           <span class="act" id="lead-act"></span>
         </div>
 
@@ -38,9 +38,11 @@
             <span class="chan" id="bar-chan">CH4NNEL</span>
             <span class="freq" id="bar-freq"></span>
             <span class="mon" id="bar-mon" hidden>MONITOR</span>
+            <span class="lockc" id="bar-lock" hidden></span>
           </div>
           <div class="who">
             <b class="name" id="bar-name" data-text=""></b>
+            <span class="wave" id="bar-wave"><i></i><i></i><i></i><i></i><i></i></span>
             <span class="noise" id="bar-noise"><i></i><i></i><i></i><i></i><i></i><i></i></span>
           </div>
           <div class="meta" id="bar-meta"></div>
@@ -54,8 +56,12 @@
     </div>
 
     <div class="xr" id="bar-xr" hidden></div>
+    <div class="reqs" id="reqs"></div>
     <div class="feed" id="feed"></div>
   </section>
+
+  <!-- panic alerts (independent of the layout) -->
+  <div class="panics" id="panics"></div>
 
   <!-- ── side list ───────────────────────────────────────────── -->
   <section id="list" class="list out">
@@ -73,6 +79,7 @@
         <div class="rows" id="list-rows"></div>
         <div class="lf">
           <span class="more" id="list-more"></span>
+          <span class="more" id="list-hidden"></span>
           <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
         </div>
       </div>
@@ -103,16 +110,18 @@
           <div class="nz-title">RADIO LIST</div>
           <div class="nz-sub">Channel bar · roster · monitor</div>
         </div>
-        <span class="nz-ver">v1.1.0</span>
+        <span class="nz-ver">v1.2.0</span>
         <button class="x" id="panel-x" title="Close (Esc)"></button>
       </header>
 
       <nav class="tabs" id="tabs">
         <button data-tab="display" class="on">Display</button>
+        <button data-tab="channel" id="tab-channel">Channel</button>
         <button data-tab="admin" id="tab-admin" hidden>Monitor</button>
       </nav>
 
       <div class="pane" id="pane-display"></div>
+      <div class="pane" id="pane-channel" hidden></div>
       <div class="pane" id="pane-admin" hidden></div>
 
       <footer class="win-f">

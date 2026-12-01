@@ -207,11 +207,34 @@ local idleSince = 0
 
 local quiet = false -- this channel never relays activities (hidden roster / activities = false)
 
-local function send(code, label, passenger)
+local SPEED = A.speed or {}
+local MPS = (SPEED.unit == 'kmh') and 3.6 or 2.236936
+local lastSpeedAt = 0
+
+-- speed (rounded to 5) and siren (3 = lights + sound, 2 = lights) for drivers
+-- whose job may share it (the server says so in NZ.viewer.speed)
+local function driving(ped)
+    if not (SPEED.enabled and NZ.viewer and NZ.viewer.speed) then return nil, nil end
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then return nil, nil end
+    local spd = math.floor(GetEntitySpeed(veh) * MPS / 5 + 0.5) * 5
+    local siren = nil
+    if IsVehicleSirenOn(veh) then siren = IsVehicleSirenAudioOn(veh) and 3 or 2 end
+    return spd, siren
+end
+
+local function send(code, label, passenger, speed, siren)
     if quiet then return end
-    if sent.code == code and sent.label == label and sent.passenger == passenger then return end
-    sent = { code = code, label = label, passenger = passenger }
-    TriggerServerEvent('nzrl:s:act', code, label, passenger)
+    local same = sent.code == code and sent.label == label and sent.passenger == passenger and sent.siren == siren
+    if same then
+        -- speed alone: only a real change, and not more than every 1.5 s
+        if not speed or not sent.speed or math.abs(speed - sent.speed) < 10 then return end
+        local now = GetGameTimer()
+        if now - lastSpeedAt < 1500 then return end
+        lastSpeedAt = now
+    end
+    sent = { code = code, label = label, passenger = passenger, speed = speed, siren = siren }
+    TriggerServerEvent('nzrl:s:act', code, label, passenger, speed, siren)
 end
 
 function NZ.Activity.Start()
@@ -242,7 +265,9 @@ function NZ.Activity.Start()
                         if seen >= 2 then send(code, nil, nil) end
                     else
                         candidate, seen = code, 2
-                        send(code, label, passenger == true)
+                        local spd, siren
+                        if NZRL.ActivityGroup[code] == 'vehicles' and not passenger then spd, siren = driving(ped) end
+                        send(code, label, passenger == true, spd, siren)
                     end
                 end
             end

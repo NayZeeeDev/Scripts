@@ -35,6 +35,28 @@ local Act = {}        -- [src] = { code, label, passenger } last activity (serve
 RL.Channels, RL.PlayerKey, RL.Info, RL.Watch, RL.Watching = Channels, PlayerKey, Info, Watch, Watching
 RL.Seeing, RL.Act = Seeing, Act
 
+-- tiny event bus so features (locks, stats, webhook...) live in their own files
+local hooks = {}
+function RL.On(name, fn) hooks[name] = hooks[name] or {} table.insert(hooks[name], fn) end
+function RL.Fire(name, ...)
+    local list = hooks[name]
+    if not list then return end
+    for i = 1, #list do
+        local ok, err = pcall(list[i], ...)
+        if not ok then print(('^1[nayzeee-radiolist] hook %s: %s^7'):format(name, err)) end
+    end
+end
+-- join checks return false (+ handle the message) to keep a player out
+function RL.CanEnter(src, key, ch)
+    local list = hooks.enter
+    if not list then return true end
+    for i = 1, #list do
+        local ok, allowed = pcall(list[i], src, key, ch)
+        if ok and allowed == false then return false end
+    end
+    return true
+end
+
 local voice = Config.VoiceResource or 'pma-voice'
 function RL.Voice() return exports[voice] end
 
@@ -179,7 +201,9 @@ function RL.BuildMember(src, fw)
     local d = RL.DiscordAvatar and RL.DiscordAvatar(src)
     if d then m.dav, m.dava = d.still, d.anim end
     local a = Act[src]
-    if a then m.act, m.actx, m.actp = a.code, a.label, a.passenger end
+    if a then m.act, m.actx, m.actp, m.spd, m.sir = a.code, a.label, a.passenger, a.speed, a.siren end
+    local t = RL.GetTag and RL.GetTag(src)
+    if t then m.btag, m.bicon, m.bcolor = t.text, t.icon, t.color end
     return m
 end
 
@@ -187,6 +211,7 @@ local function same(a, b)
     return a.name == b.name and a.cs == b.cs and a.tag == b.tag and a.color == b.color
         and a.av == b.av and a.flag == b.flag and a.flagColor == b.flagColor
         and a.dav == b.dav and a.dava == b.dava
+        and a.btag == b.btag and a.bicon == b.bicon and a.bcolor == b.bcolor
 end
 
 -- ── channel meta ────────────────────────────────────────────────────
@@ -204,7 +229,34 @@ function RL.Meta(key)
         color = (def and def.color) or d.color,
         hidden = def and def.hideRoster == true or false,
         custom = CustomChan[key] ~= nil,
+        configured = def ~= nil,
+        lock = RL.LockMode and RL.LockMode(key) or nil,
+        owner = c and c.owner or nil,
     }
+end
+
+-- What one viewer may see / do, sent to that viewer only:
+-- theme (job / gang colours), speed (may share speed + siren), tagger (boss of job), job.
+function RL.ViewerFor(src, fw)
+    fw = fw or Bridge.Info(src)
+    local T, A, G = Config.Themes, Config.Activities or {}, Config.Tags or {}
+    local v = { job = fw and fw.job or nil }
+    if T and T.enabled ~= false and fw then
+        v.theme = (fw.job and T.jobs and T.jobs[fw.job]) or (fw.gang and T.gangs and T.gangs[fw.gang]) or nil
+    end
+    local sp = A.speed
+    v.speed = sp and sp.enabled and (not sp.jobs or (fw and fw.job and sp.jobs[fw.job])) and true or false
+    if G.enabled and fw and fw.job and fw.job ~= 'unemployed' then
+        v.tagger = fw.boss == true or (not G.bossOnly and (tonumber(fw.grade) or 0) >= (tonumber(G.minGrade) or 99))
+        v.presets = v.tagger and G.presets and G.presets[fw.job] or nil
+    end
+    v.admin = Bridge.IsAdmin(src)
+    return v
+end
+local Viewer = {} -- [src] = last viewer table sent
+function RL.ViewerOf(src) return Viewer[src] end
+local function viewerSig(v)
+    return v and table.concat({ tostring(v.theme and v.theme.color), tostring(v.speed), tostring(v.tagger), tostring(v.job), tostring(v.admin) }, '|') or ''
 end
 
 -- ── delivery ────────────────────────────────────────────────────────
@@ -262,7 +314,11 @@ function RL.SendSync(src)
         TriggerClientEvent('nzrl:c:clear', src, key or false)
         return
     end
-    TriggerClientEvent('nzrl:c:sync', src, key, RL.Snapshot(key, src, false))
+    local snap = RL.Snapshot(key, src, false)
+    Viewer[src] = RL.ViewerFor(src)
+    snap.viewer = Viewer[src]
+    snap.me = src
+    TriggerClientEvent('nzrl:c:sync', src, key, snap)
 end
 
 -- ── join / leave ────────────────────────────────────────────────────
@@ -277,8 +333,15 @@ local function leave(src, silent)
         if c.n <= 0 then
             Channels[key] = nil
             if Config.ChannelNames.clearWhenEmpty then CustomChan[key] = nil end
+        elseif c.owner == src then
+            -- ownership passes to the member who has been here longest
+            local best, bestSeq
+            for m, seq in pairs(c.members) do if not bestSeq or seq < bestSeq then best, bestSeq = m, seq end end
+            c.owner = best
         end
         emit(key, 'nzrl:c:del', src)
+        if Channels[key] then RL.PushMeta(key) end
+        RL.Fire('left', src, key, Channels[key] == nil)
     end
     Info[src], AvCache[src] = nil, nil
     if not silent then TriggerClientEvent('nzrl:c:clear', src, key) end
@@ -296,7 +359,7 @@ local function join(src, ch)
     end
     local c = Channels[key]
     if not c then
-        c = { ch = tonumber(ch), n = 0, seq = 0, members = {} }
+        c = { ch = tonumber(ch), n = 0, seq = 0, members = {}, owner = src }
         Channels[key] = c
     end
     c.seq = c.seq + 1
@@ -307,6 +370,7 @@ local function join(src, ch)
     Seeing[src] = RL.CanSee(src, fw)
     emit(key, 'nzrl:c:add', Info[src], src)
     RL.SendSync(src)
+    RL.Fire('joined', src, key)
     NZRL.Debug(('%s joined %s (%d)'):format(src, key, c.n))
 end
 
@@ -315,8 +379,15 @@ function RL.SetChannel(src, ch)
     if not src or src <= 0 then return end
     ch = tonumber(ch) or 0
     local newKey = ch > 0 and NZRL.Key(ch) or nil
-    if PlayerKey[src] == newKey then return end
-    if PlayerKey[src] then leave(src, newKey ~= nil) end
+    local oldKey = PlayerKey[src]
+    if oldKey == newKey then return end
+    -- locked channel: stay where you were (pma-voice is moved back, no leave / join noise)
+    if newKey and not RL.CanEnter(src, newKey, ch) then
+        local back = oldKey and Channels[oldKey] and Channels[oldKey].ch or 0
+        SetTimeout(0, function() pcall(function() RL.Voice():setPlayerRadio(src, back) end) end)
+        return
+    end
+    if oldKey then leave(src, newKey ~= nil) end
     if newKey then join(src, ch) end
 end
 
@@ -341,6 +412,12 @@ function RL.Refresh(src)
     if seeing ~= (Seeing[src] == true) then
         Seeing[src] = seeing
         RL.SendSync(src)
+    else
+        local v = RL.ViewerFor(src, fw)
+        if viewerSig(v) ~= viewerSig(Viewer[src]) then
+            Viewer[src] = v
+            TriggerClientEvent('nzrl:c:viewer', src, v)
+        end
     end
 end
 
@@ -380,11 +457,14 @@ RegisterNetEvent('nzrl:s:resync', function()
     end
 end)
 
--- Talking relay for admins who monitor a channel they are not on.
+-- Talking: stats / history hooks, and a relay for admins who monitor a
+-- channel they are not on.
 RegisterNetEvent('pma-voice:setTalkingOnRadio', function(talking)
     local src = source
     local key = PlayerKey[src]
-    if not key or not Watch[key] then return end
+    if not key then return end
+    RL.Fire('talk', src, key, talking == true)
+    if not Watch[key] then return end
     for admin in pairs(Watch[key]) do
         if admin ~= src then TriggerClientEvent('nzrl:c:talk', admin, key, src, talking == true) end
     end
@@ -403,7 +483,7 @@ AddEventHandler('playerDropped', function()
     local src = source
     leave(src, true)
     if Watching[src] then RL.Unwatch(src) end
-    NameCache[src], Seeing[src], Flags[src], lastResync[src], Act[src] = nil, nil, nil, nil, nil
+    NameCache[src], Seeing[src], Flags[src], lastResync[src], Act[src], Viewer[src] = nil, nil, nil, nil, nil, nil
 end)
 
 -- ── admin watch ─────────────────────────────────────────────────────

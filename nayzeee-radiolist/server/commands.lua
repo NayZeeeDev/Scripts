@@ -105,6 +105,7 @@ RegisterCommand(Config.Commands.channelName, function(src, _, raw)
     if not admin and onCooldown(src, 'chan', C.cooldown) then return end
 
     RL.SetChannelName(key, name ~= '' and name or nil)
+    RL.Fire('renamed', src, key, name)
     local who = RL.Info[src] and RL.Info[src].name or GetPlayerName(src)
     for member in pairs(RL.Channels[key].members) do
         notify(member, name ~= '' and L('chan_set', who, name) or L('chan_reset'), 'inform')

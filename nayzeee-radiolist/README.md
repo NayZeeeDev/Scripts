@@ -9,7 +9,7 @@
 
 # NAYZEEE Radio List
 
-**Version 1.1.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
+**Version 1.2.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
 
 See who is on your radio channel and who is talking. The channel bar sits at the top middle of
 the screen: the speaker's portrait on the left, a pixel channel header, the speaker's name with a
@@ -17,6 +17,13 @@ signal-noise trail, and a row of portraits on the right. Whoever keys up slides 
 the row. When several people talk at once they all slide over, in the order they started.
 
 ![NAYZEEE Radio List](preview.jpg)
+
+**New in 1.2:** a cleaner, lighter talking indicator, **7 designs** (bar: Full / Slim / Dock, list:
+Roster / Overlay / Compact / Cards), a Discord-overlay look, **distance + direction** to every
+member, **ping** and a **panic button**, **speaking history** and talk-time stats for admins,
+**locked channels** with join requests or passwords, **boss tags** (K9, AIR-1, SUPERVISOR...),
+**speed and siren** for PD / EMS vehicles, **hide / mute** players on your own list, **job themes** and
+**Discord webhook logs**.
 
 **New in 1.1:** a see-through design (no background at all by default), **Discord profile pictures
 including animated GIFs**, round / square / octagon / hexagon portraits picked by each player, an
@@ -46,6 +53,29 @@ eating, drinking, running, on the phone, down and 25 more).
   files).
 - **Hold / tap key** (default `HOME`): hold to hide or show the list, tap to drop down the full
   roster.
+
+### Designs (each player picks, all work with every skin and portrait shape)
+| Bar | Look |
+|---|---|
+| **Full** | speaker portrait, pixel header, name + voice wave, portrait strip (the Watch Dogs 2 look) |
+| **Slim** | one line: small speaker, header, name, mini strip |
+| **Dock** | portraits only with first names (and distances) under them, like a voice-chat dock |
+
+| List | Look |
+|---|---|
+| **Roster** | two-line rows: name + chips, activity / gun + distance underneath |
+| **Overlay** | Discord-overlay style: round portrait + name pill, nothing else |
+| **Compact** | one small line per member |
+| **Cards** | every member on their own card with a job-coloured edge |
+
+### Talking indicator
+- A solid **speaking ring**, a soft **halo that breathes**, one **pulse**, and talkers lift slightly
+  in the strip. No more voice pills covering faces.
+- Beside the speaker's name: a clean **voice wave** (default), the WD2 **glitch trail**, or
+  **ring only**. Ring colour: channel colour or **Discord green**.
+- Built to be light: every talking animation moves only `transform` / `opacity`, so the GPU
+  composites it with no repaints. No filters on animated elements. The meta line is only rebuilt
+  when what it shows actually changes, and the talk timer ticks twice a second.
 
 ### Look and feel (each player picks)
 - **Styles:** *Clear* (default: no background, portraits and text float over the game with soft
@@ -97,6 +127,59 @@ the speaker line (e.g. `DRIVING · Sultan`, `PASSENGER · Maverick`):
   a silhouette from their weapon group.
 - Shots are counted from the ammo in the clip (every 120 ms, only while a gun is out), so bursts
   are not missed and nothing runs every frame.
+
+### Ping and panic
+- **Ping** (`/radioping` or a key): marks the spot you are looking at (one raycast). Your channel gets
+  a blip on the map, a `WRENCH PINGED ↗ 210m` feed line and your portrait flashes.
+- **Panic** (`/radiopanic` or a key, again to cancel): your channel **and** on-duty police anywhere
+  (`Config.Panic.notifyJobs`) get a red banner with your name, callsign, channel, distance and a
+  countdown, an alarm, and a flashing map blip that **follows you** (refreshed every 5 s). Limited to
+  emergency jobs by default; the position always comes from the server.
+
+### Distance and direction
+- Every member shows how far away they are, with an arrow pointing the way **relative to your
+  camera** (list rows, the speaker line, and under the portraits in Dock).
+- The server sends rounded positions of a channel's members to that channel every 2.5 s, only to
+  players who have it on. Players near you use live positions. Turn off per channel with
+  `distance = false`.
+
+### Locked channels
+- The channel **owner** (whoever opened it, then the longest-serving member) or an admin can lock it:
+  - **Approve joins:** anyone who tunes in is kept on their old channel and the owner gets a request
+    card (`AMY WALSH wants in · /radioaccept 51`) plus Accept / Deny buttons in the **Channel** tab.
+  - **Password:** players join with `/radiopass <channel> <password>`. Three wrong tries means a
+    30 s wait.
+- Owners can remove people from a locked channel. Locks clear when the channel empties, and config
+  channels can opt out with `lockable = false`.
+
+### Boss tags
+- Bosses (or a minimum grade) give people **in their own job** a tag with an icon: K9, AIR-1,
+  SUPERVISOR, SWAT, MEDIC, TOW...
+- One click from per-job presets in the **Channel** tab, or `/radiotag <id> <tag> [icon]`. Saved per
+  character.
+- The tag shows as a chip by the name and an icon on the portrait.
+
+### Speed and siren (PD / EMS)
+- Drivers of emergency jobs show their speed and siren state on the vehicle badge:
+  `RESPONDING · Police Cruiser · CODE 3 · 110 MPH`.
+  - **CODE 3** = lights and siren (flashing red / blue chip).
+  - **CODE 2** = lights only.
+- Speed is sent only when it changes by 10+ (at most every 1.5 s). Jobs are set in
+  `Config.Activities.speed.jobs`; set `jobs = nil` for everyone.
+
+### Your own list
+- **Hide** anyone from your list, or **mute** them on your radio. Mute silences their radio voice for
+  you only, for this session. Both are in the **Channel** tab.
+- **Recent transmissions:** the last speakers with how long they talked, in the tap-key dropdown
+  and the Channel tab.
+- **Job themes:** open channels take your job / gang colour (LSPD blue, EMS red, Ballas purple...).
+  Config channels keep their own colour.
+
+### Admin extras
+- The monitor now shows **talk time per player and per channel** for the session (time, number of
+  transmissions).
+- **Discord webhook logs** for admin actions, panics, locks and requests, tags, renames, and
+  (optional) every join / leave.
 
 ### The side list
 - The classic roster card on the right edge (the old x-radiolist position), redone: portraits,
@@ -171,6 +254,8 @@ Saved on the player's PC, so they cost the server nothing:
 | Talking | pma-voice already sends talk states to every channel member. They go straight to the NUI with **no server round trip** |
 | Activities | your own ped is checked every 400 ms (120 ms with a gun out) **only while you are on a channel**. A change is sent only when the activity changes (rate limited server side) |
 | Discord | one HTTP request per player per `cacheHours`, queued, cached in KVP across restarts |
+| Distance | server: one position per member every 2.5 s, only for channels where someone has it on. Client: 400 ms arrow update while on a channel, NUI message only when a value really changed |
+| Ping / panic / locks / tags | event only. The panic refresh loop exists only while a panic is up |
 | Server | one state bag handler on pma-voice's `radioChannel`. Joins and leaves send small diffs **only to that channel's members** (and admins monitoring it). No loops, no polling |
 | NUI | updates only the nodes that changed. Timers run only while someone talks |
 
@@ -193,6 +278,12 @@ the page. This one keeps names on the server and pushes only what changed.
 3. Players need Discord running when they join, so FiveM sees their `discord:` identifier.
 
 No token? Everything still works with ped headshots and initials.
+
+## Webhook logs (optional)
+```cfg
+set nzrl_webhook "https://discord.com/api/webhooks/..."
+```
+Pick which events are logged in `config_server.lua` (`ServerConfig.Webhook.events`).
 
 ## Installation
 1. Drop `nayzeee-radiolist` into your resources folder.
@@ -220,6 +311,13 @@ No token? Everything still works with ped headshots and initials.
 | `/callsign [cs]` | your callsign (empty clears it) |
 | `/channelname [name]` | rename the channel you are on (empty resets it) |
 | `/radiolistadmin` | admin monitor |
+| `/radioping` | ping where you look (bind it in key settings) |
+| `/radiopanic` | panic alert, again to cancel (bind it in key settings) |
+| `/channellock [off \| approve \| password <pw>]` | owner / admin locks the channel |
+| `/radiopass <channel> <password>` | join a password channel |
+| `/radioknock <channel>` | ask to join a locked channel |
+| `/radioaccept <id>` · `/radiodeny <id>` | answer a join request |
+| `/radiotag <id> [tag] [icon]` | boss tags someone in their job (empty clears) |
 
 Players can rebind the key in *Settings > Key Bindings > FiveM*. All command names are in
 `Config.Commands`.
@@ -236,6 +334,12 @@ Everything is commented in `config.lua`. The main sections:
 | `Config.Callsign` | which jobs, framework metadata read / write |
 | `Config.Jobs` | job tag + colour |
 | `Config.Avatars` | Discord avatars on / off, size, cache time |
+| `Config.Distance` | distance + direction, update rate, metres / feet |
+| `Config.Ping` · `Config.Panic` | cooldowns, blip time, who may panic, who else gets panics |
+| `Config.Locks` | locked channels, request time, password length |
+| `Config.Tags` | who may tag, per-job presets |
+| `Config.Themes` | job / gang colours |
+| `Config.Stats` | talk statistics on / off |
 | `Config.Activities` | activity groups, shooting, vehicle names, AFK time, check rate |
 | `Config.WeaponImages` | `'auto'`, or your own image path template |
 | `Config.CustomWeapons` | add-on weapons (name, label, silhouette class) |
@@ -269,6 +373,7 @@ exports['nayzeee-radiolist']:SetPlayerCallsign(src, '1-ADAM-12')
 exports['nayzeee-radiolist']:SetPlayerFlag(src, 'DOWN', '#e5484d')  -- chip next to the name, nil clears
 exports['nayzeee-radiolist']:RefreshPlayer(src)
 exports['nayzeee-radiolist']:SetPlayerActivity(src, 'phone')        -- push an activity from the server (nil clears)
+exports['nayzeee-radiolist']:SetPlayerTag(src, 'K9', 'dog', '#3b82f6') -- tag from your own scripts (nil clears)
 ```
 
 Framework code lives only in `bridge/server.lua`. If your fork differs, that is the one file to

@@ -5,7 +5,7 @@
    ═══════════════════════════════════════════════════════════ */
 .list{position:absolute;right:22px;top:36%;width:300px;transform:scale(var(--ls,1));transform-origin:top right;opacity:var(--o,1);
   transition:opacity 260ms ease,transform 320ms cubic-bezier(.2,.7,.2,1)}
-.hud[data-skin="solid"] .list{filter:drop-shadow(0 10px 22px rgba(0,0,0,.4))}
+
 .list.free{right:auto;left:calc(var(--lx) * 100%);top:calc(var(--ly) * 100%);transform-origin:top left}
 .list.out,.hud.is-hidden .list,.hud.is-paused .list{opacity:0;transform:translateX(24px) scale(var(--ls,1))}
 
@@ -28,7 +28,7 @@
 .rows{position:relative;margin:0 6px;border-top:1px solid var(--line-hair);transition:height 300ms cubic-bezier(.2,.7,.2,1)}
 .hud[data-skin="clear"] .rows{border-top:0}
 .row{position:relative;display:flex;align-items:center;gap:9px;height:42px;padding:0 8px 0 4px;border-radius:7px;overflow:visible}
-.rows .row{position:absolute;left:0;right:0;top:4px;transform:translateY(calc(var(--i,0) * 44px));
+.rows .row{position:absolute;left:0;right:0;top:4px;transform:translateY(calc(var(--i,0) * var(--step,44px)));
   transition:transform 360ms cubic-bezier(.2,.8,.2,1),opacity 220ms ease,background 200ms ease}
 .rows .row.in{animation:row-in 320ms cubic-bezier(.2,.7,.2,1) both}
 @keyframes row-in{from{opacity:0;margin-left:18px}to{opacity:1;margin-left:0}}

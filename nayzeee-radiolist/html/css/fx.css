@@ -57,7 +57,7 @@
 
 /* the portrait reacts to the shot */
 .pf.fire .ring{background:linear-gradient(155deg,#ffd27a,#e5484d)}
-.pf.fire{filter:drop-shadow(0 0 7px rgba(255,140,40,.7))}
+.pf.fire .halo{background:#ff8c1a;opacity:.35}
 .pf.kick{animation:kick 120ms ease-out var(--k,1)}
 @keyframes kick{0%{transform:translate(-1.5px,1px)}50%{transform:translate(1px,-1px)}100%{transform:none}}
 
@@ -66,7 +66,7 @@
 .row .gun.on{display:block}
 .row .gun .lb{display:none}
 .row .gun .n{top:-6px}
-.row.firing .ac{display:none}
+.row.firing .ac,.row.firing .spd,.row.firing .sir{display:none}
 
 /* lead meta chip */
 .firec{display:inline-flex;align-items:center;gap:5px;height:17px;padding:0 6px;border-radius:4px;font:700 8.5px/1 var(--font);letter-spacing:.1em;
@@ -98,3 +98,80 @@
 .mover-card{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:var(--r-md);background:rgba(8,9,10,.95);
   box-shadow:0 0 0 1px var(--line) inset,var(--sh-2);font-size:12px;color:var(--ink-2);animation:nz-rise 260ms both}
 .mover-card b{color:var(--white);font-weight:500}
+
+/* ── distance + direction ── */
+.dist{display:inline-flex;align-items:center;gap:3px;font:600 9.5px/1 var(--mono);color:var(--ink-2);white-space:nowrap}
+.dist svg{width:10px;height:10px;transform:rotate(var(--a,0deg));transition:transform 380ms ease;color:var(--acc-hi)}
+.tile .dist{position:absolute;left:50%;top:calc(100% + 7px);transform:translateX(-50%);padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.5);text-shadow:none!important}
+.tile .dist{display:none!important}
+.hud[data-bar="dock"] .tile .dist{display:inline-flex!important}
+.hud[data-bar="dock"] .tile .gun.on ~ .dist{display:none!important}
+.row .sub .dist{margin-left:auto}
+.hud:not(.show-dist) .dist{display:none!important}
+
+/* ── boss tags ── */
+.btag{--bc:var(--teal);display:inline-flex;align-items:center;gap:3px;height:16px;padding:0 5px 0 3px;border-radius:4px;flex:none;
+  font:700 8.5px/1 var(--font);letter-spacing:.1em;color:#fff;background:var(--bcw,rgba(8,175,162,.25));border:1px solid var(--bc);text-shadow:none!important}
+.btag svg{width:10px;height:10px}
+.tile .tgi{position:absolute;right:-4px;top:-4px;z-index:3;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;
+  background:var(--bc,var(--teal));color:#fff;box-shadow:0 0 0 1.5px rgba(6,7,8,.9)}
+.tile .tgi svg{width:10px;height:10px}
+.hud:not(.show-tags) .btag,.hud:not(.show-tags) .tgi{display:none!important}
+
+/* ── siren + speed ── */
+.sir{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;font:800 8.5px/1 var(--font);letter-spacing:.1em;color:#fff;
+  background:linear-gradient(90deg,#e5484d 50%,#3b82f6 50%);background-size:200% 100%;animation:siren .5s steps(1) infinite;text-shadow:none!important}
+.sir.c2{background:rgba(59,130,246,.35);animation:none;border:1px solid #3b82f6}
+@keyframes siren{50%{background-position:100% 0}}
+.spd{font:700 9.5px/1 var(--mono);color:#fff;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);white-space:nowrap;text-shadow:none!important}
+
+/* ── channel lock chip ── */
+.lockc{display:inline-flex;align-items:center;gap:4px;font:700 8.5px/1 var(--font);letter-spacing:.14em;color:var(--amber);padding:3px 6px;border-radius:4px;
+  background:var(--amber-wash);border:1px solid var(--amber-edge);text-shadow:none!important}
+.lockc svg{width:10px;height:10px}
+
+/* ── ping ── */
+.pf.ping .halo{background:#5ad1ff;opacity:.45;animation:ping-flash .5s ease-out 4}
+@keyframes ping-flash{50%{opacity:0}}
+.fl.ping > i{background:#5ad1ff;box-shadow:0 0 6px #5ad1ff}
+.fl .dist{font-family:var(--lcd);font-size:15px;color:#9fe3ff}
+
+/* ── panic ── */
+.panics{position:absolute;left:50%;top:calc(var(--py,.2) * 100%);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:20}
+.pnc{--cut:12px;position:relative;display:flex;align-items:center;gap:12px;min-width:420px;padding:10px 16px 10px 12px;clip-path:var(--nz-shape);
+  background:linear-gradient(90deg,rgba(150,18,24,.92),rgba(70,8,12,.88));box-shadow:inset 0 0 0 1px rgba(255,107,112,.6);animation:pnc-in .35s cubic-bezier(.2,.8,.2,1) both;text-shadow:none!important}
+.pnc::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.06) 0 10px,transparent 10px 20px);pointer-events:none}
+.pnc .pi{position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e5484d;color:#fff;animation:pnc-beat 1s ease-in-out infinite}
+.pnc .pi svg{width:18px;height:18px}
+.pnc .pt{position:relative;flex:1;min-width:0}
+.pnc small{display:block;font:700 9.5px/1 var(--font);letter-spacing:.24em;color:#ffb3b5}
+.pnc b{display:block;margin-top:4px;font-size:16px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pnc .pm{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:10.5px;color:#ffd6d7}
+.pnc .pm .dist{color:#fff;font-size:11px}
+.pnc .pm .dist svg{color:#fff}
+.pnc .pc{position:relative;font:700 20px/1 var(--mono);color:#fff}
+.pnc.mine{background:linear-gradient(90deg,rgba(90,10,14,.92),rgba(40,6,8,.88))}
+.pnc.out{animation:pnc-out .3s ease-in both}
+@keyframes pnc-in{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes pnc-out{to{opacity:0;transform:translateY(-8px)}}
+@keyframes pnc-beat{50%{transform:scale(1.12)}}
+.pf.panic .ring{background:#e5484d}
+.pf.panic .halo{background:#e5484d;opacity:.5;animation:pf-breathe .7s ease-in-out infinite}
+.row.panic{background:linear-gradient(90deg,rgba(229,72,77,.3),rgba(229,72,77,0))!important}
+
+/* ── join requests (owner) ── */
+.reqs{display:flex;flex-direction:column;align-items:center;gap:5px;margin-top:8px}
+.rq{display:flex;align-items:center;gap:9px;height:28px;padding:0 6px 0 10px;border-radius:5px;background:rgba(8,9,10,.82);box-shadow:inset 0 0 0 1px var(--amber-edge);
+  font-size:11px;color:var(--ink-2);animation:fl-in .26s both;text-shadow:none!important}
+.rq b{color:#fff;font-weight:600}
+.rq code{font:700 10px/1 var(--mono);color:var(--amber);padding:3px 6px;border-radius:4px;background:var(--amber-wash)}
+.rq .t{font:500 10px/1 var(--mono);color:var(--ink-3)}
+
+/* ── recent transmissions (dropdown + channel tab) ── */
+.hist{grid-column:1 / -1;margin-top:6px;padding-top:8px;border-top:1px solid var(--line-hair)}
+.hist h5{font:600 9px/1 var(--font);letter-spacing:.2em;color:var(--ink-3);margin:0 0 6px 4px}
+.hx{display:flex;align-items:center;gap:8px;height:22px;padding:0 4px;font-size:11px;color:var(--ink-2)}
+.hx b{color:#fff;font-weight:500;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hx .d{font:600 10px/1 var(--mono);color:var(--acc-hi)}
+.hx .w{font:500 10px/1 var(--mono);color:var(--ink-3);width:44px;text-align:right}
+.hx i{width:5px;height:5px;border-radius:50%;background:var(--talk)}

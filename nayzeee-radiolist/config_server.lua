@@ -27,3 +27,20 @@ ServerConfig.LogAdmin = function(src, action, data)
         print(('[nayzeee-radiolist] admin %s (%s): %s %s'):format(GetPlayerName(src) or '?', src, action, json.encode(data or {})))
     end
 end
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Discord webhook logs. Put the URL in server.cfg so it never sits in a
+-- file you share:   set nzrl_webhook "https://discord.com/api/webhooks/..."
+-- ═══════════════════════════════════════════════════════════════════
+ServerConfig.Webhook = {
+    url = GetConvar('nzrl_webhook', ''),
+    name = 'NAYZEEE Radio List',
+    events = {
+        admin = true,     -- monitor, kick, move, rename
+        panic = true,
+        locks = true,     -- lock / unlock / password / requests
+        tags = true,
+        renames = true,   -- /channelname
+        joins = false,    -- every join / leave (busy servers: leave off)
+    },
+}

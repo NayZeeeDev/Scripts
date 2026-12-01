@@ -14,6 +14,8 @@ NZ = {
     hidden = false,   -- hidden by the player (hold key / command)
     paused = false,   -- hidden by pause menu / HUD
     talking = {},     -- [id] = true on the shown channel
+    viewer = {},      -- from the server: theme, speed (may share speed), tagger, job, admin
+    muted = {},       -- [id] = true: you hear nothing from them on the radio (this session)
 }
 
 local myId
@@ -55,6 +57,7 @@ RegisterNetEvent('nzrl:c:sync', function(key, data)
     end
     remember(key, data.members or {})
     NZ.talking = {}
+    if not data.watch and type(data.viewer) == 'table' then NZ.viewer = data.viewer end
     NZ.Send('sync', { key = key, d = data, me = NZ.Me() })
     NZ.Shots.Refresh()
     startTick()
@@ -107,11 +110,17 @@ RegisterNetEvent('nzrl:c:clear', function(key, wasWatch)
 end)
 
 -- activities and shots (relayed by the server to this channel only)
-RegisterNetEvent('nzrl:c:act', function(key, id, code, label, passenger)
+RegisterNetEvent('nzrl:c:act', function(key, id, code, label, passenger, speed, siren)
     local map = NZ.members[key]
     local m = map and map[id]
-    if m then m.act, m.actx, m.actp = code, label or nil, passenger or nil end
-    NZ.Send('act', { key = key, id = id, code = code, label = label or nil, p = passenger == true })
+    if m then m.act, m.actx, m.actp, m.spd, m.sir = code, label or nil, passenger or nil, speed or nil, siren or nil end
+    NZ.Send('act', { key = key, id = id, code = code, label = label or nil, p = passenger == true, spd = speed or nil, sir = siren or nil })
+end)
+
+RegisterNetEvent('nzrl:c:viewer', function(v)
+    if type(v) ~= 'table' then return end
+    NZ.viewer = v
+    NZ.Send('viewer', { v = v })
 end)
 
 RegisterNetEvent('nzrl:c:shot', function(key, id, weapon, count)
@@ -137,6 +146,11 @@ end)
 -- ── talking (straight from pma-voice, no server round trip) ─────────
 local function talk(id, on)
     if not NZ.own then return end
+    -- muted: pma-voice sets this player's radio volume as they key up; put it
+    -- back to zero on the next tick (their proximity voice is untouched when they stop)
+    if on and NZ.muted[id] and id ~= NZ.Me() then
+        SetTimeout(0, function() if NZ.muted[id] then MumbleSetVolumeOverrideByServerId(id, 0.0) end end)
+    end
     NZ.talking[id] = on or nil
     NZ.Send('talk', { key = NZ.own, id = id, on = on == true })
     if on then NZ.Shots.Want(id) end

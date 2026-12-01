@@ -6,7 +6,7 @@
 
       Bridge.Name                  'qbox' | 'qb' | 'esx' | 'standalone'
       Bridge.Identifier(src)       character id (citizenid / ESX identifier / license), nil before a character loads
-      Bridge.Info(src)             { first, last, job, jobLabel, grade, duty, gang, gangGrade, callsign }
+      Bridge.Info(src)             { first, last, job, jobLabel, grade, duty, boss, gang, gangGrade, callsign }
       Bridge.IsAdmin(src)
       Bridge.SetCallsignMeta(src, cs)
       Bridge.OnChanged(fn(src))    job / duty / gang / metadata changed
@@ -100,6 +100,7 @@ if fw == 'qb' or fw == 'qbox' then
             jobLabel = job.label,
             grade = type(grade) == 'table' and tonumber(grade.level) or tonumber(grade) or 0,
             duty = job.onduty == true,
+            boss = job.isboss == true or (type(grade) == 'table' and grade.isboss == true),
             gang = gang.name,
             gangGrade = type(gangGrade) == 'table' and tonumber(gangGrade.level) or tonumber(gangGrade) or 0,
             callsign = Config.Callsign.useFrameworkMeta and cleanCallsign(pd.metadata and pd.metadata.callsign) or nil,
@@ -167,6 +168,7 @@ elseif fw == 'esx' then
             jobLabel = job.label,
             grade = tonumber(job.grade) or 0,
             duty = duty,
+            boss = job.grade_name == 'boss',
             callsign = x.get and cleanCallsign(x.get('callsign')) or nil,
         }
     end

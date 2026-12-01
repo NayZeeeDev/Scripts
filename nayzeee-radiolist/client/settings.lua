@@ -11,6 +11,11 @@ local KVP = 'nzrl_settings_v1'
 local SCHEMA = {
     layout = { 'enum', { bar = true, list = true, both = true } },
     skin = { 'enum', { clear = true, glass = true, solid = true } },
+    barStyle = { 'enum', { full = true, slim = true, dock = true } },
+    listStyle = { 'enum', { roster = true, overlay = true, compact = true, cards = true } },
+    talkStyle = { 'enum', { wave = true, noise = true, ring = true } },
+    ringColor = { 'enum', { accent = true, green = true } },
+    showDistance = { 'bool' }, showTags = { 'bool' }, jobTheme = { 'bool' }, history = { 'bool' },
     avatarShape = { 'enum', { circle = true, square = true, octagon = true, hexagon = true, chamfer = true } },
     avatarSource = { 'enum', { auto = true, discord = true, headshot = true, initials = true } },
     weaponStyle = { 'enum', { image = true, silhouette = true } },
@@ -109,6 +114,17 @@ local function pushConfig()
         activities = A.enabled == true,
         shooting = A.enabled == true and A.shooting == true,
         discord = Config.Avatars and Config.Avatars.discord ~= false,
+        speedUnit = (A.speed and A.speed.unit == 'kmh') and 'KMH' or 'MPH',
+        distUnit = (Config.Distance and Config.Distance.unit == 'ft') and 'ft' or 'm',
+        features = {
+            distance = Config.Distance and Config.Distance.enabled == true,
+            ping = Config.Ping and Config.Ping.enabled == true,
+            panic = Config.Panic and Config.Panic.enabled == true,
+            locks = Config.Locks and Config.Locks.enabled == true,
+            tags = Config.Tags and Config.Tags.enabled == true,
+        },
+        commands = Config.Commands,
+        viewer = NZ.viewer,
     })
 end
 NZ.PushConfig = pushConfig
@@ -201,8 +217,41 @@ RegisterNUICallback('save', function(data, cb)
         NZ.Settings = clean(data, NZ.Settings)
         SetResourceKvp(KVP, json.encode(NZ.Settings))
         if NZ.Settings.headshots == false then NZ.Shots.DropAll() else NZ.Shots.Refresh() end
+        if NZ.SetDistance then NZ.SetDistance(NZ.Settings.showDistance) end
     end
     cb(NZ.Settings)
+end)
+
+-- channel panel (owner lock / requests / owner kick), tags, mute
+RegisterNUICallback('chan', function(data, cb)
+    if type(data) == 'table' and type(data.op) == 'string' then
+        TriggerServerEvent('nzrl:s:chan', data.op, data)
+    end
+    cb(1)
+end)
+
+RegisterNUICallback('tag', function(data, cb)
+    if type(data) == 'table' then TriggerServerEvent('nzrl:s:tag', tonumber(data.id), tostring(data.text or ''), tostring(data.icon or '')) end
+    cb(1)
+end)
+
+RegisterNUICallback('mute', function(data, cb)
+    local id = type(data) == 'table' and tonumber(data.id)
+    if id and id ~= NZ.Me() then
+        NZ.muted[id] = data.on == true or nil
+        if NZ.muted[id] and NZ.talking[id] then MumbleSetVolumeOverrideByServerId(id, 0.0) end
+        if not NZ.muted[id] then MumbleSetVolumeOverrideByServerId(id, -1.0) end
+    end
+    cb(1)
+end)
+
+RegisterNetEvent('nzrl:c:chaninfo', function(d) NZ.Send('chaninfo', { d = d or false }) end)
+RegisterNetEvent('nzrl:c:req', function(key, r) NZ.Send('req', { key = key, r = r }) end)
+RegisterNetEvent('nzrl:c:admin:stats', function(d) NZ.Send('stats', { d = d or false }) end)
+
+CreateThread(function()
+    Wait(2500)
+    if NZ.SetDistance then NZ.SetDistance(NZ.Settings.showDistance) end
 end)
 
 RegisterNUICallback('reset', function(_, cb)
@@ -240,6 +289,18 @@ CreateThread(function()
     TriggerEvent('chat:addSuggestion', '/' .. C.channelName, L('s_chan'), { { name = L('s_chan_arg'), help = '' } })
     if Config.Admin.enabled then
         TriggerEvent('chat:addSuggestion', '/' .. C.admin, L('s_admin'))
+    end
+    if Config.Ping.enabled then TriggerEvent('chat:addSuggestion', '/' .. C.ping, L('s_ping')) end
+    if Config.Panic.enabled then TriggerEvent('chat:addSuggestion', '/' .. C.panic, L('s_panic')) end
+    if Config.Locks.enabled then
+        TriggerEvent('chat:addSuggestion', '/' .. C.lock, L('s_lock'), { { name = 'off | approve | password', help = '' }, { name = 'password', help = '' } })
+        TriggerEvent('chat:addSuggestion', '/' .. C.pass, L('s_pass'), { { name = 'channel', help = '' }, { name = 'password', help = '' } })
+        TriggerEvent('chat:addSuggestion', '/' .. C.knock, L('s_knock'), { { name = 'channel', help = '' } })
+        TriggerEvent('chat:addSuggestion', '/' .. C.accept, L('s_accept'), { { name = 'id', help = '' } })
+        TriggerEvent('chat:addSuggestion', '/' .. C.deny, L('s_deny'), { { name = 'id', help = '' } })
+    end
+    if Config.Tags.enabled then
+        TriggerEvent('chat:addSuggestion', '/' .. C.tag, L('s_tag'), { { name = 'id', help = '' }, { name = 'tag', help = '' }, { name = 'icon', help = 'star shield dog heli cross fire car moto boat eye bolt crown wrench badge' } })
     end
 end)
 

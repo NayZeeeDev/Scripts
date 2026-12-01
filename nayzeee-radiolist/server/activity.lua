@@ -7,7 +7,7 @@
     channel. Hidden-roster channels and channels with activities = false
     never relay anything.
 
-      nzrl:s:act  (code, label?, passenger?)   → nzrl:c:act  (key, id, code, label, passenger)
+      nzrl:s:act  (code, label?, passenger?, speed?, siren?) → nzrl:c:act (key, id, code, label, passenger, speed, siren)
       nzrl:s:shot (weapon, count)              → nzrl:c:shot (key, id, weapon, count)
 ]]
 
@@ -49,11 +49,11 @@ local function relay(key, ev, ...)
     end
 end
 
-RegisterNetEvent('nzrl:s:act', function(code, label, passenger)
+RegisterNetEvent('nzrl:s:act', function(code, label, passenger, speed, siren)
     local src = source
     if type(code) ~= 'string' or not NZRL.Activities[code] then return end
     if not A[NZRL.ActivityGroup[code]] then return end
-    if not allow(src, 'act', 6) then return end
+    if not allow(src, 'act', 8) then return end
 
     if NZRL.ActivityGroup[code] == 'vehicles' and A.vehicleNames and type(label) == 'string' then
         label = NZRL.Clean(label, 24)
@@ -63,14 +63,24 @@ RegisterNetEvent('nzrl:s:act', function(code, label, passenger)
     end
     passenger = passenger == true or nil
 
-    local a = { code = code, label = label, passenger = passenger }
+    -- speed + siren only for vehicles, the driver, and jobs allowed in Config.Activities.speed
+    local v = RL.ViewerOf(src)
+    if NZRL.ActivityGroup[code] == 'vehicles' and not passenger and v and v.speed then
+        speed = tonumber(speed)
+        speed = speed and math.max(0, math.min(500, math.floor(speed))) or nil
+        siren = (siren == 2 or siren == 3) and siren or nil
+    else
+        speed, siren = nil, nil
+    end
+
+    local a = { code = code, label = label, passenger = passenger, speed = speed, siren = siren }
     RL.Act[src] = a
 
     local key = RL.PlayerKey[src]
     if not key then return end
     local m = RL.Info[src]
-    if m then m.act, m.actx, m.actp = code, label, passenger end
-    if relays(key) then relay(key, 'nzrl:c:act', src, code, label or false, passenger or false) end
+    if m then m.act, m.actx, m.actp, m.spd, m.sir = code, label, passenger, speed, siren end
+    if relays(key) then relay(key, 'nzrl:c:act', src, code, label or false, passenger or false, speed or false, siren or false) end
 end)
 
 RegisterNetEvent('nzrl:s:shot', function(weapon, count)
