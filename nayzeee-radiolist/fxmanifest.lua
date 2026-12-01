@@ -6,7 +6,7 @@ use_experimental_fxv2_oal 'yes'
 name 'nayzeee-radiolist'
 author 'NAYZEEE'
 description 'NAYZEEE Radio List - live channel bar and roster for pma-voice (ESX, QBCore, Qbox, standalone)'
-version '1.0.0'
+version '1.1.0'
 repository 'https://discord.gg/nayzeeedev'
 
 -- Free and open source (GPL-3.0). A full rewrite of x-radiolist by Project-X, see README.
@@ -15,6 +15,7 @@ shared_scripts {
     'config.lua',
     'locales/*.lua',
     'shared/main.lua',
+    'shared/weapons.lua',
 }
 
 client_scripts {
@@ -22,6 +23,7 @@ client_scripts {
     'client/main.lua',
     'client/headshots.lua',
     'client/settings.lua',
+    'client/activity.lua',
 }
 
 server_scripts {
@@ -30,6 +32,8 @@ server_scripts {
     'server/main.lua',
     'server/commands.lua',
     'server/admin.lua',
+    'server/discord.lua',
+    'server/activity.lua',
 }
 
 ui_page 'html/index.html'

@@ -58,6 +58,7 @@ RegisterNetEvent('nzrl:c:sync', function(key, data)
     NZ.Send('sync', { key = key, d = data, me = NZ.Me() })
     NZ.Shots.Refresh()
     startTick()
+    if not data.watch and NZ.Activity then NZ.Activity.Start() end
 end)
 
 RegisterNetEvent('nzrl:c:add', function(key, m)
@@ -103,6 +104,26 @@ RegisterNetEvent('nzrl:c:clear', function(key, wasWatch)
     NZ.talking = {}
     NZ.Send('clear', { key = key or false, watch = wasWatch == true })
     NZ.Shots.Refresh()
+end)
+
+-- activities and shots (relayed by the server to this channel only)
+RegisterNetEvent('nzrl:c:act', function(key, id, code, label, passenger)
+    local map = NZ.members[key]
+    local m = map and map[id]
+    if m then m.act, m.actx, m.actp = code, label or nil, passenger or nil end
+    NZ.Send('act', { key = key, id = id, code = code, label = label or nil, p = passenger == true })
+end)
+
+RegisterNetEvent('nzrl:c:shot', function(key, id, weapon, count)
+    if type(weapon) ~= 'string' then return end
+    local e = NZRL.Weapons[weapon]
+    local generic = weapon:match('^#(%a+)$')
+    NZ.Send('shot', {
+        key = key, id = id, n = tonumber(count) or 1,
+        w = e and e.name or nil,
+        label = e and e.label or 'Weapon',
+        class = e and e.class or generic or 'pistol',
+    })
 end)
 
 -- admin monitor talk relay

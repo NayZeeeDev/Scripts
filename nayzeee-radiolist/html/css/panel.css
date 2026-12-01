@@ -3,8 +3,8 @@
    ═══════════════════════════════════════════════════════════ */
 .scrim{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-end;padding-right:5vw;
   background:linear-gradient(90deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.55));animation:nz-fade 200ms both}
-.win{--cut:22px;width:470px;max-height:86vh;padding:1px;background:var(--line);clip-path:var(--nz-shape);filter:drop-shadow(0 20px 40px rgba(0,0,0,.6));animation:nz-rise 280ms both}
-.win-in{--cut:21px;position:relative;display:flex;flex-direction:column;max-height:calc(86vh - 2px);background:var(--panel);clip-path:var(--nz-shape)}
+.win{--cut:22px;width:490px;max-height:86vh;padding:1px;background:var(--line);clip-path:var(--nz-shape);filter:drop-shadow(0 20px 40px rgba(0,0,0,.6));animation:nz-rise 280ms both}
+.win-in{--cut:21px;position:relative;display:flex;flex-direction:column;max-height:calc(86vh - 2px);background:linear-gradient(180deg,rgba(14,16,17,.9),rgba(9,10,11,.84));clip-path:var(--nz-shape)}
 .win-in::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;z-index:2;background:linear-gradient(90deg,var(--teal),rgba(8,175,162,0))}
 
 .win-h{display:flex;align-items:center;gap:12px;padding:18px 18px 14px}
@@ -28,6 +28,15 @@
 .grp{margin-bottom:18px}
 .grp > h4{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:9.5px;font-weight:600;letter-spacing:.2em;color:var(--ink-3)}
 .grp > h4::after{content:'';flex:1;height:1px;background:var(--line-hair)}
+.grp > h4 small{font-size:9px;letter-spacing:.06em;font-weight:400;color:var(--ink-3);opacity:.8}
+
+.avshapes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.avshapes button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 4px 9px;border-radius:var(--r-sm);font-size:10.5px;color:var(--ink-2);
+  background:var(--inset);box-shadow:0 0 0 1px var(--line-soft) inset;transition:background var(--fast),color var(--fast)}
+.avshapes button:hover{background:var(--raise);color:var(--ink)}
+.avshapes button i{display:block;width:30px;height:30px;background:linear-gradient(155deg,var(--ink-3),var(--raise-2))}
+.avshapes button.on{color:var(--white);background:var(--teal-wash);box-shadow:0 0 0 1px var(--teal-edge) inset}
+.avshapes button.on i{background:linear-gradient(155deg,var(--teal-hi),var(--teal-lo))}
 
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:var(--r-md);background:var(--inset);box-shadow:0 0 0 1px var(--line-soft) inset}
 .seg button{--cut:8px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 9px;border-radius:var(--r-sm);font-size:11px;color:var(--ink-2);transition:background var(--fast),color var(--fast)}

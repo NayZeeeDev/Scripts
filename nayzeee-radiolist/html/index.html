@@ -13,19 +13,23 @@
 <link rel="stylesheet" href="css/core.css">
 <link rel="stylesheet" href="css/bar.css">
 <link rel="stylesheet" href="css/list.css">
+<link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/panel.css">
 </head>
 <body>
 
-<div id="hud" class="hud">
+<div id="hud" class="hud" data-skin="clear" data-av="circle">
 
   <!-- ── channel bar ─────────────────────────────────────────── -->
   <section id="bar" class="bar out" aria-live="polite">
+    <span class="edtag" id="bar-tag">BAR</span>
     <div class="bc">
       <div class="bc-in">
-        <div class="lead" id="lead">
-          <div class="av" id="lead-av"></div>
+        <div class="pf lead" id="lead">
+          <i class="pulse"></i>
+          <div class="ring"><div class="av" id="lead-av"></div></div>
           <div class="lead-eq"><i></i><i></i><i></i><i></i></div>
+          <span class="act" id="lead-act"></span>
         </div>
 
         <div class="body">
@@ -55,6 +59,7 @@
 
   <!-- ── side list ───────────────────────────────────────────── -->
   <section id="list" class="list out">
+    <span class="edtag" id="list-tag">LIST</span>
     <div class="lc">
       <div class="lc-in">
         <div class="lh">
@@ -74,11 +79,15 @@
     </div>
   </section>
 
-  <!-- move mode -->
+  <!-- edit mode -->
+  <i class="guide v" id="guide-v"></i>
+  <i class="guide h" id="guide-h"></i>
   <div class="mover" id="mover" hidden>
     <div class="mover-card">
       <span class="nz-mark xs"></span>
-      <span>Drag the bar and the list where you want them</span>
+      <span><b>Drag</b> to move · <b>scroll</b> to resize · <b>Esc</b> when done</span>
+      <button class="btn sm" id="mover-snap">Snap: on</button>
+      <button class="btn sm" id="mover-reset">Reset</button>
       <button class="btn pri" id="mover-done">Done</button>
     </div>
   </div>
@@ -94,7 +103,7 @@
           <div class="nz-title">RADIO LIST</div>
           <div class="nz-sub">Channel bar · roster · monitor</div>
         </div>
-        <span class="nz-ver">v1.0.0</span>
+        <span class="nz-ver">v1.1.0</span>
         <button class="x" id="panel-x" title="Close (Esc)"></button>
       </header>
 

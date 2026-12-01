@@ -32,11 +32,19 @@ Config.UI = {
     allowPlayerSettings = true,
 
     layout = 'bar',          -- 'bar'  = channel bar at the top middle (speaker slides left)
-                             -- 'list' = classic roster card on the right edge
+                             -- 'list' = roster on the right edge
                              -- 'both' = both at once
-    scale = 1.0,             -- 0.7 - 1.4
+    skin = 'clear',          -- 'clear' = fully transparent, text and portraits float over the game
+                             -- 'glass' = soft see-through fade behind the text
+                             -- 'solid' = dark NAYZEEE card
+    avatarShape = 'circle',  -- 'circle' | 'square' | 'octagon' | 'hexagon' | 'chamfer' (NAYZEEE cut corner)
+    avatarSource = 'auto',   -- 'auto' (Discord > custom > ped headshot > initials) | 'discord' | 'headshot' | 'initials'
+    animatedAvatars = true,  -- play animated Discord GIFs (false = still frame)
+    scale = 1.0,             -- bar size 0.6 - 1.6
+    listScale = 1.0,         -- list size 0.6 - 1.6
     opacity = 1.0,           -- 0.4 - 1.0
-    shape = 'cut',           -- NAYZEEE corner family: cut, twin, mirror, bevel, crest, flip, step, blade, notch, round
+    shape = 'cut',           -- NAYZEEE corner family for the glass / solid cards: cut, twin, mirror, bevel, crest, flip, step, blade, notch, round
+    snap = true,             -- edit mode snaps to screen edges and centre lines
 
     barTiles = 9,            -- portraits shown in the bar strip before "+N"
     listRows = 12,           -- rows shown in the list before "+N more"
@@ -59,6 +67,54 @@ Config.UI = {
 
     headshots = true,        -- real ped portraits for players near you, monograms for the rest
     maxHeadshots = 16,       -- GTA has a limited number of headshot slots, keep this sane
+
+    showActivity = true,     -- driving / swimming / eating... badge on every portrait
+    activityLabels = true,   -- "DRIVING · Sultan" text next to the badge in the list and the bar
+    showShots = true,        -- gun callout with recoil + muzzle flash when someone fires
+    shotFeed = false,        -- also write "WRENCH FIRING CARBINE RIFLE" lines in the feed
+    weaponStyle = 'image',   -- 'image' (inventory render, falls back to silhouette) | 'silhouette'
+}
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Portraits
+-- Discord avatars (animated GIFs too) need a bot token in server.cfg:
+--   set nzrl_discord_token "YOUR_BOT_TOKEN"
+-- The bot does not need to be in any server; it only reads public avatars.
+-- ═══════════════════════════════════════════════════════════════════
+Config.Avatars = {
+    discord = true,
+    discordSize = 128,       -- 64 | 128 | 256
+    cacheHours = 6,          -- how long an avatar is reused before asking Discord again
+}
+
+-- ═══════════════════════════════════════════════════════════════════
+-- Activities: every member shares what they are doing with their channel.
+-- Each client watches only itself and sends changes (never every frame);
+-- the server relays them to that channel only. Turn groups off here, or
+-- per channel with activities = false in Config.Channels.
+-- ═══════════════════════════════════════════════════════════════════
+Config.Activities = {
+    enabled = true,
+    movement = true,   -- standing, walking, running, sprinting, sneaking, swimming, diving, climbing, falling, parachuting, AFK
+    vehicles = true,   -- car, emergency vehicle, truck, motorcycle, bicycle, boat, helicopter, plane, train (+ vehicle name)
+    combat = true,     -- aiming, reloading, melee, in cover
+    shooting = true,   -- gun callout with the weapon image and shot count
+    needs = true,      -- eating, drinking, smoking, on the phone
+    status = true,     -- down (dead / last stand), cuffed
+    vehicleNames = true,
+    afkMinutes = 5,    -- standing still this long shows AFK (0 = off)
+    sampleMs = 400,    -- how often a client checks itself (armed players check ammo every 120 ms)
+}
+
+-- Weapon pictures for the gun callout. 'auto' uses your inventory's images
+-- when it has them (ox_inventory, qb / ps / lj / qs-inventory), otherwise the
+-- built-in NAYZEEE silhouettes. Or set a template: {NAME} = WEAPON_PISTOL,
+-- {name} = weapon_pistol. Example: 'nui://ox_inventory/web/images/{NAME}.png'
+Config.WeaponImages = 'auto'
+
+-- Add-on weapons: { 'WEAPON_GLOCK17', 'Glock 17', 'pistol' }
+-- class: pistol, smg, rifle, shotgun, sniper, mg, heavy, throw, melee, misc
+Config.CustomWeapons = {
 }
 
 -- Hold the key to hide / show the list, tap it to expand the full roster
@@ -69,7 +125,7 @@ Config.Keys = {
 }
 
 Config.Commands = {
-    settings = 'radiolist',          -- /radiolist          open settings  (/radiolist hide | show | toggle)
+    settings = 'radiolist',          -- /radiolist          open settings  (/radiolist edit | hide | show | toggle)
     name = 'radioname',              -- /radioname [name]   your name on the list (empty = reset)
     callsign = 'callsign',           -- /callsign [cs]      your callsign (empty = reset)
     channelName = 'channelname',     -- /channelname [name] rename the channel you are in (empty = reset)
@@ -96,6 +152,7 @@ Config.Access = {
 Config.Names = {
     useRPName = true,        -- character name from the framework (FiveM name when false / standalone)
     -- tokens: {name} {first} {last} {initial} (first letter of the last name) {fivem}
+    --         {discord} (Discord display name, needs the bot token, see Config.Avatars)
     format = '{first} {last}',
 
     allowCustom = true,      -- /radioname
@@ -134,7 +191,8 @@ Config.Jobs = {
 --   label        full name, shown in the list and the admin monitor
 --   short        header word in the bar ("{short} CHANNEL")
 --   color        accent for this channel (default NAYZEEE teal)
---   hideRoster   members only see the head count, talkers show as ENCRYPTED
+--   hideRoster   members only see the head count, talkers show as ENCRYPTED (no activities either)
+--   activities   false = nobody's activity / shots are shared on this channel
 --   lockName     players cannot rename it with /channelname
 --   jobs / gangs / requireDuty   who may join (only when Config.Restrict is true)
 -- ═══════════════════════════════════════════════════════════════════
@@ -144,7 +202,7 @@ Config.Channels = {
     { channel = 3, label = 'EMS Dispatch',  short = 'EMS',   color = '#e5484d', lockName = true, jobs = { ambulance = 0 }, requireDuty = true },
     { channel = 4, label = 'Joint Ops',     short = 'JOINT', color = '#a78bfa', lockName = true, jobs = { police = 0, sheriff = 0, ambulance = 0 } },
     { range = { 5, 9.99 }, label = 'Emergency Reserved', short = 'GOV', color = '#94a3b8', lockName = true, jobs = { police = 0, sheriff = 0, ambulance = 0 } },
-    { channel = 0.5, label = 'Staff', short = 'STAFF', color = '#08afa2', lockName = true, hideRoster = false },
+    { channel = 0.5, label = 'Staff', short = 'STAFF', color = '#08afa2', lockName = true, hideRoster = false, activities = false },
 }
 
 -- Channels with no entry above

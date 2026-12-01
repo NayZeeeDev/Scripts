@@ -1,0 +1,100 @@
+/* ═══════════════════════════════════════════════════════════
+   NAYZEEE RADIO LIST · activity badges, gun callouts, edit mode
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── activity badge (corner of every portrait) ── */
+.act{--ac:var(--teal-hi);position:absolute;right:-4px;bottom:-4px;z-index:3;display:grid;place-items:center;
+  width:calc(var(--sz,48px) * .42);height:calc(var(--sz,48px) * .42);min-width:15px;min-height:15px;border-radius:50%;
+  background:rgba(6,7,8,.94);box-shadow:0 0 0 1.5px var(--ac),0 2px 6px rgba(0,0,0,.6);color:var(--ac);
+  transform:scale(0);transition:transform 220ms cubic-bezier(.3,1.6,.5,1)}
+.act.on{transform:none}
+.act svg{width:62%;height:62%}
+.act.pop{animation:act-pop 360ms cubic-bezier(.3,1.6,.5,1)}
+@keyframes act-pop{0%{transform:scale(.4)}100%{transform:none}}
+.act.g-vehicles{--ac:#5ad1ff}
+.act.g-combat{--ac:#ffb347}
+.act.g-status{--ac:#ff6b70}
+.act.g-needs{--ac:#c4f06a}
+.act.g-movement{--ac:var(--teal-hi)}
+.act.c-afk{--ac:var(--ink-3)}
+.lead .act{right:-2px;bottom:-2px}
+.hud:not(.show-act) .act{display:none}
+
+/* text chip: icon + DRIVING · Sultan */
+.ac{--ac:var(--teal-hi);display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 6px 0 4px;border-radius:4px;
+  font:700 8.5px/1 var(--font);letter-spacing:.1em;color:var(--ac);background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.1);white-space:nowrap;text-shadow:none!important}
+.ac svg{width:11px;height:11px;flex:none}
+.ac em{font-style:normal;font-weight:500;letter-spacing:.02em;color:var(--ink);text-transform:none}
+.ac.g-vehicles{--ac:#5ad1ff}.ac.g-combat{--ac:#ffb347}.ac.g-status{--ac:#ff6b70}.ac.g-needs{--ac:#c4f06a}.ac.c-afk{--ac:var(--ink-3)}
+.row .ac{max-width:100%;overflow:hidden}
+.hud:not(.show-act) .ac,.hud:not(.act-labels) .row .ac span,.hud:not(.act-labels) .row .ac em{display:none}
+.hud:not(.act-labels) .row .ac{padding:0 3px}
+
+/* ── gun callout ── */
+.gun{position:absolute;left:50%;top:calc(100% + 9px);z-index:4;width:88px;height:30px;margin-left:-44px;pointer-events:none;
+  opacity:0;transform:translateY(-6px) scale(.9);transition:opacity 220ms ease,transform 220ms cubic-bezier(.2,.8,.2,1)}
+.gun.on{opacity:1;transform:none}
+.gun .wp{position:absolute;left:6px;right:16px;top:3px;bottom:3px;transform-origin:30% 60%}
+.gun .wp img,.gun .wp svg{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(0,0,0,.5))}
+.gun .wp svg{fill:#fff}
+.gun.sil .wp img{filter:brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.95))}
+.gun .fl{position:absolute;right:2px;top:calc(var(--my,40%) - 10px);width:20px;height:20px;opacity:0;transform-origin:20% 50%}
+.gun .fl svg{width:100%;height:100%}
+.gun .sh{position:absolute;left:46%;top:2px;width:4px;height:2px;border-radius:1px;background:#e8b04a;opacity:0}
+.gun .n{position:absolute;right:-6px;top:-8px;font:700 9px/1 var(--mono);color:#fff;padding:2px 4px;border-radius:3px;background:var(--red);
+  box-shadow:0 2px 6px rgba(0,0,0,.6);text-shadow:none!important}
+.gun .lb{position:absolute;left:0;right:0;top:100%;margin-top:1px;text-align:center;font:600 8.5px/1 var(--font);letter-spacing:.08em;color:#ffcf8a;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gun.bang .wp{animation:recoil 120ms ease-out var(--k,1)}
+.gun.bang .fl{animation:muzzle 120ms steps(2,end) var(--k,1)}
+.gun.bang .sh{animation:shell 520ms cubic-bezier(.2,.6,.4,1) var(--k,1)}
+.gun.throw.bang .wp{animation:toss 520ms cubic-bezier(.3,.7,.4,1) 1}
+.gun.throw .fl,.gun.melee .fl{display:none}
+@keyframes recoil{0%{transform:translateX(-5px) rotate(-7deg)}60%{transform:translateX(-1px) rotate(-1deg)}100%{transform:none}}
+@keyframes muzzle{0%{opacity:1;transform:scale(1.15)}50%{opacity:.85;transform:scale(.8) rotate(12deg)}100%{opacity:0;transform:scale(.5)}}
+@keyframes shell{0%{opacity:1;transform:translate(0,0) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translate(-14px,-16px) rotate(-280deg)}}
+@keyframes toss{0%{transform:none}40%{transform:translate(10px,-10px) rotate(40deg)}100%{transform:translate(22px,4px) rotate(120deg);opacity:.2}}
+
+/* the portrait reacts to the shot */
+.pf.fire .ring{background:linear-gradient(155deg,#ffd27a,#e5484d)}
+.pf.fire{filter:drop-shadow(0 0 7px rgba(255,140,40,.7))}
+.pf.kick{animation:kick 120ms ease-out var(--k,1)}
+@keyframes kick{0%{transform:translate(-1.5px,1px)}50%{transform:translate(1px,-1px)}100%{transform:none}}
+
+/* list rows: inline callout */
+.row .gun{position:relative;left:auto;top:auto;margin:0;width:62px;height:17px;flex:none;display:none}
+.row .gun.on{display:block}
+.row .gun .lb{display:none}
+.row .gun .n{top:-6px}
+.row.firing .ac{display:none}
+
+/* lead meta chip */
+.firec{display:inline-flex;align-items:center;gap:5px;height:17px;padding:0 6px;border-radius:4px;font:700 8.5px/1 var(--font);letter-spacing:.1em;
+  color:#ffcf8a;background:rgba(229,72,77,.18);border:1px solid rgba(229,72,77,.5);text-shadow:none!important}
+.firec em{font-style:normal;font-weight:500;letter-spacing:.02em;color:#fff}
+
+.hud:not(.show-shots) .gun{display:none}
+
+/* ── edit mode ── */
+.hud.moving::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(rgba(8,175,162,.07) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg,rgba(8,175,162,.07) 1px,transparent 1px) 0 0/40px 40px,
+    rgba(0,0,0,.25)}
+.hud.moving .bar,.hud.moving .list{pointer-events:auto;cursor:grab;opacity:1!important;outline:1px dashed var(--teal-edge);outline-offset:8px}
+.hud.moving .bar.drag,.hud.moving .list.drag{cursor:grabbing;outline-color:var(--teal-hi)}
+.hud.moving .bar{transform:translateX(-50%) scale(var(--s,1))!important}
+.hud.moving .list{transform:scale(var(--ls,1))!important}
+.edtag{position:absolute;left:0;top:-30px;display:none;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:4px;
+  background:var(--teal);color:#00201d;font:700 10px/1 var(--mono);white-space:nowrap;text-shadow:none!important}
+.hud.moving .edtag{display:inline-flex}
+.list .edtag{left:auto;right:0}
+.bar .edtag{top:auto;bottom:-30px;left:50%;transform:translateX(-50%)}
+.guide{position:absolute;display:none;background:var(--teal-hi);box-shadow:0 0 8px var(--teal);pointer-events:none}
+.guide.v{top:0;bottom:0;width:1px}
+.guide.h{left:0;right:0;height:1px}
+.guide.on{display:block}
+.mover{position:absolute;left:0;right:0;bottom:60px;display:flex;justify-content:center;pointer-events:auto}
+.mover-card{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:var(--r-md);background:rgba(8,9,10,.95);
+  box-shadow:0 0 0 1px var(--line) inset,var(--sh-2);font-size:12px;color:var(--ink-2);animation:nz-rise 260ms both}
+.mover-card b{color:var(--white);font-weight:500}

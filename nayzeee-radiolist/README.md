@@ -9,7 +9,7 @@
 
 # NAYZEEE Radio List
 
-**Version 1.0.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
+**Version 1.1.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
 
 See who is on your radio channel and who is talking. The channel bar sits at the top middle of
 the screen: the speaker's portrait on the left, a pixel channel header, the speaker's name with a
@@ -17,6 +17,12 @@ signal-noise trail, and a row of portraits on the right. Whoever keys up slides 
 the row. When several people talk at once they all slide over, in the order they started.
 
 ![NAYZEEE Radio List](preview.jpg)
+
+**New in 1.1:** a see-through design (no background at all by default), **Discord profile pictures
+including animated GIFs**, round / square / octagon / hexagon portraits picked by each player, an
+**editor** to drag and resize the list anywhere on screen, a **gun callout** with the weapon picture,
+recoil and muzzle flash when someone fires, and **live activity badges** (driving, flying, swimming,
+eating, drinking, running, on the phone, down and 25 more).
 
 - **ESX · QBCore · Qbox · Standalone**, detected automatically.
 - **Built on pma-voice.** No radio script change needed.
@@ -40,6 +46,57 @@ the row. When several people talk at once they all slide over, in the order they
   files).
 - **Hold / tap key** (default `HOME`): hold to hide or show the list, tap to drop down the full
   roster.
+
+### Look and feel (each player picks)
+- **Styles:** *Clear* (default: no background, portraits and text float over the game with soft
+  shadows), *Glass* (a light see-through fade) or *Solid* (the dark NAYZEEE card).
+- **Portrait shape:** circle, square, octagon, hexagon or the NAYZEEE cut corner. It applies to
+  the speaker, the strip, the list and the dropdown.
+- **Edit HUD** (`/radiolist edit`): drag the bar and the list anywhere, **scroll to resize each one
+  separately**, snap to the screen centre and edges with guide lines, and reset with one click.
+  Everything is saved on the player's PC.
+
+### Discord avatars
+- Real Discord profile pictures, **animated GIF avatars play** (players can switch to a still frame).
+- One bot token in `server.cfg`; the bot reads public avatars and does not need to be in your guild.
+- Queued requests that respect Discord's rate limits, cached for hours (memory + KVP), and the list
+  updates itself the moment an avatar arrives.
+- Order: Discord → your own URL hook → ped headshot → initials. Players can force *Discord*, *Ped*
+  or *Initials*.
+- Optional `{discord}` name token to show Discord display names on the list.
+
+### Activities
+Every member shows what they are doing, as a badge on their portrait plus a label in the list and
+the speaker line (e.g. `DRIVING · Sultan`, `PASSENGER · Maverick`):
+
+| Group | Activities |
+|---|---|
+| Vehicles | driving, responding (emergency vehicle), trucking, riding (motorcycle), cycling, boating, flying (helicopter / plane), on train, passenger, with the vehicle's name |
+| Movement | standing, walking, running, sprinting, sneaking, swimming, diving, climbing, falling, parachuting, skydiving, knocked down, chilling (scenarios), AFK |
+| Needs | eating, drinking, smoking, on the phone |
+| Combat | aiming, reloading, fighting, in cover |
+| Status | down (dead / last stand), cuffed. A red `NAME IS DOWN` line also appears in the feed |
+
+- Each client watches **only itself**, and only while it is on a channel. It sends a change
+  only when the activity changes, and movement changes are smoothed so they don't flicker.
+- The server validates every report and relays it to that channel only. Turn groups off in
+  `Config.Activities`, or per channel with `activities = false`. Hidden-roster channels never
+  share activities.
+- Eating / drinking come from the usual animations plus the qb / esx consumable events. Other
+  scripts can call `SetActivity('eat', 5000)`.
+
+### Shooting
+- When someone fires, a **gun callout** drops under their portrait: the weapon picture kicks back
+  with recoil, a muzzle flash and ejected shells, plus a running shot count (`×12`) and the weapon
+  name. Grenades get a throw animation.
+- The portrait flashes orange, the speaker line shows `FIRING · Carbine Rifle ×5`, and the list row
+  shows the weapon inline. Optional feed line: `WRENCH FIRING [rifle] CARBINE RIFLE`.
+- **Weapon pictures:** your inventory's own images (ox_inventory, qb / ps / lj / qs-inventory are
+  found automatically) with built-in NAYZEEE silhouettes as fallback, or silhouettes only.
+  100+ GTA weapons are known. Add-on guns go in `Config.CustomWeapons`, and unknown ones still get
+  a silhouette from their weapon group.
+- Shots are counted from the ammo in the clip (every 120 ms, only while a gun is out), so bursts
+  are not missed and nothing runs every frame.
 
 ### The side list
 - The classic roster card on the right edge (the old x-radiolist position), redone: portraits,
@@ -112,6 +169,8 @@ Saved on the player's PC, so they cost the server nothing:
 | Client, not on a channel | **nothing** |
 | Client, on a channel | one 500 ms check (pause menu / hidden HUD / portraits of players who walked into range). That reads **0.00 ms** in resmon |
 | Talking | pma-voice already sends talk states to every channel member. They go straight to the NUI with **no server round trip** |
+| Activities | your own ped is checked every 400 ms (120 ms with a gun out) **only while you are on a channel**. A change is sent only when the activity changes (rate limited server side) |
+| Discord | one HTTP request per player per `cacheHours`, queued, cached in KVP across restarts |
 | Server | one state bag handler on pma-voice's `radioChannel`. Joins and leaves send small diffs **only to that channel's members** (and admins monitoring it). No loops, no polling |
 | NUI | updates only the nodes that changed. Timers run only while someone talks |
 
@@ -124,6 +183,16 @@ the page. This one keeps names on the server and pushes only what changed.
 - [pma-voice](https://github.com/AvarianKnight/pma-voice) (any recent version)
 - OneSync (standard on every current server)
 - Optional: `ox_lib` (notifications), `qbx_core` / `qb-core` / `es_extended`
+
+## Discord avatars (optional)
+1. Create an application at the Discord developer portal, add a **Bot**, copy its token.
+2. In `server.cfg` (never in a file you share):
+   ```cfg
+   set nzrl_discord_token "YOUR_BOT_TOKEN"
+   ```
+3. Players need Discord running when they join, so FiveM sees their `discord:` identifier.
+
+No token? Everything still works with ped headshots and initials.
 
 ## Installation
 1. Drop `nayzeee-radiolist` into your resources folder.
@@ -145,7 +214,8 @@ the page. This one keeps names on the server and pushes only what changed.
 |---|---|
 | `HOME` (hold) | hide / show the list |
 | `HOME` (tap) | drop down the full roster for 10 s |
-| `/radiolist` | settings panel (`/radiolist hide`, `show`, `toggle`) |
+| `/radiolist` | settings panel (`/radiolist edit`, `hide`, `show`, `toggle`) |
+| `/radiolist edit` | drag / resize the bar and the list |
 | `/radioname [name]` | your name on the list (empty resets it) |
 | `/callsign [cs]` | your callsign (empty clears it) |
 | `/channelname [name]` | rename the channel you are on (empty resets it) |
@@ -165,6 +235,10 @@ Everything is commented in `config.lua`. The main sections:
 | `Config.Names` | RP name format, custom names, blacklist, duty lock |
 | `Config.Callsign` | which jobs, framework metadata read / write |
 | `Config.Jobs` | job tag + colour |
+| `Config.Avatars` | Discord avatars on / off, size, cache time |
+| `Config.Activities` | activity groups, shooting, vehicle names, AFK time, check rate |
+| `Config.WeaponImages` | `'auto'`, or your own image path template |
+| `Config.CustomWeapons` | add-on weapons (name, label, silhouette class) |
 | `Config.Channels` | names, header words, colours, hidden rosters, locks, restrictions |
 | `Config.Restrict` | turn job restrictions on (off by default, in case your radio already does it) |
 | `Config.Admin` | aces, groups, whether admins bypass restrictions |
@@ -177,6 +251,8 @@ Everything is commented in `config.lua`. The main sections:
 exports['nayzeee-radiolist']:SetHidden(true)        -- hide the list (e.g. during your cutscene)
 exports['nayzeee-radiolist']:IsHidden()
 exports['nayzeee-radiolist']:OpenSettings()
+exports['nayzeee-radiolist']:OpenEditor()            -- straight into drag / resize
+exports['nayzeee-radiolist']:SetActivity('eat', 5000) -- show an activity for 5 s (your consumables)
 exports['nayzeee-radiolist']:GetChannel()            -- number | nil
 exports['nayzeee-radiolist']:GetMembers()            -- { { id, name, cs, tag, ... } }
 exports['nayzeee-radiolist']:IsTalking(serverId)
@@ -192,6 +268,7 @@ exports['nayzeee-radiolist']:SetPlayerRadioName(src, 'Ghost')
 exports['nayzeee-radiolist']:SetPlayerCallsign(src, '1-ADAM-12')
 exports['nayzeee-radiolist']:SetPlayerFlag(src, 'DOWN', '#e5484d')  -- chip next to the name, nil clears
 exports['nayzeee-radiolist']:RefreshPlayer(src)
+exports['nayzeee-radiolist']:SetPlayerActivity(src, 'phone')        -- push an activity from the server (nil clears)
 ```
 
 Framework code lives only in `bridge/server.lua`. If your fork differs, that is the one file to
@@ -207,6 +284,17 @@ so players far away show monograms until they come closer. Turn on *Ped portrait
 `/radiolist`.
 
 **pma-voice is renamed on my server.** Set `Config.VoiceResource`.
+
+**Discord avatars don't show.** Check the console for a token warning, make sure the player has
+Discord linked (open before FiveM), and that `Config.Avatars.discord` is true. Players can also have
+*Portrait source* set to *Ped* or *Initials* in `/radiolist`.
+
+**Activities feel like metagaming on my server.** Turn off groups in `Config.Activities` (keep
+`status` and `shooting` for police channels only by setting `activities = false` on the others), or
+set `Config.Activities.enabled = false`.
+
+**Weapon pictures show silhouettes.** Your inventory isn't one of the auto-detected ones; set
+`Config.WeaponImages` to its image path, e.g. `'nui://my-inventory/html/images/{name}.png'`.
 
 ---
 

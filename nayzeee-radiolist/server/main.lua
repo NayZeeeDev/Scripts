@@ -30,8 +30,10 @@ local Flags = {}      -- [src] = { text, color } set by other scripts
 local CustomChan = {} -- [key] = label set with /channelname
 local NameCache = {}  -- [src] = { identifier, name, cs }
 local AvCache = {}    -- [src] = url | false (ServerConfig.GetAvatar runs once per channel join)
+local Act = {}        -- [src] = { code, label, passenger } last activity (server/activity.lua)
 
 RL.Channels, RL.PlayerKey, RL.Info, RL.Watch, RL.Watching = Channels, PlayerKey, Info, Watch, Watching
+RL.Seeing, RL.Act = Seeing, Act
 
 local voice = Config.VoiceResource or 'pma-voice'
 function RL.Voice() return exports[voice] end
@@ -131,15 +133,21 @@ end
 -- ── member info ─────────────────────────────────────────────────────
 local function formatName(src, fw)
     local fivem = GetPlayerName(src) or ('Player ' .. src)
-    if not Config.Names.useRPName or not fw then return fivem end
-    local first, last = fw.first or '', fw.last or ''
-    if first == '' and last == '' then return fivem end
-    local out = (Config.Names.format or '{first} {last}')
-        :gsub('{name}', (first .. ' ' .. last))
-        :gsub('{first}', first)
-        :gsub('{last}', last)
-        :gsub('{initial}', last:sub(1, 1))
-        :gsub('{fivem}', fivem)
+    local discord = RL.DiscordName and RL.DiscordName(src) or nil
+    local fmt = Config.Names.format or '{first} {last}'
+    if fmt:find('{discord}', 1, true) and discord then
+        -- Discord name wins when the format asks for it, even without a character
+    elseif not Config.Names.useRPName or not fw then
+        return fivem
+    end
+    local first, last = fw and fw.first or '', fw and fw.last or ''
+    if first == '' and last == '' and not (fmt:find('{discord}', 1, true) and discord) then return fivem end
+    local tokens = {
+        name = first .. ' ' .. last, first = first, last = last,
+        initial = last:sub(1, 1), fivem = fivem, discord = discord or fivem,
+    }
+    -- function replacement: a '%' in a player's name can never break the pattern
+    local out = fmt:gsub('{(%a+)}', function(k) return tokens[k] end)
     out = out:gsub('%s+', ' '):match('^%s*(.-)%s*$')
     return out ~= '' and out or fivem
 end
@@ -168,12 +176,17 @@ function RL.BuildMember(src, fw)
         AvCache[src] = okAv and type(av) == 'string' and av ~= '' and av or false
     end
     m.av = AvCache[src] or nil
+    local d = RL.DiscordAvatar and RL.DiscordAvatar(src)
+    if d then m.dav, m.dava = d.still, d.anim end
+    local a = Act[src]
+    if a then m.act, m.actx, m.actp = a.code, a.label, a.passenger end
     return m
 end
 
 local function same(a, b)
     return a.name == b.name and a.cs == b.cs and a.tag == b.tag and a.color == b.color
         and a.av == b.av and a.flag == b.flag and a.flagColor == b.flagColor
+        and a.dav == b.dav and a.dava == b.dava
 end
 
 -- ── channel meta ────────────────────────────────────────────────────
@@ -390,7 +403,7 @@ AddEventHandler('playerDropped', function()
     local src = source
     leave(src, true)
     if Watching[src] then RL.Unwatch(src) end
-    NameCache[src], Seeing[src], Flags[src], lastResync[src] = nil, nil, nil, nil
+    NameCache[src], Seeing[src], Flags[src], lastResync[src], Act[src] = nil, nil, nil, nil, nil
 end)
 
 -- ── admin watch ─────────────────────────────────────────────────────

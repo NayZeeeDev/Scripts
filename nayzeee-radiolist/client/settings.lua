@@ -10,8 +10,15 @@ local KVP = 'nzrl_settings_v1'
 -- keys a player may change, with their type and limits
 local SCHEMA = {
     layout = { 'enum', { bar = true, list = true, both = true } },
+    skin = { 'enum', { clear = true, glass = true, solid = true } },
+    avatarShape = { 'enum', { circle = true, square = true, octagon = true, hexagon = true, chamfer = true } },
+    avatarSource = { 'enum', { auto = true, discord = true, headshot = true, initials = true } },
+    weaponStyle = { 'enum', { image = true, silhouette = true } },
+    listScale = { 'num', 0.6, 1.6 },
+    animatedAvatars = { 'bool' }, snap = { 'bool' }, showActivity = { 'bool' }, activityLabels = { 'bool' },
+    showShots = { 'bool' }, shotFeed = { 'bool' },
     shape = { 'enum', { cut = true, twin = true, mirror = true, bevel = true, crest = true, flip = true, step = true, blade = true, notch = true, round = true } },
-    scale = { 'num', 0.7, 1.4 },
+    scale = { 'num', 0.6, 1.6 },
     opacity = { 'num', 0.4, 1.0 },
     volume = { 'num', 0, 1 },
     barTiles = { 'int', 3, 16 },
@@ -74,12 +81,34 @@ local function keyLabel()
     return nil
 end
 
+-- Weapon pictures: the inventory's own images when it has them.
+local function weaponTemplate()
+    local t = Config.WeaponImages
+    if t ~= 'auto' then return type(t) == 'string' and t or '' end
+    local known = {
+        { 'ox_inventory', 'nui://ox_inventory/web/images/{NAME}.png' },
+        { 'qb-inventory', 'nui://qb-inventory/html/images/{name}.png' },
+        { 'ps-inventory', 'nui://ps-inventory/html/images/{name}.png' },
+        { 'lj-inventory', 'nui://lj-inventory/html/images/{name}.png' },
+        { 'qs-inventory', 'nui://qs-inventory/html/images/{name}.png' },
+    }
+    for _, k in ipairs(known) do
+        if GetResourceState(k[1]) == 'started' then return k[2] end
+    end
+    return ''
+end
+
 local function pushConfig()
+    local A = Config.Activities or {}
     NZ.Send('config', {
         s = NZ.Settings,
         key = keyLabel(),
         allow = Config.UI.allowPlayerSettings,
         holdMs = Config.Keys.holdMs,
+        weaponImg = weaponTemplate(),
+        activities = A.enabled == true,
+        shooting = A.enabled == true and A.shooting == true,
+        discord = Config.Avatars and Config.Avatars.discord ~= false,
     })
 end
 NZ.PushConfig = pushConfig
@@ -130,17 +159,19 @@ local function openPanel(tab, extra)
     NZ.Send('panel', d)
 end
 
-function NZ.OpenSettings()
+function NZ.OpenSettings(edit)
     if not Config.UI.allowPlayerSettings then return end
-    openPanel('display')
+    openPanel('display', { edit = edit == true })
 end
-exports('OpenSettings', NZ.OpenSettings)
+exports('OpenSettings', function() NZ.OpenSettings(false) end)
+exports('OpenEditor', function() NZ.OpenSettings(true) end)
 
 RegisterCommand(Config.Commands.settings, function(_, args)
     local a = args[1] and args[1]:lower()
     if a == 'hide' then return NZ.SetHidden(true) end
     if a == 'show' then return NZ.SetHidden(false) end
     if a == 'toggle' then return NZ.SetHidden(not NZ.hidden) end
+    if a == 'edit' or a == 'move' then return NZ.OpenSettings(true) end
     if Config.UI.allowPlayerSettings then NZ.OpenSettings() else NZ.SetHidden(not NZ.hidden) end
 end, false)
 
@@ -199,7 +230,7 @@ end)
 -- ── chat suggestions ────────────────────────────────────────────────
 CreateThread(function()
     local C = Config.Commands
-    TriggerEvent('chat:addSuggestion', '/' .. C.settings, L('s_settings'), { { name = 'hide | show | toggle', help = '' } })
+    TriggerEvent('chat:addSuggestion', '/' .. C.settings, L('s_settings'), { { name = 'edit | hide | show | toggle', help = '' } })
     if Config.Names.allowCustom then
         TriggerEvent('chat:addSuggestion', '/' .. C.name, L('s_name'), { { name = L('s_name_arg'), help = '' } })
     end
