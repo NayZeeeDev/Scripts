@@ -577,6 +577,7 @@ const R = { open: false, tv: null, physical: false, kbd: null, channels: [] };
 function openRemote(msg) {
   setClock(msg.now);
   R.open = true; R.tv = msg.tv; R.physical = !!msg.physical; R.channels = msg.channels || []; R.kbd = null;
+  R.entering = true; // slide in once when opened, not on every update
   renderRemote();
   progressLoop();
 }
@@ -595,7 +596,7 @@ function renderRemote() {
   if (!R.open) return;
   const t = R.tv, m = t.media;
   const k = m ? (KIND[m.kind] || KIND.video) : null;
-  $('#remote').innerHTML = `<div class="remote-wrap">
+  $('#remote').innerHTML = `<div class="remote-wrap ${R.entering ? 'entering' : ''}">
     <div class="rm-side">
       ${R.kbd ? `<div class="rm-card kbd-card"><div class="kh"><div class="tile" style="width:28px;height:28px">${I.kbd}</div><div><b>Type on the TV</b><span>${esc(R.kbd.hint || 'Search or paste a link')}</span></div></div>
         <textarea id="kbdText" spellcheck="false" placeholder="${esc(R.kbd.hint || '')}">${esc(R.kbd.value || '')}</textarea>
@@ -639,7 +640,18 @@ function renderRemote() {
     </div>
   </div>`;
   if (R.kbd) { const ta = $('#kbdText'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  R.entering = false;
+  fitRemote();
 }
+
+// keep the remote's real proportions and shrink the whole thing on short screens (never squash the buttons)
+function fitRemote() {
+  const wrap = document.querySelector('.remote-wrap'), rm = document.querySelector('.remote');
+  if (!wrap || !rm) return;
+  const s = Math.min(1, (window.innerHeight * 0.94) / rm.offsetHeight);
+  wrap.style.setProperty('--s', s.toFixed(3));
+}
+window.addEventListener('resize', fitRemote);
 
 function flashLed() {
   const l = $('#rmLed');

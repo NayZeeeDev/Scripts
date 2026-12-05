@@ -70,7 +70,7 @@ svg{display:block}
   linear-gradient(90deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.55) 38%,rgba(0,0,0,.08) 70%),
   linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.55) 58%,#050607 74%)}
 .os.over-media .os-bg{opacity:.0}
-.os.over-media .os-shade{background:linear-gradient(90deg,rgba(0,0,0,.94),rgba(0,0,0,.6) 45%,rgba(0,0,0,.35)),linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.85) 62%,rgba(3,4,5,.97))}
+.os.over-media .os-shade{background:linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.55) 38%,rgba(0,0,0,.08) 72%),linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,.6) 58%,rgba(3,4,5,.94) 74%)}
 
 /* left rail — collapses to icons, expands with labels when focused */
 .rail{position:absolute;left:0;top:0;bottom:0;width:116px;z-index:5;display:flex;flex-direction:column;gap:10px;padding:150px 22px 60px;
