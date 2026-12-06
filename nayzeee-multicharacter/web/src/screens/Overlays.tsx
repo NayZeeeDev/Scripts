@@ -69,7 +69,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   const toast = useStore((st) => st.toast);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const b = (k: keyof Settings) => <Toggle on={!!s[k]} onChange={(v) => set({ [k]: v } as Partial<Settings>)} />;
+  const cfg = useStore((st) => st.cfg);
+  const b = (k: keyof Settings) => <Toggle on={k === 'overlay' ? s.overlay !== false : !!s[k]} onChange={(v) => set({ [k]: v } as Partial<Settings>)} />;
+  const seasonal = cfg?.seasonal?.enabled !== false && cfg?.seasonal?.overlay !== false && !!cfg?.themes.some((x) => x.decor);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
 
   const redeem = async () => {
@@ -91,6 +93,11 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             </div>
             <Row title={t('set_plates')} desc={t('set_plates_desc')}>{b('plates')}</Row>
             <Row title={t('set_perf')} desc={t('set_perf_desc')}>{b('perf')}</Row>
+            {seasonal && (
+              <div className={cx('transition-opacity', s.perf && 'opacity-40')}>
+                <Row title={t('set_overlay')} desc={t('set_overlay_desc')}>{b('overlay')}</Row>
+              </div>
+            )}
           </Group>
           <Group title={t('set_camera')}>
             <Row title={t('set_sway')} desc={t('set_sway_desc')}>{b('sway')}</Row>

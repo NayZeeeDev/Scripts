@@ -108,6 +108,9 @@ export interface ThemeDef {
   ambience?: { preset?: string; url?: string };
   /** Holiday month 1-12 (or the raw Lua table { month, from = 'MM-DD', to = 'MM-DD' }) */
   holiday?: number | { month: number; from?: string; to?: string } | null;
+  /** In-season window 'MM-DD' (nil = the whole month) */
+  holidayFrom?: string | null;
+  holidayTo?: string | null;
   /** Overlay + card art style */
   decor?: Decor | string;
 }

@@ -26,8 +26,8 @@ export function holidayWindow(th: ThemeDef): string {
   const month = holidayMonth(th);
   if (!month) return '';
   const h = typeof th.holiday === 'object' && th.holiday ? th.holiday : undefined;
-  const [fm, fd] = md(h?.from, month, 1);
-  const [tm, td] = md(h?.to, month, DAYS[month - 1] === 29 ? 28 : DAYS[month - 1]);
+  const [fm, fd] = md(th.holidayFrom || h?.from, month, 1);
+  const [tm, td] = md(th.holidayTo || h?.to, month, DAYS[month - 1] === 29 ? 28 : DAYS[month - 1]);
   return fm === tm ? `${monthShort(fm)} ${fd} – ${td}` : `${monthShort(fm)} ${fd} – ${monthShort(tm)} ${td}`;
 }
 

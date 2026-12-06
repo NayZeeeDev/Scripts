@@ -10,6 +10,8 @@ import Cutscene from './screens/Cutscene';
 import Overlays from './screens/Overlays';
 import Plates from './screens/Plates';
 import { FreezeFrame, Veil } from './screens/Transitions';
+import SeasonalOverlay from './screens/SeasonalOverlay';
+import WakeOverlay from './screens/WakeOverlay';
 
 const DevTools = IS_MOCK ? lazy(() => import('./dev/DevTools')) : null;
 
@@ -71,6 +73,7 @@ export default function App() {
       <Stage>
         <div className={cx('absolute inset-0', perf && 'perf')}>
           {view === 'lobby' && <Plates />}
+          {view === 'lobby' && <SeasonalOverlay />}
           {view === 'start' && <StartScreen />}
           {view === 'lobby' && <Lobby />}
           {view === 'create' && <Create />}
@@ -79,6 +82,7 @@ export default function App() {
           {view !== 'none' && <Overlays />}
         </div>
       </Stage>
+      <WakeOverlay />
       <Veil />
       {DevTools && <Suspense fallback={null}><DevTools /></Suspense>}
     </>

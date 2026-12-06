@@ -4,7 +4,7 @@ A cinematic, AAA-style lobby for your characters, in the spirit of Call of Duty'
 **ESX Legacy, QBCore and Qbox** with `ox_lib` and `oxmysql`.
 
 Features:
-- **8 themed 3D lobbies**: supercar at dusk, penthouse rooftop, neon studio, Vinewood boutique, Del Perro sunset, private jet, tactical helipad and street-tuner garage
+- **21 themed 3D lobbies**: 9 year-round (supercar at dusk, penthouse rooftop, neon studio, Vinewood boutique, Del Perro sunset, private jet, tactical helipad, street-tuner garage, in-flight skydive) plus **12 holiday lobbies, one per month**, that switch on automatically in season (fireworks, real snow, Halloween fog, falling petals / leaves / confetti)
 - **Lighting moods**: Golden Hour, Midnight Neon, Clean Studio and Moody Dusk, lit by a 3-point studio light rig
 - **Camera**: a cinematic camera with idle sway and drift, plus Squad, Duo, Outfit and Face views
 - **Poses**: solo poses with handheld props, and paired couple animations
@@ -13,6 +13,7 @@ Features:
 - **Squads and couples**: persistent links that both players accept. Linked characters show up in each other's lobby, even when the other player is offline.
 - **Departures**: a theme-specific cutscene into the world (drive off, board the jet, lift off in the heli, walk out)
 - **Title screen**: "Press ENTER to continue" once loading finishes
+- **Wake up at home**: spawn in your own house (11 housing scripts supported) with a first-person wake-up: eyes blink open, you get out of bed (beds found by prop)
 - **Interface**: spawn selector, procedural ambient sound and UI sounds with a mute toggle
 - **Performance**: 0.00 resmon while playing
 
@@ -43,7 +44,9 @@ cd web && npm install && npm run build
 | File | What's in it |
 |---|---|
 | `config/config.lua` | Branding/accent, title screen, slots, registration, camera, lighting rig, audio, squads, spawn, relog |
-| `config/themes.lua` | The 8 lobby scenes. Everything is placed **relative to the main character**, so you can move a whole scene by changing `main`. |
+| `config/holidays.lua` | The 12 holiday lobbies (January → December) |
+| `config/housing.lua` | Housing integrations (qb-houses, qs, ps, qbx, qb-apartments, vms, rtx, bcs, ak47, nolag) and the wake-up at home (bed props) |
+| `config/themes.lua` | The 9 year-round lobby scenes. Everything is placed **relative to the main character**, so you can move a whole scene by changing `main`. |
 | `config/moods.lua` | Lighting / mood presets |
 | `config/poses.lua` | Solo poses + props, `Config.CoupleAnimations` (with an empty template for your own paired anims) |
 | `config/weapons.lua` | Showcase weapon modes (`inventory` / `whitelist` / `both`), per-class hold animations |
@@ -70,9 +73,19 @@ Helicopters and jets spawn crew in the front seats. Characters also enter by exa
 | `/relog` | everyone | Back to the lobby (cooldown) |
 | `/mc_lobby <theme>` | admin | Preview a lobby theme |
 | `/mc_coords` | admin | Copy position + camera |
+| `/mc_bed` | admin | Lie on a bed: copies a tuned wake-up bed entry |
 | `/mc_addslots <id> <n>`, `/mc_setslots <id> <n>`, `/mc_slotsinfo <id>` | admin | Slot management |
 | `/mc_delchar <charid>`, `/mc_disable <charid>`, `/mc_enable <charid>`, `/mc_forcerelog <id>` | admin | Character management |
 
 ## Upgrading from 1.x
 The new tables use the `multichar_` prefix. To keep poses, favourites and backstories from 1.x, run the
 optional `INSERT … SELECT` at the bottom of `sql/install.sql`.
+
+## Housing
+Owned homes show up in the spawn selector as **Wake up at home**. Built in: qb-houses, qs-housing, ps-housing,
+qbx_properties, qb-apartments, vms_housing, rtx_housing, bcs_housing, ak47_housing / ak47_qb_housing,
+nolag_properties. Anything else: `Housing.Custom` in `bridge/server/housing.lua`.
+
+**Turn off your housing script's own "teleport to last property on join"** so the selector is in charge:
+vms `Config.TeleportToLastPropertyOnJoin = false`, rtx `Config.LastPropertyTeleport = false`,
+bcs `Config.EnableLastProperty = false`.

@@ -12,7 +12,7 @@ export default function DevTools() {
   return (
     <div className="fixed right-2 bottom-2 z-[9999] flex items-center gap-1 p-1 rounded-md bg-black/80 border border-white/10">
       <button className={btn} onClick={() => setOpen(!open)}>{open ? '×' : 'dev'}</button>
-      {open && ['start', 'lobby', 'create', 'spawn', 'cutscene'].map((v) => (
+      {open && ['start', 'lobby', 'create', 'spawn', 'cutscene', 'wake'].map((v) => (
         <button key={v} className={btn} onClick={() => go(v)}>{v}</button>
       ))}
       {open && <button className={btn} onClick={() => emit('toast', { type: 'success', text: 'Request sent to Kai Moreno' })}>toast</button>}

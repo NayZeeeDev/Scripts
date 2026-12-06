@@ -5,7 +5,7 @@ import type { CharacterNui, LobbyPayload, Plate, Settings, SquadNui, UiConfig } 
 
 const NAT = ['Afghan', 'Albanian', 'Algerian', 'American', 'Argentine', 'Australian', 'Austrian', 'Belgian', 'Brazilian', 'British', 'Canadian', 'Chilean', 'Chinese', 'Colombian', 'Croatian', 'Cuban', 'Czech', 'Danish', 'Dutch', 'Egyptian', 'Filipino', 'Finnish', 'French', 'German', 'Greek', 'Haitian', 'Indian', 'Irish', 'Israeli', 'Italian', 'Jamaican', 'Japanese', 'Korean', 'Lebanese', 'Mexican', 'Moroccan', 'Nigerian', 'Norwegian', 'Polish', 'Portuguese', 'Puerto Rican', 'Romanian', 'Russian', 'Scottish', 'Serbian', 'South African', 'Spanish', 'Swedish', 'Swiss', 'Thai', 'Turkish', 'Ukrainian', 'Venezuelan', 'Vietnamese', 'Welsh'];
 
-const settings: Settings = { scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true };
+const settings: Settings = { scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true, overlay: true };
 
 const cfg: UiConfig = {
   version: '2.0.0',
@@ -28,6 +28,19 @@ const cfg: UiConfig = {
     { id: 'helipad', mood: 'moody_dusk', label: 'Tactical Helipad', icon: 'helicopter', category: 'tactical', description: 'Rotors idle, crew ready — La Puerta heliport.', palette: ['#8fb37a', '#3d4a35', '#0c0f0b'], ambience: { preset: 'helipad' } },
     { id: 'garage', mood: 'midnight_neon', label: 'Street Tuner Garage', icon: 'wrench', category: 'lifestyle', description: 'Underground glow, a fresh build and the engine ticking.', palette: ['#3fe0ff', '#ff3d6e', '#090b12'], ambience: { preset: 'garage' } },
     { id: 'skydive', mood: 'golden_hour', inFlight: true, pets: false, label: 'Infil · Skydive', icon: 'wind', category: 'tactical', description: 'Riding the door of an infil chopper over Los Santos. Jump when ready.', palette: ['#a9c3d9', '#2f4a63', '#070b10'], moods: ['golden_hour', 'moody_dusk', 'clean_studio'], ambience: { preset: 'skydive' } },
+    // config/holidays.lua (one per month)
+    { id: 'newyear', holiday: 1, decor: 'fireworks', mood: 'midnight_neon', label: "New Year's Countdown", icon: 'party-popper', category: 'holiday', description: 'Midnight at the observatory, champagne up, the whole city lighting the sky.', palette: ['#ffd86b', '#7b5cff', '#07081a'], ambience: { preset: 'rooftop' } },
+    { id: 'valentine', holiday: 2, decor: 'hearts', mood: 'midnight_neon', moods: ['midnight_neon', 'golden_hour', 'moody_dusk'], label: "Valentine's on the Pier", icon: 'heart', category: 'holiday', description: 'Candlelight at the end of Del Perro Pier, the ocean dark behind you.', palette: ['#ff7aa8', '#c2185b', '#1a0710'], ambience: { preset: 'ocean' } },
+    { id: 'stpatricks', holiday: 3, decor: 'clover', mood: 'moody_dusk', label: "St. Patrick's at the Yellow Jack", icon: 'clover', category: 'holiday', description: 'Green neon, cold ones and a long night outside the Yellow Jack Inn.', palette: ['#3ddc84', '#0f6b3a', '#06120b'], ambience: { preset: 'street' } },
+    { id: 'spring', holiday: 4, decor: 'petals', mood: 'golden_hour', moods: ['golden_hour', 'clean_studio', 'moody_dusk'], label: 'Spring Bloom · Mirror Park', icon: 'flower', category: 'holiday', description: 'Golden-hour picnic by the Mirror Park lake, blossoms drifting past.', palette: ['#ffd1e8', '#9ad7a0', '#18221a'], ambience: { preset: 'city' } },
+    { id: 'fiesta', holiday: 5, decor: 'confetti', mood: 'midnight_neon', moods: ['midnight_neon', 'golden_hour', 'moody_dusk'], label: 'Fiesta on the Pleasure Pier', icon: 'party-popper', category: 'holiday', description: 'Ferris wheel lights, music and confetti on Del Perro Pier.', palette: ['#ff6b3d', '#ffd23f', '#13a89e'], ambience: { preset: 'club' } },
+    { id: 'pride', holiday: 6, decor: 'rainbow', mood: 'golden_hour', label: 'Summer Pride · Vespucci', icon: 'rainbow', category: 'holiday', description: 'Sunset on Vespucci Beach under a full rainbow of light.', palette: ['#ff5f5f', '#ffd23f', '#5b8cff'], ambience: { preset: 'ocean' } },
+    { id: 'july4', holiday: 7, decor: 'fireworks', mood: 'midnight_neon', moods: ['midnight_neon', 'moody_dusk', 'golden_hour'], label: 'Fourth of July · Fireworks', icon: 'flag', category: 'holiday', description: 'Red, white and blue bursting over the Pacific from Vespucci Beach.', palette: ['#ff4d5e', '#f4f6fb', '#2b59ff'], ambience: { preset: 'ocean' } },
+    { id: 'bonfire', holiday: 8, decor: 'embers', mood: 'moody_dusk', moods: ['moody_dusk', 'midnight_neon', 'golden_hour'], label: 'Summer Nights · Bonfire', icon: 'flame', category: 'holiday', description: 'A crackling beach fire on the Paleto shore, embers drifting into the dark.', palette: ['#ff9f43', '#c0392b', '#0d0a08'], ambience: { preset: 'ocean' } },
+    { id: 'harvest', holiday: 9, decor: 'harvest', mood: 'golden_hour', label: 'Harvest Moon · Grapeseed', icon: 'wheat', category: 'holiday', description: 'Hay bales, pumpkins and a huge orange moon over the Grapeseed fields.', palette: ['#e8a33d', '#8a5a2b', '#140d07'], ambience: { preset: 'rooftop' } },
+    { id: 'halloween', holiday: 10, decor: 'bats', mood: 'moody_dusk', moods: ['moody_dusk', 'midnight_neon'], label: 'Halloween · Hill Valley', icon: 'ghost', category: 'holiday', description: 'Jack-o-lanterns and fog between the graves of Hill Valley Church.', palette: ['#ff7a1a', '#7b2ff7', '#0a0710'], ambience: { preset: 'rooftop' } },
+    { id: 'thanksgiving', holiday: 11, holidayFrom: '11-20', holidayTo: '11-30', decor: 'leaves', mood: 'golden_hour', moods: ['golden_hour', 'moody_dusk'], label: 'Thanksgiving · Forest Cabin', icon: 'utensils', category: 'holiday', description: 'Golden leaves, a fire going and supper at the cabin in Paleto Forest.', palette: ['#d9822b', '#7a3e1c', '#140b06'], ambience: { preset: 'rooftop' } },
+    { id: 'christmas', holiday: 12, decor: 'snow', mood: 'moody_dusk', moods: ['moody_dusk', 'golden_hour', 'midnight_neon'], label: 'Christmas · Legion Square', icon: 'tree-pine', category: 'holiday', description: 'Fresh snow, the giant tree lit up and the city all in red and green.', palette: ['#e53935', '#2e7d32', '#f1f5f9'], ambience: { preset: 'city' } },
   ],
   moods: [
     { id: 'golden_hour', label: 'Golden Hour', icon: 'sunset', swatch: ['#ffb36b', '#e0576b'] },
@@ -50,6 +63,13 @@ const cfg: UiConfig = {
     { id: 'guard', label: 'On Guard', icon: 'shield-check', category: 'tactical' },
     { id: 'flex', label: 'Flex', icon: 'dumbbell', category: 'lifestyle', weapon: false },
     { id: 'sit', label: 'Sit Down', icon: 'armchair', category: 'lifestyle', weapon: false },
+    { id: 'toast', label: 'Champagne Toast', icon: 'wine', category: 'holiday', prop: true, weapon: false },
+    { id: 'warm_hands', label: 'Warming Hands', icon: 'flame', category: 'holiday', weapon: false },
+    { id: 'cheer', label: 'Celebrate', icon: 'party-popper', category: 'holiday', weapon: false },
+    { id: 'watch', label: 'Watch the Sky', icon: 'binoculars', category: 'holiday', weapon: false },
+    { id: 'photo', label: 'Taking Photos', icon: 'camera', category: 'holiday', weapon: false },
+    { id: 'beer', label: 'Cold One', icon: 'beer', category: 'holiday', prop: true, weapon: false },
+    { id: 'rose', label: 'Holding a Rose', icon: 'flower', category: 'holiday', prop: true, weapon: false },
   ],
   couplePoses: [
     { id: 'embrace', label: 'Embrace', icon: 'heart' }, { id: 'kiss', label: 'Kiss', icon: 'heart-handshake' },
@@ -79,7 +99,15 @@ const cfg: UiConfig = {
   settings,
   scenePick: true,
   typeToConfirm: true,
+  seasonal: { enabled: true, overlay: true, showLocked: true },
 };
+
+// Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
+const Q = new URLSearchParams(location.search);
+const MONTH = Math.min(12, Math.max(1, Number(Q.get('month')) || 12));
+const ACTIVE = cfg.themes.find((x) => x.holiday === MONTH)?.id;
+// ?unlock = every holiday pickable (art preview)
+const season = { month: MONTH, day: 6, active: ACTIVE, available: Q.has('unlock') ? cfg.themes.filter((x) => x.holiday).map((x) => x.id) : ACTIVE ? [ACTIVE] : [] };
 
 const now = Math.floor(Date.now() / 1000);
 const chars: CharacterNui[] = [
@@ -112,6 +140,10 @@ let squad: SquadNui = {
 };
 
 let selected = 1;
+{
+  const th = Q.get('theme');
+  if (th && cfg.themes.some((x) => x.id === th)) chars[0].prefs = { ...chars[0].prefs, theme: th, mood: cfg.themes.find((x) => x.id === th)!.mood };
+}
 const slots = { total: 4, used: 3, max: 8, shown: 5 };
 let camera = 'squad';
 
@@ -121,6 +153,7 @@ const payload = (): LobbyPayload => {
   return {
     characters: chars, slots: { ...slots, used: chars.length }, selected, canDelete: true,
     theme: c?.prefs?.theme || 'supercar', mood: c?.prefs?.mood || 'golden_hour', camera, squad, online: 87, maxPlayers: 128,
+    season,
   };
 };
 const pushData = () => emit('data', payload());
@@ -174,6 +207,10 @@ async function handler(name: string, d: any): Promise<unknown> {
     case 'setPref': {
       const c = charOf(d.slot);
       if (!c) return { ok: false, msg: 'No character' };
+      if (d.key === 'theme') {
+        const th = cfg.themes.find((x) => x.id === d.value);
+        if (th?.holiday && !season.available.includes(th.id)) return { ok: false, msg: 'This lobby is out of season' };
+      }
       if (d.key === 'favorite') c.favorite = !!d.value;
       else c.prefs = { ...(c.prefs || {}), [d.key]: d.value };
       pushData();
@@ -187,7 +224,8 @@ async function handler(name: string, d: any): Promise<unknown> {
         emit('spawn', {
           options: [
             { id: 'last', kind: 'last', label: 'Last location', desc: 'Where you logged off' },
-            { id: 'house:1', kind: 'house', label: '3671 Whispymound Dr', desc: 'Your property' },
+            { id: 'house:1', kind: 'house', label: '3671 Whispymound Dr', desc: 'Your property · Vinewood Hills', icon: 'home', wake: true },
+            { id: 'house:2', kind: 'house', label: '0112 S Rockford Dr', desc: 'Apartment · Rockford Hills', icon: 'home', wake: true },
             { id: 'lsia', kind: 'city', label: 'Los Santos Airport', desc: 'Arrivals terminal', icon: 'plane' },
             { id: 'legion', kind: 'city', label: 'Legion Square', desc: 'Downtown Los Santos', icon: 'city' },
             { id: 'pier', kind: 'city', label: 'Del Perro Pier', desc: 'Beachfront, Del Perro', icon: 'beach' },
@@ -196,7 +234,7 @@ async function handler(name: string, d: any): Promise<unknown> {
             { id: 'paleto', kind: 'city', label: 'Paleto Bay', desc: 'Northern coast', icon: 'tree' },
             { id: 'mrpd', kind: 'city', label: 'Mission Row PD', desc: 'On duty', icon: 'shield' },
           ],
-          selected: 'last',
+          selected: Q.get('spawn') || 'last',
         });
       }, 900);
       return true;
@@ -304,5 +342,22 @@ export function go(view: string) {
     case 'create': emit('create', { slot: 4 }); break;
     case 'spawn': handler('play', {}); break;
     case 'cutscene': emit('lobby', payload()); setTimeout(() => emit('cutscene', { on: true }), 100); break;
+    case 'wake': wakeDemo(); break;
   }
+}
+
+/** ?view=wake — the client's sequence: closed, closed, open 2600, (look around), blink, open 900, done. Loops. */
+let wakeT: number[] = [];
+function wakeDemo() {
+  wakeT.forEach((x) => clearTimeout(x));
+  wakeT = [];
+  const at = (ms: number, data: unknown) => wakeT.push(window.setTimeout(() => emit('wake', data), ms));
+  emit('close', {});
+  at(0, { phase: 'closed' });
+  at(300, { phase: 'closed' });
+  at(1200, { phase: 'open', ms: 2600 });
+  at(5800, { phase: 'blink' });
+  at(6900, { phase: 'open', ms: 900 });
+  at(9000, { phase: 'done' });
+  if (Q.has('loop')) wakeT.push(window.setTimeout(wakeDemo, 11000));
 }

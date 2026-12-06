@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, History, House, MapPin, Plane } from 'lucide-react';
+import { BedDouble, ChevronLeft, ChevronRight, Eye, History, House, MapPin, Moon, Plane } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
@@ -14,6 +14,7 @@ const CARD_W = 236;
 const GAP = 14;
 
 function spawnIcon(o: SpawnOption) {
+  if (o.wake) return BedDouble;
   if (o.icon) return iconFor(o.icon, MapPin);
   if (o.kind === 'last') return History;
   if (o.kind === 'house') return House;
@@ -91,29 +92,53 @@ export default function Spawn() {
             const Ic = spawnIcon(o);
             const on = i === idx;
             const dist = Math.abs(i - idx);
+            const home = o.kind === 'house';
+            const bg = home
+              ? (on
+                ? 'radial-gradient(70% 60% at 82% 6%, rgba(190,210,255,.30), transparent 70%), radial-gradient(100% 80% at 85% 0%, rgb(var(--accent) / .32), transparent 65%), linear-gradient(165deg, rgba(20,24,36,.95), rgba(8,9,13,.95))'
+                : 'radial-gradient(70% 60% at 82% 6%, rgba(190,210,255,.12), transparent 70%), linear-gradient(165deg, rgba(18,21,30,.9), rgba(8,9,12,.9))')
+              : (on
+                ? 'radial-gradient(100% 80% at 85% 0%, rgb(var(--accent) / .45), transparent 65%), linear-gradient(165deg, rgba(24,28,30,.94), rgba(9,10,11,.94))'
+                : 'radial-gradient(100% 80% at 85% 0%, rgba(255,255,255,.08), transparent 65%), linear-gradient(165deg, rgba(20,23,25,.88), rgba(9,10,11,.88))');
             return (
               <button key={o.id}
                 onMouseEnter={() => focus(i)}
                 onClick={() => focus(i)}
                 className={cx('relative shrink-0 text-left cut overflow-hidden transition-all duration-300 ease-out',
                   on ? 'h-[176px] accent-glow' : 'h-[150px] ring-1 ring-white/[.08] hover:ring-white/25')}
-                style={{
-                  width: CARD_W, ['--cut' as string]: '16px', opacity: on ? 1 : Math.max(0.55, 0.92 - dist * 0.12),
-                  background: on
-                    ? 'radial-gradient(100% 80% at 85% 0%, rgb(var(--accent) / .45), transparent 65%), linear-gradient(165deg, rgba(24,28,30,.94), rgba(9,10,11,.94))'
-                    : 'radial-gradient(100% 80% at 85% 0%, rgba(255,255,255,.08), transparent 65%), linear-gradient(165deg, rgba(20,23,25,.88), rgba(9,10,11,.88))',
-                }}>
+                style={{ width: CARD_W, ['--cut' as string]: '16px', opacity: on ? 1 : Math.max(0.55, 0.92 - dist * 0.12), background: bg }}>
                 <span className="absolute inset-0" style={{ background: 'repeating-linear-gradient(120deg, rgba(255,255,255,.03) 0 1px, transparent 1px 12px)' }} />
-                <span className={cx('absolute right-[-10px] top-[-8px] transition-colors', on ? 'text-white/25' : 'text-white/[.07]')}><Ic size={110} strokeWidth={1} /></span>
+                {home && (
+                  /* moonlight falling through a window: two soft skewed beams + a faint sill glow */
+                  <span className={cx('absolute inset-0 pointer-events-none transition-opacity duration-300', on ? 'opacity-100' : 'opacity-45')}>
+                    <span className="absolute top-[-20px] right-[34px] w-[30px] h-[220px] origin-top"
+                      style={{ transform: 'rotate(32deg)', background: 'linear-gradient(180deg, rgba(200,216,255,.16), rgba(200,216,255,0) 85%)' }} />
+                    <span className="absolute top-[-20px] right-[74px] w-[16px] h-[200px] origin-top"
+                      style={{ transform: 'rotate(32deg)', background: 'linear-gradient(180deg, rgba(200,216,255,.10), rgba(200,216,255,0) 80%)' }} />
+                  </span>
+                )}
+                <span className={cx('absolute transition-colors', home ? 'right-[-16px] top-[22px]' : 'right-[-10px] top-[-8px]', on ? (home ? 'text-[#c8d8ff]/[.16]' : 'text-white/25') : 'text-white/[.07]')}>
+                  <Ic size={home ? 104 : 110} strokeWidth={1} />
+                </span>
                 <span className={cx('absolute left-4 top-4 w-[36px] h-[36px] rounded-full grid place-items-center', on ? 'bg-accent text-black' : 'bg-white/[.07] text-fg-2')}>
                   <Ic size={17} />
                 </span>
-                {o.kind && o.kind !== 'city' && (
-                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{o.kind}</span>
+                {o.wake ? (
+                  <span className={cx('absolute right-3 top-3 flex items-center gap-[5px] h-[18px] px-[7px] micro text-[8px] tracking-[.14em]',
+                    on ? 'bg-[#c8d8ff] text-[#0b1020] shadow-[0_0_16px_-4px_rgba(200,216,255,.9)]' : 'bg-black/55 text-[#c8d8ff]/80 ring-1 ring-[#c8d8ff]/20')}>
+                    <Moon size={9} strokeWidth={2.4} fill="currentColor" />{t('spawn_wake')}
+                  </span>
+                ) : o.kind && o.kind !== 'city' && (
+                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{home ? t('spawn_home') : o.kind}</span>
                 )}
                 <span className="absolute left-4 right-4 bottom-4">
                   <span className={cx('display block truncate', on ? 'text-[26px] text-white' : 'text-[21px] text-fg')}>{o.label}</span>
                   {o.desc && <span className="micro text-[9px] text-fg-3 block mt-[4px] truncate">{o.desc}</span>}
+                  {o.wake && (
+                    <span className={cx('flex items-center gap-[6px] mt-[7px] text-[11px] font-medium transition-colors', on ? 'text-[#c8d8ff]' : 'text-fg-3')}>
+                      <Eye size={12} strokeWidth={2} />{t('spawn_wake_desc')}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -129,7 +154,9 @@ export default function Spawn() {
           <ChevronLeft size={22} />
         </button>
         <div className="w-[440px]">
-          <HoldButton label={t('spawn_now')} sub={cur ? `${cur.label} // ${t('spawn_of', String(idx + 1).padStart(2, '0'), String(options.length).padStart(2, '0'))}` : ''} busy={busy} onComplete={confirm} size="md" />
+          <HoldButton label={cur?.wake ? t('spawn_wake_now') : t('spawn_now')}
+            sub={cur ? `${cur.wake ? t('spawn_wake') : cur.label} // ${t('spawn_of', String(idx + 1).padStart(2, '0'), String(options.length).padStart(2, '0'))}` : ''}
+            busy={busy} onComplete={confirm} size="md" />
         </div>
         <button onMouseEnter={() => cue('hover')} onClick={() => focus(idx + 1)}
           className="w-[54px] h-[54px] grid place-items-center glass-dark rounded-full text-fg-2 hover:text-white hover:border-white/25 transition-colors">
