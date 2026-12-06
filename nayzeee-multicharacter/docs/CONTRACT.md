@@ -455,19 +455,23 @@ Client:
   `Config.Housing.enter[system]` (client or server event with args from house fields) and waits up to
   `Config.Housing.enterTimeout` for the player to be moved inside (position changed > 3 m or interior id
   changed). `house.interior` (if any) → direct teleport instead of the hook.
-* Then `Wake.Play(house)` (client/wakeup.lua): bed = `house.bed` → `Config.WakeUp.beds[i]` whose `near`
-  is within `radius` of the player → `Config.WakeUp.shells[modelName]` offset from the nearest object of
-  that model (≤ 60 m) → none = standing wake-up on the spot. Sequence: screen black; first-person view
-  (`SetFollowPedCamViewMode(4)`, previous mode restored after); `TaskPlayAnimAdvanced` sleep loop at the
-  bed; `TriggerScreenblurFadeIn(0)`; NUI `wake {phase='closed'}` → fade the game in behind the lids →
-  `wake {phase='open'}` (two slow blinks, ~2.6 s) with `TriggerScreenblurFadeOut(2600)` → get-up anim
-  (bed) or stretch (standing) → controls back, NUI `wake {phase='done'}`. Controls disabled during it
-  (per-frame `DisableAllControlActions` thread that ends with the scene). Skippable after 1.5 s with any
-  key (`Config.WakeUp.skippable`).
-* Admin `/mc_bed`: prints/copies a bed entry for where you stand (absolute vec4, plus the offset from the
-  nearest configured shell model if any).
+* Then `Wake.Play(house)` (client/wakeup.lua). BED BY PROP: scan `GetGamePool('CObject')` + `GetClosestObjectOfType`
+  for every model in `Config.WakeUp.bedProps` within `searchRadius`; nearest wins. Lie point = entry.offset
+  (bed-local right/forward/up via GetOffsetFromEntityInWorldCoords) or AUTOMATIC from `GetModelDimensions`:
+  centre of the footprint, z = bed min.z + `mattress`, root + `Config.Scene.footHeight` (lie anims expect a
+  standing root); heading = entry.heading + bed heading, or automatic along the long axis. `house.bed`
+  (server-provided vec4) wins over the scan. No bed → standing wake-up.
+  Sequence: black; first-person (`SetFollowPedCamViewMode(4)`, restored after); ped frozen at the lie point
+  playing `lie`; `TriggerScreenblurFadeIn(0)`; NUI `wake {phase='closed'}`; fade game in behind the lids;
+  `wake {phase='open'}` (two slow blinks ~2.6 s) + `TriggerScreenblurFadeOut(2600)`; look around ~2 s;
+  get up: `getUp='blink'` → `wake {phase='blink'}` (lids shut 450 ms), ped placed standing beside the bed
+  (side with more floor: shape-test both sides, ground-snapped, facing away from the bed), lids open, play
+  `standing` stretch; `getUp='anim'` → `TaskPlayAnimAdvanced(getUpAnim)` at the bed. Then controls back,
+  NUI `wake {phase='done'}`. Controls disabled meanwhile (thread ends with the scene). Skippable after 1.5 s.
+* Admin `/mc_bed`: lie/stand where the player should lie → copies a `bedProps` entry `{ offset, heading }`
+  for the nearest bed prop (or the absolute vec4 if no bed prop is near).
 
-NUI `wake` message: `{ phase = 'closed'|'open'|'done', ms }` — eyelid overlay (two soft black lids with
+NUI `wake` message: `{ phase = 'closed'|'open'|'blink'|'done', ms }` — eyelid overlay (two soft black lids with
 feathered edges + subtle vignette) above everything (z below the veil), `pointer-events: none`.
 
 ### 11.1 Extra theme fields used by holiday themes (all themes may use them)

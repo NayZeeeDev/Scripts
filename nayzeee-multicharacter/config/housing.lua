@@ -13,8 +13,10 @@
     How the player gets INSIDE: we teleport them to the door, then fire your housing script's own
     "enter" event so it builds the shell / loads the interior exactly like it normally does.
     `enter` below says which event each script uses — check it against your version and edit if needed.
-        side  'client' = TriggerEvent on the player   |   'server' = TriggerServerEvent
-        args  list of fields from the home entry: 'ref' (house / property id), 'extra' (apartment type), 'label'
+        side  'client' = TriggerEvent  |  'server' = TriggerServerEvent  |  'export' = exports[resource][fn](...)
+        args  what to pass, in order:  'ref' / 'extra' / 'label' = that field of the home entry,
+              '=text' = the literal string "text", true / false / numbers = literally that,
+              a table = a table built the same way, e.g. { id = 'ref', isSpawn = true }
 ]]
 
 Config.Housing = {
@@ -24,10 +26,10 @@ Config.Housing = {
 
     enter = {
         ['qb-houses']      = { side = 'client', event = 'qb-houses:client:enterOwnedHouse', args = { 'ref' } },
-        ['qs-housing']     = { side = 'client', event = 'qb-houses:client:enterOwnedHouse', args = { 'ref' } },
+        ['qs-housing']     = { side = 'export', resource = 'qs-housing', fn = 'enterHouse', args = { 'ref', false } },
         ['qb-apartments']  = { side = 'client', event = 'apartments:client:SpawnInApartment', args = { 'ref', 'extra' } },
-        ['ps-housing']     = { side = 'server', event = 'ps-housing:server:enterProperty', args = { 'ref' } },
-        ['qbx_properties'] = { side = 'server', event = 'qbx_properties:server:enterProperty', args = { 'ref' } },
+        ['ps-housing']     = { side = 'server', event = 'ps-housing:server:enterProperty', args = { 'ref', '=spawn' } },
+        ['qbx_properties'] = { side = 'server', event = 'qbx_properties:server:enterProperty', args = { { id = 'ref', isSpawn = true } } },
     },
 
     -- qb-apartments: apartment type -> label + entrance (matches qb-apartments' default config)
@@ -49,14 +51,17 @@ Config.Housing = {
 
 --[[
     WAKE UP AT HOME — picking your home in the spawn selector plays a first-person wake-up:
-    eyes blink open through a blur, you're lying in bed, you sit up and get out of bed.
+    eyes blink open through a blur, you're lying in bed, you look around, sit up and get out of bed.
 
-    Where's the bed? Checked in this order:
-      1. the housing script's own data (if your Housing.Custom returns `bed = vec4`)
-      2. `beds` below — fixed interiors (MLOs / IPL apartments): the first entry whose `near` is within `radius`
-      3. `shells` below — shell model name -> bed offset from the shell's origin (shell-based housing)
-      4. no bed known -> you wake up standing where the housing script put you (a stretch + yawn)
-    Stand on a bed in game and run /mc_bed (admin): it copies a ready-made entry for 2. or 3.
+    BEDS ARE FOUND BY PROP. Once the housing script has put the player inside, we look for the nearest bed
+    prop (any model in `bedProps`) within `searchRadius` — furniture placed by the housing script, the
+    shell's own bed or a vanilla interior bed — and lay the player on it, lined up with the mattress.
+      offset   lie position from the bed's origin, in the bed's own space (right, forward, up); nil = automatic
+               (centre of the mattress, worked out from the model's size)
+      heading  degrees added to the bed's heading; nil = automatic (along the bed's long side)
+    Add your furniture script's beds here. Lie on one in game and run /mc_bed (admin): it copies a tuned
+    entry for the nearest bed prop.
+    No bed found -> you wake up standing where the housing script put you (stretch + yawn).
 ]]
 
 Config.WakeUp = {
@@ -65,16 +70,33 @@ Config.WakeUp = {
     firstPerson      = true,               -- first-person camera for the whole wake-up
     skippable        = true,               -- any key skips it after 1.5 s
     blur             = true,               -- blurry vision that clears as the eyes open
+    searchRadius     = 30.0,               -- metres around the player to look for a bed prop
+    mattress         = 0.6,                -- automatic placement: mattress height above the bed's lowest point
+    getUp            = 'blink',            -- 'blink' = blink and you're standing beside the bed (works on every bed)
+                                           -- 'anim'  = full sit-up animation (lines up best on double beds)
 
-    sleep    = { dict = 'switch@franklin@bed', clip = 'sleep_loop' },                      -- lying in bed
-    getUp    = { dict = 'switch@franklin@bed', clip = 'sleep_getup_rubeyes', time = 8500 }, -- sit up, rub eyes, stand
-    standing = { dict = 'mini@triathlon', clip = 'idle_e', time = 4200 },                    -- no bed: stretch on the spot
-    sounds   = true,                       -- soft breath + bed creak (GTA frontend sounds)
+    lie      = { dict = 'timetable@tracy@sleep@', clip = 'idle_c' },                      -- lying in bed
+    getUpAnim = { dict = 'switch@franklin@bed', clip = 'sleep_getup_rubeyes', time = 8500 }, -- getUp = 'anim'
+    standing = { dict = 'mini@triathlon', clip = 'idle_e', time = 4200 },                    -- stretch after getting up / no bed
+    sounds   = true,                       -- soft breath + bed creak
 
-    beds = {
-        -- { near = vec3(-781.7, 326.5, 211.9), radius = 25.0, bed = vec4(-794.53, 337.72, 210.8, 90.0) },   -- example
-    },
-    shells = {
-        -- ['shell_v16mid'] = vec4(1.85, -4.12, 0.55, 270.0),   -- offset from the shell origin, heading relative to the shell
+    bedProps = {
+        -- vanilla GTA beds (offset / heading nil = automatic)
+        ['v_res_d_bed']            = {}, ['v_res_mbbed']        = {}, ['v_res_mbbed_mess'] = {},
+        ['v_res_mdbed']            = {}, ['v_res_msonbed']      = {}, ['v_res_msonbed_s']  = {},
+        ['v_res_tre_bed1']         = {}, ['v_res_tre_bed1_messy'] = {}, ['v_res_tre_bed2'] = {},
+        ['v_res_tt_bed']           = {}, ['p_v_res_tt_bed_s']   = {}, ['v_res_lestersbed'] = {},
+        ['p_lestersbed_s']         = {}, ['p_mbbed_s']          = {},
+        ['apa_mp_h_bed_double_08'] = {}, ['apa_mp_h_bed_double_09'] = {}, ['apa_mp_h_bed_wide_05'] = {},
+        ['apa_mp_h_bed_with_table_02'] = {}, ['hei_heist_bed_double_08'] = {},
+        ['apa_mp_h_yacht_bed_01']  = {}, ['apa_mp_h_yacht_bed_02'] = {},
+        ['h4_mp_h_yacht_bed_01']   = {}, ['h4_mp_h_yacht_bed_02'] = {},
+        ['sf_mp_h_yacht_bed_01']   = {}, ['sf_mp_h_yacht_bed_02'] = {},
+        ['sum_mp_h_yacht_bed_01']  = {}, ['sum_mp_h_yacht_bed_02'] = {},
+        ['ex_prop_exec_bed_01']    = {}, ['gr_prop_bunker_bed_01'] = {},
+        ['gr_prop_gr_campbed_01']  = {}, ['bkr_prop_biker_campbed_01'] = {}, ['imp_prop_impexp_campbed_01'] = {},
+        ['m25_1_prop_m51_bed_01a'] = {}, ['m25_1_prop_m51_bed_02a'] = {},
+        -- your furniture script's beds:
+        -- ['my_custom_bed'] = { offset = vec3(0.0, 0.2, 0.62), heading = 180.0 },
     },
 }
