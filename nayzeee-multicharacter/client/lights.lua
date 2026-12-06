@@ -9,13 +9,15 @@ if not NAYZEEE_LOCK_OK then return end
     Offsets are rel space (right, forward, up) of an anchor ped: the rig + extras follow the LIVE position and
     heading of the main actor every frame (walk-ins, moving helicopter, departure), fills follow their actor.
     Colours are multiplied by mood.tint and theme.lights.tint (/255), intensity by mood.scale × theme.lights.scale.
+    Extras may set flicker = 0..1 (smoothed random intensity jitter: fire / candles) and pulse = seconds
+    (slow sine breathing), both evaluated per frame (contract §11.1).
     Performance mode: no shadows, at most 2 extras, no squad fills.
 ]]
 
 Lights = { active = false, moodId = nil, mood = nil, draw = {}, token = 0 }
 
 local L = Config.Lighting
-local rad, sin, cos, sqrt = math.rad, math.sin, math.cos, math.sqrt
+local rad, sin, cos, sqrt, exp, random, pi = math.rad, math.sin, math.cos, math.sqrt, math.exp, math.random, math.pi
 
 local function tint(color, a, b)
     local r, g, bl = color[1] or 255, color[2] or 255, color[3] or 255
@@ -50,6 +52,18 @@ function Lights.Build()
             radius = (l.radius or 30.0) + 0.0, falloff = (l.falloff or 15.0) + 0.0,
             shadow = shadows and l.shadow ~= false and shadowId or nil,
         }
+        local e = list[#list]
+        local flicker = tonumber(l.flicker)
+        if flicker and flicker > 0.0 then
+            e.flicker = math.min(flicker, 1.0)
+            e.fcur, e.ftgt, e.fnext = 1.0, 1.0, 0
+        end
+        local pulse = tonumber(l.pulse)
+        if pulse and pulse > 0.0 then
+            e.pulse = pulse
+            e.phase = random() * 2.0 * pi            -- lights of one theme don't breathe in sync
+        end
+        if e.flicker or e.pulse then e.base = e.intensity end
     end
 
     for _, l in ipairs(tl.rig or L.rig or {}) do add(l, 1) end
@@ -91,10 +105,30 @@ local function basis(slot)
     return x, y, z, c, s, -s, c
 end
 
+-- Animated intensity: flicker eases toward a new random target every 50-140 ms (fire, not a strobe),
+-- pulse breathes between 65 % and 100 % over `pulse` seconds
+local function animate(e, now, dt)
+    local m = 1.0
+    if e.flicker then
+        if now >= e.fnext then
+            e.ftgt = 1.0 + e.flicker * (random() * 2.0 - 1.0)
+            e.fnext = now + 50 + random(0, 90)
+        end
+        e.fcur = e.fcur + (e.ftgt - e.fcur) * (1.0 - exp(-dt * 14.0))
+        m = m * e.fcur
+    end
+    if e.pulse then
+        m = m * (0.65 + 0.35 * (0.5 + 0.5 * sin(now / 1000.0 * 2.0 * pi / e.pulse + e.phase)))
+    end
+    e.intensity = math.max(0.0, e.base * m)
+end
+
 local function frame(draw)
     local cur, x, y, z, rx, ry, fx, fy = nil, nil, nil, nil, nil, nil, nil, nil
+    local now, dt = GetGameTimer(), GetFrameTime()
     for i = 1, #draw do
         local e = draw[i]
+        if e.base then animate(e, now, dt) end
         if e.slot ~= cur then
             cur = e.slot
             x, y, z, rx, ry, fx, fy = basis(cur)

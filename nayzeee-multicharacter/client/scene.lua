@@ -8,10 +8,12 @@ if not NAYZEEE_LOCK_OK then return end
     In-flight themes (theme.flight, contract §10): the airborne vehicle is spawned at altitude, never frozen,
     and its crew pilot loops flight.route while the lobby is open. The hidden player rides attached to it and
     the streaming focus follows it (SetFocusEntity).
+      Scene.StartFx() / Scene.StopFx()   ambient theme.fx (contract §12): fireworks, campfires ... one thread
+                                         while the lobby (and its departure cutscene) is up; skipped in perf mode.
 ]]
 
 Scene = { id = nil, theme = nil, main = nil, vehicles = {}, crew = {}, props = {}, interior = 0, loaded = false,
-    flying = nil, flightToken = 0 }
+    flying = nil, flightToken = 0, fxToken = 0, fxLooped = {}, fxAssets = {} }
 
 local function stream(at)
     SetFocusPosAndVel(at.x, at.y, at.z, 0.0, 0.0, 0.0)
@@ -223,6 +225,142 @@ function Scene.Refocus()
     until HasCollisionLoadedAroundEntity(PlayerPedId()) or GetGameTimer() > deadline
 end
 
+-- ── ambient FX (contract §12 + §11.1) ────────────────────────────────────
+-- theme.fx = { { asset, name | names, offset (rel), jitter, scale, rotation, color | colors,
+--                every = { min, max } (bursts) | looped = true } ... }
+local function fxAlive(my)
+    return Scene.fxToken == my and (Main.open or Cutscene.running or (Editor and Editor.active))
+end
+
+local function pick(list)
+    if type(list) ~= 'table' or #list == 0 then return nil end
+    return list[math.random(1, #list)]
+end
+
+local function jittered(f)
+    local o, j = f.offset or vec3(0.0, 0.0, 0.0), f.jitter
+    if not j then return o end
+    local r = math.random
+    return vec3(o.x + (r() * 2.0 - 1.0) * j.x, o.y + (r() * 2.0 - 1.0) * j.y, o.z + (r() * 2.0 - 1.0) * j.z)
+end
+
+-- Rel offset -> world: vehicle-local for in-flight themes, else rel space of the main mark
+local function fxWorld(o)
+    if Scene.flying and DoesEntityExist(Scene.flying) then
+        return GetOffsetFromEntityInWorldCoords(Scene.flying, o.x, o.y, o.z)
+    end
+    return NZ.Rel(Scene.main, o)
+end
+
+local function rgb(c)
+    return (c[1] or 255) / 255.0, (c[2] or 255) / 255.0, (c[3] or 255) / 255.0
+end
+
+local function fxBurst(f)
+    local name = pick(f.names) or f.name
+    if not name or not Scene.main then return end
+    local p = fxWorld(jittered(f))
+    local rot = f.rotation or vec3(0.0, 0.0, 0.0)
+    local color = pick(f.colors) or f.color
+    UseParticleFxAsset(f.asset or 'core')                 -- applies to the next Start* call only
+    if color then SetParticleFxNonLoopedColour(rgb(color)) end
+    StartParticleFxNonLoopedAtCoord(name, p.x, p.y, p.z, rot.x + 0.0, rot.y + 0.0, rot.z + 0.0, (f.scale or 1.0) + 0.0, false, false, false)
+end
+
+local function fxLoop(f)
+    local name = pick(f.names) or f.name
+    if not name or not Scene.main then return end
+    local o, rot, scale = f.offset or vec3(0.0, 0.0, 0.0), f.rotation or vec3(0.0, 0.0, 0.0), (f.scale or 1.0) + 0.0
+    UseParticleFxAsset(f.asset or 'core')
+    local h
+    if Scene.flying and DoesEntityExist(Scene.flying) then
+        h = StartParticleFxLoopedOnEntity(name, Scene.flying, o.x, o.y, o.z, rot.x + 0.0, rot.y + 0.0, rot.z + 0.0, scale, false, false, false)
+    else
+        local p = NZ.Rel(Scene.main, o)
+        -- StartParticleFxLoopedAtCoord(name, x, y, z, rx, ry, rz, scale, xAxis, yAxis, zAxis, p11)
+        h = StartParticleFxLoopedAtCoord(name, p.x, p.y, p.z, rot.x + 0.0, rot.y + 0.0, rot.z + 0.0, scale, false, false, false, false)
+    end
+    if h and h ~= 0 then
+        local color = pick(f.colors) or f.color
+        if color then
+            local r, g, b = rgb(color)
+            SetParticleFxLoopedColour(h, r, g, b, false)
+        end
+        Scene.fxLooped[#Scene.fxLooped + 1] = h
+    end
+end
+
+function Scene.StopFx()
+    Scene.fxToken = Scene.fxToken + 1
+    for _, h in ipairs(Scene.fxLooped) do
+        if DoesParticleFxLoopedExist(h) then StopParticleFxLooped(h, false) end
+    end
+    for asset in pairs(Scene.fxAssets) do
+        if asset ~= 'core' then RemoveNamedPtfxAsset(asset) end   -- core is resident: never unload it for the game
+    end
+    Scene.fxLooped, Scene.fxAssets = {}, {}
+end
+
+function Scene.StartFx()
+    Scene.StopFx()
+    local theme = Scene.theme
+    local list = theme and theme.fx
+    if type(list) ~= 'table' or #list == 0 or not Scene.main or Settings.Get('perf') then return end
+    local my = Scene.fxToken
+    for _, f in ipairs(list) do
+        local asset = f.asset or 'core'
+        if not Scene.fxAssets[asset] then
+            Scene.fxAssets[asset] = true
+            RequestNamedPtfxAsset(asset)
+        end
+    end
+    CreateThread(function()
+        local deadline = GetGameTimer() + 4000
+        local ready
+        repeat
+            ready = true
+            for asset in pairs(Scene.fxAssets) do
+                if not HasNamedPtfxAssetLoaded(asset) then ready = false end
+            end
+            if not ready then Wait(50) end
+        until ready or not fxAlive(my) or GetGameTimer() > deadline
+        if not fxAlive(my) then
+            if Scene.fxToken == my then Scene.StopFx() end
+            return
+        end
+
+        local bursts, nextAt = {}, {}
+        local now = GetGameTimer()
+        for _, f in ipairs(list) do
+            if HasNamedPtfxAssetLoaded(f.asset or 'core') then
+                if f.looped then
+                    fxLoop(f)
+                else
+                    local e = f.every or { 1500, 3000 }
+                    local lo = tonumber(e[1]) or 1500
+                    local hi = math.max(lo, tonumber(e[2]) or lo)
+                    bursts[#bursts + 1] = { f = f, lo = math.floor(lo), hi = math.floor(hi) }
+                    nextAt[#bursts] = now + math.random(0, math.floor(hi))   -- staggered first bursts
+                end
+            end
+        end
+
+        while fxAlive(my) do
+            now = GetGameTimer()
+            local soonest = now + 500
+            for i, b in ipairs(bursts) do
+                if now >= nextAt[i] then
+                    fxBurst(b.f)
+                    nextAt[i] = now + math.random(b.lo, b.hi)
+                end
+                if nextAt[i] < soonest then soonest = nextAt[i] end
+            end
+            Wait(math.max(0, math.min(500, soonest - now)))
+        end
+        if Scene.fxToken == my then Scene.StopFx() end   -- lobby closed without a teardown: still release everything
+    end)
+end
+
 -- ── load / teardown ──────────────────────────────────────────────────────
 function Scene.Load(themeId, moodId)
     local theme = NZ.Theme(themeId) or NZ.Theme(Config.Scene.defaultTheme)
@@ -261,6 +399,7 @@ function Scene.Load(themeId, moodId)
     spawnVehicles(theme, Scene.main)
     startFlight(theme)
     Scene.loaded = true
+    Scene.StartFx()
     NZ.Debug('scene loaded', themeId, moodId or theme.mood)
     return true
 end
@@ -276,6 +415,7 @@ function Scene.Teardown(rebuilding)
     if Actors and Actors.Clear then Actors.Clear() end
     if Couple and Couple.Stop then Couple.Stop() end
     Scene.flightToken = Scene.flightToken + 1
+    Scene.StopFx()
     local ped = PlayerPedId()
     if IsEntityAttached(ped) then DetachEntity(ped, true, false) end
     Scene.flying = nil

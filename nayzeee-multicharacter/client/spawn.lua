@@ -5,7 +5,10 @@ if not NAYZEEE_LOCK_OK then return end
       Spawn.Begin(charId, options, mode, isNew)   selector (NUI `spawn` + aerial previews) / direct / custom hand-off
       Spawn.Hover(id)                             aerial preview of an option
       Spawn.Confirm(id)                           nzm:spawn -> departure cutscene -> Spawn.Enter
-      Spawn.Enter(coords)                         teardown everything, ground-safe teleport, fade in
+      Spawn.Enter(coords, house)                  teardown everything, ground-safe teleport, fade in
+    House options (contract §13): nzm:spawn replies `house = { system, ref, extra, label, bed, interior }`.
+    With Config.WakeUp.enabled + replaceDeparture the departure cutscene is skipped; Spawn.Enter teleports to
+    the door, HousingBridge.Enter gets the player inside, then Wake.Play (first-person wake-up) does the fade-in.
 ]]
 
 Spawn = { options = nil, byId = {}, charId = nil, isNew = false, aerial = false, arrival = nil, busy = false }
@@ -66,9 +69,12 @@ local function arrival(def)
     end)
 end
 
-function Spawn.Enter(coords)
+local function wakeEnabled() return Config.WakeUp ~= nil and Config.WakeUp.enabled == true end
+
+function Spawn.Enter(coords, house)
     local isNew = Spawn.isNew
     local arr = Spawn.arrival
+    local wake = type(house) == 'table' and wakeEnabled()
     Spawn.arrival = nil
     U.FadeOut(300)
     U.Send('hide', {})
@@ -76,22 +82,37 @@ function Spawn.Enter(coords)
     TriggerServerEvent('nzm:server:spawned')
     Spawn.Teleport(coords)
     U.ShowPlayer()
-    ClientBridge.Hud(true)
+    if not wake then ClientBridge.Hud(true) end
     ClientBridge.PlayerSpawned(isNew)
     U.Send('close', {})
     Spawn.Clear()
     Main.Reset()
+    -- lids shut before the housing hook: some housing scripts fade the screen back in on their own
+    if wake then U.Send('wake', { phase = 'closed' }) end
+    if type(house) == 'table' then
+        local ok, err = pcall(HousingBridge.Enter, house)
+        if not ok then print(('^1[nzm] housing enter failed: %s^0'):format(err)) end
+    end
+    if wake then
+        ClientBridge.Hud(false)               -- framework loaded events may have shown a HUD: keep it off until awake
+        local ok, err = pcall(Wake.Play, house)
+        if not ok then print(('^1[nzm] wake-up failed: %s^0'):format(err)) end
+        if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
+        ClientBridge.Hud(true)
+        return
+    end
     arrival(arr)
     Wait(250)
     DoScreenFadeIn(Config.Spawn.fadeIn or 1200)
 end
 
--- Plays the theme departure (unless new / disabled) then enters the world
-local function depart(coords)
+-- Plays the theme departure (unless new / disabled / waking up at home) then enters the world
+local function depart(coords, house)
     Main.mode, Main.busy = 'cutscene', true
     SetNuiFocus(false, false)
     local theme = Scene.theme
-    local cut = Config.Spawn.cutscene and not Spawn.isNew and theme and theme.departure and Actors.list[1] and Actors.list[1].kind == 'self'
+    local wakeHome = house ~= nil and wakeEnabled() and Config.WakeUp.replaceDeparture ~= false
+    local cut = Config.Spawn.cutscene and not Spawn.isNew and not wakeHome and theme and theme.departure and Actors.list[1] and Actors.list[1].kind == 'self'
     if cut then
         U.Send('cutscene', { on = true })
         if Spawn.aerial then
@@ -106,7 +127,7 @@ local function depart(coords)
         U.Send('hide', {})
         U.FadeOut(500)
     end
-    Spawn.Enter(coords)
+    Spawn.Enter(coords, house)
 end
 
 -- Custom spawn resource: cutscene still plays, then the other resource takes over (selector skipped)
@@ -143,7 +164,7 @@ function Spawn.Begin(charId, options, mode, isNew)
         local res = lib.callback.await('nzm:spawn', false, mode == 'first' and 'first' or 'last')
         if res and res.isNew ~= nil then Spawn.isNew = res.isNew == true end
         -- The character is already loaded server-side: never strand the player, fall back to the arrival point
-        return depart((res and res.coords) or Config.Spawn.firstSpawn)
+        return depart((res and res.coords) or Config.Spawn.firstSpawn, res and type(res.house) == 'table' and res.house or nil)
     end
 
     Spawn.options = options
@@ -151,7 +172,7 @@ function Spawn.Begin(charId, options, mode, isNew)
     Spawn.list = list
     for i, o in ipairs(options) do
         Spawn.byId[o.id] = o
-        list[i] = { id = o.id, kind = o.kind, label = o.label, desc = o.desc, icon = o.icon }
+        list[i] = { id = o.id, kind = o.kind, label = o.label, desc = o.desc, icon = o.icon, wake = (o.wake == true and wakeEnabled()) or nil }
     end
     Main.mode, Main.busy = 'spawn', false
     SetNuiFocus(true, true)
@@ -178,6 +199,9 @@ function Spawn.Confirm(id)
         return false
     end
     if res.isNew ~= nil then Spawn.isNew = res.isNew == true end
-    CreateThread(function() depart(res.coords) end)
+    -- House option: the reply carries the house; an older server without it still gets the wake-up at the door
+    local house = type(res.house) == 'table' and res.house or nil
+    if not house and Spawn.byId[id].kind == 'house' then house = { label = Spawn.byId[id].label } end
+    CreateThread(function() depart(res.coords, house) end)
     return true
 end

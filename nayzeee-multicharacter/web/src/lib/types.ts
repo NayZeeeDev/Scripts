@@ -65,7 +65,17 @@ export interface LobbyPayload {
   squad: SquadNui;
   online: number;
   maxPlayers: number;
+  /** Server clock season (contract §11): active = in-season holiday theme id, available = pickable holiday ids */
+  season?: SeasonInfo;
 }
+
+export interface SeasonInfo { month: number; day?: number; active?: string | null; available: string[] }
+
+export type Decor =
+  | 'snow' | 'fireworks' | 'hearts' | 'clover' | 'petals' | 'confetti'
+  | 'rainbow' | 'sparks' | 'embers' | 'leaves' | 'bats' | 'harvest';
+
+export type WakePhase = 'closed' | 'open' | 'blink' | 'done';
 
 export interface Plate {
   key: string; x: number; y: number; visible: boolean;
@@ -73,11 +83,17 @@ export interface Plate {
   online?: boolean | null;
 }
 
-export interface SpawnOption { id: string; kind?: string; label: string; desc?: string; icon?: string }
+export interface SpawnOption {
+  id: string; kind?: string; label: string; desc?: string; icon?: string;
+  /** House spawn that plays the first-person wake-up in bed (contract §13) */
+  wake?: boolean;
+}
 
 export interface Settings {
   scale: number; muted: boolean; uiVolume: number; ambientVolume: number;
   sway: boolean; dof: boolean; plates: boolean; perf: boolean; bars: boolean;
+  /** Seasonal particle overlay in holiday lobbies (default on) */
+  overlay?: boolean;
 }
 
 export interface Social { icon: string; label: string; url?: string }
@@ -90,6 +106,10 @@ export interface ThemeDef {
   inFlight?: boolean;
   pets?: boolean;
   ambience?: { preset?: string; url?: string };
+  /** Holiday month 1-12 (or the raw Lua table { month, from = 'MM-DD', to = 'MM-DD' }) */
+  holiday?: number | { month: number; from?: string; to?: string } | null;
+  /** Overlay + card art style */
+  decor?: Decor | string;
 }
 
 export interface UiConfig {
@@ -126,6 +146,7 @@ export interface UiConfig {
   settings: Settings;
   scenePick?: boolean;
   typeToConfirm?: boolean;
+  seasonal?: { enabled?: boolean; overlay?: boolean; showLocked?: boolean };
 }
 
 export interface StartData { serverName?: string; playerName?: string; logo?: string; prompt?: string; socials?: Social[]; subtitle?: string; tagline?: string; version?: string }

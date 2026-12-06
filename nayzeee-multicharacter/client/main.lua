@@ -26,6 +26,40 @@ function Main.SetData(data)
     end
 end
 
+-- Seasonal availability (§11): the server decides (BootData.season.available: map { [id] = true } or id array).
+-- Non-holiday themes are always available; no season data (old server) = trust the server's own checks.
+function Main.ThemeAvailable(id)
+    local t = NZ.Theme(id)
+    if not t then return false end
+    if not t.holiday then return true end
+    local season = Main.info.season
+    if type(season) ~= 'table' or type(season.available) ~= 'table' then return true end
+    local av = season.available
+    if av[id] then return true end
+    for _, v in ipairs(av) do if v == id then return true end end      -- tolerate an array form too
+    return false
+end
+
+-- LobbyPayload.season = { month, active, available = { themeId... } }
+local function seasonNui()
+    local season = Main.info.season
+    if type(season) ~= 'table' then return nil end
+    local list = {}
+    if type(season.available) == 'table' then
+        local av = season.available
+        if av[1] ~= nil then
+            for _, v in ipairs(av) do list[#list + 1] = v end          -- server order (array form)
+        else
+            for k, v in pairs(av) do if type(k) == 'string' and v then list[#list + 1] = k end end
+            table.sort(list, function(a, b)
+                local ta, tb = Config.LobbyThemes[a], Config.LobbyThemes[b]
+                return ((ta and ta.order) or 99) < ((tb and tb.order) or 99)
+            end)
+        end
+    end
+    return { month = season.month, active = season.active, available = list }
+end
+
 function Main.Reset()
     Main.chars, Main.bySlot, Main.byId, Main.info = {}, {}, {}, {}
     Main.selected, Main.squad, Main.pending, Main.preview = nil, nil, nil, {}
@@ -96,6 +130,7 @@ function Main.Payload()
         squad      = Main.SquadNui(Main.squad),
         online     = Main.info.online or 0,
         maxPlayers = Main.info.maxPlayers or 0,
+        season     = seasonNui(),
     }
 end
 
@@ -116,7 +151,8 @@ function Main.UpdateChar(nc)
     return nc
 end
 
--- Theme for a character: saved pref (server sends concrete ids when playerPick is off) > job > default
+-- Theme for a character: saved pref (server sends concrete ids when playerPick is off) > job > default.
+-- prefs.theme is already resolved by the server (seasonal holiday / force / autoByJob, §11).
 function Main.ThemeFor(c)
     local t = c and c.prefs and c.prefs.theme
     if t and NZ.Theme(t) then return t end
@@ -308,6 +344,8 @@ function Main.PreviewPref(slot, key, value)
     slot = tonumber(slot)
     local c = slot and Main.bySlot[slot]
     if not c or slot ~= Main.selected or Main.mode ~= 'lobby' then return end
+    -- an out-of-season holiday theme can't be previewed (the UI shows it locked): revert to the saved one
+    if key == 'theme' and value ~= nil and not Main.ThemeAvailable(value) then value = nil end
     Main.preview[key] = value
     if key == 'theme' then
         if not Config.Scene.playerPick then return end

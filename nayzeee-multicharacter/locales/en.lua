@@ -86,6 +86,7 @@ Locales['en'] = {
     c_slotsinfo       = 'Show slot sources for a player',
     c_code            = 'Create a slot redeem code',
     c_doctor          = 'Run the install doctor',
+    c_bed             = 'Lie on a bed and copy a tuned wake-up bed entry (admin)',
     done              = 'Done',
     not_found         = 'Not found',
 

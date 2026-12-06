@@ -17,6 +17,7 @@ local function defaults()
         plates        = Config.UI.nameplates ~= false,
         perf          = false,
         bars          = true,
+        overlay       = true,                 -- seasonal UI overlay (snow, petals ...) when the theme has decor
     }
 end
 

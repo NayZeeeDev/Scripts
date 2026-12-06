@@ -2,7 +2,7 @@ if not NAYZEEE_LOCK_OK then return end
 
 --[[
     Character list for the lobby (CONTRACT §4.1): framework rows + our meta/prefs + resolved weapon + resolved pet.
-    prefs.theme / prefs.mood are always concrete ids (saved -> job auto theme -> default), the rest stay raw.
+    prefs.theme / prefs.mood are always concrete ids (saved -> holiday / job auto theme -> default), the rest stay raw.
 ]]
 
 Characters = {}
@@ -10,12 +10,28 @@ Characters = {}
 local S = Config.Scene
 
 -- ── theme / mood resolution ───────────────────────────────────────────────
+-- saved (if in season) -> active holiday (Config.Seasonal.autoTheme; before autoByJob when overrideJob)
+-- -> autoByJob -> defaultTheme. Config.Seasonal.force = the active holiday always wins.
+-- An out-of-season saved holiday theme just falls through (the pref stays saved for next year).
+local function usable(id) return id and NZ.Theme(id) and Seasons.Available(id) and id or nil end
+
 function Characters.Theme(saved, jobName)
-    if saved and S.playerPick and NZ.Theme(saved) then return saved end
-    local auto = jobName and S.autoByJob and S.autoByJob[jobName]
-    if auto and NZ.Theme(auto) then return auto end
-    if NZ.Theme(S.defaultTheme) then return S.defaultTheme end
-    return NZ.ThemeIds()[1]
+    local sc = Config.Seasonal or {}
+    local active = Seasons.Active()
+    local holiday = active and NZ.Theme(active) and active or nil
+    if holiday and sc.force then return holiday end
+    if saved and S.playerPick and usable(saved) then return saved end
+
+    local auto = jobName and S.autoByJob and usable(S.autoByJob[jobName])
+    local seasonal = sc.autoTheme and holiday or nil
+    if seasonal and sc.overrideJob then return seasonal end
+    if auto then return auto end
+    if seasonal then return seasonal end
+    if usable(S.defaultTheme) then return S.defaultTheme end
+    for _, id in ipairs(NZ.ThemeIds()) do
+        if Seasons.Available(id) then return id end
+    end
+    return NZ.Theme(S.defaultTheme) and S.defaultTheme or NZ.ThemeIds()[1]
 end
 
 function Characters.MoodAllowed(themeId, mood)

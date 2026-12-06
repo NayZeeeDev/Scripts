@@ -9,6 +9,7 @@ if not NAYZEEE_LOCK_OK then return end
 
     Pose resolution per actor:
       couple pose (slot 1 + couple partner in slot 2)  -> Couple.Play, both unarmed, props cleared
+                                                         (pref couplePose > theme.couplePose; 'none' disables)
       weapon (unless the pose has weapon = false)        -> weapon + class hold anim (Config.WeaponShowcase.holds)
       character pose (props attached)                    -> Config.Poses
       theme.poses[slot]                                  -> default
@@ -237,7 +238,9 @@ local function couplePose()
     local main, partner = Actors.list[1], Actors.list[2]
     if not (main and partner and main.kind == 'self' and partner.kind == 'couple') then return nil end
     if not Config.Squad.couples or main.seat or partner.seat then return nil end
+    -- character pref (or live preview) wins, 'none' disables; else the theme's default couple pose (§11.1)
     local id = pref(main, 'couplePose')
+    if id == nil or id == '' then id = Scene.theme and Scene.theme.couplePose end
     if not id or id == 'none' or id == '' then return nil end
     return NZ.CoupleById(id)
 end

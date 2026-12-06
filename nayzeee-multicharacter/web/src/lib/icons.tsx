@@ -4,6 +4,8 @@ import {
   Dumbbell, Flame, Globe, Hand, Heart, HeartHandshake, Helicopter, House, MapPin, Moon, PawPrint, Plane, Repeat, Shield,
   ShieldCheck, ShoppingBag, Smartphone, Smile, Sparkles, Star, Store, Sun, Sunset, TreePalm, TreePine, User, Users, Waves,
   Wrench, Swords, Target, Zap, Music, Mountain, Gem, Crown, Wind,
+  PartyPopper, Clover, Flower, Flower2, Rainbow, Flag, Wheat, Ghost, Utensils, Wine, Binoculars, Beer, Bed, BedDouble,
+  MoonStar, Snowflake, Leaf, Gift, Candy, Sparkle,
 } from 'lucide-react';
 
 const MAP: Record<string, LucideIcon> = {
@@ -19,6 +21,11 @@ const MAP: Record<string, LucideIcon> = {
   city: Building2, beach: TreePalm, tree: TreePine, medical: Cross,
   // pet kinds
   smalldog: PawPrint,
+  // holiday themes + poses (config/holidays.lua, config/poses.lua)
+  'party-popper': PartyPopper, clover: Clover, flower: Flower, 'flower-2': Flower2, rainbow: Rainbow, flag: Flag,
+  wheat: Wheat, ghost: Ghost, utensils: Utensils, 'tree-pine': TreePine, wine: Wine, binoculars: Binoculars, beer: Beer,
+  bed: Bed, 'bed-double': BedDouble, 'moon-star': MoonStar, snowflake: Snowflake, leaf: Leaf, gift: Gift, candy: Candy,
+  sparkle: Sparkle,
 };
 
 export function iconFor(name?: string, fallback: LucideIcon = Sparkles): LucideIcon {

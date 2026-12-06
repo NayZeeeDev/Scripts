@@ -4,6 +4,8 @@ if not NAYZEEE_LOCK_OK then return end
     Admin scene tools (server gates the commands).
       nzm:client:coords (themeId?)   copies a placement + camera, absolute AND rel space of a theme main
                                      (vehicle-local too for in-flight themes) to the clipboard + F8
+      nzm:client:bed ()              copies a Config.WakeUp.bedProps entry (offset / heading) for the nearest bed
+                                     prop, relative to it (or the absolute vec4 when none is near)
       nzm:client:editor (themeId)    loads a theme with dummy actors in a free-cam preview. Fire again,
                                      Backspace or ESC to leave. Enter = copy (aim at a spot: the placement
                                      is where the camera looks, the camera is where it stands).
@@ -79,6 +81,32 @@ local function copyCoords(themeId)
 end
 
 RegisterNetEvent('nzm:client:coords', function(themeId) copyCoords(themeId) end)
+
+-- ── /mc_bed (contract §13) ───────────────────────────────────────────────
+-- Stand / lie where the wake-up should place the ped (root = where you are now) and run /mc_bed: copies a
+-- Config.WakeUp.bedProps entry for the nearest bed prop, or the absolute vec4 when no bed prop is near.
+local function copyBed()
+    local ped = PlayerPedId()
+    local pos, heading = GetEntityCoords(ped), GetEntityHeading(ped)
+    local radius = math.min((Config.WakeUp and Config.WakeUp.searchRadius) or 30.0, 10.0)
+    local bed = Wake.FindBed(pos, radius)
+    local text
+    if bed then
+        local model = GetEntityModel(bed)
+        local name = Wake.ModelName(model)
+        local key = type(name) == 'string' and ("'%s'"):format(name) or tostring(name or U.Hash(model))
+        local l = GetOffsetFromEntityGivenWorldCoords(bed, pos.x, pos.y, pos.z)
+        local dh = ((heading - GetEntityHeading(bed) + 180.0) % 360.0) - 180.0
+        text = ('[%s] = { offset = %s, heading = %.1f },'):format(key, v3(l), dh)
+    else
+        text = ('bed = vec4(%.4f, %.4f, %.4f, %.2f),   -- no bed prop within %.0f m'):format(pos.x, pos.y, pos.z, heading, radius)
+    end
+    lib.setClipboard(text)
+    print(text)
+    ClientBridge.Notify(NZ.T('done'), 'success')
+end
+
+RegisterNetEvent('nzm:client:bed', function() copyBed() end)
 
 -- ── preview ──────────────────────────────────────────────────────────────
 local function dummies()

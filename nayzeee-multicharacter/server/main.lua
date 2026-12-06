@@ -102,6 +102,7 @@ local function payload(src, relog)
         maxPlayers = GetConvarInt('sv_maxclients', 48),
         selected   = selected(list),
         relog      = relog == true,
+        season     = Seasons.Payload(),
     }
 end
 
@@ -113,7 +114,7 @@ local function spawnOptions(src, s, isNew)
     if not cfg.selector then return nil, isNew and 'first' or 'last' end
     if isNew and not cfg.forNew then return nil, 'first' end
 
-    local opts = {}
+    local opts, houseOf = {}, {}
     local raw = s.raw and s.raw[s.active]
     if cfg.lastLocation and not isNew then
         local pos = (raw and raw.position) or Bridge.Position(s.active)
@@ -123,9 +124,16 @@ local function spawnOptions(src, s, isNew)
     end
     if cfg.houses then
         local ok, houses = pcall(Housing.Get, src, s.active)
-        for _, h in ipairs(ok and houses or {}) do
-            if h.coords then
-                opts[#opts + 1] = { id = 'house:' .. tostring(h.id), kind = 'house', label = h.label, desc = h.desc or T('your_house'), icon = 'home', coords = h.coords }
+        if not ok then print(('^1[nzm] housing: %s^0'):format(houses)) end
+        local wake = Config.WakeUp and Config.WakeUp.enabled == true or false
+        local n = 0
+        for _, h in ipairs(ok and type(houses) == 'table' and houses or {}) do
+            if type(h) == 'table' and h.coords then
+                n = n + 1
+                local id = 'house:' .. n
+                houseOf[id] = h                    -- full entry (system / ref / extra / bed / interior) stays server-side
+                opts[#opts + 1] = { id = id, kind = 'house', label = h.label or T('your_house'), desc = h.desc or T('your_house'),
+                                    icon = 'home', coords = h.coords, wake = wake }
             end
         end
     end
@@ -139,7 +147,12 @@ local function spawnOptions(src, s, isNew)
         table.insert(opts, 1, { id = 'first', kind = 'first', label = T('first_spawn'), desc = T('first_spawn_sub'), icon = 'plane', coords = cfg.firstSpawn })
     end
     if #opts == 0 then return nil, isNew and 'first' or 'last' end
-    for _, o in ipairs(opts) do s.spawnOpts[o.id] = o end
+    for _, o in ipairs(opts) do
+        local so = {}
+        for k, v in pairs(o) do so[k] = v end
+        so.house = houseOf[o.id]
+        s.spawnOpts[o.id] = so
+    end
     return opts, 'selector'
 end
 
@@ -219,7 +232,8 @@ local prefs = {
     theme = function(_, _, _, v)
         if not Config.Scene.playerPick then return false end
         if v == nil then return nil end
-        return type(v) == 'string' and NZ.Theme(v) and v or false
+        -- out-of-season holiday lobbies can't be picked (Config.Seasonal.availability)
+        return type(v) == 'string' and NZ.Theme(v) and Seasons.Available(v) and v or false
     end,
     mood = function(_, _, c, v)
         if not Config.Scene.playerPick then return false end
@@ -377,7 +391,7 @@ end)
 lib.callback.register('nzm:spawn', function(src, optionId)
     local s = Sessions[src]
     if not s or s.stage ~= 'loaded' then return nil end
-    local coords
+    local coords, house
     local mode, opts = s.spawnMode, s.spawnOpts or {}
     -- 'first' / 'last' only when that is what this character was actually offered
     if optionId == 'first' then
@@ -388,9 +402,11 @@ lib.callback.register('nzm:spawn', function(src, optionId)
         coords = (not s.isNew and Bridge.Position(s.active)) or Config.Spawn.firstSpawn
     elseif type(optionId) == 'string' and s.spawnOpts and s.spawnOpts[optionId] then
         coords = s.spawnOpts[optionId].coords
+        house = s.spawnOpts[optionId].kind == 'house' and s.spawnOpts[optionId].house or nil
     end
     if not coords then return nil end
     s.stage = 'spawning'
+    s.spawnHouse = house and { house = house, at = os.time(), used = false } or nil
 
     -- fail-safe: a client that never reports back still leaves the private bucket
     local active = s.active
@@ -398,7 +414,60 @@ lib.callback.register('nzm:spawn', function(src, optionId)
         local cur = Sessions[src]
         if cur and cur.stage == 'spawning' and cur.active == active then enterWorld(src, cur) end
     end)
-    return { coords = coords, isNew = s.isNew }
+    local reply = { coords = coords, isNew = s.isNew }
+    if house then
+        reply.house = { system = house.system, ref = house.ref, extra = house.extra, label = house.label,
+                        bed = house.bed, interior = house.interior }
+    end
+    return reply
+end)
+
+-- ── housing: server-side enter (CONTRACT §13.1) ───────────────────────────
+-- Resolve one Config.Housing.enter arg from the SERVER-stored house entry:
+--   'ref' / 'extra' / 'label' = that field, '=text' = literal "text", other strings / non-strings = literal,
+--   tables = built recursively the same way.
+local houseFields = { ref = true, extra = true, label = true }
+local function houseArg(house, a, depth)
+    if type(a) == 'string' then
+        if a:sub(1, 1) == '=' then return a:sub(2) end
+        if houseFields[a] then return house[a] end
+        return a
+    elseif type(a) == 'table' then
+        if (depth or 0) > 4 then return nil end
+        local t = {}
+        for k, v in pairs(a) do t[k] = houseArg(house, v, (depth or 0) + 1) end
+        return t
+    end
+    return a
+end
+
+RegisterNetEvent('nzm:server:enterHouse', function()
+    local src = source
+    local s = Sessions[src]
+    if not s or not s.active or (s.stage ~= 'spawning' and s.stage ~= 'playing') then return end
+    local sh = s.spawnHouse
+    if not sh or sh.used or os.time() - (sh.at or 0) > 30 then return end
+    local house = sh.house
+    local hook = house and house.system and Config.Housing and Config.Housing.enter and Config.Housing.enter[house.system]
+    if not hook or hook.side ~= 'serverExport' or type(hook.resource) ~= 'string' or type(hook.fn) ~= 'string' then return end
+    sh.used = true
+    if GetResourceState(hook.resource) ~= 'started' then
+        print(('^1[nzm] enterHouse (%s): resource "%s" is not started^0'):format(house.system, hook.resource))
+        return
+    end
+
+    -- arrays may hold nil (e.g. 'extra' unset): keep explicit positions
+    local args, n = {}, 0
+    for i, a in ipairs(hook.args or {}) do
+        args[i] = houseArg(house, a)
+        n = i
+    end
+    local ok, err = pcall(function()
+        return exports[hook.resource][hook.fn](src, table.unpack(args, 1, n))
+    end)
+    if not ok then
+        print(('^1[nzm] enterHouse (%s): %s:%s failed: %s^0'):format(house.system, hook.resource, hook.fn, tostring(err)))
+    end
 end)
 
 RegisterNetEvent('nzm:server:spawned', function()

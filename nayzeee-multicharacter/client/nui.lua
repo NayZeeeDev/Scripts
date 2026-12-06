@@ -22,6 +22,10 @@ local function uiConfig()
         themes[#themes + 1] = {
             id = id, label = t.label, description = t.description, icon = t.icon, category = t.category,
             palette = t.palette, mood = t.mood, moods = t.moods, inFlight = t.flight ~= nil, pets = t.pets ~= false,
+            holiday = t.holiday and tonumber(t.holiday.month) or nil,          -- month badge / Seasonal filter (§11)
+            holidayFrom = t.holiday and t.holiday.from or nil,                 -- 'MM-DD' window for the locked card label
+            holidayTo = t.holiday and t.holiday.to or nil,
+            decor = t.decor,
         }
     end
     local moods = {}
@@ -36,7 +40,7 @@ local function uiConfig()
     local pets = {}
     for _, p in ipairs(Config.Pets.list or {}) do pets[#pets + 1] = { id = p.id, label = p.label, icon = p.icon or p.kind, kind = p.kind } end
 
-    local R, W, UI = Config.Registration, Config.WeaponShowcase, Config.UI
+    local R, W, UI, SE = Config.Registration, Config.WeaponShowcase, Config.UI, Config.Seasonal or {}
     return {
         version = NZ.Version,
         veil    = Main.veil ~= false,                 -- false = drop the boot veil right away (e.g. resource restarted mid-game)
@@ -65,6 +69,7 @@ local function uiConfig()
             couples = Config.Squad.couples ~= false },
         audio = { ambience = Config.Audio.ambience ~= false, uiSounds = Config.Audio.uiSounds ~= false, volume = Config.Audio.volume },
         typeToConfirm = Config.Characters.typeToConfirm ~= false,
+        seasonal = { enabled = SE.enabled ~= false, overlay = SE.overlay ~= false, showLocked = SE.showLocked ~= false },
         settings = Settings.data,
     }
 end
@@ -155,7 +160,11 @@ cb('settings', function(d)
     local now = Settings.Save(d.settings or {})
     CreateThread(function()
         if prev.muted ~= now.muted or prev.ambientVolume ~= now.ambientVolume then Audio.Refresh() end
-        if prev.perf ~= now.perf then Lights.Build() end
+        if prev.perf ~= now.perf then
+            Lights.Build()
+            -- ambient particle FX are skipped entirely in performance mode (§12)
+            if now.perf then Scene.StopFx() elseif Main.open and Scene.loaded then Scene.StartFx() end
+        end
         -- sway / DoF / perf live on the camera itself: re-frame so the new look applies
         if (prev.sway ~= now.sway or prev.dof ~= now.dof or prev.perf ~= now.perf)
             and Main.open and not Main.busy and (Main.mode == 'lobby' or Main.mode == 'create') then

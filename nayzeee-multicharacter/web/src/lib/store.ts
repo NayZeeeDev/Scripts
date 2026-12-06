@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type {
-  CharacterNui, LobbyPayload, Plate, Section, Settings, SpawnOption, SquadNui, StartData, Toast, UiConfig, View,
+  CharacterNui, LobbyPayload, Plate, Section, Settings, SpawnOption, SquadNui, StartData, Toast, UiConfig, View, WakePhase,
 } from './types';
 import { post } from './nui';
 import { configureAudio, cue, setAmbience, shutdownAudio } from './audio';
@@ -8,7 +8,7 @@ import { setLocale } from '../i18n';
 import { resolveAccent, setFormat } from './format';
 
 export const DEFAULT_SETTINGS: Settings = {
-  scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true,
+  scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true, overlay: true,
 };
 
 const EMPTY_SQUAD: SquadNui = { links: [], incoming: [], outgoing: [] };
@@ -43,6 +43,8 @@ interface State {
   veil: { on: boolean; ms: number };
   /** Frozen game frame covering a scene rebuild: id of the capture request, fading = crossfading away */
   freeze: { id: number; fading: boolean; ms: number } | null;
+  /** First-person wake-up eyelids (contract §13). seq bumps on every message so repeats replay. */
+  wake: { phase: WakePhase; ms?: number; seq: number } | null;
 
   boot: (cfg: UiConfig) => void;
   onMessage: (action: string, data: any) => void;
@@ -100,6 +102,7 @@ export const useStore = create<State>((set, get) => ({
   ambience: null,
   veil: { on: true, ms: 0 },
   freeze: null,
+  wake: null,
 
   boot: (cfg) => {
     setLocale(cfg.locale);
@@ -184,6 +187,14 @@ export const useStore = create<State>((set, get) => ({
       case 'unfreeze':
         if (s.freeze) set({ freeze: { ...s.freeze, fading: true, ms: Math.max(0, Number(d?.ms) || 900) } });
         break;
+      case 'wake': {
+        const phase = d?.phase as WakePhase;
+        if (phase !== 'closed' && phase !== 'open' && phase !== 'blink' && phase !== 'done') break;
+        if (phase === 'done' && !s.wake) break;
+        const ms = Number(d?.ms);
+        set({ wake: { phase, ms: ms > 0 ? ms : undefined, seq: (s.wake?.seq ?? 0) + 1 } });
+        break;
+      }
       case 'settings': {
         const settings = { ...s.settings, ...(d || {}) };
         set({ settings });

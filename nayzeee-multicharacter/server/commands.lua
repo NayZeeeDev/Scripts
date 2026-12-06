@@ -136,6 +136,11 @@ lib.addCommand('mc_lobby', {
     TriggerClientEvent('nzm:client:editor', src, args.theme)
 end)
 
+-- Wake-up bed tuning: lie where the player should lie, the client copies a Config.WakeUp.bedProps entry
+lib.addCommand('mc_bed', { help = T('c_bed'), restricted = ADMIN }, function(src)
+    if src > 0 then TriggerClientEvent('nzm:client:bed', src) end
+end)
+
 -- ── install doctor ────────────────────────────────────────────────────────
 -- Catches the setup mistakes that break multicharacter scripts. Runs on start (Config.Doctor) and with /mc_doctor.
 local function doctor()
@@ -173,6 +178,20 @@ local function doctor()
     end
     if Config.Pets.enabled and Config.Pets.access == 'bridge' then
         notes[#notes + 1] = 'Config.Pets.access = "bridge": link your pet script in bridge/server/pets.lua (PetBridge.Owned).'
+    end
+
+    -- housing scripts that teleport into the last property on join fight the spawn selector
+    if Config.Housing and Config.Housing.enabled ~= false then
+        local lastProperty = {
+            { 'vms_housing', 'Config.TeleportToLastPropertyOnJoin' },
+            { 'rtx_housing', 'Config.LastPropertyTeleport' },
+            { 'bcs_housing', 'Config.EnableLastProperty' },
+        }
+        for _, lp in ipairs(lastProperty) do
+            if GetResourceState(lp[1]) == 'started' and (not Config.Housing.systems or Config.Housing.systems[lp[1]]) then
+                notes[#notes + 1] = ('%s: set %s = false in its config so the spawn selector decides where players wake up.'):format(lp[1], lp[2])
+            end
+        end
     end
 
     if ServerConfig.Logs.enabled and GetConvar(ServerConfig.Logs.convar, '') == '' then

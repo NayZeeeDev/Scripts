@@ -73,7 +73,21 @@ const en = {
   cat_luxury: 'Luxury',
   cat_fashion: 'Fashion',
   cat_tactical: 'Tactical',
+  cat_holiday: 'Holiday',
+  cat_seasonal: 'Seasonal',
   scenes_count: '%s scenes',
+
+  // seasonal / holiday lobbies
+  tab_scenes: 'Scenes',
+  tab_seasonal: 'Seasonal',
+  in_season: 'In season',
+  in_season_window: 'In season · %s',
+  season_locked: 'Out of season',
+  season_locked_hint: 'Unlocks %s',
+  seasonal_count: '%s in season',
+  holidays_count: '%s holidays',
+  month_jan: 'Jan', month_feb: 'Feb', month_mar: 'Mar', month_apr: 'Apr', month_may: 'May', month_jun: 'Jun',
+  month_jul: 'Jul', month_aug: 'Aug', month_sep: 'Sep', month_oct: 'Oct', month_nov: 'Nov', month_dec: 'Dec',
 
   // customize
   customize: 'Customize',
@@ -154,6 +168,8 @@ const en = {
   set_plates_desc: 'Name tags above lobby characters',
   set_perf: 'Performance mode',
   set_perf_desc: 'Fewer lights and effects',
+  set_overlay: 'Seasonal effects',
+  set_overlay_desc: 'Snow, petals and leaves over holiday lobbies',
   set_bars: 'Cinematic bars',
   set_bars_desc: 'Letterbox during cutscenes',
   redeem: 'Redeem',
@@ -212,6 +228,10 @@ const en = {
   spawn_sub: 'Choose where your story continues',
   spawn_now: 'Spawn now',
   spawn_of: '%s / %s',
+  spawn_wake: 'Wake up at home',
+  spawn_wake_desc: 'First-person wake-up',
+  spawn_wake_now: 'Wake up',
+  spawn_home: 'Home',
 
   // keys
   key_deploy: 'Deploy',
