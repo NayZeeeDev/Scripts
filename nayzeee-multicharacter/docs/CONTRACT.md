@@ -481,3 +481,11 @@ feathered edges + subtle vignette) above everything (z below the veil), `pointer
   `colors = { {r,g,b}, ... }` (random pick) instead of `color`.
 * `lights.extra[]` entries may set `flicker = 0..1` (random intensity jitter per frame, fire/candles)
   and `pulse = seconds` (slow sine breathing). Lights.lua applies them per frame.
+
+### 13.1 Housing systems & server-side enter
+Systems: qb-houses, qs-housing, ps-housing, qbx_properties, qb-apartments, vms_housing, rtx_housing, bcs_housing,
+ak47_housing (ESX), ak47_qb_housing (QB), nolag_properties (+ Housing.Custom). `Config.Housing.enter[system].side`
+may be `'serverExport'`: the CLIENT sends `TriggerServerEvent('nzm:server:enterHouse')` (no args) after its
+ground-safe teleport to the door; the SERVER takes the house of the spawn option it approved for this player
+(`s.spawnHouse`, set by `nzm:spawn`), and calls `exports[resource][fn](src, <args resolved from the house>)`
+in a pcall. Only valid in stage 'spawning'/'playing' within 30 s of `nzm:spawn`, once.

@@ -7,13 +7,21 @@
 
 --[[
     HOUSING SPAWNS — owned houses / apartments show up in the spawn selector ("Wake up at home").
-    Built in: qb-houses, qs-housing, ps-housing, qbx_properties, qb-apartments.
+    Built in: qb-houses, qs-housing, ps-housing, qbx_properties, qb-apartments, vms_housing, rtx_housing,
+    bcs_housing, ak47_housing (ESX) / ak47_qb_housing (QB), nolag_properties.
     Any other script: fill Housing.Custom in bridge/server/housing.lua (returns the player's homes).
+
+    IMPORTANT — several housing scripts teleport players into their last property on login by themselves.
+    Turn that off so the spawn selector is in charge:
+        vms_housing   Config.TeleportToLastPropertyOnJoin = false
+        rtx_housing   Config.LastPropertyTeleport = false
+        bcs_housing   Config.EnableLastProperty = false
 
     How the player gets INSIDE: we teleport them to the door, then fire your housing script's own
     "enter" event so it builds the shell / loads the interior exactly like it normally does.
     `enter` below says which event each script uses — check it against your version and edit if needed.
-        side  'client' = TriggerEvent  |  'server' = TriggerServerEvent  |  'export' = exports[resource][fn](...)
+        side  'client' = TriggerEvent  |  'server' = TriggerServerEvent  |  'export' = client exports[resource][fn](...)
+              'serverExport' = server exports[resource][fn](playerId, ...) (called by our server, ownership checked)
         args  what to pass, in order:  'ref' / 'extra' / 'label' = that field of the home entry,
               '=text' = the literal string "text", true / false / numbers = literally that,
               a table = a table built the same way, e.g. { id = 'ref', isSpawn = true }
@@ -21,7 +29,11 @@
 
 Config.Housing = {
     enabled      = true,
-    systems      = { ['qb-houses'] = true, ['qs-housing'] = true, ['ps-housing'] = true, ['qbx_properties'] = true, ['qb-apartments'] = true },
+    systems      = {
+        ['qb-houses'] = true, ['qs-housing'] = true, ['ps-housing'] = true, ['qbx_properties'] = true, ['qb-apartments'] = true,
+        ['vms_housing'] = true, ['rtx_housing'] = true, ['bcs_housing'] = true, ['ak47_housing'] = true, ['ak47_qb_housing'] = true,
+        ['nolag_properties'] = true,
+    },
     enterTimeout = 8000,                   -- ms to wait for the housing script to move the player inside
 
     enter = {
@@ -30,6 +42,12 @@ Config.Housing = {
         ['qb-apartments']  = { side = 'client', event = 'apartments:client:SpawnInApartment', args = { 'ref', 'extra' } },
         ['ps-housing']     = { side = 'server', event = 'ps-housing:server:enterProperty', args = { 'ref', '=spawn' } },
         ['qbx_properties'] = { side = 'server', event = 'qbx_properties:server:enterProperty', args = { { id = 'ref', isSpawn = true } } },
+        ['vms_housing']    = { side = 'serverExport', resource = 'vms_housing', fn = 'EnterProperty', args = { 'ref' } },
+        ['rtx_housing']    = { side = 'serverExport', resource = 'rtx_housing', fn = 'EnterPropertyPlayer', args = { 'ref' } },
+        ['bcs_housing']    = { side = 'client', event = 'Housing:client:EnterHome', args = { 'ref', false, 'extra' } },
+        ['ak47_housing']   = { side = 'client', event = 'ak47_housing:enterhouse', args = { 'ref' } },
+        ['ak47_qb_housing'] = { side = 'client', event = 'ak47_qb_housing:enterhouse', args = { 'ref' } },
+        ['nolag_properties'] = { side = 'export', resource = 'nolag_properties', fn = 'WrapIntoProperty', args = { 'ref' } },
     },
 
     -- qb-apartments: apartment type -> label + entrance (matches qb-apartments' default config)
@@ -96,6 +114,8 @@ Config.WakeUp = {
         ['ex_prop_exec_bed_01']    = {}, ['gr_prop_bunker_bed_01'] = {},
         ['gr_prop_gr_campbed_01']  = {}, ['bkr_prop_biker_campbed_01'] = {}, ['imp_prop_impexp_campbed_01'] = {},
         ['m25_1_prop_m51_bed_01a'] = {}, ['m25_1_prop_m51_bed_02a'] = {},
+        ['imp_prop_impexp_sofabed_01a'] = {}, ['m24_2_prop_m42_bunkerbed_01a'] = {}, ['m25_1_prop_m51_bunkerbed_01a'] = {},
+        ['m23_2_int4_m232_int_sub_bed'] = {},
         -- your furniture script's beds:
         -- ['my_custom_bed'] = { offset = vec3(0.0, 0.2, 0.62), heading = 180.0 },
     },
