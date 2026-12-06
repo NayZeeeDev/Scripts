@@ -65,6 +65,31 @@ Config.Poses = {
 
     { id = 'sit',       label = 'Sit Down',       icon = 'armchair',    category = 'lifestyle', weapon = false,
       anim = { dict = 'amb@world_human_picnic@male@base', clip = 'base', flag = 1 } },
+
+    -- Holiday / seasonal
+    { id = 'toast',     label = 'Champagne Toast', icon = 'wine',       category = 'holiday', weapon = false,
+      anim = { dict = 'amb@world_human_drinking@coffee@male@idle_a', clip = 'idle_c', flag = 49 },
+      props = { { model = 'prop_champ_flute', bone = 28422, pos = vec3(0.0, 0.0, -0.05), rot = vec3(0.0, 0.0, 0.0) } } },
+
+    { id = 'warm_hands', label = 'Warming Hands', icon = 'flame',       category = 'holiday', weapon = false,
+      scenario = 'WORLD_HUMAN_STAND_FIRE' },
+
+    { id = 'cheer',     label = 'Celebrate',       icon = 'party-popper', category = 'holiday', weapon = false,
+      scenario = 'WORLD_HUMAN_CHEERING' },
+
+    { id = 'watch',     label = 'Watch the Sky',   icon = 'binoculars', category = 'holiday', weapon = false,
+      scenario = 'WORLD_HUMAN_BINOCULARS' },
+
+    { id = 'photo',     label = 'Taking Photos',   icon = 'camera',     category = 'holiday', weapon = false,
+      scenario = 'WORLD_HUMAN_TOURIST_MOBILE' },
+
+    { id = 'beer',      label = 'Cold One',        icon = 'beer',       category = 'holiday', weapon = false,
+      anim = { dict = 'amb@world_human_drinking@beer@male@idle_a', clip = 'idle_a', flag = 49 },
+      props = { { model = 'prop_amb_beer_bottle', bone = 28422, pos = vec3(0.0, 0.0, 0.06), rot = vec3(0.0, 15.0, 0.0) } } },
+
+    { id = 'rose',      label = 'Holding a Rose',  icon = 'flower',     category = 'holiday', weapon = false,
+      anim = { dict = 'amb@world_human_drinking@coffee@male@idle_a', clip = 'idle_c', flag = 49 },
+      props = { { model = 'prop_single_rose', bone = 28422, pos = vec3(0.0, 0.0, -0.08), rot = vec3(0.0, 0.0, 0.0) } } },
 }
 
 --  ██████╗ ██████╗ ██╗   ██╗██████╗ ██╗     ███████╗███████╗

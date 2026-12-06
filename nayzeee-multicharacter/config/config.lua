@@ -283,6 +283,25 @@ Config.Audio = {
     },
 }
 
+-- ███████╗███████╗ █████╗ ███████╗ ██████╗ ███╗   ██╗███████╗
+-- ██╔════╝██╔════╝██╔══██╗██╔════╝██╔═══██╗████╗  ██║██╔════╝
+-- ███████╗█████╗  ███████║███████╗██║   ██║██╔██╗ ██║███████╗
+-- ╚════██║██╔══╝  ██╔══██║╚════██║██║   ██║██║╚██╗██║╚════██║
+-- ███████║███████╗██║  ██║███████║╚██████╔╝██║ ╚████║███████║
+-- ╚══════╝╚══════╝╚═╝  ╚═╝╚══════╝ ╚═════╝ ╚═╝  ╚═══╝╚══════╝
+
+-- Holiday lobbies (config/holidays.lua): one for every month, January to December. Dates use the SERVER clock.
+Config.Seasonal = {
+    enabled      = true,
+    autoTheme    = true,       -- in season, characters without a saved theme open in that month's holiday lobby
+    overrideJob  = true,       -- the holiday lobby wins over Config.Scene.autoByJob while it's in season
+    force        = false,      -- true = EVERYONE is in the holiday lobby while it's in season (even with a saved theme)
+    availability = 'season',   -- 'season' = holiday lobbies can only be picked while in season | 'always'
+    graceDays    = 3,          -- days before / after the window they can still be picked
+    showLocked   = true,       -- show out-of-season holiday cards as locked ("In season Dec 1 – Dec 31")
+    overlay      = true,       -- light falling snow / petals / leaves / confetti over the lobby (players can turn it off)
+}
+
 -- ███████╗ ██████╗ ██╗   ██╗ █████╗ ██████╗
 -- ██╔════╝██╔═══██╗██║   ██║██╔══██╗██╔══██╗
 -- ███████╗██║   ██║██║   ██║███████║██║  ██║

@@ -400,3 +400,80 @@ A theme with `flight` is a moving lobby:
   Works for any theme.
 * Spawn selector previews move the camera away: on confirm, refocus the heli (SetFocusEntity) and wait
   ~600 ms before the cutscene.
+
+---------------------------------------------------------------------------------------------
+## 11. Seasonal / holiday themes (config/holidays.lua, Config.Seasonal)
+
+Holiday themes are ordinary `Config.LobbyThemes` entries with two extra fields:
+* `holiday = { month = 1..12, from = 'MM-DD'|nil, to = 'MM-DD'|nil }` — the window it is "in season"
+  (default: the whole month; `from > to` wraps the year end).
+* `decor = 'snow'|'fireworks'|'hearts'|'clover'|'petals'|'confetti'|'rainbow'|'sparks'|'embers'|'leaves'|'bats'|'harvest'`
+  — the UI overlay + card art style.
+
+Server (`server/seasons.lua`, global `Seasons`): `Seasons.Now()` → `{ month, day, active = themeId|nil,
+available = { [themeId] = true } }` from the SERVER clock (`os.date('*t')`), honouring
+`Config.Seasonal.availability` ('season' = only in its window ± `graceDays`, 'always'). A non-holiday
+theme is always available.
+* Theme resolution (server fills `prefs.theme`): saved pref if available → active holiday when
+  `Config.Seasonal.autoTheme` (before `autoByJob` when `overrideJob`, after otherwise) → `autoByJob` → `defaultTheme`.
+  `Config.Seasonal.force = true` puts EVERY character in the active holiday during its window.
+* `nzm:pref theme` rejects an unavailable holiday theme (`t_invalid`).
+* BootData + LobbyPayload gain `season = { month, active, available = { themeId... } }`.
+
+UiConfig `themes[]` entries gain `holiday` (month number|nil), `decor`, and the UI shows: month badge
+(JAN..DEC) on holiday cards, a "Seasonal" category filter, locked cards ("In season Dec 1 – Dec 31") when
+not available and `Config.Seasonal.showLocked`, hidden otherwise. UiConfig gains
+`seasonal = { enabled, overlay, showLocked }`.
+
+UI overlay: while `view === 'lobby'` and the CURRENT theme has `decor` and `seasonal.overlay` and
+`!settings.perf` and `settings.overlay !== false`, a lightweight full-screen canvas draws that decor's
+particles (snow drift, falling petals/leaves/hearts/clover, confetti bursts, rising embers/sparks, bats,
+firework sparkles). Paused/unmounted in any other view; ≤ 120 particles; requestAnimationFrame only while
+mounted. Settings gains `overlay = true`.
+
+## 12. Ambient scene FX (theme.fx)
+
+`theme.fx = { { asset, name, offset = vec3 (rel), jitter = vec3, scale, color = {r,g,b}|nil,
+               every = { min, max } (ms, non-looped bursts) | looped = true } ... }`
+Client `Scene.StartFx()` after build / `Scene.StopFx()` on teardown: one thread while `Main.open`,
+bursts via `UseParticleFxAsset` + `StartParticleFxNonLoopedAtCoord` (+ `SetParticleFxNonLoopedColour`
+r/g/b 0..1 before the call), looped via `StartParticleFxLoopedAtCoord` (tracked, removed on stop).
+Assets requested once, released on stop. Skipped entirely in performance mode. Rel offsets use the
+theme main (or vehicle-local for in-flight themes).
+
+## 13. Housing spawns & "wake up at home" (config/housing.lua: Config.Housing, Config.WakeUp)
+
+Server `Housing.Get(src, charId)` → list of `{ id, label, desc, coords = vec4 (door / entrance),
+system = 'qb-houses'|'qs-housing'|'ps-housing'|'qbx_properties'|'qb-apartments'|'custom', ref,
+extra, bed = vec4|nil, interior = vec4|nil }`. Spawn options for houses:
+`{ id = 'house:<n>', kind = 'house', label, desc, icon = 'home', coords, wake = Config.WakeUp.enabled }`
+(NUI gets `wake`). `nzm:spawn('house:<n>')` reply adds `house = { system, ref, extra, bed, interior }`.
+
+Client:
+* House spawn with `Config.WakeUp.enabled and Config.WakeUp.replaceDeparture` → NO departure cutscene.
+* `Spawn.Enter(coords, house)`: teleport to `coords` (door), then `HousingBridge.Enter(house)` runs
+  `Config.Housing.enter[system]` (client or server event with args from house fields) and waits up to
+  `Config.Housing.enterTimeout` for the player to be moved inside (position changed > 3 m or interior id
+  changed). `house.interior` (if any) → direct teleport instead of the hook.
+* Then `Wake.Play(house)` (client/wakeup.lua): bed = `house.bed` → `Config.WakeUp.beds[i]` whose `near`
+  is within `radius` of the player → `Config.WakeUp.shells[modelName]` offset from the nearest object of
+  that model (≤ 60 m) → none = standing wake-up on the spot. Sequence: screen black; first-person view
+  (`SetFollowPedCamViewMode(4)`, previous mode restored after); `TaskPlayAnimAdvanced` sleep loop at the
+  bed; `TriggerScreenblurFadeIn(0)`; NUI `wake {phase='closed'}` → fade the game in behind the lids →
+  `wake {phase='open'}` (two slow blinks, ~2.6 s) with `TriggerScreenblurFadeOut(2600)` → get-up anim
+  (bed) or stretch (standing) → controls back, NUI `wake {phase='done'}`. Controls disabled during it
+  (per-frame `DisableAllControlActions` thread that ends with the scene). Skippable after 1.5 s with any
+  key (`Config.WakeUp.skippable`).
+* Admin `/mc_bed`: prints/copies a bed entry for where you stand (absolute vec4, plus the offset from the
+  nearest configured shell model if any).
+
+NUI `wake` message: `{ phase = 'closed'|'open'|'done', ms }` — eyelid overlay (two soft black lids with
+feathered edges + subtle vignette) above everything (z below the veil), `pointer-events: none`.
+
+### 11.1 Extra theme fields used by holiday themes (all themes may use them)
+* `couplePose = '<CoupleAnimations id>'` — default couple pose when a linked partner stands in slot 2
+  and the character never picked one (character pref still wins; 'none' disables).
+* `fx[]` entries may use `names = { ... }` (random pick per burst) instead of `name`, and
+  `colors = { {r,g,b}, ... }` (random pick) instead of `color`.
+* `lights.extra[]` entries may set `flicker = 0..1` (random intensity jitter per frame, fire/candles)
+  and `pulse = seconds` (slow sine breathing). Lights.lua applies them per frame.
