@@ -58,6 +58,30 @@ local function ageOf(iso)
     return Validate.Age(tonumber(y), tonumber(m), tonumber(d))
 end
 
+-- True on the character's birthday (server date). Feb 29 celebrates on Feb 28 in non-leap years.
+local function birthdayOf(iso)
+    if not (Config.Birthday and Config.Birthday.enabled) then return nil end
+    local _, m, d = (iso or ''):match('^(%d+)-(%d+)-(%d+)')
+    m, d = tonumber(m), tonumber(d)
+    if not m then return nil end
+    local now = os.date('*t')
+    if m == 2 and d == 29 then
+        local y = now.year
+        local leap = (y % 4 == 0 and y % 100 ~= 0) or y % 400 == 0
+        if not leap then d = 28 end
+    end
+    return (now.month == m and now.day == d) or nil
+end
+
+-- Last saved position, rounded (only the owner sees it: the lobby shows it as "last seen" street + area)
+local function lastPos(p)
+    if not (Config.CharacterCard and Config.CharacterCard.enabled and Config.CharacterCard.showLocation) then return nil end
+    if type(p) ~= 'table' and type(p) ~= 'vector3' and type(p) ~= 'vector4' then return nil end
+    local x, y, z = tonumber(p.x), tonumber(p.y), tonumber(p.z)
+    if not (x and y and z) then return nil end
+    return { x = math.floor(x + 0.5), y = math.floor(y + 0.5), z = math.floor(z + 0.5) }
+end
+
 local function valid(fn, id) return (id and fn(id)) and id or nil end
 
 -- Raw prefs from a meta row (ids that no longer exist in config are dropped)
@@ -124,6 +148,8 @@ function Characters.Build(c, m, src, total)
         lastPlayed  = tonumber(m.last_played),
         playtime    = tonumber(m.playtime) or 0,
         createdAt   = tonumber(m.created_at),
+        birthday    = birthdayOf(c.dob),
+        lastPos     = lastPos(c.position),
         favorite    = NZ.Truthy(m.favorite),
         disabled    = NZ.Truthy(m.disabled),
         locked      = (c.slot or 1) > (total or 0),

@@ -144,6 +144,8 @@ const cfg: UiConfig = {
   seasonal: { enabled: true, overlay: true, showLocked: true },
   rename: { enabled: true, cooldownDays: 30, cost: 5000, account: 'bank' },
   archive: { enabled: true, days: 7 },
+  card: { enabled: true, money: true, location: true, phone: true },
+  birthday: { enabled: true, banner: true },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -161,12 +163,16 @@ const chars: CharacterNui[] = [
     prefs: { theme: 'supercar', mood: 'moody_dusk', pose: 'crossed', couplePose: 'side_by_side', weapon: 'auto', pet: 'husky', petName: 'Ghost' },
     weapons: [{ name: 'WEAPON_CARBINERIFLE', label: 'Carbine Rifle', class: 'rifle' }, { name: 'WEAPON_COMBATPISTOL', label: 'Combat Pistol', class: 'pistol' }, { name: 'WEAPON_NIGHTSTICK', label: 'Nightstick', class: 'melee' }],
     pets: ['husky', 'shepherd', 'pug', 'cat'], avatar: AV.me,
+    birthday: Q.has('bday'),   // ?bday = Marcus's birthday is today
+    phone: '555-0142', createdAt: now - 86400 * 240, location: 'Vespucci Blvd, Mission Row',
+    backstory: 'Grew up in Strawberry, enlisted at 19, came home and pinned on an LSPD badge. Eleven years in, he still takes the night shift nobody wants.',
   },
   {
     id: 'NZ8LM1', slot: 2, firstname: 'Sofia', lastname: 'Reyes', name: 'Sofia Reyes', dob: '1999-11-02', age: 27, gender: 'f', nationality: 'Mexican',
     job: { name: 'realestate', label: 'Dynasty 8', grade: 1, gradeLabel: 'Agent' }, cash: 830, bank: 46250, lastPlayed: now - 86400 * 3, playtime: 3600 * 64,
     prefs: { theme: 'penthouse', mood: 'golden_hour', pose: 'phone', weapon: 'none' }, weapons: [], pets: ['poodle', 'cat'], avatar: AV.me,
     renameAvailableAt: now + 86400 * 12 - 600,
+    phone: '555-0199', createdAt: now - 86400 * 90, location: 'Eclipse Blvd, Rockford Hills',
   },
   {
     id: 'NZ2TX9', slot: 3, firstname: 'Dmitri', lastname: 'Volkov', name: 'Dmitri Volkov', dob: '1988-07-21', age: 38, gender: 'm', nationality: 'Russian',
@@ -397,6 +403,7 @@ export function afterBoot() {
   if (modal === 'settings' || modal === 'quit') setTimeout(() => st.setModal({ kind: modal }), 80);
   if (modal === 'delete') setTimeout(() => st.setModal({ kind: 'delete', slot: 2 }), 80);
   if (modal === 'rename') setTimeout(() => st.setModal({ kind: 'rename', slot: Number(q.get('slot')) || selected }), 80);
+  if (modal === 'card') setTimeout(() => st.setModal({ kind: 'card', slot: Number(q.get('slot')) || selected }), 80);
   // ?hover=<data-orn id> (or 1 = the second character row) pins a hover ornament for screenshots
   const hover = q.get('hover');
   if (hover) {

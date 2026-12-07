@@ -194,6 +194,31 @@ Config.Characters = {
     },
 }
 
+-- Character card: the full profile of the selected character (lobby, card button or the I key)
+Config.CharacterCard = {
+    enabled      = true,
+    showMoney    = true,                   -- cash + bank on the card
+    showLocation = true,                   -- "last seen" street + area from the saved position
+    showPhone    = true,
+}
+
+-- Character birthdays: on the day of the character's date of birth (server date) the lobby celebrates.
+-- Feb 29 characters celebrate on Feb 28 in other years.
+Config.Birthday = {
+    enabled  = true,
+    banner   = true,                       -- "Happy birthday" banner + UI confetti
+    pose     = 'cheer',                    -- Config.Poses id played for a few seconds when the character is shown (false = keep pose)
+    poseTime = 6000,                       -- ms
+    -- particle bursts around the character (asset must exist; missing assets are skipped)
+    fx       = {
+        { asset = 'scr_xs_celebration', name = 'scr_xs_confetti_burst', scale = 1.2, height = 2.2, count = 3, every = 1200 },
+    },
+    -- optional props placed in front of the character for the day, e.g. a cake from a streamed pack:
+    --   { model = 'bzzz_cake_birthday', offset = vec3(0.0, 0.8, 0.0), heading = 180.0 }
+    -- models that aren't in the game are skipped (offset: right, forward, up from the character's feet)
+    props    = {},
+}
+
 Config.Registration = {
     name = {
         min            = 2,

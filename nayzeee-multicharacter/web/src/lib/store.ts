@@ -21,7 +21,8 @@ export type Modal =
   | { kind: 'quit' }
   | { kind: 'delete'; slot: number }
   | { kind: 'removeLink'; id: number; name: string }
-  | { kind: 'rename'; slot: number };
+  | { kind: 'rename'; slot: number }
+  | { kind: 'card'; slot: number };
 
 interface State {
   cfg: UiConfig | null;

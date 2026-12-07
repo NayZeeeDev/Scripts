@@ -191,3 +191,13 @@ input[type=range].range::-webkit-slider-thumb {
 }
 @keyframes t-sweep { from { transform: translateX(-120%) skewX(-12deg); opacity: 1; } to { transform: translateX(320%) skewX(-12deg); opacity: 0; } }
 .perf .t-word { animation-name: in-fade; }
+
+/* birthday banner confetti (§21) */
+@keyframes bday-fall {
+  0%   { opacity: 0; transform: translate(0, -10px) rotate(0deg); }
+  8%   { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), 150px) rotate(var(--rot)); }
+}
+@keyframes bday-out { to { opacity: 0; transform: translateY(-8px); } }
+.bday-bit { position: absolute; top: 6px; width: 6px; height: 10px; border-radius: 1px; animation: bday-fall var(--dur) cubic-bezier(.2,.6,.4,1) var(--delay) both; }
+.bday-out { animation: bday-out .5s ease-in forwards; }

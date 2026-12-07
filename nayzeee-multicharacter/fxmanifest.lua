@@ -70,6 +70,7 @@ client_scripts {
     'client/lights.lua',
     'client/scene.lua',
     'client/actors.lua',
+    'client/birthday.lua',
     'client/couple.lua',
     'client/plates.lua',
     'client/cutscene.lua',

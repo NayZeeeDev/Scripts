@@ -43,6 +43,7 @@ local function uiConfig()
     local R, W, UI, SE = Config.Registration, Config.WeaponShowcase, Config.UI, Config.Seasonal or {}
     local PC, DA = UI.personalColors or {}, UI.discordAvatars or {}
     local RN = Config.Characters.rename or {}
+    local CC, BD = Config.CharacterCard or {}, Config.Birthday or {}
     return {
         version = NZ.Version,
         veil    = Main.veil ~= false,                 -- false = drop the boot veil right away (e.g. resource restarted mid-game)
@@ -61,6 +62,8 @@ local function uiConfig()
         },
         rename = { enabled = RN.enabled == true, cooldownDays = tonumber(RN.cooldownDays) or 0,                       -- §16
             cost = tonumber(RN.cost) or 0, account = RN.account or 'bank' },
+        card = { enabled = CC.enabled ~= false, money = CC.showMoney ~= false, location = CC.showLocation ~= false, phone = CC.showPhone ~= false },   -- §20
+        birthday = { enabled = BD.enabled == true, banner = BD.banner ~= false },                                               -- §21
         archive = { enabled = (Config.Characters.archive or {}).enabled ~= false, days = tonumber((Config.Characters.archive or {}).days) or 0 },   -- §19
         start = Config.StartScreen,
         themes = themes,

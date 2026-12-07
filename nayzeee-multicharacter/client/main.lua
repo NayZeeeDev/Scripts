@@ -87,11 +87,31 @@ function Main.SelectedId()
 end
 
 -- CharacterNui = Character without skin, model, weapon.components
+-- "Street, Area" for a saved position (cached: street lookups are cheap but the payload is rebuilt often)
+local streetCache = {}
+local function locationOf(p)
+    if not p or not p.x then return nil end
+    local key = ('%d,%d'):format(p.x, p.y)
+    if streetCache[key] ~= nil then return streetCache[key] or nil end
+    local h1, h2 = GetStreetNameAtCoord(p.x + 0.0, p.y + 0.0, p.z + 0.0)
+    local street = h1 and h1 ~= 0 and GetStreetNameFromHashKey(h1) or nil
+    if (not street or street == '') and h2 and h2 ~= 0 then street = GetStreetNameFromHashKey(h2) end
+    local zone = GetLabelText(GetNameOfZone(p.x + 0.0, p.y + 0.0, p.z + 0.0))
+    if zone == 'NULL' then zone = nil end
+    local parts = {}
+    if street and street ~= '' then parts[#parts + 1] = street end
+    if zone and zone ~= '' and zone ~= street then parts[#parts + 1] = zone end
+    local s = #parts > 0 and table.concat(parts, ', ') or nil
+    streetCache[key] = s or false
+    return s
+end
+
 local function charNui(c)
     local o = {}
     for k, v in pairs(c) do
-        if k ~= 'skin' and k ~= 'model' then o[k] = v end
+        if k ~= 'skin' and k ~= 'model' and k ~= 'lastPos' then o[k] = v end
     end
+    o.location = locationOf(c.lastPos) or nil
     if c.weapon then o.weapon = { name = c.weapon.name, label = c.weapon.label, class = c.weapon.class, tint = c.weapon.tint } end
     return o
 end
@@ -237,6 +257,7 @@ function Main.Present(slot, force, keepPreview)
         local deadline = GetGameTimer() + 5000
         while Actors.walking and GetGameTimer() < deadline do Wait(50) end
     end
+    if lobby then Birthday.Play(c) else Birthday.Clear() end
     U.Send('squad', Main.SquadNui(squad))
     Main.SendData()
 end

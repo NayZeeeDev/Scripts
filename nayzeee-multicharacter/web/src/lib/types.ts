@@ -40,6 +40,10 @@ export interface CharacterNui {
   avatar?: string | null;
   /** Unix seconds when a self rename is allowed again (contract §16) */
   renameAvailableAt?: number | null;
+  /** §21 today is the character's birthday (server date) */
+  birthday?: boolean;
+  /** §20 "Street, Area" of the last saved position (built client side) */
+  location?: string | null;
 }
 
 export type LinkType = 'squad' | 'couple';
@@ -172,8 +176,8 @@ export interface UiConfig {
   /** §19 deleted characters kept for `days` (admin restore) */
   archive?: { enabled?: boolean; days?: number };
   /** §20 character card / §21 birthday */
-  card?: { enabled?: boolean };
-  birthday?: { enabled?: boolean };
+  card?: { enabled?: boolean; money?: boolean; location?: boolean; phone?: boolean };
+  birthday?: { enabled?: boolean; banner?: boolean };
   /** §22 outfit picker */
   outfits?: { enabled?: boolean };
   /** §23 the character's own car in the lobby */

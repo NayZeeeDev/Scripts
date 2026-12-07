@@ -422,6 +422,7 @@ function Scene.Teardown(rebuilding)
     if IsEntityAttached(ped) then DetachEntity(ped, true, false) end
     Scene.flying = nil
     U.DeleteAll()
+    if Birthday then Birthday.props = {} if not rebuilding then Birthday.seen = {} end end
     Scene.vehicles, Scene.crew, Scene.props = {}, {}, {}
     if not rebuilding then Cam.Stop() end
     Lights.Stop()

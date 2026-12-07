@@ -1,4 +1,4 @@
-import { Lock, Plus, Star, Trash2, Play, Ban, PencilLine } from 'lucide-react';
+import { Lock, Plus, Star, Trash2, Play, Ban, PencilLine, IdCard, Cake } from 'lucide-react';
 import { useStore, useChar } from '../../lib/store';
 import { post } from '../../lib/nui';
 import { cue } from '../../lib/audio';
@@ -31,8 +31,11 @@ function Header() {
   const c = useChar();
   const selected = useStore((s) => s.selected);
   const renameOn = useStore((s) => !!s.cfg?.rename?.enabled);
+  const cardOn = useStore((s) => s.cfg?.card?.enabled !== false);
   const setModal = useStore((s) => s.setModal);
   const canRename = renameOn && !!c && !c.locked && !c.disabled;
+  const canCard = cardOn && !!c;
+  const pill = 'h-[24px] pl-[7px] pr-[9px] rounded-full flex items-center gap-[5px] bg-black/20 text-white/85 hover:bg-black/40 hover:text-white transition-colors';
   return (
     <div className="flex gap-[6px] h-[112px]">
       <div className="relative flex-1 accent-block cut overflow-hidden" style={{ ['--cut' as string]: '18px' }}>
@@ -47,12 +50,24 @@ function Header() {
             </span>
           ) : <Play size={26} className="text-white/90 fill-white/85 drop-shadow" />}
         </div>
-        {canRename && (
-          <button title={t('rename')} onMouseEnter={() => cue('hover')}
-            onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'rename', slot: c!.slot }); }}
-            className="absolute right-[14px] top-[11px] z-[2] h-[24px] pl-[7px] pr-[9px] rounded-full flex items-center gap-[5px] bg-black/20 text-white/85 hover:bg-black/40 hover:text-white transition-colors">
-            <PencilLine size={12} strokeWidth={2.2} /><span className="micro text-[8px] font-semibold">{t('rename')}</span>
-          </button>
+        {(canRename || canCard) && (
+          <div className="absolute right-[14px] top-[11px] z-[2] flex gap-[6px]">
+            {canCard && (
+              <button title={`${t('card_open')} (I)`} onMouseEnter={() => cue('hover')}
+                onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'card', slot: c!.slot }); }}
+                className={pill.replace('pl-[7px] pr-[9px]', 'px-[7px]')}>
+                <IdCard size={12} strokeWidth={2.2} />
+                {c!.birthday && <Cake size={12} strokeWidth={2.2} className="text-white" />}
+              </button>
+            )}
+            {canRename && (
+              <button title={t('rename')} onMouseEnter={() => cue('hover')}
+                onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'rename', slot: c!.slot }); }}
+                className={pill}>
+                <PencilLine size={12} strokeWidth={2.2} /><span className="micro text-[8px] font-semibold">{t('rename')}</span>
+              </button>
+            )}
+          </div>
         )}
         <div className="absolute left-[54px] top-[14px] bottom-[14px] w-px bg-white/25" />
         <div className="absolute left-[72px] right-4 top-[15px]">

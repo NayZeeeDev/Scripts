@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { Btn, cx, Modal, Slider, Toggle } from '../components/ui';
 import type { Settings } from '../lib/types';
 import Appearance from '../components/Appearance';
+import CharCardModal from './CharCard';
 import RenameModal from './Rename';
 
 function Toasts() {
@@ -237,6 +238,7 @@ export default function Overlays() {
       {showModals && modal?.kind === 'delete' && <DeleteModal slot={modal.slot} onClose={close} />}
       {showModals && modal?.kind === 'removeLink' && <RemoveLinkModal id={modal.id} name={modal.name} onClose={close} />}
       {showModals && modal?.kind === 'rename' && <RenameModal slot={modal.slot} onClose={close} />}
+      {showModals && modal?.kind === 'card' && <CharCardModal slot={modal.slot} onClose={close} />}
       {view !== 'cutscene' && <Busy />}
       <Toasts />
     </>

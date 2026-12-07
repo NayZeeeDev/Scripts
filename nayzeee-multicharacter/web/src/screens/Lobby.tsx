@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import BirthdayBanner from './BirthdayBanner';
 import { Camera, ScanFace, Shirt, Users2, Heart } from 'lucide-react';
 import { useStore, useChar, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
@@ -140,6 +141,9 @@ export default function Lobby() {
         setCamera(modes[(i + (e.shiftKey ? -1 : 1) + modes.length) % modes.length]);
       } else if (k === 'c') {
         setSection(st.section === 'customize' ? 'characters' : 'customize');
+      } else if (k === 'i' && cfg.card?.enabled !== false) {
+        const c = st.lobby?.characters.find((x) => x.slot === st.selected);
+        if (c) { cue('click'); st.setModal({ kind: 'card', slot: c.slot }); }
       } else if (k === 'l') {
         setSection(st.section === 'lobby' ? 'characters' : 'lobby');
       } else if (k === 'escape' && st.section !== 'characters') {
@@ -182,6 +186,8 @@ export default function Lobby() {
           ? <div className="h-full" style={{ width: COL_W }}><Customize onClose={() => setSection('characters')} /></div>
           : <Roster onOpenSquad={openSquad} />}
       </div>
+
+      <BirthdayBanner />
 
       {/* bottom centre: camera */}
       <div className="absolute left-1/2 -translate-x-1/2 bottom-[34px]">
