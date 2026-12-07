@@ -66,6 +66,8 @@ local function uiConfig()
         card = { enabled = CC.enabled ~= false, money = CC.showMoney ~= false, location = CC.showLocation ~= false, phone = CC.showPhone ~= false },   -- §20
         birthday = { enabled = BD.enabled == true, banner = BD.banner ~= false },                                               -- §21
         vehicles = { enabled = (Config.LobbyVehicle or {}).enabled ~= false, default = (Config.LobbyVehicle or {}).default or 'first' },   -- §23
+        photo = { enabled = (Config.Photo or {}).enabled ~= false, discord = (Config.Photo or {}).discord ~= false,
+            gallery = tonumber((Config.Photo or {}).gallery) or 8 },                                                                  -- §24
         outfits = { enabled = (Config.Outfits or {}).enabled ~= false },                                                         -- §22
         archive = { enabled = (Config.Characters.archive or {}).enabled ~= false, days = tonumber((Config.Characters.archive or {}).days) or 0 },   -- §19
         start = Config.StartScreen,
@@ -148,6 +150,15 @@ cb('camera',  async(function(d) Main.SetCamera(d.mode) end))
 cb('previewPref', async(function(d) Main.PreviewPref(d.slot, d.key, d.value) end))
 cb('setPref', function(d) return Main.SetPref(d.slot, d.key, d.value) end)
 cb('play',    async(function(d) Main.Play(d.slot) end))
+
+-- §24 photo mode
+cb('photoStart',   function() return { ok = Photo.Start() == true } end)
+cb('photoResume',  function() Photo.Resume() return true end)
+cb('photoExit',    async(function() Photo.Stop() end))
+cb('photoSave',    function(d) return { ok = Photo.Save(d.thumb, { name = d.name }) } end)
+cb('photoDiscord', function(d) return { ok = Photo.Discord(d.img) } end)
+cb('photoGallery', function() return { list = Photo.Gallery() } end)
+cb('photoDelete',  function(d) return { ok = Photo.Delete(d.i) } end)
 
 cb('spawnHover',   async(function(d) Spawn.Hover(d.id) end))
 cb('spawnFav',     function(d) return lib.callback.await('nzm:spawnFav', false, type(d.key) == 'string' and d.key or '') or { ok = false } end)

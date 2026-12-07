@@ -496,6 +496,7 @@ function Scene.Teardown(rebuilding)
     U.DeleteAll()
     if Birthday then Birthday.props = {} if not rebuilding then Birthday.seen = {} end end
     if not rebuilding then Scene.pendingOwn = nil end
+    if not rebuilding and Photo and Photo.active then Photo.Stop(true) end
     Scene.showcaseKey = nil
     Scene.vehicles, Scene.crew, Scene.props = {}, {}, {}
     if not rebuilding then Cam.Stop() end

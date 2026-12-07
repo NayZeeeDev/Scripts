@@ -220,6 +220,35 @@ Config.LobbyVehicle = {
     classes   = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 18 },   -- GetVehicleClass ids allowed (cars, SUVs, bikes, vans, emergency)
 }
 
+-- Photo mode (P in the lobby): free camera, hidden UI, depth of field, filters, poses and moods.
+-- Taking photos needs screenshot-basic. Posting to Discord needs a webhook in server.cfg:
+--   set nzm_photo_webhook "https://discord.com/api/webhooks/..."
+Config.Photo = {
+    enabled     = true,
+    discord     = true,                    -- "Post to Discord" button (when the webhook convar is set)
+    convar      = 'nzm_photo_webhook',
+    name        = 'Lobby Photos',          -- webhook username
+    cooldown    = 60,                      -- seconds between Discord posts per player
+    gallery     = 8,                       -- photos kept in the player's in-game gallery (client KVP)
+    quality     = 0.9,                     -- jpg quality
+    maxBytes    = 3000000,
+    radius      = 12.0,                    -- metres the camera may fly from the character
+    height      = 8.0,                     -- metres above the floor
+    speed       = 2.2,
+    sensitivity = 8.0,
+    -- extra timecycle on top of the mood (F cycles). Rockstar editor / Snapmatic looks.
+    filters     = {
+        { id = 'none',   label = 'None' },
+        { id = 'noir',   label = 'Noir',     modifier = 'NG_filmnoir_BW01' },
+        { id = 'film1',  label = 'Film I',   modifier = 'NG_filmic01' },
+        { id = 'film2',  label = 'Film II',  modifier = 'NG_filmic04' },
+        { id = 'film3',  label = 'Film III', modifier = 'NG_filmic09' },
+        { id = 'snap1',  label = 'Snap I',   modifier = 'phone_cam1' },
+        { id = 'snap2',  label = 'Snap II',  modifier = 'phone_cam3' },
+        { id = 'snap3',  label = 'Snap III', modifier = 'phone_cam12' },
+    },
+}
+
 -- Character birthdays: on the day of the character's date of birth (server date) the lobby celebrates.
 -- Feb 29 characters celebrate on Feb 28 in other years.
 Config.Birthday = {

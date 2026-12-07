@@ -196,7 +196,7 @@ export interface UiConfig {
   /** §23 the character's own car in the lobby */
   vehicles?: { enabled?: boolean; default?: 'first' | 'theme' };
   /** §24 photo mode */
-  photo?: { enabled?: boolean; save?: boolean; discord?: boolean; filters?: { id: string; label: string }[] };
+  photo?: { enabled?: boolean; discord?: boolean; gallery?: number };
   /** §25 deploy together */
   together?: { enabled?: boolean; joinInCity?: boolean };
   /** §26 job spawns / favourite spawn */

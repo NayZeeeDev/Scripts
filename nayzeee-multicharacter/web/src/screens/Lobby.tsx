@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import BirthdayBanner from './BirthdayBanner';
-import { Camera, ScanFace, Shirt, Users2, Heart } from 'lucide-react';
+import { Aperture, Camera, Images, ScanFace, Shirt, Users2, Heart } from 'lucide-react';
 import { useStore, useChar, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
@@ -42,12 +42,28 @@ function CameraSwitch() {
   const camera = useStore((s) => s.camera);
   const setCamera = useStore((s) => s.setCamera);
   const partner = useStore((s) => s.squad.links.some((l) => l.type === 'couple' && l.visible));
+  const setModal = useStore((s) => s.setModal);
+  const inFlight = useStore((s) => !!s.cfg?.themes.find((x) => x.id === s.lobby?.theme)?.inFlight);
   const modes = cfg.cameraModes?.length ? cfg.cameraModes : ['squad', 'duo', 'body', 'face'];
   return (
     <div className="flex flex-col items-center gap-2 a-up">
       <div className="flex items-center gap-2 micro text-[9px] text-fg-3"><Camera size={11} />{t('camera')}<Kbd className="!h-[16px] !text-[9px] ml-1">Tab</Kbd></div>
-      <div className="glass-dark rounded-full p-[4px] flex gap-[2px]" style={{ background: 'linear-gradient(180deg, rgba(16,18,20,.82), rgba(8,9,10,.78))' }}>
-        {modes.map((m) => <CamChip key={m} m={m} on={m === camera} disabled={m === 'duo' && !partner} onPick={() => setCamera(m)} />)}
+      <div className="flex items-center gap-2">
+        <div className="glass-dark rounded-full p-[4px] flex gap-[2px]" style={{ background: 'linear-gradient(180deg, rgba(16,18,20,.82), rgba(8,9,10,.78))' }}>
+          {modes.map((m) => <CamChip key={m} m={m} on={m === camera} disabled={m === 'duo' && !partner} onPick={() => setCamera(m)} />)}
+        </div>
+        {cfg.photo?.enabled && !inFlight && (
+          <div className="glass-dark rounded-full p-[4px] flex gap-[2px]" style={{ background: 'linear-gradient(180deg, rgba(16,18,20,.82), rgba(8,9,10,.78))' }}>
+            <button title={`${t('photo_open')} (P)`} onMouseEnter={() => cue('hover')} onClick={() => { cue('click'); post('photoStart'); }}
+              className="h-[34px] px-4 rounded-full flex items-center gap-2 label text-[12px] text-fg-2 hover:text-fg hover:bg-white/[.06] transition-colors">
+              <Aperture size={14} />{t('photo_open')}
+            </button>
+            <button title={t('photo_gallery')} onMouseEnter={() => cue('hover')} onClick={() => { cue('click'); setModal({ kind: 'gallery' }); }}
+              className="h-[34px] w-[34px] rounded-full grid place-items-center text-fg-2 hover:text-fg hover:bg-white/[.06] transition-colors">
+              <Images size={14} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -141,6 +157,8 @@ export default function Lobby() {
         setCamera(modes[(i + (e.shiftKey ? -1 : 1) + modes.length) % modes.length]);
       } else if (k === 'c') {
         setSection(st.section === 'customize' ? 'characters' : 'customize');
+      } else if (k === 'p' && cfg.photo?.enabled) {
+        e.preventDefault(); cue('click'); post('photoStart');
       } else if (k === 'i' && cfg.card?.enabled !== false) {
         const c = st.lobby?.characters.find((x) => x.slot === st.selected);
         if (c) { cue('click'); st.setModal({ kind: 'card', slot: c.slot }); }

@@ -11,6 +11,7 @@ import Create from './screens/Create';
 import Spawn from './screens/Spawn';
 import Cutscene from './screens/Cutscene';
 import Overlays from './screens/Overlays';
+import PhotoMode from './screens/PhotoMode';
 import Plates from './screens/Plates';
 import { FreezeFrame, Veil } from './screens/Transitions';
 import SeasonalOverlay from './screens/SeasonalOverlay';
@@ -58,6 +59,7 @@ export default function App() {
   const view = useStore((s) => s.view);
   const perf = useStore((s) => s.settings.perf);
   const admin = useStore((s) => s.admin);
+  const photo = useStore((s) => !!s.photo);
   const skin = useSkin();
   // bed editor: the game preview needs the whole screen
   const editing = useAdminUi((s) => !!s.editor) && admin;
@@ -81,10 +83,11 @@ export default function App() {
         <div className={cx('absolute inset-0', perf && 'perf')} data-decor={skin?.decor || undefined}>
           {/* the bed editor hides the screens without unmounting them, so a half-filled form survives */}
           <div className="contents" style={editing ? { display: 'none' } : undefined}>
-            {view === 'lobby' && <Plates />}
-            {view === 'lobby' && !admin && <SeasonalOverlay />}
+            {view === 'lobby' && !photo && <Plates />}
+            {view === 'lobby' && !admin && !photo && <SeasonalOverlay />}
             {view === 'start' && <StartScreen />}
-            {view === 'lobby' && <Lobby />}
+            {view === 'lobby' && !photo && <Lobby />}
+            {view === 'lobby' && photo && <PhotoMode />}
             {view === 'create' && <Create />}
             {view === 'spawn' && <Spawn />}
           </div>

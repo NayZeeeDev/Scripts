@@ -15,6 +15,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const EMPTY_SQUAD: SquadNui = { links: [], incoming: [], outgoing: [] };
 
+export interface PhotoState {
+  on: boolean; hud?: boolean; fov?: number; dof?: boolean; focus?: number; filter?: string; pose?: string | null;
+  mood?: string; canShoot?: boolean; preview?: boolean; shooting?: boolean;
+}
+
 export type Modal =
   | null
   | { kind: 'settings' }
@@ -22,7 +27,8 @@ export type Modal =
   | { kind: 'delete'; slot: number }
   | { kind: 'removeLink'; id: number; name: string }
   | { kind: 'rename'; slot: number }
-  | { kind: 'card'; slot: number };
+  | { kind: 'card'; slot: number }
+  | { kind: 'gallery' };
 
 interface State {
   cfg: UiConfig | null;
@@ -49,6 +55,9 @@ interface State {
   freeze: { id: number; fading: boolean; ms: number } | null;
   /** First-person wake-up eyelids (contract §13). seq bumps on every message so repeats replay. */
   wake: { phase: WakePhase; ms?: number; seq: number } | null;
+  /** §24 photo mode HUD state (null = off) and the photo waiting in the preview */
+  photo: PhotoState | null;
+  shot: { img: string; name?: string; discord?: boolean } | null;
   /** Admin panel (contract §17) — mounted independently of the lobby views */
   admin: boolean;
   adminInfo: AdminInfo;
@@ -112,6 +121,8 @@ export const useStore = create<State>((set, get) => ({
   veil: { on: true, ms: 0 },
   freeze: null,
   wake: null,
+  photo: null,
+  shot: null,
   admin: false,
   adminInfo: {},
 
@@ -129,6 +140,16 @@ export const useStore = create<State>((set, get) => ({
     switch (action) {
       case 'start':
         set({ start: d || {}, view: 'start', cutscene: false, modal: null });
+        break;
+      case 'photo':
+        if (d?.on) set({ photo: { ...(s.photo || {}), ...d } as PhotoState, modal: null });
+        else set({ photo: null, shot: null });
+        break;
+      case 'photoShot':
+        set({ shot: d?.img ? { img: d.img, name: d.name, discord: d.discord !== false } : null });
+        break;
+      case 'photoPosted':
+        if (d?.msg) get().toast(d.ok ? 'success' : 'error', d.msg);
         break;
       case 'lobby': {
         const p = d as LobbyPayload;
@@ -178,7 +199,7 @@ export const useStore = create<State>((set, get) => ({
         set({ view: 'hidden', modal: null, busy: { on: false }, plates: [] });
         break;
       case 'close':
-        set({ view: 'none', modal: null, busy: { on: false }, plates: [], cutscene: false, toasts: [], section: 'characters', freeze: null, veil: { on: false, ms: 0 } });
+        set({ view: 'none', modal: null, busy: { on: false }, plates: [], cutscene: false, toasts: [], section: 'characters', freeze: null, veil: { on: false, ms: 0 }, photo: null, shot: null });
         shutdownAudio();
         break;
       case 'audio': {
@@ -287,4 +308,4 @@ useStore.subscribe((s, p) => {
 export const useSkin = () => useStore((s) => skinTheme(s.cfg, s.settings, s.view, s.lobby?.theme));
 
 /** Keyboard owned by something above the lobby (modal / admin panel) */
-export const uiBlocked = () => { const s = useStore.getState(); return !!s.modal || s.admin; };
+export const uiBlocked = () => { const s = useStore.getState(); return !!s.modal || s.admin || !!s.photo; };

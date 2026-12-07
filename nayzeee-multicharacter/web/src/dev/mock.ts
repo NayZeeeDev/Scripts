@@ -148,6 +148,7 @@ const cfg: UiConfig = {
   birthday: { enabled: true, banner: true },
   outfits: { enabled: true },
   vehicles: { enabled: true, default: 'first' },
+  photo: { enabled: true, discord: true, gallery: 8 },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -184,6 +185,20 @@ const chars: CharacterNui[] = [
     prefs: { theme: 'garage', mood: 'midnight_neon', pose: 'lean_car', weapon: 'WEAPON_BAT' }, weapons: [{ name: 'WEAPON_BAT', label: 'Baseball Bat', class: 'melee' }, { name: 'WEAPON_PUMPSHOTGUN', label: 'Pump Shotgun', class: 'shotgun' }], pets: ['rottweiler'], avatar: AV.me,
   },
 ];
+
+/** fake photo: a scene-ish gradient rendered to a jpeg data URI */
+export function fakePhoto(hue = 190): string {
+  const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+  const g = c.getContext('2d')!;
+  const bg = g.createLinearGradient(0, 0, 0, 720); bg.addColorStop(0, `hsl(${hue} 45% 22%)`); bg.addColorStop(1, '#0b0d10');
+  g.fillStyle = bg; g.fillRect(0, 0, 1280, 720);
+  const sun = g.createRadialGradient(900, 260, 10, 900, 260, 420); sun.addColorStop(0, `hsla(${hue + 160} 90% 65% / .7)`); sun.addColorStop(1, 'transparent');
+  g.fillStyle = sun; g.fillRect(0, 0, 1280, 720);
+  g.fillStyle = '#06080a'; for (let i = 0; i < 18; i++) g.fillRect(i * 74, 470 - (i * 37 % 180), 60, 300);
+  g.fillStyle = '#111'; g.beginPath(); g.ellipse(640, 560, 46, 120, 0, 0, Math.PI * 2); g.fill();
+  return c.toDataURL('image/jpeg', 0.85);
+}
+const mockGallery: { img: string; at?: number; name?: string }[] = [];
 
 let squad: SquadNui = {
   links: [
@@ -297,6 +312,15 @@ async function handler(name: string, d: any): Promise<unknown> {
       }, 900);
       return true;
     case 'spawnHover': return true;
+    case 'photoStart':
+      emit('photo', { on: true, hud: true, fov: 42, dof: true, focus: 3.4, filter: 'Film II', pose: 'Arms Crossed', mood: 'moody_dusk', canShoot: true });
+      return { ok: true };
+    case 'photoResume': emit('photo', { on: true, preview: false }); return true;
+    case 'photoExit': emit('photo', { on: false }); return true;
+    case 'photoSave': mockGallery.unshift({ img: d.thumb, at: Math.floor(Date.now() / 1000), name: d.name }); return { ok: true };
+    case 'photoDiscord': setTimeout(() => emit('photoPosted', { ok: true, msg: 'Photo posted to Discord' }), 900); return { ok: true };
+    case 'photoGallery': return { list: mockGallery };
+    case 'photoDelete': mockGallery.splice(Number(d.i) - 1, 1); return { ok: true };
     case 'spawnFav': return { ok: true, key: d.key };
     case 'spawnConfirm':
       emit('cutscene', { on: true });
@@ -409,6 +433,13 @@ export function afterBoot() {
   if (modal === 'settings' || modal === 'quit') setTimeout(() => st.setModal({ kind: modal }), 80);
   if (modal === 'delete') setTimeout(() => st.setModal({ kind: 'delete', slot: 2 }), 80);
   if (modal === 'rename') setTimeout(() => st.setModal({ kind: 'rename', slot: Number(q.get('slot')) || selected }), 80);
+  if (modal === 'gallery') setTimeout(() => {
+    [190, 20, 280, 120, 330].forEach((h, i) => mockGallery.push({ img: fakePhoto(h), at: Math.floor(Date.now() / 1000) - i * 3600, name: 'Marcus Vance' }));
+    st.setModal({ kind: 'gallery' });
+  }, 80);
+  // ?photo=1 = photo mode HUD, ?photo=shot = the capture preview
+  const ph = q.get('photo');
+  if (ph) setTimeout(() => { handler('photoStart', {}); if (ph === 'shot') emit('photoShot', { img: fakePhoto(), name: 'Marcus Vance', discord: true }); }, 300);
   if (modal === 'card') setTimeout(() => st.setModal({ kind: 'card', slot: Number(q.get('slot')) || selected }), 80);
   // ?hover=<data-orn id> (or 1 = the second character row) pins a hover ornament for screenshots
   const hover = q.get('hover');
