@@ -56,9 +56,22 @@ async function boot() {
   if (IS_MOCK) (await import('./dev/mock')).afterBoot();
 }
 
+/** A render error must never leave a blank screen holding NUI focus: log it, close the admin panel if it was
+ *  the cause, and mount the app again on the next frame. */
+class Guard extends React.Component<{ children: React.ReactNode }, { n: number; err: boolean }> {
+  state = { n: 0, err: false };
+  static getDerivedStateFromError() { return { err: true }; }
+  componentDidCatch(e: unknown) {
+    console.error('[nayzeee-multicharacter] UI error', e);
+    if (useStore.getState().admin) { useStore.setState({ admin: false }); post('adminClose'); }
+    if (this.state.n < 5) requestAnimationFrame(() => this.setState((s) => ({ n: s.n + 1, err: false })));
+  }
+  render() { return this.state.err ? null : <React.Fragment key={this.state.n}>{this.props.children}</React.Fragment>; }
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    <Guard><App /></Guard>
   </React.StrictMode>,
 );
 boot();

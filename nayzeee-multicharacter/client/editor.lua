@@ -217,8 +217,8 @@ function Editor.Stop()
     local s = Editor.saved
     local ped = PlayerPedId()
     if s then
-        SetEntityCoordsNoOffset(ped, s.coords.x, s.coords.y, s.coords.z, false, false, false)
-        SetEntityHeading(ped, s.heading)
+        -- streams the area + waits for collision before the ped is unfrozen (no falling through the map)
+        Spawn.Teleport(vec4(s.coords.x, s.coords.y, s.coords.z, s.heading or 0.0))
     end
     U.ShowPlayer()
     ClientBridge.Hud(true)

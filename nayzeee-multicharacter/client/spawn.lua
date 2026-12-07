@@ -17,6 +17,12 @@ function Spawn.Clear()
     Spawn.options, Spawn.byId, Spawn.charId, Spawn.aerial, Spawn.busy, Spawn.list = nil, {}, nil, false, false, nil
 end
 
+-- NUI focus off, unless the admin panel is open on top (it releases focus itself when it closes)
+local function dropFocus()
+    local keep = Admin ~= nil and Admin.open == true
+    SetNuiFocus(keep, keep)
+end
+
 -- Lobby fully released: entities, cams, lights, timecycle, audio, threads (0.00 resmon from here on)
 local function releaseLobby()
     Main.open, Main.mode, Main.busy = false, 'closed', false
@@ -28,7 +34,7 @@ local function releaseLobby()
     Audio.Stop()
     World.Restore()
     World.PauseSync(false)
-    SetNuiFocus(false, false)
+    dropFocus()
 end
 
 -- Ground-safe teleport: stream, wait for collision, stand the root footHeight above the floor
@@ -71,7 +77,7 @@ end
 
 local function wakeEnabled() return Config.WakeUp ~= nil and Config.WakeUp.enabled == true end
 
-function Spawn.Enter(coords, house)
+local function enter(coords, house)
     local isNew = Spawn.isNew
     local arr = Spawn.arrival
     local wake = type(house) == 'table' and wakeEnabled()
@@ -106,10 +112,22 @@ function Spawn.Enter(coords, house)
     DoScreenFadeIn(Config.Spawn.fadeIn or 1200)
 end
 
+-- Spawn.entering covers teleport -> housing -> wake-up, so a relog in that window waits for it to finish
+function Spawn.Enter(coords, house)
+    Spawn.entering = true
+    local ok, err = pcall(enter, coords, house)
+    Spawn.entering = false
+    if not ok then
+        print(('^1[nzm] spawn failed: %s^0'):format(err))
+        if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
+        ClientBridge.Hud(true)
+    end
+end
+
 -- Plays the theme departure (unless new / disabled / waking up at home) then enters the world
 local function depart(coords, house)
     Main.mode, Main.busy = 'cutscene', true
-    SetNuiFocus(false, false)
+    dropFocus()
     local theme = Scene.theme
     local wakeHome = house ~= nil and wakeEnabled() and Config.WakeUp.replaceDeparture ~= false
     local cut = Config.Spawn.cutscene and not Spawn.isNew and not wakeHome and theme and theme.departure and Actors.list[1] and Actors.list[1].kind == 'self'
@@ -133,7 +151,7 @@ end
 -- Custom spawn resource: cutscene still plays, then the other resource takes over (selector skipped)
 local function handoff(charId, isNew)
     Main.mode, Main.busy = 'cutscene', true
-    SetNuiFocus(false, false)
+    dropFocus()
     local theme = Scene.theme
     if Config.Spawn.cutscene and not isNew and theme and theme.departure and Actors.list[1] then
         U.Send('cutscene', { on = true })

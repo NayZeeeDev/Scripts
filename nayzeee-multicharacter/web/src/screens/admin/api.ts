@@ -80,7 +80,7 @@ export interface Vec { x: number; y: number; z: number }
 export interface BedRow { model: string; label?: string; offset?: Vec | null; heading?: number | null; source: 'config' | 'custom'; author?: string; updatedAt?: number; inConfig?: boolean }
 export interface SeasonData { now: SeasonNow; override?: string | null; themes: { id: string; label: string; month: number }[] }
 export interface DoctorRow { level: 'ok' | 'warn' | 'error'; text: string }
-export interface LogRow { id: number; admin: string; action: string; target?: string; details?: string; at: number }
+export interface LogRow { id: number; admin: string; action: string; target?: string; details?: unknown; at: number }
 
 export const jobLabel = (j: CharRow['job'] | CharDetail['job']) => (typeof j === 'string' ? j : j?.label) || t('unemployed');
 export const availList = (a?: SeasonNow['available']) => (Array.isArray(a) ? a : a ? Object.keys(a).filter((k) => a[k]) : []);

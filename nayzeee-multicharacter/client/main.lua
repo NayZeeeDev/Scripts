@@ -245,6 +245,19 @@ function Main.Select(slot)
     slot = tonumber(slot)
     if not slot or not Main.open then return end
     local fromCreate = false
+    if Main.mode == 'create' and Main.busy then
+        -- creation silhouette still settling: queue the latest pick and apply it once it's done
+        Main.pending = slot
+        if Main.selWait then return end
+        Main.selWait = true
+        local deadline = GetGameTimer() + 10000
+        while Main.busy and GetGameTimer() < deadline do Wait(50) end
+        Main.selWait = false
+        local p = Main.pending
+        Main.pending = nil
+        if p and Main.open and not (Main.mode == 'create' and p == Create.slot) then return Main.Select(p) end
+        return
+    end
     if Main.mode == 'create' and not Main.busy then
         Create.slot, Create.prev = nil, nil
         Main.mode = 'lobby'
@@ -602,7 +615,11 @@ CreateThread(function()
 end)
 
 RegisterNetEvent('nzm:client:open', function()
+    Main.relogPending = nil
     CreateThread(function()
+        -- relog accepted while still entering the world (teleport / housing / wake-up): let that finish first
+        local dl = GetGameTimer() + 30000
+        while (Spawn.entering or (Wake and Wake.active)) and GetGameTimer() < dl do Wait(100) end
         if Editor and Editor.active then Editor.Stop() end
         if Admin and Admin.open then Admin.Close() end
         Main.Boot(true)
@@ -612,6 +629,16 @@ end)
 RegisterNetEvent('nzm:client:relogPrepare', function()
     U.FadeOut(500)
     ClientBridge.Hud(false)
+    -- the server can still abort the relog (session replaced, logout failed): never stay on black
+    local stamp = GetGameTimer()
+    Main.relogPending = stamp
+    SetTimeout(15000, function()
+        if Main.relogPending == stamp and not Main.open then
+            Main.relogPending = nil
+            DoScreenFadeIn(500)
+            ClientBridge.Hud(true)
+        end
+    end)
 end)
 
 RegisterNetEvent('nzm:client:notify', function(msg, kind)

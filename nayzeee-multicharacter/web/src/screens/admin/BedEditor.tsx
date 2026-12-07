@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { Btn, cx } from '../../components/ui';
 import { adminCall, adminDo, throttle, type Vec } from './api';
 import { editNearest } from './Beds';
+import { ArmButton } from './Players';
 import { Chip, FieldLabel, Spinner } from './parts';
 import { useAdminUi, type EditTarget } from './state';
 
@@ -152,7 +153,7 @@ export default function BedEditor({ target }: { target: EditTarget }) {
     let live = true;
     stopped.current = false;
     post<StartReply>('adminBed', { op: 'start', model: target.model, offset: target.offset || undefined, heading: target.heading ?? undefined }).then((r) => {
-      if (!live) return;
+      if (!live) { if (r?.ok) post('adminBed', { op: 'stop' }); return; }
       if (!r || !r.ok) { cue('error'); useStore.getState().toast('error', r?.msg || t('adm_failed')); stopped.current = true; useAdminUi.setState({ editor: null }); return; }
       if (r.offset) setOffset({ x: r2(r.offset.x), y: r2(r.offset.y), z: r2(r.offset.z) });
       else if (r.auto?.offset) setOffset(r.auto.offset);
@@ -164,7 +165,7 @@ export default function BedEditor({ target }: { target: EditTarget }) {
       setPhase('ready');
     });
     return () => { live = false; stop(); };
-  }, [target.model]);
+  }, [target.model, target.seq]);
 
   const update = (o: Vec, h: number, which: 'offset' | 'heading') => {
     setOffset(o); setHeading(h);
@@ -193,7 +194,10 @@ export default function BedEditor({ target }: { target: EditTarget }) {
     if (r.ok) leave();
   };
   const del = async () => {
+    if (busy) return;
+    setBusy(true);
     const r = await adminCall('deleteBed', { model: target.model });
+    setBusy(false);
     if (r.ok) { useStore.getState().toast('success', r.msg || t('adm_e_deleted')); leave(); }
   };
 
@@ -324,7 +328,7 @@ export default function BedEditor({ target }: { target: EditTarget }) {
         </div>
 
         <div className="px-6 pb-6 pt-3 flex items-center gap-2 border-t border-white/[.06]">
-          {custom && <Btn small variant="danger" onClick={del}><Trash2 size={13} />{t('adm_e_delete')}</Btn>}
+          {custom && <ArmButton label={t('adm_e_delete')} armed={t('confirm')} danger icon={<Trash2 size={13} />} onFire={del} />}
           <span className="flex-1" />
           <Btn onClick={leave}>{t('adm_e_cancel')}</Btn>
           <Btn variant="accent" ornId="adm-bed-save" disabled={busy || phase !== 'ready'} onClick={save}><Save size={15} />{t('adm_e_save')}</Btn>

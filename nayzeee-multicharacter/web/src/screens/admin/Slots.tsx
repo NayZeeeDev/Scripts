@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Gem, KeyRound, Layers, MessageCircle, Plus, Search, Ticket } from 'lucide-react';
 import { t } from '../../i18n';
 import { Btn, cx } from '../../components/ui';
@@ -27,9 +27,15 @@ export default function Slots() {
     setBusy(false);
     if (r.ok && r.data) { setInfo(r.data); setExtra(r.data.extra); } else setInfo(null);
   };
+  const writing = useRef(false);
+  const [saving, setSaving] = useState(false);
   const write = async (action: 'setSlots' | 'addSlots', data: Record<string, unknown>) => {
-    const r = await adminDo<SlotInfo>(action, { target: used, ...data }, t('saved'));
-    if (r.ok && r.data) { setInfo(r.data); setExtra(r.data.extra); }
+    if (writing.current) return;
+    writing.current = true; setSaving(true);
+    try {
+      const r = await adminDo<SlotInfo>(action, { target: used, ...data }, t('saved'));
+      if (r.ok && r.data) { setInfo(r.data); setExtra(r.data.extra); }
+    } finally { writing.current = false; setSaving(false); }
   };
   // dev: ?target=… looks up on open
   useEffect(() => { if (used) lookup(); }, []);
@@ -73,11 +79,11 @@ export default function Slots() {
             <div className="grid grid-cols-2 gap-5">
               <div>
                 <FieldLabel>{t('adm_s_set')}</FieldLabel>
-                <div className="flex gap-2"><NumField value={extra} min={0} max={50} onChange={setExtra} /><Btn onClick={() => write('setSlots', { extra })}>{t('adm_s_set_btn')}</Btn></div>
+                <div className="flex gap-2"><NumField value={extra} min={0} max={50} onChange={setExtra} /><Btn disabled={saving} onClick={() => write('setSlots', { extra })}>{t('adm_s_set_btn')}</Btn></div>
               </div>
               <div>
                 <FieldLabel>{t('adm_s_add')}</FieldLabel>
-                <div className="flex gap-2"><NumField value={add} min={1} max={20} onChange={setAdd} /><Btn variant="accent" ornId="adm-addslots" onClick={() => write('addSlots', { amount: add })}><Plus size={14} />{t('adm_s_add')}</Btn></div>
+                <div className="flex gap-2"><NumField value={add} min={1} max={20} onChange={setAdd} /><Btn variant="accent" ornId="adm-addslots" disabled={saving} onClick={() => write('addSlots', { amount: add })}><Plus size={14} />{t('adm_s_add')}</Btn></div>
               </div>
             </div>
           </Card>

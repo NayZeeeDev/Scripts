@@ -213,6 +213,7 @@ export const useStore = create<State>((set, get) => ({
       }
       case 'admin':
         set({ admin: !!d?.open, ...(d?.open ? { adminInfo: { tabs: Array.isArray(d.tabs) ? d.tabs : undefined, lobby: !!d.lobby, bed: d.bed || undefined } } : {}) });
+        if (!d?.open && get().view === 'none') shutdownAudio();
         if (d?.open) cue('whoosh');
         break;
     }

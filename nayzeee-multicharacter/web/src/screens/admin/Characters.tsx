@@ -24,6 +24,7 @@ function RenameForm({ d, onDone }: { d: CharDetail; onDone: (name: string) => vo
   const [busy, setBusy] = useState(false);
   const live = { firstname: nameError(f.firstname, R), lastname: nameError(f.lastname, R) };
   const save = async () => {
+    if (busy) return;
     if (live.firstname || live.lastname) { setErrs(live); cue('error'); return; }
     setBusy(true);
     const r = await adminDo<{ name: string }>('rename', { id: d.id, firstname: capitalize(f.firstname.trim()), lastname: capitalize(f.lastname.trim()) }, t('renamed'));
@@ -94,7 +95,12 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
   const [renaming, setRenaming] = useState(false);
   const [del, setDel] = useState(false);
   const load = () => adminCall<CharDetail>('character', { id }).then((r) => { if (r.ok && r.data) setD(r.data); });
-  useEffect(() => { setD(null); setRenaming(false); load(); }, [id]);
+  useEffect(() => {
+    let live = true;
+    setD(null); setRenaming(false); setDel(false);
+    adminCall<CharDetail>('character', { id }).then((r) => { if (live && r.ok && r.data) setD(r.data); });
+    return () => { live = false; };
+  }, [id]);
 
   if (!d) return <div className="p-8"><Spinner /></div>;
   const links = linksOf(d);
@@ -206,7 +212,7 @@ export default function Characters() {
   const [sel, setSel] = useState<string | null>(null);
 
   useEffect(() => {
-    if (dq.length < 2) { setRes(null); return; }
+    if (dq.length < 2) { setRes(null); setLoading(false); return; }
     let live = true;
     setLoading(true);
     adminCall<CharRow[]>('search', { query: dq }).then((r) => { if (!live) return; setLoading(false); setRes(r.ok ? r.data || [] : []); });

@@ -20,7 +20,7 @@ export async function editNearest() {
   cue('click');
   const r = await post<Nearest>('adminBed', { op: 'nearest' });
   if (!r || !r.ok || !r.model) { cue('error'); useStore.getState().toast('error', r?.msg || t('adm_b_nearest_none')); return; }
-  useAdminUi.setState({ editor: { model: r.model, label: r.label, offset: r.offset ?? null, heading: r.heading ?? null, source: r.source, isNew: !r.source } });
+  useAdminUi.setState({ editor: { seq: Date.now(), model: r.model, label: r.label, offset: r.offset ?? null, heading: r.heading ?? null, source: r.source, isNew: !r.source } });
 }
 
 export default function Beds() {
@@ -34,13 +34,13 @@ export default function Beds() {
     .sort((a, b) => (a.source === b.source ? a.model.localeCompare(b.model) : a.source === 'custom' ? -1 : 1));
   const nCustom = (data || []).filter((b) => b.source === 'custom').length;
   const valid = MODEL_RE.test(model.trim());
-  const open = (b: BedRow) => { cue('click'); useAdminUi.setState({ editor: { model: b.model, label: b.label, offset: b.offset ?? null, heading: b.heading ?? null, source: b.source } }); };
+  const open = (b: BedRow) => { cue('click'); useAdminUi.setState({ editor: { seq: Date.now(), model: b.model, label: b.label, offset: b.offset ?? null, heading: b.heading ?? null, source: b.source } }); };
   const add = () => {
     if (!valid) return;
     const m = model.trim().toLowerCase();
     const known = data?.find((b) => b.model.toLowerCase() === m);
     cue('confirm');
-    useAdminUi.setState({ editor: known ? { model: known.model, label: label || known.label, offset: known.offset ?? null, heading: known.heading ?? null, source: known.source } : { model: m, label: label.trim() || undefined, isNew: true } });
+    useAdminUi.setState({ editor: known ? { seq: Date.now(), model: known.model, label: label || known.label, offset: known.offset ?? null, heading: known.heading ?? null, source: known.source } : { seq: Date.now(), model: m, label: label.trim() || undefined, isNew: true } });
   };
 
   return (

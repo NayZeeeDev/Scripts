@@ -26,9 +26,9 @@ export function themeArt(p?: string[]): CSSProperties {
 
 export async function savePref(slot: number, key: string, value: unknown) {
   const r = await post<{ ok: boolean; msg?: string }>('setPref', { slot, key, value });
-  if (r && r.ok === false) {
+  if (!r || r.ok === false) {
     cue('error');
-    if (r.msg) useStore.getState().toast('error', r.msg);
+    if (r?.msg) useStore.getState().toast('error', r.msg);
     return false;
   }
   return true;

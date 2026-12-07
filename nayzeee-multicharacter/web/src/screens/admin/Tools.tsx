@@ -59,7 +59,7 @@ export default function Tools() {
               <div className="w-[150px] text-[13px] text-fg truncate">{l.admin}</div>
               <div className="w-[130px]"><Chip tone={actionTone(l.action)}>{l.action}</Chip></div>
               <div className="w-[180px] font-mono text-[11px] text-fg-2 truncate">{l.target || '—'}</div>
-              <div className="flex-1 min-w-0 text-[12px] text-fg-3 truncate">{l.details || ''}</div>
+              <div className="flex-1 min-w-0 text-[12px] text-fg-3 truncate">{typeof l.details === 'string' ? l.details : l.details != null ? JSON.stringify(l.details) : ''}</div>
             </TRow>
           ))}
         </div>

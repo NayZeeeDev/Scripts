@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BedDouble, CalendarRange, LayoutDashboard, Layers, RefreshCw, Stethoscope, Ticket, UserSearch, Users, X } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { post } from '../../lib/nui';
-import { cue } from '../../lib/audio';
+import { cue, shutdownAudio } from '../../lib/audio';
 import { t } from '../../i18n';
 import { cx, isTyping, Kbd } from '../../components/ui';
 import { adminCall } from './api';
@@ -37,6 +37,7 @@ export function closeAdmin() {
   cue('back');
   post('adminClose');
   useStore.setState({ admin: false });
+  if (useStore.getState().view === 'none') shutdownAudio(); // opened in the world: stop the audio context again
 }
 
 export default function Admin() {
@@ -57,9 +58,9 @@ export default function Admin() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (document.querySelector('[data-admin-modal]')) return; // the modal's own listener closes it
       e.preventDefault(); e.stopImmediatePropagation();
       if (isTyping()) { (document.activeElement as HTMLElement).blur(); return; }
-      if (document.querySelector('[data-admin-modal]')) return; // the modal closes itself
       if (useAdminUi.getState().editor) { post('adminBed', { op: 'stop' }); useAdminUi.setState({ editor: null }); cue('back'); return; }
       closeAdmin();
     };
@@ -70,7 +71,7 @@ export default function Admin() {
   // stop the preview if the panel goes away while editing (Lua close, resource restart of the UI)
   useEffect(() => () => { if (useAdminUi.getState().editor) { post('adminBed', { op: 'stop' }); useAdminUi.setState({ editor: null }); } }, []);
 
-  if (editor) return <BedEditor key={editor.model} target={editor} />;
+  if (editor) return <BedEditor key={`${editor.model}:${editor.seq ?? 0}`} target={editor} />;
 
   const go = (x: AdminTab) => { if (x === tab) return; cue('tick'); useAdminUi.setState({ tab: x }); };
   const body: Record<AdminTab, ReactNode> = {

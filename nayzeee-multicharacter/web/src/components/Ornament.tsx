@@ -432,16 +432,19 @@ export function OrnamentLayer() {
 
   useEffect(() => {
     if (!el || !th || !layer.current) { setBox(null); return; }
-    let raf = 0;
+    // Follow the element every frame while its hover transition runs, then settle to a slow check (no permanent rAF)
+    let raf = 0, iv = 0;
     let last = '';
-    const tick = () => {
-      const b = measure(el, layer.current!);
+    const until = performance.now() + 600;
+    const check = () => {
+      if (!layer.current) return;
+      const b = measure(el, layer.current);
       const k = b ? `${b.x | 0},${b.y | 0},${b.w | 0},${b.h | 0}` : '';
       if (k !== last) { last = k; setBox(b); }
-      raf = requestAnimationFrame(tick);
     };
+    const tick = () => { check(); if (performance.now() < until) raf = requestAnimationFrame(tick); else iv = window.setInterval(check, 200); };
     tick();
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); clearInterval(iv); };
   }, [el, th, seq]);
 
   if (!th || !el || !box) return <div ref={layer} className="absolute inset-0 pointer-events-none" />;
@@ -452,7 +455,7 @@ export function OrnamentLayer() {
   const palette = (th.palette as string[]) || [];
   const rise = decor === 'embers' || decor === 'sparks';
   return (
-    <div ref={layer} className="absolute inset-0 pointer-events-none z-[66]">
+    <div ref={layer} className="absolute inset-0 pointer-events-none z-[76]">
       {rise && (
         <div key={`e${seq}`} className={cx('orn-edge', out && 'orn-out')} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
           <EdgeRise decor={decor} w={box.w} pal={{ a: palette[0] || '#ff9f43', b: palette[1] || '#c0392b', c: palette[2] || '#000' }} />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '../lib/store';
+import { uiBlocked, useStore } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
 import { SocialIcon } from '../lib/icons';
@@ -39,7 +39,7 @@ export default function StartScreen() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && !isTyping()) { e.preventDefault(); go(); }
+      if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && !isTyping() && !uiBlocked()) { e.preventDefault(); go(); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);

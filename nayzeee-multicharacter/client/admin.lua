@@ -274,6 +274,7 @@ end
 
 -- Exactly once; safe to call any time. restoreCam = false on resource stop (main.lua owns the lobby cams then).
 function Admin.BedStop(restoreCam)
+    E.gen = (E.gen or 0) + 1                      -- also cancels a start that is still loading its model
     if not E.active then return end
     E.active = false
     bump()                                        -- ends every preview thread
@@ -305,11 +306,21 @@ end
 local function bedStart(d)
     if Editor and Editor.active then return fail('adm_bed_busy', 'Leave the scene editor first') end
     if Wake.active then return fail('adm_bed_busy', 'Not now') end
+    -- only where the camera + ped can be handed back: the world, or the lobby / creator when idle (not in flight)
+    if Main.open and (Main.busy or (Main.mode ~= 'lobby' and Main.mode ~= 'create') or Scene.flying) then
+        return fail('adm_bed_busy', 'Not now')
+    end
     local hash, key = resolveModel(d.model)
     if not hash or not IsModelInCdimage(hash) or IsModelAVehicle(hash) then
         return fail('adm_bed_model', 'Unknown model: %s', tostring(d.model))
     end
+    local gen = E.gen or 0
     if not U.Model(hash) then return fail('adm_bed_model', 'Unknown model: %s', tostring(d.model)) end
+    -- stopped / panel closed while the model streamed in: don't start a preview nobody can leave
+    if gen ~= (E.gen or 0) or not Admin.open then
+        if not E.active or E.hash ~= hash then SetModelAsNoLongerNeeded(hash) end
+        return fail('adm_bed_busy', 'Not now')
+    end
 
     -- restart on another model: keep the hidden admin + camera, replace prop + preview ped
     local restart = E.active
@@ -444,8 +455,10 @@ OPS.nearest = function()
     local model = GetEntityModel(bed)
     local l = GetOffsetFromEntityGivenWorldCoords(bed, pos.x, pos.y, pos.z)
     local name = def and def.name or Wake.ModelName(model)
+    -- a model the server's saveBed accepts: the spawn name, else the unsigned hash as text
+    if type(name) ~= 'string' or not name:match('^[%w_]+$') then name = tostring(U.Hash(model)) end
     return {
-        ok = true, model = name or U.Hash(model), hash = U.Hash(model), label = def and def.label or nil,
+        ok = true, model = name, hash = U.Hash(model), label = def and def.label or nil,
         source = def and def.source or nil,
         offset = t3(l), heading = round(normH(h - GetEntityHeading(bed)), 1),
         distance = round(#(GetEntityCoords(bed) - pos), 2),

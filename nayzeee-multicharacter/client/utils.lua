@@ -160,7 +160,8 @@ function U.HidePlayer(at)
     FreezeEntityPosition(ped, true)
     SetEntityInvincible(ped, true)
     SetPlayerInvincible(PlayerId(), true)
-    RemoveAllPedWeapons(ped, true)
+    -- lobby only: the parked ped must not show a weapon; the scene editor keeps the admin's loadout
+    if Main and Main.open then RemoveAllPedWeapons(ped, true) end
 end
 
 function U.ShowPlayer()
