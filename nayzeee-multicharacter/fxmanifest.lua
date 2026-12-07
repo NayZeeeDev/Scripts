@@ -43,6 +43,7 @@ server_scripts {
     'server/db.lua',
     'server/logs.lua',
     'server/slots.lua',
+    'server/profiles.lua',
     'server/validate.lua',
     'server/buckets.lua',
     'server/seasons.lua',

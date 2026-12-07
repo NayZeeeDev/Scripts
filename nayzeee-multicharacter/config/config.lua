@@ -67,6 +67,17 @@ Config.UI = {
     nameplates = true,                         -- floating name tags above lobby peds
     holidaySkin = true,                        -- holiday lobbies restyle the buttons + playful hover animations (hearts, snowflakes, bats...)
 
+    -- Discord profile pictures (animated GIF avatars too) instead of initials: party circles, squad lists,
+    -- the character header and the name tags above the characters. Uses the bot token from server.cfg:
+    --   set nzm_discord_token "BOT_TOKEN"     (same token as Discord role slots; the bot needs no permissions)
+    -- Without a token everyone gets Discord's default avatar for their account.
+    discordAvatars = {
+        enabled  = true,
+        animated = true,                       -- animated (a_) avatars play as GIFs
+        size     = 128,                        -- 64 | 128 | 256
+        cacheMinutes = 60,                     -- re-fetch avatars after this long
+    },
+
     -- Players can pick their own interface colour in Settings (saved on their PC only)
     personalColors = {
         enabled = true,

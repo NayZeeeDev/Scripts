@@ -573,3 +573,30 @@ NUI posts `adminBed { op, ... }` handled CLIENT-side (client/admin.lua):
 The UI then saves with `admin { action = 'saveBed', data = { model, label, offset, heading } }`.
 NUI also gets `bedNearby` helper: `adminBed { op = 'nearest' }` → `{ model, offset, heading }` of the nearest bed
 prop to the ADMIN's real position (to tune a bed you're standing next to in a real house).
+
+---------------------------------------------------------------------------------------------
+## 18. Discord avatars (Config.UI.discordAvatars)
+
+Server (`server/profiles.lua`, global `Profiles`; add to fxmanifest after server/slots.lua):
+* On boot (`nzm:boot`) and playerJoining: read `GetPlayerIdentifierByType(src, 'discord')` ("discord:<id>"), then
+  `Profiles.Fetch(discordId)` → `GET https://discord.com/api/v10/users/<id>` with header
+  `Authorization: Bot <GetConvar(ServerConfig.DiscordTokenConvar)>` via PerformHttpRequest (async, cached in memory
+  `cacheMinutes`, and persisted). Avatar URL: hash starting `a_` and `animated` → `https://cdn.discordapp.com/avatars/<id>/<hash>.gif?size=<size>`,
+  else `.png`; no hash / no token → default `https://cdn.discordapp.com/embed/avatars/<(id >> 22) % 6>.png`.
+  Also keep `global_name`/`username` as `discordName`.
+* DB `multichar_profiles (owner VARCHAR(64) PK, discord VARCHAR(32), avatar VARCHAR(255), name VARCHAR(64), updated_at INT)`
+  keyed by the framework owner (license) so OFFLINE squad members still show their avatar.
+* Payloads: BootData gains `profile = { avatar, name }` (the player's own); every Character gains `avatar`
+  (= the owner's avatar — all of a player's characters share it); every squad link `other` gains `avatar`
+  (look up by that character's owner). Rate-limit / dedupe Discord calls (one in flight per id, back off on 429
+  using `retry_after`).
+
+Client: pass `avatar` through untouched — LobbyPayload characters + squad (SquadNui `other.avatar`), plates items
+gain `avatar` (self: own profile avatar; squad/couple: link other.avatar; pets: none), and the `start` payload
+gains `avatar` (own).
+
+UI: an `<Avatar src name size ring/>` component: circular img (lazy, `referrerPolicy="no-referrer"`), falls back to
+initials on error/missing; animated GIFs just play. Used in: top-right party pill circles (instead of initials),
+squad panel rows + squad modal rows + requests/search results where an avatar exists, the selected-character
+header card (avatar beside the name), character list rows (small), and NAMEPLATES above the peds (avatar circle at
+the left of the name tag; online dot ring). Respect `cfg.ui.discordAvatars.enabled === false` (initials only).
