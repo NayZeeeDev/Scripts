@@ -202,6 +202,13 @@ Config.CharacterCard = {
     showPhone    = true,
 }
 
+-- Outfit picker: pick one of the character's saved outfits in the lobby (Customize > Outfit); it's worn on deploy.
+-- Read from illenium-appearance / fivem-appearance / qb-clothing `player_outfits` and esx_property dressing.
+Config.Outfits = {
+    enabled = true,
+    max     = 20,                          -- outfits listed per character
+}
+
 -- Character birthdays: on the day of the character's date of birth (server date) the lobby celebrates.
 -- Feb 29 characters celebrate on Feb 28 in other years.
 Config.Birthday = {

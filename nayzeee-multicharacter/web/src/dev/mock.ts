@@ -146,6 +146,7 @@ const cfg: UiConfig = {
   archive: { enabled: true, days: 7 },
   card: { enabled: true, money: true, location: true, phone: true },
   birthday: { enabled: true, banner: true },
+  outfits: { enabled: true },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -164,6 +165,7 @@ const chars: CharacterNui[] = [
     weapons: [{ name: 'WEAPON_CARBINERIFLE', label: 'Carbine Rifle', class: 'rifle' }, { name: 'WEAPON_COMBATPISTOL', label: 'Combat Pistol', class: 'pistol' }, { name: 'WEAPON_NIGHTSTICK', label: 'Nightstick', class: 'melee' }],
     pets: ['husky', 'shepherd', 'pug', 'cat'], avatar: AV.me,
     birthday: Q.has('bday'),   // ?bday = Marcus's birthday is today
+    outfits: [{ id: 'po:11', label: 'Patrol Uniform' }, { id: 'po:12', label: 'Off Duty' }, { id: 'po:15', label: 'Gala Night' }, { id: 'po:19', label: 'Gym' }],
     phone: '555-0142', createdAt: now - 86400 * 240, location: 'Vespucci Blvd, Mission Row',
     backstory: 'Grew up in Strawberry, enlisted at 19, came home and pinned on an LSPD badge. Eleven years in, he still takes the night shift nobody wants.',
   },

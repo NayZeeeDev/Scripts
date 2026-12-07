@@ -318,6 +318,13 @@ local prefs = {
         if v == nil or v == '' then return nil end
         return Validate.Text(v, petNameMax) or false
     end,
+    outfit = function(_, s, c, v)
+        if not Outfits.Enabled() then return false end
+        if v == nil or v == '' or v == 'none' then return nil end
+        local raw = s.raw[c.id]
+        if type(v) ~= 'string' or not Outfits.Find(Outfits.Usable(raw and raw.outfits, c.model), v) then return false end
+        return v
+    end,
     backstory = function(_, _, _, v)
         if not Config.Registration.backstory.enabled then return false end
         local b = Validate.Backstory(v)
@@ -437,7 +444,9 @@ lib.callback.register('nzm:play', function(src, charId)
 
     local opts, mode = spawnOptions(src, s, false)
     s.spawnMode = mode
-    return { ok = true, spawn = opts, mode = mode, skin = c.skin, model = c.model, gender = c.gender }
+    local okS, skin = pcall(Outfits.Commit, s, c)     -- §22 wear the outfit picked in the lobby
+    if not okS then print(('^1[nzm] outfit: %s^0'):format(skin)) skin = c.skin end
+    return { ok = true, spawn = opts, mode = mode, skin = skin, model = c.model, gender = c.gender }
 end)
 
 -- ── create ───────────────────────────────────────────────────────────────

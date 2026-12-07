@@ -52,6 +52,7 @@ server_scripts {
     'server/squads.lua',
     'server/main.lua',
     'server/archive.lua',
+    'server/outfits.lua',
     'server/commands.lua',
     'server/admin.lua',
     'server/exports.lua',

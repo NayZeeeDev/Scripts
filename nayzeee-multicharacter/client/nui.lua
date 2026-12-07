@@ -64,6 +64,7 @@ local function uiConfig()
             cost = tonumber(RN.cost) or 0, account = RN.account or 'bank' },
         card = { enabled = CC.enabled ~= false, money = CC.showMoney ~= false, location = CC.showLocation ~= false, phone = CC.showPhone ~= false },   -- §20
         birthday = { enabled = BD.enabled == true, banner = BD.banner ~= false },                                               -- §21
+        outfits = { enabled = (Config.Outfits or {}).enabled ~= false },                                                         -- §22
         archive = { enabled = (Config.Characters.archive or {}).enabled ~= false, days = tonumber((Config.Characters.archive or {}).days) or 0 },   -- §19
         start = Config.StartScreen,
         themes = themes,

@@ -101,3 +101,18 @@ function NZ.WeaponClass(name)
     end
     return name and weaponClass[name:upper()] or nil
 end
+
+-- §22 a saved outfit on top of a character's skin (illenium: components + props; qb / skinchanger: clothing keys)
+function NZ.MergeOutfit(base, o)
+    if type(o) ~= 'table' or type(o.skin) ~= 'table' then return base end
+    local out = NZ.Copy(type(base) == 'table' and base or {})
+    if o.kind == 'illenium' then
+        if o.skin.components then out.components = NZ.Copy(o.skin.components) end
+        if o.skin.props then out.props = NZ.Copy(o.skin.props) end
+    else
+        for k, v in pairs(o.skin) do
+            if k ~= 'sex' and k ~= 'model' then out[k] = NZ.Copy(v) end
+        end
+    end
+    return out
+end

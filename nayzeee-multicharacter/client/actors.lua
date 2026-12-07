@@ -96,6 +96,26 @@ local function pref(a, key)
     end
 end
 
+-- §22 the skin the main actor wears: saved / previewed outfit on top of the character's skin
+function Actors.SkinFor(char, outfitId)
+    if not char then return nil end
+    if outfitId == nil then outfitId = char.prefs and char.prefs.outfit end
+    if outfitId and outfitId ~= 'none' then
+        for _, o in ipairs(char.outfits or {}) do
+            if o.id == outfitId then return NZ.MergeOutfit(char.skin, o) end
+        end
+    end
+    return char.skin
+end
+
+-- Re-dress the main actor (outfit pref / preview changed)
+function Actors.Dress()
+    local a = Actors.list[1]
+    if not (a and a.kind == 'self' and a.char and DoesEntityExist(a.ped)) then return end
+    local skin = Actors.SkinFor(a.char, pref(a, 'outfit') or 'none')
+    if skin then Appearance.ApplyPed(a.ped, skin) end
+end
+
 local function poseFor(a)
     if a.kind ~= 'ghost' then
         local p = NZ.PoseById(pref(a, 'pose'))
@@ -363,7 +383,7 @@ function Actors.Show(char, squad)
     Actors.Clear()
     Actors.char, Actors.squad, Actors.preview = char, squad, {}
     if not char or not Scene.main then return end
-    local a = human(char.model, char.gender, char.skin, 1, 'self')
+    local a = human(char.model, char.gender, Actors.SkinFor(char), 1, 'self')
     a.char = char
     Actors.list[1] = a
     spawnSquad(squad)
@@ -408,7 +428,7 @@ function Actors.SwapMain(char, squad)
     local my = Actors.seq
     Actors.char, Actors.squad, Actors.preview = char, squad, {}
     if not char or not Scene.main then return end
-    local a = human(char.model, char.gender, char.skin, 1, 'self')
+    local a = human(char.model, char.gender, Actors.SkinFor(char), 1, 'self')
     a.char = char
     Actors.list[1] = a
     local start = Config.Scene.walkIn and not a.seat and walkStart(a.mark)
@@ -470,6 +490,8 @@ function Actors.SetChar(char, key)
         if Actors.pet then Actors.pet.name = (char.pet and char.pet.name) or char.prefs.petName or Actors.pet.name end
     elseif key == 'pose' or key == 'couplePose' or key == 'weapon' then
         Actors.Refresh()
+    elseif key == 'outfit' then
+        Actors.Dress()
     end
 end
 
@@ -483,6 +505,8 @@ function Actors.Preview(slot, key, value)
         Actors.SpawnPet()
     elseif key == 'petName' and Actors.pet then
         Actors.pet.name = value or (Actors.char.pet and Actors.char.pet.name) or Actors.pet.def.label
+    elseif key == 'outfit' then
+        Actors.Dress()
     end
 end
 

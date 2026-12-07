@@ -7,6 +7,8 @@ export interface WeaponOpt { name: string; label: string; class?: string }
 export interface Prefs {
   theme?: string; mood?: string; pose?: string; couplePose?: string;
   weapon?: string; pet?: string; petName?: string;
+  /** §22 outfit id worn on deploy / §23 owned vehicle plate shown in the lobby */
+  outfit?: string; vehicle?: string;
 }
 
 export interface CharacterNui {
@@ -44,6 +46,10 @@ export interface CharacterNui {
   birthday?: boolean;
   /** §20 "Street, Area" of the last saved position (built client side) */
   location?: string | null;
+  /** §22 saved outfits the character can wear */
+  outfits?: { id: string; label: string }[];
+  /** §23 owned vehicles that can stand in the lobby */
+  vehicles?: { plate: string; label: string; model?: string }[];
 }
 
 export type LinkType = 'squad' | 'couple';

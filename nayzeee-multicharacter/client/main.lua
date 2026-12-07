@@ -112,6 +112,10 @@ local function charNui(c)
         if k ~= 'skin' and k ~= 'model' and k ~= 'lastPos' then o[k] = v end
     end
     o.location = locationOf(c.lastPos) or nil
+    if c.outfits then
+        o.outfits = {}
+        for i, of in ipairs(c.outfits) do o.outfits[i] = { id = of.id, label = of.label } end
+    end
     if c.weapon then o.weapon = { name = c.weapon.name, label = c.weapon.label, class = c.weapon.class, tint = c.weapon.tint } end
     return o
 end
@@ -409,6 +413,7 @@ function Main.Play(slot)
     if next(Main.preview) or next(Actors.preview) then
         local pv = Main.preview
         local hadPet = Actors.preview.pet ~= nil
+        local hadOutfit = Actors.preview.outfit ~= nil
         Main.preview, Actors.preview = {}, {}
         if pv.theme and Main.ThemeFor(c) ~= Scene.id then
             pcall(Main.Present, c.slot, true)
@@ -416,6 +421,7 @@ function Main.Play(slot)
             if pv.mood then Lights.SetMood(Main.MoodFor(c, Scene.id)) end
             pcall(Actors.Refresh)
             if hadPet then pcall(Actors.SpawnPet) end
+            if hadOutfit then pcall(Actors.Dress) end
         end
     end
     U.Send('busy', { on = true })

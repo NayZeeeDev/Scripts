@@ -188,6 +188,12 @@ const en = {
   spawn_last: 'Last',
   spawn_fav: 'Favourite',
   spawn_unfav: 'Remove favourite',
+  // outfit picker (§22)
+  tab_outfit: 'Outfit',
+  outfit_current: 'Current outfit',
+  outfit_current_desc: 'What the character wore last',
+  outfit_saved: 'Saved outfit',
+  outfit_hint: 'The outfit you pick is put on when you deploy and becomes your current outfit.',
   // character card (§20) / birthday (§21)
   card_open: 'Character card',
   card_title: 'Character card',

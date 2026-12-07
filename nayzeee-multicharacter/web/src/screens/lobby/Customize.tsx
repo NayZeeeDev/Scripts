@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Ban, Check, Heart, PawPrint, Sparkles, X } from 'lucide-react';
+import { Ban, Check, Heart, PawPrint, Shirt, Sparkles, X } from 'lucide-react';
 import { useStore, useChar } from '../../lib/store';
 import { post } from '../../lib/nui';
 import { cue } from '../../lib/audio';
@@ -9,8 +9,8 @@ import { Btn, cx, IconBtn, Micro, Panel, Segmented } from '../../components/ui';
 import { savePref } from './Themes';
 import type { Prefs } from '../../lib/types';
 
-type Key = 'pose' | 'couplePose' | 'weapon' | 'pet';
-type Tab = 'pose' | 'couple' | 'weapon' | 'pet';
+type Key = 'pose' | 'couplePose' | 'weapon' | 'pet' | 'outfit';
+type Tab = 'pose' | 'couple' | 'weapon' | 'pet' | 'outfit';
 
 function PickCard({ icon, label, sub, tag, active, onHover, onClick }: {
   icon: ReactNode; label: string; sub?: string; tag?: string; active: boolean; onHover: () => void; onClick: () => void;
@@ -77,9 +77,11 @@ export default function Customize({ onClose }: { onClose: () => void }) {
     if (cfg.squad?.couples !== false && partner && cfg.couplePoses?.length) tb.push({ id: 'couple', label: t('tab_couple'), disabled: !!theme?.inFlight });
     if (cfg.weapon?.enabled !== false) tb.push({ id: 'weapon', label: t('tab_weapon') });
     if (cfg.petOptions?.enabled !== false && theme?.pets !== false && cfg.pets?.length) tb.push({ id: 'pet', label: t('tab_pet') });
+    if (cfg.outfits?.enabled && char?.outfits?.length) tb.push({ id: 'outfit', label: t('tab_outfit') });
     return tb;
-  }, [cfg, partner, theme]);
-  const [tab, setTab] = useState<Tab>('pose');
+  }, [cfg, partner, theme, char?.outfits?.length]);
+  // ?ctab=<tab> opens a tab in the dev preview
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('ctab') as Tab) || 'pose');
   const [cat, setCat] = useState('all');
   const [petName, setPetName] = useState(prefs.petName || '');
   useEffect(() => setPetName(char?.prefs?.petName || ''), [char?.id]);
@@ -88,7 +90,7 @@ export default function Customize({ onClose }: { onClose: () => void }) {
   const saved = (k: Key): string => {
     const v = prefs[k];
     if (k === 'weapon') return v || (cfg.weapon?.allowAuto !== false ? 'auto' : 'none');
-    if (k === 'couplePose' || k === 'pet') return v || 'none';
+    if (k === 'couplePose' || k === 'pet' || k === 'outfit') return v || 'none';
     return v || '';
   };
 
@@ -208,6 +210,22 @@ export default function Customize({ onClose }: { onClose: () => void }) {
                 label={w.label} sub={w.name} tag={w.class} active={saved('weapon') === w.name}
                 onHover={() => preview('weapon', w.name)} onClick={() => apply('weapon', w.name)} />
             ))}
+          </div>
+        )}
+
+        {tab === 'outfit' && (
+          <div className="flex flex-col gap-[5px]">
+            <WeaponRow icon={<Shirt size={18} />} label={t('outfit_current')} sub={t('outfit_current_desc')} active={saved('outfit') === 'none'}
+              onHover={() => preview('outfit', 'none')} onClick={() => apply('outfit', 'none')} />
+            <div className="divider my-2" />
+            {(char.outfits || []).map((o, i) => (
+              <WeaponRow key={o.id} icon={<span className="display text-[17px]">{String(i + 1).padStart(2, '0')}</span>}
+                label={o.label} sub={t('outfit_saved')} active={saved('outfit') === o.id}
+                onHover={() => preview('outfit', o.id)} onClick={() => apply('outfit', o.id)} />
+            ))}
+            <div className="glass-soft px-4 py-3 mt-3 flex items-start gap-3 text-[12px] text-fg-2">
+              <Shirt size={15} className="text-accent-hi shrink-0 mt-[1px]" />{t('outfit_hint')}
+            </div>
           </div>
         )}
 

@@ -25,6 +25,7 @@ Locales['en'] = {
     t_created         = 'Character created',
     t_deleted         = 'Character deleted',
     t_saved           = 'Saved',
+    outfit_n          = 'Outfit %s',
     t_error           = 'Something went wrong. Try again.',
     t_rate            = 'Slow down a little',
     t_no_delete       = 'You can not delete characters',

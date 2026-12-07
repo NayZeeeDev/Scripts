@@ -92,6 +92,7 @@ function Characters.Prefs(m)
         mood       = m.mood,
         pose       = valid(NZ.PoseById, m.pose),
         couplePose = (m.couple_pose == 'none') and 'none' or valid(NZ.CoupleById, m.couple_pose),
+        outfit     = (type(m.outfit) == 'string' and m.outfit ~= '') and m.outfit or nil,
         weapon     = m.weapon,
         pet        = valid(NZ.PetById, m.pet),
         petName    = m.pet_name,
@@ -129,6 +130,8 @@ function Characters.Build(c, m, src, total)
     prefs.mood = Characters.Mood(prefs.theme, m.mood)
 
     local pets = PetBridge.Allowed(src, c.id)
+    local outfits = Outfits.Usable(c.outfits, c.model)
+    if prefs.outfit and not Outfits.Find(outfits, prefs.outfit) then prefs.outfit = nil end
     return {
         id          = c.id,
         slot        = c.slot,
@@ -161,6 +164,7 @@ function Characters.Build(c, m, src, total)
         pet         = resolvePet(prefs, pets),
         pets        = pets,
         renameAvailableAt = Characters.RenameAvailableAt(m),
+        outfits     = outfits,                                  -- §22 (skins stripped before the NUI)
         avatar      = Profiles.Avatar(m.owner or c.owner),     -- owner's Discord avatar (CONTRACT §18)
     }
 end
@@ -175,6 +179,9 @@ function Characters.List(src, owner, total)
     end
     local meta = DB.Prefs(ids)
     Profiles.Preload({ owner })
+    local okO, outfits = pcall(Outfits.For, ids)
+    if not okO then print(('^1[nzm] outfits: %s^0'):format(outfits)) outfits = {} end
+    for i = 1, #rows do rows[i].outfits = outfits[rows[i].id] end
 
     local out = {}
     for i = 1, #rows do
