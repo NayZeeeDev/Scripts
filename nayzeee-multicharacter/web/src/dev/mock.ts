@@ -149,6 +149,7 @@ const cfg: UiConfig = {
   outfits: { enabled: true },
   vehicles: { enabled: true, default: 'first' },
   photo: { enabled: true, discord: true, gallery: 8 },
+  together: { enabled: true, joinInCity: true },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -202,7 +203,7 @@ const mockGallery: { img: string; at?: number; name?: string }[] = [];
 
 let squad: SquadNui = {
   links: [
-    { id: 11, type: 'couple', slot: 2, visible: true, other: { id: 'AX77P0', name: 'Mia Laurent', job: { label: 'Pillbox EMS' }, online: true, avatar: AV.mia } },
+    { id: 11, type: 'couple', slot: 2, visible: true, other: { id: 'AX77P0', name: 'Mia Laurent', job: { label: 'Pillbox EMS' }, online: false, lobby: true, avatar: AV.mia } },
     { id: 12, type: 'squad', slot: 3, visible: true, other: { id: 'BQ11Z2', name: 'Dre Walker', job: { label: 'Unemployed' }, online: false, avatar: AV.dre } },
   ],
   incoming: [{ id: 21, type: 'squad', from: { id: 'KM55R1', name: 'Kai Moreno', avatar: AV.kai }, at: now - 1800 }],
@@ -312,6 +313,15 @@ async function handler(name: string, d: any): Promise<unknown> {
       }, 900);
       return true;
     case 'spawnHover': return true;
+    case 'tgInvite': return { ok: true, msg: 'Invite sent' };
+    case 'tgRespond': return { ok: true };
+    case 'tgReady':
+      emit('together', { id: 1, state: 'forming', leader: true, members: [
+        { name: 'Marcus Vance', ready: !!d.on, leader: true, me: true, avatar: AV.me },
+        { name: 'Mia Laurent', ready: true, leader: false, me: false, avatar: AV.mia },
+        { name: 'Dre Walker', ready: false, leader: false, me: false, avatar: AV.dre }] });
+      return { ok: true };
+    case 'tgLeave': emit('together', { off: true }); return { ok: true };
     case 'photoStart':
       emit('photo', { on: true, hud: true, fov: 42, dof: true, focus: 3.4, filter: 'Film II', pose: 'Arms Crossed', mood: 'moody_dusk', canShoot: true });
       return { ok: true };
@@ -437,6 +447,9 @@ export function afterBoot() {
     [190, 20, 280, 120, 330].forEach((h, i) => mockGallery.push({ img: fakePhoto(h), at: Math.floor(Date.now() / 1000) - i * 3600, name: 'Marcus Vance' }));
     st.setModal({ kind: 'gallery' });
   }, 80);
+  // ?together=1 = in a deploy group, ?tginvite=1 = an open invite
+  if (q.has('together')) setTimeout(() => handler('tgReady', { on: false }), 200);
+  if (q.has('tginvite')) setTimeout(() => emit('togetherInvite', { from: 'Mia Laurent', target: 'NZ8LM1' }), 300);
   // ?photo=1 = photo mode HUD, ?photo=shot = the capture preview
   const ph = q.get('photo');
   if (ph) setTimeout(() => { handler('photoStart', {}); if (ph === 'shot') emit('photoShot', { img: fakePhoto(), name: 'Marcus Vance', discord: true }); }, 300);

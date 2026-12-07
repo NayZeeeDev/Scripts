@@ -186,6 +186,7 @@ const en = {
   // spawn favourites / job spawns (§26)
   spawn_job: 'Job',
   spawn_last: 'Last',
+  spawn_squad: 'Squad',
   spawn_fav: 'Favourite',
   spawn_unfav: 'Remove favourite',
   // outfit picker (§22)
@@ -238,6 +239,20 @@ const en = {
   photo_k_exit: 'Leave photo mode',
   gallery_title: 'Photo gallery',
   gallery_empty: 'No photos yet. Open photo mode with P and take one.',
+  // deploy together (§25)
+  tg_invite_btn: 'Deploy together',
+  tg_in_lobby: 'Lobby',
+  tg_group: 'Deploy group · %s/%s ready',
+  tg_deploying: 'Deploying together…',
+  tg_leave: 'Leave',
+  tg_ready: 'Ready',
+  tg_unready: 'Not ready',
+  tg_leader_hint: 'You lead: you pick the spawn and everyone lands next to you.',
+  tg_invite_title: '%s wants to deploy together',
+  tg_invite_desc: 'You would play %s. Accept, then ready up.',
+  tg_accept: 'Join group',
+  tg_solo: 'Solo · leaves group',
+  tg_decline: 'Decline',
   // character card (§20) / birthday (§21)
   card_open: 'Character card',
   card_title: 'Character card',

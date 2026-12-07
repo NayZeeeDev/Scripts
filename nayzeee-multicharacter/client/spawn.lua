@@ -178,6 +178,17 @@ function Spawn.Begin(charId, options, mode, isNew)
     Spawn.charId, Spawn.isNew = charId, isNew == true
     if mode == 'custom' then return handoff(charId, Spawn.isNew) end
 
+    if mode == 'together' then
+        -- §25 wait for the group leader to pick the spawn (or the server's fallback signal)
+        Spawn.tgSignal = nil
+        U.Send('busy', { on = true, text = NZ.T('tg_waiting') })
+        local deadline = GetGameTimer() + (((Config.Together or {}).spawnTimeout or 120) + 15) * 1000
+        while Spawn.tgSignal == nil and GetGameTimer() < deadline do Wait(100) end
+        local res = lib.callback.await('nzm:spawn', false, 'together')
+        U.Send('busy', { on = false })
+        return depart((res and res.coords) or Config.Spawn.firstSpawn, nil)
+    end
+
     if mode ~= 'selector' or not options or #options == 0 then
         local res = lib.callback.await('nzm:spawn', false, mode == 'first' and 'first' or 'last')
         if res and res.isNew ~= nil then Spawn.isNew = res.isNew == true end
@@ -232,3 +243,8 @@ function Spawn.Confirm(id)
     CreateThread(function() depart(res.coords, house) end)
     return true
 end
+
+-- §25 the group leader picked a spawn (fallback = true: leader gone / timed out)
+RegisterNetEvent('nzm:client:togetherSpawn', function(fallback)
+    Spawn.tgSignal = fallback == true and 'fallback' or 'go'
+end)

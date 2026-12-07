@@ -55,6 +55,7 @@ server_scripts {
     'server/outfits.lua',
     'server/vehicles.lua',
     'server/photo.lua',
+    'server/together.lua',
     'server/commands.lua',
     'server/admin.lua',
     'server/exports.lua',

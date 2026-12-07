@@ -768,3 +768,56 @@ AddEventHandler('onResourceStop', function(res)
     ClientBridge.Hud(true)
     DoScreenFadeIn(0)
 end)
+
+-- ── deploy together (CONTRACT §25) ───────────────────────────────────────
+Main.together = nil
+
+RegisterNetEvent('nzm:client:together', function(state)
+    Main.together = state
+    U.Send('together', state or { off = true })
+end)
+
+RegisterNetEvent('nzm:client:togetherInvite', function(d)
+    if not Main.open or Main.mode ~= 'lobby' then return end
+    U.Send('togetherInvite', d)
+end)
+
+-- Everyone is ready: deploy the readied character
+RegisterNetEvent('nzm:client:togetherDeploy', function(charId)
+    local deadline = GetGameTimer() + 10000
+    while (Main.busy or Main.mode ~= 'lobby') and Main.open and GetGameTimer() < deadline do Wait(50) end
+    local c = Main.byId[charId]
+    if not c or not Main.open or Main.mode ~= 'lobby' then return end
+    if Main.selected ~= c.slot then
+        U.Send('select', { slot = c.slot })
+        Main.Select(c.slot)
+        deadline = GetGameTimer() + 10000
+        while Main.busy and GetGameTimer() < deadline do Wait(50) end
+    end
+    U.Send('sound', { name = 'deploy' })
+    Main.Play(c.slot)
+end)
+
+function Main.TogetherInvite(targetId)
+    local c = Main.bySlot[Main.selected]
+    if not c then return { ok = false } end
+    return lib.callback.await('nzm:tgInvite', false, c.id, targetId) or { ok = false }
+end
+
+function Main.TogetherRespond(accept)
+    local res = lib.callback.await('nzm:tgRespond', false, accept == true) or { ok = false }
+    if res.ok and res.select then
+        local c = Main.byId[res.select]
+        if c and c.slot ~= Main.selected then
+            U.Send('select', { slot = c.slot })
+            CreateThread(function() Main.Select(c.slot) end)
+        end
+    end
+    return res
+end
+
+function Main.TogetherReady(on)
+    local c = Main.bySlot[Main.selected]
+    if not c then return { ok = false } end
+    return lib.callback.await('nzm:tgReady', false, c.id, on == true) or { ok = false }
+end

@@ -20,6 +20,11 @@ export interface PhotoState {
   mood?: string; canShoot?: boolean; preview?: boolean; shooting?: boolean;
 }
 
+export interface TogetherState {
+  id: number; state: 'forming' | 'deploying'; leader: boolean; charId?: string;
+  members: { name: string; ready: boolean; leader: boolean; me: boolean; avatar?: string | null }[];
+}
+
 export type Modal =
   | null
   | { kind: 'settings' }
@@ -57,6 +62,9 @@ interface State {
   wake: { phase: WakePhase; ms?: number; seq: number } | null;
   /** §24 photo mode HUD state (null = off) and the photo waiting in the preview */
   photo: PhotoState | null;
+  /** §25 deploy-together group + an open invite */
+  together: TogetherState | null;
+  tgInvite: { from: string; target: string; at: number } | null;
   shot: { img: string; name?: string; discord?: boolean } | null;
   /** Admin panel (contract §17) — mounted independently of the lobby views */
   admin: boolean;
@@ -123,6 +131,8 @@ export const useStore = create<State>((set, get) => ({
   wake: null,
   photo: null,
   shot: null,
+  together: null,
+  tgInvite: null,
   admin: false,
   adminInfo: {},
 
@@ -144,6 +154,12 @@ export const useStore = create<State>((set, get) => ({
       case 'photo':
         if (d?.on) set({ photo: { ...(s.photo || {}), ...d } as PhotoState, modal: null });
         else set({ photo: null, shot: null });
+        break;
+      case 'together':
+        set({ together: d && !d.off ? d as TogetherState : null });
+        break;
+      case 'togetherInvite':
+        if (d?.from) { set({ tgInvite: { from: d.from, target: d.target, at: Date.now() } }); cue('whoosh'); }
         break;
       case 'photoShot':
         set({ shot: d?.img ? { img: d.img, name: d.name, discord: d.discord !== false } : null });
@@ -199,7 +215,7 @@ export const useStore = create<State>((set, get) => ({
         set({ view: 'hidden', modal: null, busy: { on: false }, plates: [] });
         break;
       case 'close':
-        set({ view: 'none', modal: null, busy: { on: false }, plates: [], cutscene: false, toasts: [], section: 'characters', freeze: null, veil: { on: false, ms: 0 }, photo: null, shot: null });
+        set({ view: 'none', modal: null, busy: { on: false }, plates: [], cutscene: false, toasts: [], section: 'characters', freeze: null, veil: { on: false, ms: 0 }, photo: null, shot: null, together: null, tgInvite: null });
         shutdownAudio();
         break;
       case 'audio': {

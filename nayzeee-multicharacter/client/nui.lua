@@ -66,6 +66,7 @@ local function uiConfig()
         card = { enabled = CC.enabled ~= false, money = CC.showMoney ~= false, location = CC.showLocation ~= false, phone = CC.showPhone ~= false },   -- §20
         birthday = { enabled = BD.enabled == true, banner = BD.banner ~= false },                                               -- §21
         vehicles = { enabled = (Config.LobbyVehicle or {}).enabled ~= false, default = (Config.LobbyVehicle or {}).default or 'first' },   -- §23
+        together = { enabled = (Config.Together or {}).enabled ~= false and Config.Squad.enabled ~= false, joinInCity = (Config.Together or {}).joinInCity ~= false },   -- §25
         photo = { enabled = (Config.Photo or {}).enabled ~= false, discord = (Config.Photo or {}).discord ~= false,
             gallery = tonumber((Config.Photo or {}).gallery) or 8 },                                                                  -- §24
         outfits = { enabled = (Config.Outfits or {}).enabled ~= false },                                                         -- §22
@@ -150,6 +151,12 @@ cb('camera',  async(function(d) Main.SetCamera(d.mode) end))
 cb('previewPref', async(function(d) Main.PreviewPref(d.slot, d.key, d.value) end))
 cb('setPref', function(d) return Main.SetPref(d.slot, d.key, d.value) end)
 cb('play',    async(function(d) Main.Play(d.slot) end))
+
+-- §25 deploy together
+cb('tgInvite',  function(d) return Main.TogetherInvite(d.targetId) end)
+cb('tgRespond', function(d) return Main.TogetherRespond(d.accept == true) end)
+cb('tgReady',   function(d) return Main.TogetherReady(d.on == true) end)
+cb('tgLeave',   function() return lib.callback.await('nzm:tgLeave', false) or { ok = false } end)
 
 -- §24 photo mode
 cb('photoStart',   function() return { ok = Photo.Start() == true } end)

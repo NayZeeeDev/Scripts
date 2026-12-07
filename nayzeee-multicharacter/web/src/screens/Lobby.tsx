@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import BirthdayBanner from './BirthdayBanner';
+import { TogetherBar, TogetherInvite } from './Together';
 import { Aperture, Camera, Images, ScanFace, Shirt, Users2, Heart } from 'lucide-react';
 import { useStore, useChar, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
@@ -108,6 +109,7 @@ function Deploy() {
   const selected = useStore((s) => s.selected);
   const busy = useStore((s) => s.busy.on);
   const modal = useStore((s) => s.modal);
+  const inGroup = useStore((s) => s.together?.state === 'forming');
   const [sent, setSent] = useState(false);
   useEffect(() => { if (!busy) setSent(false); }, [busy]);
   const disabled = !char || !!char.disabled || !!char.locked;
@@ -115,7 +117,7 @@ function Deploy() {
     <HoldButton
       ornId="deploy"
       label={t('deploy')}
-      sub={char ? `${t('deploy_sub')} // ${char.name}` : t('create_character')}
+      sub={char ? (inGroup ? `${t('tg_solo')} // ${char.name}` : `${t('deploy_sub')} // ${char.name}`) : t('create_character')}
       disabled={disabled}
       busy={sent && busy}
       hotkey={!modal}
@@ -131,6 +133,7 @@ export default function Lobby() {
   const setCamera = useStore((s) => s.setCamera);
   const cfg = useStore((s) => s.cfg)!;
   const rows = useRows();
+  const together = useStore((s) => !!s.together);
   const [squadTab, setSquadTab] = useState<SquadTab>('linked');
 
   const openSquad = (tab: SquadTab = 'linked') => { setSquadTab(tab); setSection('squad'); };
@@ -183,14 +186,20 @@ export default function Lobby() {
       <Wordmark />
 
       {/* left column */}
-      <div className="absolute flex flex-col" style={{ left: LEFT, top: 104, width: COL_W, bottom: 150 }}>
+      <div className="absolute flex flex-col" style={{ left: LEFT, top: 104, width: COL_W, bottom: together ? 252 : 150 }}>
         {section === 'lobby' ? <Themes key="lobby" />
           : section === 'squad' ? <Squad key="squad" tab={squadTab} setTab={setSquadTab} />
             : <Characters key="chars" />}
       </div>
+      {together && (
+        <div className="absolute" style={{ left: LEFT, width: COL_W, bottom: 144 }}>
+          <TogetherBar />
+        </div>
+      )}
       <div className="absolute a-up" style={{ left: LEFT, width: COL_W, bottom: 64 }}>
         <Deploy />
       </div>
+      <TogetherInvite />
       <div className="absolute" style={{ left: LEFT, bottom: 26 }}>
         <KeyHints />
       </div>

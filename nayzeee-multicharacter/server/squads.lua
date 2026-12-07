@@ -152,6 +152,23 @@ local function log(src, action, a, b, extra)
 end
 
 -- ── read ──────────────────────────────────────────────────────────────────
+-- True when a and b have an accepted squad / couple link (CONTRACT §25)
+function Squads.Linked(a, b)
+    if not SQ.enabled or not a or not b or a == b then return false end
+    local r = between(a, b)
+    return r ~= nil and r.status == 'accepted'
+end
+
+-- Accepted link partners of a character: { charId, ... }
+function Squads.Mates(charId)
+    if not SQ.enabled or not charId then return {} end
+    local out = {}
+    for _, r in ipairs(MySQL.query.await(("SELECT sender, target FROM %s WHERE (sender = ? OR target = ?) AND status = 'accepted'"):format(TABLE), { charId, charId }) or {}) do
+        out[#out + 1] = r.sender == charId and r.target or r.sender
+    end
+    return out
+end
+
 function Squads.HasCouple(charId)
     return MySQL.scalar.await(("SELECT 1 FROM %s WHERE (sender = ? OR target = ?) AND status = 'accepted' AND type = 'couple' LIMIT 1"):format(TABLE), { charId, charId }) ~= nil
 end
@@ -194,6 +211,7 @@ function Squads.Get(charId)
                         name   = name,
                         job    = { label = o.job and o.job.label },
                         online = Sessions.Playing(o.id) ~= nil,
+                        lobby  = (Together and Together.LobbyOf(o.id)) ~= nil or nil,     -- §25 owner is in the lobby
                         model  = o.model,
                         skin   = o.skin,
                         gender = o.gender,

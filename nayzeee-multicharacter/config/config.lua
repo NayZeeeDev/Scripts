@@ -249,6 +249,18 @@ Config.Photo = {
     },
 }
 
+-- Deploy together: invite a linked squadmate / partner who is in the lobby too, ready up and deploy at the same time.
+-- The group leader picks the spawn and everyone lands next to each other. joinInCity adds a "Join <name>" spawn
+-- option when a linked character is already playing.
+Config.Together = {
+    enabled       = true,
+    joinInCity    = true,
+    maxSize       = 4,                     -- players per group
+    inviteTimeout = 60,                    -- seconds an invite stays open
+    spawnTimeout  = 120,                   -- seconds members wait for the leader's spawn before using their last location
+    spacing       = 1.2,                   -- metres between players at the shared spawn
+}
+
 -- Character birthdays: on the day of the character's date of birth (server date) the lobby celebrates.
 -- Feb 29 characters celebrate on Feb 28 in other years.
 Config.Birthday = {

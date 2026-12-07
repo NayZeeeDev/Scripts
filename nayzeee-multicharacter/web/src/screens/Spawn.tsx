@@ -157,7 +157,7 @@ export default function Spawn() {
                     <Briefcase size={9} strokeWidth={2.4} />{t('spawn_job')}
                   </span>
                 ) : o.kind && o.kind !== 'city' && (
-                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{home ? t('spawn_home') : o.kind === 'last' ? t('spawn_last') : o.kind}</span>
+                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{home ? t('spawn_home') : o.kind === 'last' ? t('spawn_last') : o.kind === 'squad' ? t('spawn_squad') : o.kind}</span>
                 )}
                 {canFav(o) && (fav === o.key || on) && (
                   <span role="button" title={`${fav === o.key ? t('spawn_unfav') : t('spawn_fav')} (F)`}

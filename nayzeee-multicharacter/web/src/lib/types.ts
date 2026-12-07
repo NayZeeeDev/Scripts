@@ -61,7 +61,7 @@ export interface SquadLink {
   visible: boolean;
   pendingType?: LinkType | null;
   pendingByMe?: boolean;
-  other: { id: string; name: string; job?: { label?: string }; online?: boolean; gender?: 'm' | 'f'; avatar?: string | null };
+  other: { id: string; name: string; job?: { label?: string }; online?: boolean; gender?: 'm' | 'f'; avatar?: string | null; /** §25 owner is on the character screen */ lobby?: boolean };
 }
 
 export interface SquadReq { id: number; type: LinkType; from?: { id: string; name: string; avatar?: string | null }; to?: { id: string; name: string; avatar?: string | null }; at?: number }

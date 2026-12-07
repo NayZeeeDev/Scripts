@@ -1,6 +1,7 @@
-import { Bell, Crown, EyeOff, Heart, Plus, Settings2, Users, Volume2, VolumeX } from 'lucide-react';
+import { Bell, Crown, EyeOff, Heart, Plus, Rocket, Settings2, Users, Volume2, VolumeX } from 'lucide-react';
 import { useStore, useChar } from '../../lib/store';
 import { cue } from '../../lib/audio';
+import { post } from '../../lib/nui';
 import { t } from '../../i18n';
 import { Avatar, cx, Dot, IconBtn, SectionHead } from '../../components/ui';
 
@@ -66,6 +67,8 @@ export function Roster({ onOpenSquad }: { onOpenSquad: (tab?: 'linked' | 'reques
   const cfg = useStore((s) => s.cfg)!;
   const squad = useStore((s) => s.squad);
   const char = useChar();
+  const toast = useStore((s) => s.toast);
+  const tgOn = cfg.together?.enabled !== false;
   if (cfg.squad?.enabled === false || !char) return null;
   const links = [...squad.links].sort((a, b) => a.slot - b.slot);
   const max = cfg.squad?.maxLinks ?? 3;
@@ -84,10 +87,21 @@ export function Roster({ onOpenSquad }: { onOpenSquad: (tab?: 'linked' | 'reques
         </div>
         {links.map((l) => (
           <button key={l.id} onClick={() => { cue('click'); onOpenSquad('linked'); }} onMouseEnter={() => cue('hover')}
-            className="h-[32px] flex items-center gap-3 pl-3 pr-3 bg-[#0a0b0c]/65 hover:bg-[#15181a]/80 border border-white/[.05] transition-colors text-left">
+            className="group h-[32px] flex items-center gap-3 pl-3 pr-3 bg-[#0a0b0c]/65 hover:bg-[#15181a]/80 border border-white/[.05] transition-colors text-left">
             <span className="micro text-[10px] text-fg-3 w-[18px]">P{l.slot}</span>
             <Dot online={l.other.online} />
             <span className={cx('flex-1 truncate font-mono text-[13px] tracking-[.02em]', l.visible ? 'text-fg' : 'text-fg-3')}>{l.other.name}</span>
+            {tgOn && l.other.lobby && (
+              <span role="button" title={t('tg_invite_btn')}
+                onClick={async (e) => {
+                  e.stopPropagation(); cue('click');
+                  const r = await post<{ ok: boolean; msg?: string }>('tgInvite', { targetId: l.other.id });
+                  if (r?.msg) toast(r.ok ? 'success' : 'error', r.msg);
+                }}
+                className="flex items-center gap-[5px] h-[20px] px-[7px] rounded-full bg-accent/15 text-accent-hi ring-1 ring-accent/30 hover:bg-accent hover:text-black transition-colors">
+                <Rocket size={10} strokeWidth={2.4} /><span className="micro text-[8px]">{t('tg_in_lobby')}</span>
+              </span>
+            )}
             {!l.visible && <EyeOff size={13} className="text-fg-3" />}
             {l.type === 'couple' ? <Heart size={13} className="text-love fill-love" /> : <Users size={13} className="text-fg-3" />}
           </button>

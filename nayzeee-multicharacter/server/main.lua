@@ -167,6 +167,23 @@ local function spawnOptions(src, s, isNew)
             end
         end
     end
+    -- §25 join a linked squadmate / partner who is in the city right now
+    local tg = Config.Together or {}
+    if tg.enabled ~= false and tg.joinInCity ~= false and not isNew then
+        local okM, mates = pcall(Squads.Mates, s.active)
+        for _, mate in ipairs(okM and mates or {}) do
+            local msrc = Sessions.Playing(mate)
+            local ms = msrc and Sessions[msrc]
+            local ped = msrc and GetPlayerPed(msrc)
+            if ms and ms.stage == 'playing' and ped and ped ~= 0 and GetPlayerRoutingBucket(msrc) == 0 then
+                local p = GetEntityCoords(ped)
+                local rows = Bridge.FetchByIds({ mate })
+                local name = rows and rows[1] and Characters.Name(rows[1]) or GetPlayerName(msrc)
+                opts[#opts + 1] = { id = 'squad:' .. mate, kind = 'squad', label = T('spawn_join', name), desc = T('spawn_join_sub'),
+                                    icon = 'users', coords = vec4(p.x, p.y, p.z, GetEntityHeading(ped)), mate = mate }
+            end
+        end
+    end
     local job, grade = Bridge.ActiveJob(src)
     local jobOpts = {}
     for _, p in ipairs(Config.SpawnPoints) do
@@ -452,6 +469,14 @@ lib.callback.register('nzm:play', function(src, charId)
 
     local opts, mode = spawnOptions(src, s, false)
     s.spawnMode = mode
+    -- §25 deploying together: the leader picks the spawn, the others wait for it
+    if Together.Waits(src, charId) then
+        opts, mode = nil, 'together'
+        s.spawnMode, s.spawnOpts = mode, {}
+    elseif Together.of[src] and not (Together.groups[Together.of[src]] and Together.groups[Together.of[src]].leader == src
+        and Together.groups[Together.of[src]].state == 'deploying') then
+        Together.Leave(src)                           -- went solo: drop out of the group
+    end
     local okS, skin = pcall(Outfits.Commit, s, c)     -- §22 wear the outfit picked in the lobby
     if not okS then print(('^1[nzm] outfit: %s^0'):format(skin)) skin = c.skin end
     return { ok = true, spawn = opts, mode = mode, skin = skin, model = c.model, gender = c.gender }
@@ -532,11 +557,27 @@ lib.callback.register('nzm:spawn', function(src, optionId)
     elseif optionId == 'last' or optionId == nil then
         if not (mode == 'last' or mode == 'custom' or opts.last or s.isNew) then return nil end
         coords = (not s.isNew and Bridge.Position(s.active)) or Config.Spawn.firstSpawn
+    elseif optionId == 'together' then
+        if mode ~= 'together' then return nil end
+        -- §25 next to the group leader; leader gone / timed out = last location
+        coords = Together.SpawnFor(src) or (not s.isNew and Bridge.Position(s.active)) or Config.Spawn.firstSpawn
     elseif type(optionId) == 'string' and s.spawnOpts and s.spawnOpts[optionId] then
-        coords = s.spawnOpts[optionId].coords
-        house = s.spawnOpts[optionId].kind == 'house' and s.spawnOpts[optionId].house or nil
+        local o = s.spawnOpts[optionId]
+        coords = o.coords
+        house = o.kind == 'house' and o.house or nil
+        if o.kind == 'squad' then
+            -- squadmate's position NOW, a step behind them (they may have moved since the list was built)
+            local msrc = Sessions.Playing(o.mate)
+            local ped = msrc and Sessions[msrc] and Sessions[msrc].stage == 'playing' and GetPlayerPed(msrc)
+            if ped and ped ~= 0 and GetPlayerRoutingBucket(msrc) == 0 then
+                local p, h = GetEntityCoords(ped), GetEntityHeading(ped)
+                local back = NZ.Fwd(h) * -1.4
+                coords = vec4(p.x + back.x, p.y + back.y, p.z, h)
+            end
+        end
     end
     if not coords then return nil end
+    if optionId ~= 'together' then Together.LeaderSpawned(src, coords) end
     s.stage = 'spawning'
     s.spawnHouse = house and { house = house, at = os.time(), used = false } or nil
 
