@@ -325,6 +325,14 @@ local prefs = {
         if type(v) ~= 'string' or not Outfits.Find(Outfits.Usable(raw and raw.outfits, c.model), v) then return false end
         return v
     end,
+    vehicle = function(_, s, c, v)
+        if not Vehicles.Enabled() then return false end
+        if v == nil or v == '' or v == 'none' then return nil end      -- default (Config.LobbyVehicle.default)
+        if v == 'theme' then return v end                              -- always the theme's car
+        local raw = s.raw[c.id]
+        if type(v) ~= 'string' or not Vehicles.Find(raw and raw.vehicles, v) then return false end
+        return v
+    end,
     backstory = function(_, _, _, v)
         if not Config.Registration.backstory.enabled then return false end
         local b = Validate.Backstory(v)

@@ -49,7 +49,7 @@ export interface CharacterNui {
   /** §22 saved outfits the character can wear */
   outfits?: { id: string; label: string }[];
   /** §23 owned vehicles that can stand in the lobby */
-  vehicles?: { plate: string; label: string; model?: string }[];
+  vehicles?: { plate: string; label: string; model?: string; ok?: boolean }[];
 }
 
 export type LinkType = 'squad' | 'couple';
@@ -135,6 +135,8 @@ export interface ThemeDef {
   moods?: string[] | null;
   inFlight?: boolean;
   pets?: boolean;
+  /** §23 has a showcase car spot (the character's own car can stand there) */
+  showcase?: boolean;
   ambience?: { preset?: string; url?: string };
   /** Holiday month 1-12 (or the raw Lua table { month, from = 'MM-DD', to = 'MM-DD' }) */
   holiday?: number | { month: number; from?: string; to?: string } | null;
@@ -192,7 +194,7 @@ export interface UiConfig {
   /** §22 outfit picker */
   outfits?: { enabled?: boolean };
   /** §23 the character's own car in the lobby */
-  vehicles?: { enabled?: boolean };
+  vehicles?: { enabled?: boolean; default?: 'first' | 'theme' };
   /** §24 photo mode */
   photo?: { enabled?: boolean; save?: boolean; discord?: boolean; filters?: { id: string; label: string }[] };
   /** §25 deploy together */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Ban, Check, Heart, PawPrint, Shirt, Sparkles, X } from 'lucide-react';
+import { Ban, Car, Check, Heart, Info, PawPrint, Shirt, Sparkles, X } from 'lucide-react';
 import { useStore, useChar } from '../../lib/store';
 import { post } from '../../lib/nui';
 import { cue } from '../../lib/audio';
@@ -9,8 +9,8 @@ import { Btn, cx, IconBtn, Micro, Panel, Segmented } from '../../components/ui';
 import { savePref } from './Themes';
 import type { Prefs } from '../../lib/types';
 
-type Key = 'pose' | 'couplePose' | 'weapon' | 'pet' | 'outfit';
-type Tab = 'pose' | 'couple' | 'weapon' | 'pet' | 'outfit';
+type Key = 'pose' | 'couplePose' | 'weapon' | 'pet' | 'outfit' | 'vehicle';
+type Tab = 'pose' | 'couple' | 'weapon' | 'pet' | 'outfit' | 'car';
 
 function PickCard({ icon, label, sub, tag, active, onHover, onClick }: {
   icon: ReactNode; label: string; sub?: string; tag?: string; active: boolean; onHover: () => void; onClick: () => void;
@@ -78,8 +78,9 @@ export default function Customize({ onClose }: { onClose: () => void }) {
     if (cfg.weapon?.enabled !== false) tb.push({ id: 'weapon', label: t('tab_weapon') });
     if (cfg.petOptions?.enabled !== false && theme?.pets !== false && cfg.pets?.length) tb.push({ id: 'pet', label: t('tab_pet') });
     if (cfg.outfits?.enabled && char?.outfits?.length) tb.push({ id: 'outfit', label: t('tab_outfit') });
+    if (cfg.vehicles?.enabled && char?.vehicles?.length) tb.push({ id: 'car', label: t('tab_car') });
     return tb;
-  }, [cfg, partner, theme, char?.outfits?.length]);
+  }, [cfg, partner, theme, char?.outfits?.length, char?.vehicles?.length]);
   // ?ctab=<tab> opens a tab in the dev preview
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('ctab') as Tab) || 'pose');
   const [cat, setCat] = useState('all');
@@ -91,6 +92,11 @@ export default function Customize({ onClose }: { onClose: () => void }) {
     const v = prefs[k];
     if (k === 'weapon') return v || (cfg.weapon?.allowAuto !== false ? 'auto' : 'none');
     if (k === 'couplePose' || k === 'pet' || k === 'outfit') return v || 'none';
+    if (k === 'vehicle') {
+      const list = char?.vehicles || [];
+      if (v && (v === 'theme' || list.some((x) => x.plate === v))) return v;
+      return cfg.vehicles?.default === 'theme' ? 'theme' : (list.find((x) => x.ok !== false)?.plate || 'theme');
+    }
     return v || '';
   };
 
@@ -226,6 +232,29 @@ export default function Customize({ onClose }: { onClose: () => void }) {
             <div className="glass-soft px-4 py-3 mt-3 flex items-start gap-3 text-[12px] text-fg-2">
               <Shirt size={15} className="text-accent-hi shrink-0 mt-[1px]" />{t('outfit_hint')}
             </div>
+          </div>
+        )}
+
+        {tab === 'car' && (
+          <div className="flex flex-col gap-[5px]">
+            {!theme?.showcase && (
+              <div className="glass-soft px-4 py-3 mb-2 flex items-start gap-3 text-[12px] text-fg-2">
+                <Info size={15} className="text-warn shrink-0 mt-[1px]" />{t('car_no_spot')}
+              </div>
+            )}
+            <WeaponRow icon={<Sparkles size={18} />} label={t('car_theme')} sub={t('car_theme_desc')} active={saved('vehicle') === 'theme'}
+              onHover={() => preview('vehicle', 'theme')} onClick={() => apply('vehicle', 'theme')} />
+            <div className="divider my-2" />
+            {(char.vehicles || []).map((v) => {
+              const ok = v.ok !== false;
+              return (
+                <div key={v.plate} className={cx(!ok && 'opacity-45 pointer-events-none')}>
+                  <WeaponRow icon={<Car size={18} />} label={v.label} sub={v.plate} tag={ok ? undefined : t('car_too_big')}
+                    active={saved('vehicle') === v.plate}
+                    onHover={() => preview('vehicle', v.plate)} onClick={() => apply('vehicle', v.plate)} />
+                </div>
+              );
+            })}
           </div>
         )}
 

@@ -27,6 +27,7 @@
       props          { model, offset, heading, collision }
       vehicles       { model, offset, heading, color = { primary, secondary }, livery, extras, mods = true,
                        lights = true, doorsOpen = { 0 }, crew = { { model, seat } } }   -- vehicle 1, 2 ... in departure steps
+                     showcase = true: the character's own car can stand here instead (Config.LobbyVehicle, §23)
       lights         { tint = { r, g, b }, scale = 1.0, rig = {...} (replace Config.Lighting.rig), extra = { light, ... } }
       cameras        override camera modes: start | squad | duo | body | face = { offset, lookAt, fov }
       ambience       { preset = 'city'|'rooftop'|'club'|'street'|'ocean'|'airport'|'helipad'|'garage', url = optional audio file }
@@ -57,7 +58,7 @@ Config.LobbyThemes = {
         slots = SQUAD, pet = PET,
         poses = { [1] = 'lean_car', [2] = 'relaxed', [3] = 'crossed', [4] = 'phone' },
         vehicles = {
-            { model = 't20', offset = vec3(0.30, -1.35, 0.0), heading = 270.0, color = { 12, 12 }, mods = true, lights = true },
+            { model = 't20', offset = vec3(0.30, -1.35, 0.0), heading = 270.0, color = { 12, 12 }, mods = true, lights = true, showcase = true },
         },
         cameras = {
             start = { offset = vec3(-4.5, 9.5, 2.4), lookAt = vec3(0.5, 0.0, 0.6), fov = 50.0 },
@@ -329,7 +330,7 @@ Config.LobbyThemes = {
         slots = SQUAD, pet = PET,
         poses = { [1] = 'lean_car', [2] = 'crossed', [3] = 'relaxed', [4] = 'phone' },
         vehicles = {
-            { model = 'sultanrs', offset = vec3(0.20, -1.35, 0.0), heading = 270.0, color = { 145, 0 }, mods = true, lights = true },
+            { model = 'sultanrs', offset = vec3(0.20, -1.35, 0.0), heading = 270.0, color = { 145, 0 }, mods = true, lights = true, showcase = true },
         },
         lights = {
             extra = {

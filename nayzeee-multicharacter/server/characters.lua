@@ -93,6 +93,7 @@ function Characters.Prefs(m)
         pose       = valid(NZ.PoseById, m.pose),
         couplePose = (m.couple_pose == 'none') and 'none' or valid(NZ.CoupleById, m.couple_pose),
         outfit     = (type(m.outfit) == 'string' and m.outfit ~= '') and m.outfit or nil,
+        vehicle    = (type(m.vehicle) == 'string' and m.vehicle ~= '') and m.vehicle or nil,
         weapon     = m.weapon,
         pet        = valid(NZ.PetById, m.pet),
         petName    = m.pet_name,
@@ -132,6 +133,8 @@ function Characters.Build(c, m, src, total)
     local pets = PetBridge.Allowed(src, c.id)
     local outfits = Outfits.Usable(c.outfits, c.model)
     if prefs.outfit and not Outfits.Find(outfits, prefs.outfit) then prefs.outfit = nil end
+    local vehicles = c.vehicles
+    if prefs.vehicle and prefs.vehicle ~= 'theme' and not Vehicles.Find(vehicles, prefs.vehicle) then prefs.vehicle = nil end
     return {
         id          = c.id,
         slot        = c.slot,
@@ -165,6 +168,7 @@ function Characters.Build(c, m, src, total)
         pets        = pets,
         renameAvailableAt = Characters.RenameAvailableAt(m),
         outfits     = outfits,                                  -- §22 (skins stripped before the NUI)
+        vehicles    = vehicles,                                 -- §23 (props stripped before the NUI)
         avatar      = Profiles.Avatar(m.owner or c.owner),     -- owner's Discord avatar (CONTRACT §18)
     }
 end
@@ -181,7 +185,9 @@ function Characters.List(src, owner, total)
     Profiles.Preload({ owner })
     local okO, outfits = pcall(Outfits.For, ids)
     if not okO then print(('^1[nzm] outfits: %s^0'):format(outfits)) outfits = {} end
-    for i = 1, #rows do rows[i].outfits = outfits[rows[i].id] end
+    local okV, vehicles = pcall(Vehicles.For, ids)
+    if not okV then print(('^1[nzm] vehicles: %s^0'):format(vehicles)) vehicles = {} end
+    for i = 1, #rows do rows[i].outfits, rows[i].vehicles = outfits[rows[i].id], vehicles[rows[i].id] end
 
     local out = {}
     for i = 1, #rows do

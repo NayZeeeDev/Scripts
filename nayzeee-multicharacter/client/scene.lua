@@ -99,59 +99,131 @@ local function spawnCrew(veh, crew)
     return list
 end
 
-local function spawnVehicles(theme, base)
-    local flight = theme.flight
+-- §23 index of the theme's showcase car (owned cars can stand there), nil = none
+local function showcaseIndex(theme)
+    if not theme or theme.flight then return nil end
     for i, v in ipairs(theme.vehicles or {}) do
-        local hash = U.Model(v.model)
-        if hash then
-            local at = NZ.Place(base, v)
-            local air = v.airborne == true
-            local z, h = at.z, at.w
-            if air then
-                z = (flight and flight.altitude) or at.z
-                -- Face the first leg of the route so the pilot doesn't start with a U-turn
-                local r = flight and flight.route
-                if r and r[2] and (flight.vehicle or 1) == i then h = NZ.HeadingTo(r[1], r[2]) end
-            else
-                z = (U.Floor(at.x, at.y, at.z) or (base.z - (Config.Scene.footHeight or 1.0))) + 0.6
-            end
-            local veh = CreateVehicle(hash, at.x, at.y, z, h, false, false)
-            SetModelAsNoLongerNeeded(hash)
-            U.Track(veh)
-            SetEntityAsMissionEntity(veh, true, true)
-            if not air then SetVehicleOnGroundProperly(veh) end   -- collision is loaded at this point (Scene.Load waits for it)
-            SetEntityInvincible(veh, true)
-            SetVehicleCanBeVisiblyDamaged(veh, false)
-            SetVehicleDirtLevel(veh, 0.0)
-            SetVehicleEngineOn(veh, air, true, not air)
-            SetVehicleHasBeenOwnedByPlayer(veh, true)
-            SetVehicleNeedsToBeHotwired(veh, false)
-            SetVehRadioStation(veh, 'OFF')
-            if v.mods then maxMods(veh) end
-            if v.color then SetVehicleColours(veh, v.color[1] or 0, v.color[2] or v.color[1] or 0) end
-            if v.livery then SetVehicleLivery(veh, v.livery) end
-            if type(v.extras) == 'table' then
-                for k, on in pairs(v.extras) do
-                    -- { [id] = true/false } or a list of ids to enable
-                    if type(k) == 'number' and type(on) == 'boolean' then SetVehicleExtra(veh, k, not on)
-                    elseif type(on) == 'number' then SetVehicleExtra(veh, on, false) end
-                end
-            end
-            if v.lights then
-                SetVehicleLights(veh, 2)          -- 2 = forced on
-            end
-            for _, d in ipairs(v.doorsOpen or {}) do SetVehicleDoorOpen(veh, d, false, true) end
-            SetVehicleDoorsLocked(veh, v.locked and 2 or 1)
-            Scene.vehicles[i] = veh
-            Scene.crew[i] = spawnCrew(veh, v.crew)
-            if air then
-                SetHeliBladesFullSpeed(veh)           -- rotors at full speed instantly (no spool-up drop)
-                SetVehicleForwardSpeed(veh, (flight and flight.speed or 12.0) + 0.0)
-            else
-                FreezeEntityPosition(veh, true)
+        if v.showcase and not v.airborne and not v.crew then return i end
+    end
+end
+Scene.ShowcaseIndex = showcaseIndex
+
+-- Owned car allowed in the lobby by class (no model load needed: used for the NUI list too)
+function Scene.OwnClassOk(hash)
+    local lv = Config.LobbyVehicle or {}
+    if not IsModelInCdimage(hash) or not IsModelAVehicle(hash) then return false end
+    if lv.classes then
+        local cls = GetVehicleClassFromName(hash)
+        for _, c in ipairs(lv.classes) do if c == cls then return true end end
+        return false
+    end
+    return true
+end
+
+-- Owned car fits the showcase spot? (class allowed + not too long; model is loaded here)
+local function ownFits(hash)
+    local lv = Config.LobbyVehicle or {}
+    local min, max = GetModelDimensions(hash)
+    if (max.y - min.y) > (lv.maxLength or 5.6) then return false end
+    if lv.classes then
+        local cls = GetVehicleClassFromName(hash)
+        for _, c in ipairs(lv.classes) do if c == cls then return true end end
+        return false
+    end
+    return true
+end
+
+-- own = { plate, model, props } replaces theme vehicle i (showcase) when it fits
+local function spawnOne(theme, base, i, v, own)
+    local flight = theme.flight
+    local hash = own and U.Model(own.model)
+    if hash and not ownFits(hash) then SetModelAsNoLongerNeeded(hash) hash = nil end
+    if not hash then own = nil hash = U.Model(v.model) end
+    if not hash then return nil end
+    local at = NZ.Place(base, v)
+    local air = v.airborne == true
+    local z, h = at.z, at.w
+    if air then
+        z = (flight and flight.altitude) or at.z
+        -- Face the first leg of the route so the pilot doesn't start with a U-turn
+        local r = flight and flight.route
+        if r and r[2] and (flight.vehicle or 1) == i then h = NZ.HeadingTo(r[1], r[2]) end
+    else
+        z = (U.Floor(at.x, at.y, at.z) or (base.z - (Config.Scene.footHeight or 1.0))) + 0.6
+    end
+    local veh = CreateVehicle(hash, at.x, at.y, z, h, false, false)
+    SetModelAsNoLongerNeeded(hash)
+    U.Track(veh)
+    SetEntityAsMissionEntity(veh, true, true)
+    if not air then SetVehicleOnGroundProperly(veh) end   -- collision is loaded at this point (Scene.Load waits for it)
+    SetEntityInvincible(veh, true)
+    SetVehicleCanBeVisiblyDamaged(veh, false)
+    SetVehicleDirtLevel(veh, 0.0)
+    SetVehicleEngineOn(veh, air, true, not air)
+    SetVehicleHasBeenOwnedByPlayer(veh, true)
+    SetVehicleNeedsToBeHotwired(veh, false)
+    SetVehRadioStation(veh, 'OFF')
+    if own then
+        -- the character's real build (ox_lib reads both QB mods and ESX props)
+        local props = NZ.Copy(own.props or {})
+        props.model, props.plate = nil, own.plate
+        props.dirtLevel, props.bodyHealth, props.engineHealth, props.tankHealth = 0.0, 1000.0, 1000.0, 1000.0
+        local ok, err = pcall(lib.setVehicleProperties, veh, props)
+        if not ok then NZ.Debug('vehicle props', err) SetVehicleNumberPlateText(veh, own.plate) end
+        SetVehicleDirtLevel(veh, 0.0)
+    else
+        if v.mods then maxMods(veh) end
+        if v.color then SetVehicleColours(veh, v.color[1] or 0, v.color[2] or v.color[1] or 0) end
+        if v.livery then SetVehicleLivery(veh, v.livery) end
+        if type(v.extras) == 'table' then
+            for k, on in pairs(v.extras) do
+                -- { [id] = true/false } or a list of ids to enable
+                if type(k) == 'number' and type(on) == 'boolean' then SetVehicleExtra(veh, k, not on)
+                elseif type(on) == 'number' then SetVehicleExtra(veh, on, false) end
             end
         end
     end
+    if v.lights then
+        SetVehicleLights(veh, 2)          -- 2 = forced on
+    end
+    for _, d in ipairs(v.doorsOpen or {}) do SetVehicleDoorOpen(veh, d, false, true) end
+    SetVehicleDoorsLocked(veh, v.locked and 2 or 1)
+    Scene.vehicles[i] = veh
+    Scene.crew[i] = spawnCrew(veh, v.crew)
+    if air then
+        SetHeliBladesFullSpeed(veh)           -- rotors at full speed instantly (no spool-up drop)
+        SetVehicleForwardSpeed(veh, (flight and flight.speed or 12.0) + 0.0)
+    else
+        FreezeEntityPosition(veh, true)
+    end
+    return veh, own ~= nil
+end
+
+local function spawnVehicles(theme, base)
+    Scene.showcaseKey = nil
+    local sc = showcaseIndex(theme)
+    for i, v in ipairs(theme.vehicles or {}) do
+        local own = (i == sc) and Scene.pendingOwn or nil
+        local _, used = spawnOne(theme, base, i, v, own)
+        if i == sc then Scene.showcaseKey = used and own.plate or 'theme' end
+    end
+end
+
+-- §23 put the character's car (or the theme car, own = nil) on the showcase spot. Returns true when it changed.
+function Scene.Showcase(own)
+    Scene.pendingOwn = own
+    local theme, base = Scene.theme, Scene.main
+    local i = showcaseIndex(theme)
+    if not (Scene.loaded and i and base) then return false end
+    local key = own and own.plate or 'theme'
+    if Scene.showcaseKey == key then return false end
+    local old = Scene.vehicles[i]
+    if old and DoesEntityExist(old) then U.Delete(old) end
+    Scene.vehicles[i] = nil
+    local _, used = spawnOne(theme, base, i, theme.vehicles[i], own)
+    Scene.showcaseKey = used and key or 'theme'
+    if own and not used then Scene.showcaseKey = key end    -- doesn't fit: remember so we don't respawn every call
+    return true
 end
 
 -- ── in-flight lobby ──────────────────────────────────────────────────────
@@ -423,6 +495,8 @@ function Scene.Teardown(rebuilding)
     Scene.flying = nil
     U.DeleteAll()
     if Birthday then Birthday.props = {} if not rebuilding then Birthday.seen = {} end end
+    if not rebuilding then Scene.pendingOwn = nil end
+    Scene.showcaseKey = nil
     Scene.vehicles, Scene.crew, Scene.props = {}, {}, {}
     if not rebuilding then Cam.Stop() end
     Lights.Stop()

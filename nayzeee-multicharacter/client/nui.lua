@@ -26,6 +26,7 @@ local function uiConfig()
             holidayFrom = t.holiday and t.holiday.from or nil,                 -- 'MM-DD' window for the locked card label
             holidayTo = t.holiday and t.holiday.to or nil,
             decor = t.decor,
+            showcase = Scene.ShowcaseIndex(t) ~= nil or nil,                      -- §23 owned car can stand here
         }
     end
     local moods = {}
@@ -64,6 +65,7 @@ local function uiConfig()
             cost = tonumber(RN.cost) or 0, account = RN.account or 'bank' },
         card = { enabled = CC.enabled ~= false, money = CC.showMoney ~= false, location = CC.showLocation ~= false, phone = CC.showPhone ~= false },   -- §20
         birthday = { enabled = BD.enabled == true, banner = BD.banner ~= false },                                               -- §21
+        vehicles = { enabled = (Config.LobbyVehicle or {}).enabled ~= false, default = (Config.LobbyVehicle or {}).default or 'first' },   -- §23
         outfits = { enabled = (Config.Outfits or {}).enabled ~= false },                                                         -- §22
         archive = { enabled = (Config.Characters.archive or {}).enabled ~= false, days = tonumber((Config.Characters.archive or {}).days) or 0 },   -- §19
         start = Config.StartScreen,

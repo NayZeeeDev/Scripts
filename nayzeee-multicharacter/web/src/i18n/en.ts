@@ -194,6 +194,12 @@ const en = {
   outfit_current_desc: 'What the character wore last',
   outfit_saved: 'Saved outfit',
   outfit_hint: 'The outfit you pick is put on when you deploy and becomes your current outfit.',
+  // own car in the lobby (§23)
+  tab_car: 'Car',
+  car_theme: 'Theme car',
+  car_theme_desc: 'The car that comes with the scene',
+  car_too_big: 'Too big',
+  car_no_spot: 'This scene has no car spot. Your car shows on scenes like Supercar and Street Tuner Garage.',
   // character card (§20) / birthday (§21)
   card_open: 'Character card',
   card_title: 'Character card',

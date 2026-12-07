@@ -67,7 +67,7 @@ Config.LobbyThemes.newyear = {
     poses = { [1] = 'toast', [2] = 'toast', [3] = 'cheer', [4] = 'watch' },
     couplePose = 'side_by_side',
     vehicles = {
-        { model = 'zentorno', offset = vec3(3.1, -1.4, 0.0), heading = 250.0, color = { 12, 89 }, mods = true, lights = true },
+        { model = 'zentorno', offset = vec3(3.1, -1.4, 0.0), heading = 250.0, color = { 12, 89 }, mods = true, lights = true, showcase = true },
     },
     props = {
         { model = 'prop_champ_cool', offset = vec3(-1.9, -0.6, 0.0), heading = 30.0 },

@@ -106,6 +106,35 @@ local function locationOf(p)
     return s
 end
 
+-- §23 owned car -> { plate, label, model, ok } (label from the game text, ok = allowed in the lobby)
+local vehLabels = {}
+local function vehicleNui(v)
+    local hash = U.Hash(v.model)
+    if vehLabels[hash] == nil then
+        local name = IsModelInCdimage(hash) and GetDisplayNameFromVehicleModel(hash) or nil
+        local label = name and GetLabelText(name) or nil
+        if not label or label == 'NULL' then label = name or tostring(v.name or v.model) end
+        vehLabels[hash] = { label = label, ok = Scene.OwnClassOk(hash) }
+    end
+    local l = vehLabels[hash]
+    return { plate = v.plate, label = l.label, model = type(v.name) == 'string' and v.name or nil, ok = l.ok or nil }
+end
+
+-- §23 the owned car to show for a character (value = preview, nil = saved pref). nil = theme car
+function Main.OwnCar(c, v)
+    local lv = Config.LobbyVehicle or {}
+    if lv.enabled == false or not c or type(c.vehicles) ~= 'table' or #c.vehicles == 0 then return nil end
+    if v == nil then v = c.prefs and c.prefs.vehicle end
+    if v == 'theme' then return nil end
+    if v ~= nil then
+        for _, o in ipairs(c.vehicles) do if o.plate == v then return o end end
+    end
+    if lv.default == 'theme' then return nil end
+    for _, o in ipairs(c.vehicles) do
+        if Scene.OwnClassOk(U.Hash(o.model)) then return o end
+    end
+end
+
 local function charNui(c)
     local o = {}
     for k, v in pairs(c) do
@@ -115,6 +144,10 @@ local function charNui(c)
     if c.outfits then
         o.outfits = {}
         for i, of in ipairs(c.outfits) do o.outfits[i] = { id = of.id, label = of.label } end
+    end
+    if c.vehicles then
+        o.vehicles = {}
+        for i, v in ipairs(c.vehicles) do o.vehicles[i] = vehicleNui(v) end
     end
     if c.weapon then o.weapon = { name = c.weapon.name, label = c.weapon.label, class = c.weapon.class, tint = c.weapon.tint } end
     return o
@@ -246,6 +279,7 @@ function Main.Present(slot, force, keepPreview)
         local frozen = lobby and not IsScreenFadedOut() and U.Freeze()
         local fade = not frozen and not IsScreenFadedOut()
         if fade then U.FadeOut(350) end
+        Scene.pendingOwn = lobby and Main.OwnCar(c, keepPreview and Main.preview.vehicle or nil) or nil
         Scene.Load(themeId, mood)
         if c then Actors.Show(c, squad) else Actors.Ghost('m', false) end
         if keepPreview then reapplyPreview() end
@@ -256,6 +290,7 @@ function Main.Present(slot, force, keepPreview)
         elseif fade then Wait(150) U.FadeIn(500) end
     else
         if mood ~= Lights.moodId then Lights.SetMood(mood) end
+        if lobby then Scene.Showcase(Main.OwnCar(c, keepPreview and Main.preview.vehicle or nil)) end
         if c then Actors.SwapMain(c, squad) else Actors.Ghost('m', false) end
         if lobby then Cam.Mode(Main.camera, Config.Camera.transition) end
         local deadline = GetGameTimer() + 5000
@@ -355,6 +390,9 @@ local function applyPref(key, c)
     elseif key == 'mood' then
         Lights.SetMood(Main.MoodFor(c, Scene.id))
         Main.SendData()
+    elseif key == 'vehicle' then
+        Actors.SetChar(c)
+        if Scene.Showcase(Main.OwnCar(c)) then Actors.Refresh(true) end
     else
         Actors.SetChar(c, key)
         if key == 'couplePose' and Main.camera == 'duo' then Cam.Mode('duo', Config.Camera.transition) end
@@ -397,6 +435,9 @@ function Main.PreviewPref(slot, key, value)
     elseif key == 'mood' then
         if not Config.Scene.playerPick then return end
         Lights.SetMood(value or Main.MoodFor(c, Scene.id))
+    elseif key == 'vehicle' then
+        if Main.busy then return end
+        if Scene.Showcase(Main.OwnCar(c, value)) then Actors.Refresh(true) end
     else
         Actors.Preview(1, key, value)
         if key == 'couplePose' and Main.camera == 'duo' then Cam.Mode('duo', Config.Camera.transition) end
@@ -422,6 +463,7 @@ function Main.Play(slot)
             pcall(Actors.Refresh)
             if hadPet then pcall(Actors.SpawnPet) end
             if hadOutfit then pcall(Actors.Dress) end
+            if pv.vehicle ~= nil then pcall(Scene.Showcase, Main.OwnCar(c)) end
         end
     end
     U.Send('busy', { on = true })

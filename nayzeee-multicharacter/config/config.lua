@@ -209,6 +209,17 @@ Config.Outfits = {
     max     = 20,                          -- outfits listed per character
 }
 
+-- The character's own car in the lobby: on themes with a showcase car (themes.lua `showcase = true`) the character's
+-- owned vehicle (player_vehicles / owned_vehicles, with its real mods) can stand there instead. Players pick which
+-- car in Customize > Car.
+Config.LobbyVehicle = {
+    enabled   = true,
+    default   = 'first',                   -- no pick yet: 'first' = their first owned car | 'theme' = the theme's car
+    max       = 10,                        -- cars listed per character
+    maxLength = 5.6,                       -- metres: longer vehicles (limos, trucks) keep the theme car so nothing clips
+    classes   = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 18 },   -- GetVehicleClass ids allowed (cars, SUVs, bikes, vans, emergency)
+}
+
 -- Character birthdays: on the day of the character's date of birth (server date) the lobby celebrates.
 -- Feb 29 characters celebrate on Feb 28 in other years.
 Config.Birthday = {

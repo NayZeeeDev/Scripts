@@ -61,14 +61,14 @@ const cfg: UiConfig = {
   },
   start: { enabled: true, prompt: 'Press ENTER to continue', subtitle: 'Connected as %s', orbit: true, music: '' },
   themes: [
-    { id: 'supercar', mood: 'moody_dusk', label: 'Supercar · City Dusk', icon: 'car', category: 'luxury', description: 'Leaning on an exotic downtown as the city lights come on.', palette: ['#ff9a4d', '#5b2a86', '#0b0d1a'], ambience: { preset: 'city' } },
+    { id: 'supercar', showcase: true, mood: 'moody_dusk', label: 'Supercar · City Dusk', icon: 'car', category: 'luxury', description: 'Leaning on an exotic downtown as the city lights come on.', palette: ['#ff9a4d', '#5b2a86', '#0b0d1a'], ambience: { preset: 'city' } },
     { id: 'penthouse', mood: 'golden_hour', label: 'Penthouse · Skyline', icon: 'building', category: 'luxury', description: 'A high-rise rooftop over the Vinewood skyline.', palette: ['#f5c56b', '#c2593a', '#14101c'], ambience: { preset: 'rooftop' } },
     { id: 'studio', mood: 'midnight_neon', label: 'Velvet Studio', icon: 'sparkles', category: 'fashion', description: 'Pink and violet neon — made for outfits, hair and detail.', palette: ['#ff5fa2', '#7b5cff', '#120a1a'], moods: ['midnight_neon', 'clean_studio', 'moody_dusk'], ambience: { preset: 'club' } },
     { id: 'boutique', mood: 'golden_hour', label: 'Vinewood Boutique', icon: 'shopping-bag', category: 'fashion', description: 'Outside the flagship stores on Portola Drive.', palette: ['#e8d3b0', '#8a6f4e', '#151210'], ambience: { preset: 'street' } },
     { id: 'beach', mood: 'golden_hour', label: 'Del Perro Sunset', icon: 'sun', category: 'lifestyle', description: 'End of the pier, the Pacific burning orange behind you.', palette: ['#ffb36b', '#e0576b', '#1a1430'], ambience: { preset: 'ocean' } },
     { id: 'jet', mood: 'clean_studio', label: 'Private Jet · LSIA', icon: 'plane', category: 'luxury', description: 'Wheels up from the executive apron at LSIA.', palette: ['#d9e2ec', '#5a7184', '#0c1117'], ambience: { preset: 'airport' } },
     { id: 'helipad', mood: 'moody_dusk', label: 'Tactical Helipad', icon: 'helicopter', category: 'tactical', description: 'Rotors idle, crew ready — La Puerta heliport.', palette: ['#8fb37a', '#3d4a35', '#0c0f0b'], ambience: { preset: 'helipad' } },
-    { id: 'garage', mood: 'midnight_neon', label: 'Street Tuner Garage', icon: 'wrench', category: 'lifestyle', description: 'Underground glow, a fresh build and the engine ticking.', palette: ['#3fe0ff', '#ff3d6e', '#090b12'], ambience: { preset: 'garage' } },
+    { id: 'garage', showcase: true, mood: 'midnight_neon', label: 'Street Tuner Garage', icon: 'wrench', category: 'lifestyle', description: 'Underground glow, a fresh build and the engine ticking.', palette: ['#3fe0ff', '#ff3d6e', '#090b12'], ambience: { preset: 'garage' } },
     { id: 'skydive', mood: 'golden_hour', inFlight: true, pets: false, label: 'Infil · Skydive', icon: 'wind', category: 'tactical', description: 'Riding the door of an infil chopper over Los Santos. Jump when ready.', palette: ['#a9c3d9', '#2f4a63', '#070b10'], moods: ['golden_hour', 'moody_dusk', 'clean_studio'], ambience: { preset: 'skydive' } },
     // config/holidays.lua (one per month)
     { id: 'newyear', holiday: 1, decor: 'fireworks', mood: 'midnight_neon', label: "New Year's Countdown", icon: 'party-popper', category: 'holiday', description: 'Midnight at the observatory, champagne up, the whole city lighting the sky.', palette: ['#ffd86b', '#7b5cff', '#07081a'], ambience: { preset: 'rooftop' } },
@@ -147,6 +147,7 @@ const cfg: UiConfig = {
   card: { enabled: true, money: true, location: true, phone: true },
   birthday: { enabled: true, banner: true },
   outfits: { enabled: true },
+  vehicles: { enabled: true, default: 'first' },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -165,6 +166,7 @@ const chars: CharacterNui[] = [
     weapons: [{ name: 'WEAPON_CARBINERIFLE', label: 'Carbine Rifle', class: 'rifle' }, { name: 'WEAPON_COMBATPISTOL', label: 'Combat Pistol', class: 'pistol' }, { name: 'WEAPON_NIGHTSTICK', label: 'Nightstick', class: 'melee' }],
     pets: ['husky', 'shepherd', 'pug', 'cat'], avatar: AV.me,
     birthday: Q.has('bday'),   // ?bday = Marcus's birthday is today
+    vehicles: [{ plate: 'NZ 4K Q2', label: 'Pegassi Zentorno', model: 'zentorno', ok: true }, { plate: 'LSPD 214', label: 'Police Cruiser', model: 'police3', ok: true }, { plate: 'HAUL 01', label: 'Phantom', model: 'phantom', ok: false }],
     outfits: [{ id: 'po:11', label: 'Patrol Uniform' }, { id: 'po:12', label: 'Off Duty' }, { id: 'po:15', label: 'Gala Night' }, { id: 'po:19', label: 'Gym' }],
     phone: '555-0142', createdAt: now - 86400 * 240, location: 'Vespucci Blvd, Mission Row',
     backstory: 'Grew up in Strawberry, enlisted at 19, came home and pinned on an LSPD badge. Eleven years in, he still takes the night shift nobody wants.',
