@@ -489,3 +489,87 @@ may be `'serverExport'`: the CLIENT sends `TriggerServerEvent('nzm:server:enterH
 ground-safe teleport to the door; the SERVER takes the house of the spawn option it approved for this player
 (`s.spawnHouse`, set by `nzm:spawn`), and calls `exports[resource][fn](src, <args resolved from the house>)`
 in a pcall. Only valid in stage 'spawning'/'playing' within 30 s of `nzm:spawn`, once.
+
+---------------------------------------------------------------------------------------------
+## 14. Holiday UI skin (Config.UI.holidaySkin)
+
+When the CURRENT lobby theme has `decor` and `Config.UI.holidaySkin` and the player's setting
+`holidaySkin !== false`, the UI root gets `data-decor="<decor>"` and:
+* the accent switches to the theme's holiday palette (palette[0] high, palette[1] base, a darker low) — unless
+  the player chose a personal colour with `accentMode === 'custom'|'preset'` AND `personalOverHoliday === true`;
+* interactive surfaces (character rows/name, Deploy, create row, theme cards, camera chips, rail icons, spawn
+  cards, hold buttons, modal primary buttons) get a decor-specific button style + a HOVER ORNAMENT:
+  valentine/hearts → a big heart pops out beside the button (pink glow, slight bounce) + tiny hearts float up;
+  snow → a snowflake / bauble swings in, frost edge; fireworks → a mini burst sparkles at the corner;
+  clover → a shamrock spins in; petals → blossoms drift off; confetti → confetti pop; rainbow → rainbow sweep
+  along the edge; embers/sparks → embers rise; harvest/leaves → a leaf tumbles; bats → a bat flutters out.
+  Pure CSS/SVG, ≤ 400 ms in, respects prefers-reduced-motion and performance mode (static ornament only).
+UiConfig.ui gains `holidaySkin`.
+
+## 15. Personal colours (Config.UI.personalColors)
+
+Settings (client KVP) gain `accentMode = 'server'|'preset'|'custom'`, `accentPreset = '<name>'`,
+`accentHex = '#rrggbb'`, `personalOverHoliday = false`, `holidaySkin = true`.
+UiConfig.ui gains `personalColors = { enabled, custom, presets = { name = {hi,base,lo} } }`.
+Settings modal → "Appearance": swatches for presets, a colour picker when `custom` (hi/lo derived from the
+picked base: lighter/darker), live preview, "Use server colour" reset, "Keep my colour during holidays" toggle.
+
+## 16. Character rename (Config.Characters.rename)
+
+Lobby: Characters panel → rename (only when `rename.enabled`). NUI → `rename { slot, firstname, lastname }`
+→ reply `{ ok, msg, errors }`. Lua → `lib.callback.await('nzm:rename', false, charId, first, last)`.
+Server: session stage 'select', ownership, rate limit, `Validate` name rules (+ uniqueFullName), cooldown
+(`multichar_characters.renamed_at`), cost via Bridge money on the OFFLINE character row
+(QB: players.money JSON; ESX: users.accounts JSON) — refuse if insufficient. Writes the framework row
+(QB/Qbox: players.charinfo firstname/lastname; ESX: users.firstname/lastname). Returns updated Character.
+UiConfig gains `rename = { enabled, cooldownDays, cost, account }`; Character gains `renameAvailableAt`
+(unix seconds|nil).
+
+## 17. Admin panel (Config.Admin, `/mc_admin`)
+
+Open: server command (ACE `ServerConfig.AdminAce`) → `TriggerClientEvent('nzm:client:admin', src)` →
+client opens NUI view `admin` (works in game and over the lobby), NUI focus on; Esc / close button →
+NUI posts `adminClose`.
+Protocol: NUI posts `admin { action, data }` → Lua forwards `lib.callback.await('nzm:admin', false, action, data)`
+→ reply passed back verbatim `{ ok, msg?, data? }`. Server re-checks the ACE (and `Config.Admin.tabAce`) on EVERY
+call, validates every argument, logs every write action to `multichar_admin_log`.
+Server actions (tab → actions):
+* dashboard: `overview` → { online, inLobby, playing, characters, links, codes, beds, season = Seasons.Payload(), override }
+* players: `players` → [{ id, name, license, stage, char = { id, name }|nil, ping }], `relog { id }` (force)
+* characters: `search { query }` (name LIKE / citizenid / identifier / license / online server id) →
+  [{ id, name, owner, slot, job, disabled, online, lastPlayed, playtime }];
+  `character { id }` → full detail incl. prefs, links (Squads.Get), renamedAt;
+  `rename { id, firstname, lastname }` (bypasses cooldown/cost; same name validation);
+  `delete { id }`; `disable { id, value }`; `resetPrefs { id }`; `removeLink { linkId }`
+* slots: `slots { target }` (server id or license) → { owner, base, extra, total, sources = { ace, license, discord, codes } };
+  `setSlots { target, extra }`, `addSlots { target, amount }`
+* codes: `codes` → list; `createCode { code?, slots, uses }` (random code when empty); `deleteCode { code }`
+* beds: `beds` → [{ model, label, offset, heading, source = 'config'|'custom', author, updatedAt }];
+  `saveBed { model, label, offset = {x,y,z}|nil, heading|nil }` (model: 1–64 chars [%w_]); `deleteBed { model }`
+* seasons: `season` → { now = Seasons.Payload(), override, themes = [{ id, label, month }] };
+  `setSeasonOverride { theme|nil }` (forces that holiday as active for everyone until cleared; persisted with
+  SetResourceKvp; Seasons.Now honours it)
+* tools: `doctor` → [{ level = 'ok'|'warn'|'error', text }]; `logs { limit }` → recent admin log rows
+
+DB: `multichar_beds (model VARCHAR(64) PK, label VARCHAR(64), off_x/off_y/off_z FLOAT NULL, heading FLOAT NULL,
+author VARCHAR(64), updated_at INT)`, `multichar_admin_log (id PK AI, admin VARCHAR(64), action VARCHAR(32),
+target VARCHAR(96), details TEXT, at INT)`, `multichar_characters.renamed_at INT NULL` (ALTER if missing).
+Bed sync: server builds `GlobalState.nzmBeds = { [model] = { offset = {x,y,z}|nil, heading|nil, label } }` from
+the DB on start and after every save/delete. Client Wake bed list = Config.WakeUp.bedProps merged with
+GlobalState.nzmBeds (DB wins; re-read on every Wake.Play / FindBed).
+
+### 17.1 Bed editor (client, admin only — live preview)
+NUI posts `adminBed { op, ... }` handled CLIENT-side (client/admin.lua):
+* `start { model, offset?, heading? }` → spawn the bed prop (local, frozen, ground-snapped) 2.5 m in front of the
+  admin, a preview ped (ClonePed of the admin, local, invincible, frozen) lying on it with `Config.WakeUp.lie`
+  at the given or AUTOMATIC lie point (same math as Wake auto), and a scripted orbit camera around the bed;
+  the admin ped is hidden + frozen meanwhile. Reply `{ ok, auto = { offset, heading }, dims }`; unknown /
+  invalid model → `{ ok=false, msg }`.
+* `set { offset = {x,y,z}, heading }` → move the preview ped live (every slider tick).
+* `orbit { yaw, pitch, zoom }` (absolute) → camera around the bed.
+* `preview { what = 'lie'|'getup'|'stand' }` → play that on the preview ped (getUp uses the configured mode).
+* `auto` → reply the automatic placement (and apply it).
+* `stop` → delete prop + ped + cam, restore the admin ped, exactly once; also on panel close / resource stop.
+The UI then saves with `admin { action = 'saveBed', data = { model, label, offset, heading } }`.
+NUI also gets `bedNearby` helper: `adminBed { op = 'nearest' }` → `{ model, offset, heading }` of the nearest bed
+prop to the ADMIN's real position (to tune a bed you're standing next to in a real house).

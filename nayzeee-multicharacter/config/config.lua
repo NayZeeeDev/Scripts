@@ -65,6 +65,24 @@ Config.UI = {
     dateFormat = 'MM/DD/YYYY',                 -- DISPLAY format: 'MM/DD/YYYY' | 'DD/MM/YYYY' | 'YYYY-MM-DD'
     showOnline = true,                         -- online count in the top-right pill
     nameplates = true,                         -- floating name tags above lobby peds
+    holidaySkin = true,                        -- holiday lobbies restyle the buttons + playful hover animations (hearts, snowflakes, bats...)
+
+    -- Players can pick their own interface colour in Settings (saved on their PC only)
+    personalColors = {
+        enabled = true,
+        custom  = true,                        -- allow any colour from a colour picker (false = presets only)
+        presets = {                            -- name = { high, base, low }
+            teal    = { '#0fd4c4', '#08afa2', '#067d74' },
+            gold    = { '#f3d58a', '#d8b35a', '#9c7a2e' },
+            orange  = { '#ff8a4c', '#f2622e', '#b8401a' },
+            red     = { '#ff6b6f', '#e5484d', '#b8262b' },
+            pink    = { '#ff9cc6', '#ff5fa2', '#c2357a' },
+            violet  = { '#b79bff', '#8b6cf6', '#5d40c4' },
+            blue    = { '#7fb2ff', '#3d8bff', '#1f5fc4' },
+            green   = { '#7ee8a2', '#3ddc84', '#1f9e57' },
+            ice     = { '#e6f4ff', '#b9dcff', '#7aa9d6' },
+        },
+    },
 
     -- icon = discord | youtube | tiktok | twitch | x | instagram | website | store
     socials = {
@@ -148,6 +166,14 @@ Config.Characters = {
     deleteList    = {},                    -- licenses, used when deleteAccess = 'list'
     typeToConfirm = true,                  -- player must type the character's full name to delete
     autoSelect    = 'last',                -- 'last' (last played) | 'favorite' | 'first'
+
+    -- Players renaming their own character from the lobby. Admins can always rename from the admin panel.
+    rename = {
+        enabled      = false,
+        cooldownDays = 30,                     -- days between renames of the same character (0 = no limit)
+        cost         = 0,                      -- money taken on rename (0 = free)
+        account      = 'bank',                 -- 'bank' | 'cash'
+    },
 }
 
 Config.Registration = {
@@ -344,6 +370,24 @@ Config.Spawn = {
     custom = { enabled = false, event = 'my-spawn:client:open', newOnly = false },
 }
 -- Spawn points live in config/spawns.lua
+
+--  █████╗ ██████╗ ███╗   ███╗██╗███╗   ██╗
+-- ██╔══██╗██╔══██╗████╗ ████║██║████╗  ██║
+-- ███████║██║  ██║██╔████╔██║██║██╔██╗ ██║
+-- ██╔══██║██║  ██║██║╚██╔╝██║██║██║╚██╗██║
+-- ██║  ██║██████╔╝██║ ╚═╝ ██║██║██║ ╚████║
+-- ╚═╝  ╚═╝╚═════╝ ╚═╝     ╚═╝╚═╝╚═╝  ╚═══╝
+
+-- In-game admin panel: /mc_admin (needs ServerConfig.AdminAce, see config/server.lua)
+Config.Admin = {
+    enabled = true,
+    command = 'mc_admin',
+    -- Optional finer permissions per tab: a tab listed here needs this ace instead of the admin ace
+    tabAce  = {
+        -- characters = 'nayzeee.multichar.characters',
+        -- beds       = 'nayzeee.multichar.beds',
+    },
+}
 
 -- ██████╗ ███████╗██╗      ██████╗  ██████╗
 -- ██╔══██╗██╔════╝██║     ██╔═══██╗██╔════╝

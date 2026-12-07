@@ -51,6 +51,7 @@ server_scripts {
     'server/squads.lua',
     'server/main.lua',
     'server/commands.lua',
+    'server/admin.lua',
     'server/exports.lua',
 }
 
@@ -78,6 +79,7 @@ client_scripts {
     'client/nui.lua',
     'client/relog.lua',
     'client/editor.lua',
+    'client/admin.lua',
 }
 
 ui_page 'web/dist/index.html'
