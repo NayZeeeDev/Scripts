@@ -6,6 +6,8 @@ import { cue } from '../lib/audio';
 import { t } from '../i18n';
 import { Btn, cx, Modal, Slider, Toggle } from '../components/ui';
 import type { Settings } from '../lib/types';
+import Appearance from '../components/Appearance';
+import RenameModal from './Rename';
 
 function Toasts() {
   const toasts = useStore((s) => s.toasts);
@@ -73,6 +75,8 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   const b = (k: keyof Settings) => <Toggle on={k === 'overlay' ? s.overlay !== false : !!s[k]} onChange={(v) => set({ [k]: v } as Partial<Settings>)} />;
   const seasonal = cfg?.seasonal?.enabled !== false && cfg?.seasonal?.overlay !== false && !!cfg?.themes.some((x) => x.decor);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const appearance = (!!cfg?.ui?.personalColors && cfg.ui.personalColors.enabled !== false)
+    || (cfg?.ui?.holidaySkin !== false && !!cfg?.themes.some((x) => x.decor));
 
   const redeem = async () => {
     if (!code.trim() || busy) return;
@@ -83,8 +87,13 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal onClose={onClose} width={760} title={t('settings')} code="SYS_CONFIG_C05">
-      <div className="grid grid-cols-2 gap-x-10 gap-y-6 px-7 pb-7">
+    <Modal onClose={onClose} width={appearance ? 1120 : 760} title={t('settings')} code="SYS_CONFIG_C05">
+      <div className={cx('grid gap-x-10 gap-y-6 px-7 pb-7', appearance ? 'grid-cols-[1.1fr_1fr_1fr]' : 'grid-cols-2')}>
+        {appearance && (
+          <div className="flex flex-col gap-6">
+            <Group title={t('set_appearance')}><Appearance /></Group>
+          </div>
+        )}
         <div className="flex flex-col gap-6">
           <Group title={t('set_interface')}>
             <div className="py-[11px] border-b border-white/[.05]">
@@ -123,7 +132,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
               <div className="flex gap-2">
                 <input className="field !h-[40px] font-mono !text-[13px] tracking-[.08em] uppercase" placeholder={t('redeem_ph')} value={code}
                   onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') redeem(); }} />
-                <Btn variant="accent" disabled={!code.trim() || busy} onClick={redeem}>{t('redeem')}</Btn>
+                <Btn variant="accent" ornId="redeem" disabled={!code.trim() || busy} onClick={redeem}>{t('redeem')}</Btn>
               </div>
             </div>
           </Group>
@@ -227,6 +236,7 @@ export default function Overlays() {
       {showModals && modal?.kind === 'quit' && <QuitModal onClose={close} />}
       {showModals && modal?.kind === 'delete' && <DeleteModal slot={modal.slot} onClose={close} />}
       {showModals && modal?.kind === 'removeLink' && <RemoveLinkModal id={modal.id} name={modal.name} onClose={close} />}
+      {showModals && modal?.kind === 'rename' && <RenameModal slot={modal.slot} onClose={close} />}
       {view !== 'cutscene' && <Busy />}
       <Toasts />
     </>

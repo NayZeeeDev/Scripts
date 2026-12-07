@@ -38,23 +38,27 @@ function Header() {
       <div className="relative flex-1 accent-block cut overflow-hidden" style={{ ['--cut' as string]: '18px' }}>
         {/* play mark (MW4 Quick Play) */}
         <div className="absolute left-0 top-0 bottom-0 w-[54px] grid place-items-center">
-          <Play size={26} className="text-white/90 fill-white/85 drop-shadow" />
+          {c?.avatar ? (
+            <span key={c.id} className="relative a-fade">
+              <Avatar name={c.name} src={c.avatar} size={38} className="ring-2 ring-white/75 shadow-[0_2px_10px_rgba(0,0,0,.35)] !text-black/70" />
+              <span className="absolute -right-[4px] -bottom-[3px] w-[17px] h-[17px] rounded-full bg-white grid place-items-center shadow">
+                <Play size={9} className="text-black fill-black ml-[1px]" />
+              </span>
+            </span>
+          ) : <Play size={26} className="text-white/90 fill-white/85 drop-shadow" />}
         </div>
+        {canRename && (
+          <button title={t('rename')} onMouseEnter={() => cue('hover')}
+            onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'rename', slot: c!.slot }); }}
+            className="absolute right-[14px] top-[11px] z-[2] h-[24px] pl-[7px] pr-[9px] rounded-full flex items-center gap-[5px] bg-black/20 text-white/85 hover:bg-black/40 hover:text-white transition-colors">
+            <PencilLine size={12} strokeWidth={2.2} /><span className="micro text-[8px] font-semibold">{t('rename')}</span>
+          </button>
+        )}
         <div className="absolute left-[54px] top-[14px] bottom-[14px] w-px bg-white/25" />
         <div className="absolute left-[72px] right-4 top-[15px]">
           <div className="micro text-[9px] text-black/55 font-semibold">{t('slot_n', two(selected))} · {c ? (c.job?.label || t('unemployed')) : t('open_slot')}</div>
-          <div key={c?.id || selected} className="flex items-center gap-[10px] mt-[6px] min-w-0 a-fade">
-            {c && <Avatar name={c.name} src={c.avatar} size={38} className="ring-2 ring-white/70 shadow-[0_2px_8px_rgba(0,0,0,.35)] !text-black/70" />}
-            <span className="display text-[44px] leading-[.95] text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,.25)]">
-              {c ? c.name : t('create_character')}
-            </span>
-            {canRename && (
-              <button title={t('rename')} onMouseEnter={() => cue('hover')}
-                onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'rename', slot: c!.slot }); }}
-                className="shrink-0 w-[28px] h-[28px] grid place-items-center rounded-full bg-black/20 text-white/85 hover:bg-black/35 hover:text-white transition-colors">
-                <PencilLine size={14} strokeWidth={2.2} />
-              </button>
-            )}
+          <div key={c?.id || selected} className="display text-[44px] leading-[.95] mt-[6px] text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,.25)] a-fade">
+            {c ? c.name : t('create_character')}
           </div>
           <div className="micro text-[10px] text-white/75 mt-[5px] truncate">
             {c ? <>{c.job?.gradeLabel || '—'}<span className="text-black/40 mx-2">//</span>{t('last_played')} {relTime(c.lastPlayed)}</> : t('open_slot_desc')}

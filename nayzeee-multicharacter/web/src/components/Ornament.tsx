@@ -258,14 +258,24 @@ function Leaf({ color, uid }: { color: string; uid: string }) {
   );
 }
 
-function Bat({ pal, small }: { pal: Pal; small?: boolean }) {
+function Bat({ pal, small, uid = 'bat' }: { pal: Pal; small?: boolean; uid?: string }) {
   return (
     <svg viewBox="0 0 64 64">
-      {!small && <circle cx="32" cy="34" r="22" fill={pal.b} opacity=".22" />}
+      {!small && (
+        <>
+          <defs>
+            <radialGradient id={`${uid}m`} cx=".42" cy=".38" r=".62">
+              <stop offset="0" stopColor={mix(pal.a, '#fff3d0', 0.55)} /><stop offset=".7" stopColor={pal.a} /><stop offset="1" stopColor={mix(pal.a, '#7a2a00', 0.4)} />
+            </radialGradient>
+          </defs>
+          <circle cx="36" cy="27" r="19" fill={`url(#${uid}m)`} />
+          <circle cx="29" cy="22" r="2.6" fill="#000" opacity=".08" /><circle cx="42" cy="33" r="3.6" fill="#000" opacity=".07" /><circle cx="40" cy="19" r="1.6" fill="#000" opacity=".08" />
+        </>
+      )}
       <g className="orn-flap">
-        <path d={P(SHAPES.bat, 28, 32, 34)} fill="#120a1c" stroke={pal.b} strokeOpacity=".8" strokeWidth=".9" />
+        <path d={P(SHAPES.bat, small ? 28 : 31, 32, small ? 34 : 38)} fill="#0d0714" stroke={small ? pal.b : '#000'} strokeOpacity=".8" strokeWidth=".9" />
       </g>
-      {!small && <><circle cx="30.2" cy="31.6" r=".9" fill={pal.a} /><circle cx="33.8" cy="31.6" r=".9" fill={pal.a} /></>}
+      {!small && <><circle cx="30.4" cy="34.6" r="1" fill={pal.a} /><circle cx="33.6" cy="34.6" r="1" fill={pal.a} /></>}
     </svg>
   );
 }
@@ -349,7 +359,7 @@ function art(decor: string, pal: Pal, uid: string, S: number): [string, ReactNod
       )];
     }
     case 'bats':
-      return ['orn-flyout', <Bat pal={pal} />, (
+      return ['orn-flyout', <Bat pal={pal} uid={uid} />, (
         <Pt kind="flit" x={90} y={-20} s={20 * k} d={300} dx={26 * k} dy={-22 * k}><Bat pal={pal} small /></Pt>
       )];
   }
@@ -436,9 +446,9 @@ export function OrnamentLayer() {
 
   if (!th || !el || !box) return <div ref={layer} className="absolute inset-0 pointer-events-none" />;
   const place = (el.dataset.ornPlace as OrnPlace) || 'right';
-  const S = PX[(el.dataset.ornSize as OrnSize) || 'md'];
-  const pos = placeAt(box, place, S);
   const decor = String(th.decor);
+  const S = Math.round(PX[(el.dataset.ornSize as OrnSize) || 'md'] * (decor === 'snow' ? 1.25 : 1));
+  const pos = placeAt(box, place, S);
   const palette = (th.palette as string[]) || [];
   const rise = decor === 'embers' || decor === 'sparks';
   return (

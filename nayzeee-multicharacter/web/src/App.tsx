@@ -2,6 +2,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useState, type Re
 import { useSkin, useStore } from './lib/store';
 import { OrnamentLayer } from './components/Ornament';
 import Admin from './screens/admin/Admin';
+import { useAdminUi } from './screens/admin/state';
 import { IS_MOCK } from './lib/nui';
 import { cx } from './components/ui';
 import StartScreen from './screens/StartScreen';
@@ -58,6 +59,8 @@ export default function App() {
   const perf = useStore((s) => s.settings.perf);
   const admin = useStore((s) => s.admin);
   const skin = useSkin();
+  // bed editor: the game preview needs the whole screen
+  const editing = useAdminUi((s) => !!s.editor) && admin;
 
   useEffect(() => {
     if (!IS_MOCK) return;
@@ -76,12 +79,14 @@ export default function App() {
       <FreezeFrame />
       <Stage>
         <div className={cx('absolute inset-0', perf && 'perf')} data-decor={skin?.decor || undefined}>
-          {view === 'lobby' && <Plates />}
-          {view === 'lobby' && <SeasonalOverlay />}
-          {view === 'start' && <StartScreen />}
-          {view === 'lobby' && <Lobby />}
-          {view === 'create' && <Create />}
-          {view === 'spawn' && <Spawn />}
+          {!editing && (<>
+            {view === 'lobby' && <Plates />}
+            {view === 'lobby' && <SeasonalOverlay />}
+            {view === 'start' && <StartScreen />}
+            {view === 'lobby' && <Lobby />}
+            {view === 'create' && <Create />}
+            {view === 'spawn' && <Spawn />}
+          </>)}
           <Cutscene />
           <OrnamentLayer />
           {admin && <Admin />}

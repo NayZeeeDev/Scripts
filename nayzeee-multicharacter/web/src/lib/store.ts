@@ -50,6 +50,7 @@ interface State {
   wake: { phase: WakePhase; ms?: number; seq: number } | null;
   /** Admin panel (contract §17) — mounted independently of the lobby views */
   admin: boolean;
+  adminInfo: AdminInfo;
 
   boot: (cfg: UiConfig) => void;
   onMessage: (action: string, data: any) => void;
@@ -63,6 +64,9 @@ interface State {
   character: () => CharacterNui | undefined;
   patchCharacter: (slot: number, c: Partial<CharacterNui>) => void;
 }
+
+/** Lua → NUI `admin { open, tabs, lobby, bed }` (contract §17) */
+export interface AdminInfo { tabs?: string[]; lobby?: boolean; bed?: { getUp?: string; mattress?: number; searchRadius?: number } }
 
 let toastId = 1;
 let settingsT: number | undefined;
@@ -108,6 +112,7 @@ export const useStore = create<State>((set, get) => ({
   freeze: null,
   wake: null,
   admin: false,
+  adminInfo: {},
 
   boot: (cfg) => {
     setLocale(cfg.locale);
@@ -207,7 +212,7 @@ export const useStore = create<State>((set, get) => ({
         break;
       }
       case 'admin':
-        set({ admin: !!d?.open });
+        set({ admin: !!d?.open, ...(d?.open ? { adminInfo: { tabs: Array.isArray(d.tabs) ? d.tabs : undefined, lobby: !!d.lobby, bed: d.bed || undefined } } : {}) });
         if (d?.open) cue('whoosh');
         break;
     }

@@ -2,10 +2,42 @@
 import { emit } from '../lib/nui';
 import { useStore } from '../lib/store';
 import type { CharacterNui, LobbyPayload, Plate, Settings, SquadNui, UiConfig } from '../lib/types';
+import { adminMock, bedMock, setupAdminMock } from './adminMock';
+import { forceHover } from '../components/Ornament';
+import { useAdminUi } from '../screens/admin/state';
+import type { AdminTab } from '../screens/admin/state';
 
 const NAT = ['Afghan', 'Albanian', 'Algerian', 'American', 'Argentine', 'Australian', 'Austrian', 'Belgian', 'Brazilian', 'British', 'Canadian', 'Chilean', 'Chinese', 'Colombian', 'Croatian', 'Cuban', 'Czech', 'Danish', 'Dutch', 'Egyptian', 'Filipino', 'Finnish', 'French', 'German', 'Greek', 'Haitian', 'Indian', 'Irish', 'Israeli', 'Italian', 'Jamaican', 'Japanese', 'Korean', 'Lebanese', 'Mexican', 'Moroccan', 'Nigerian', 'Norwegian', 'Polish', 'Portuguese', 'Puerto Rican', 'Romanian', 'Russian', 'Scottish', 'Serbian', 'South African', 'Spanish', 'Swedish', 'Swiss', 'Thai', 'Turkish', 'Ukrainian', 'Venezuelan', 'Vietnamese', 'Welsh'];
 
-const settings: Settings = { scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true, overlay: true };
+const settings: Settings = {
+  scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true, overlay: true,
+  accentMode: 'server', accentPreset: '', accentHex: '', personalOverHoliday: false, holidaySkin: true,
+};
+{
+  // ?accent=<preset>|#hex previews a personal colour, ?keep=1 keeps it over holidays, ?skin=0 turns holiday styles off
+  const q = new URLSearchParams(location.search);
+  const a = q.get('accent');
+  if (a) Object.assign(settings, a.startsWith('#') ? { accentMode: 'custom', accentHex: a } : { accentMode: 'preset', accentPreset: a });
+  if (q.has('keep')) settings.personalOverHoliday = true;
+  if (q.get('skin') === '0') settings.holidaySkin = false;
+  if (q.has('perf')) settings.perf = true;
+}
+
+// Discord-style profile pictures as inline SVG (the preview may be offline). One is animated like a GIF,
+// one points at the Discord CDN so the initials fallback shows when that fails.
+function avatarSvg(c1: string, c2: string, skin: string, hair: string, animated = false) {
+  const anim = animated ? `<animateTransform attributeName='gradientTransform' type='rotate' from='0 .5 .5' to='360 .5 .5' dur='4s' repeatCount='indefinite'/>` : '';
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>${anim}<stop offset='0' stop-color='${c1}'/><stop offset='1' stop-color='${c2}'/></linearGradient></defs><rect width='64' height='64' fill='url(#g)'/><path d='M10 64c2-13 11-19 22-19s20 6 22 19z' fill='${hair}' opacity='.9'/><circle cx='32' cy='28' r='12' fill='${skin}'/><path d='M19 27c0-10 6-15 13-15s14 5 13 14c-3-5-8-7-13-7s-10 3-13 8z' fill='${hair}'/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+const AV = {
+  me: avatarSvg('#ff9a4d', '#7b2ff7', '#e8b894', '#1d1410', true),
+  mia: avatarSvg('#ff7aa8', '#5b2a86', '#f1c7a4', '#6b3a1f'),
+  dre: 'https://cdn.discordapp.com/embed/avatars/3.png',
+  kai: avatarSvg('#3fe0ff', '#1f5fc4', '#c68e62', '#14100c'),
+  lena: avatarSvg('#7ee8a2', '#0f6b3a', '#f3d2b5', '#d9a55a'),
+  rhea: avatarSvg('#f3d58a', '#9c7a2e', '#a8724b', '#0e0a08'),
+};
 
 const cfg: UiConfig = {
   version: '2.0.0',
@@ -16,6 +48,16 @@ const cfg: UiConfig = {
     socials: [{ icon: 'discord', label: 'Discord', url: 'https://discord.gg/your-server' }, { icon: 'website', label: 'Website', url: 'https://your-server.com' }, { icon: 'store', label: 'Store', url: 'https://your-store.tebex.io' }],
     keys: { deploy: 'Enter', switch: 'Q / E', camera: 'Tab', customize: 'C', back: 'Esc' },
     scale: 1, currency: { locale: 'en-US', code: 'USD' }, dateFormat: 'MM/DD/YYYY', showOnline: true, nameplates: true,
+    holidaySkin: true,
+    personalColors: {
+      enabled: true, custom: true,
+      presets: {
+        teal: ['#0fd4c4', '#08afa2', '#067d74'], gold: ['#f3d58a', '#d8b35a', '#9c7a2e'], orange: ['#ff8a4c', '#f2622e', '#b8401a'],
+        red: ['#ff6b6f', '#e5484d', '#b8262b'], pink: ['#ff9cc6', '#ff5fa2', '#c2357a'], violet: ['#b79bff', '#8b6cf6', '#5d40c4'],
+        blue: ['#7fb2ff', '#3d8bff', '#1f5fc4'], green: ['#7ee8a2', '#3ddc84', '#1f9e57'], ice: ['#e6f4ff', '#b9dcff', '#7aa9d6'],
+      },
+    },
+    discordAvatars: { enabled: true, animated: true, size: 128 },
   },
   start: { enabled: true, prompt: 'Press ENTER to continue', subtitle: 'Connected as %s', orbit: true, music: '' },
   themes: [
@@ -100,6 +142,7 @@ const cfg: UiConfig = {
   scenePick: true,
   typeToConfirm: true,
   seasonal: { enabled: true, overlay: true, showLocked: true },
+  rename: { enabled: true, cooldownDays: 30, cost: 5000, account: 'bank' },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)
@@ -107,7 +150,7 @@ const Q = new URLSearchParams(location.search);
 const MONTH = Math.min(12, Math.max(1, Number(Q.get('month')) || 12));
 const ACTIVE = cfg.themes.find((x) => x.holiday === MONTH)?.id;
 // ?unlock = every holiday pickable (art preview)
-const season = { month: MONTH, day: 6, active: ACTIVE, available: Q.has('unlock') ? cfg.themes.filter((x) => x.holiday).map((x) => x.id) : ACTIVE ? [ACTIVE] : [] };
+const season = { month: MONTH, day: 7, active: ACTIVE, available: Q.has('unlock') ? cfg.themes.filter((x) => x.holiday).map((x) => x.id) : ACTIVE ? [ACTIVE] : [] };
 
 const now = Math.floor(Date.now() / 1000);
 const chars: CharacterNui[] = [
@@ -116,28 +159,31 @@ const chars: CharacterNui[] = [
     job: { name: 'police', label: 'LSPD', grade: 3, gradeLabel: 'Sergeant' }, cash: 2450, bank: 184300, lastPlayed: now - 3600 * 5, playtime: 3600 * 212, favorite: true,
     prefs: { theme: 'supercar', mood: 'moody_dusk', pose: 'crossed', couplePose: 'side_by_side', weapon: 'auto', pet: 'husky', petName: 'Ghost' },
     weapons: [{ name: 'WEAPON_CARBINERIFLE', label: 'Carbine Rifle', class: 'rifle' }, { name: 'WEAPON_COMBATPISTOL', label: 'Combat Pistol', class: 'pistol' }, { name: 'WEAPON_NIGHTSTICK', label: 'Nightstick', class: 'melee' }],
-    pets: ['husky', 'shepherd', 'pug', 'cat'],
+    pets: ['husky', 'shepherd', 'pug', 'cat'], avatar: AV.me,
   },
   {
     id: 'NZ8LM1', slot: 2, firstname: 'Sofia', lastname: 'Reyes', name: 'Sofia Reyes', dob: '1999-11-02', age: 27, gender: 'f', nationality: 'Mexican',
     job: { name: 'realestate', label: 'Dynasty 8', grade: 1, gradeLabel: 'Agent' }, cash: 830, bank: 46250, lastPlayed: now - 86400 * 3, playtime: 3600 * 64,
-    prefs: { theme: 'penthouse', mood: 'golden_hour', pose: 'phone', weapon: 'none' }, weapons: [], pets: ['poodle', 'cat'],
+    prefs: { theme: 'penthouse', mood: 'golden_hour', pose: 'phone', weapon: 'none' }, weapons: [], pets: ['poodle', 'cat'], avatar: AV.me,
+    renameAvailableAt: now + 86400 * 12 - 600,
   },
   {
     id: 'NZ2TX9', slot: 3, firstname: 'Dmitri', lastname: 'Volkov', name: 'Dmitri Volkov', dob: '1988-07-21', age: 38, gender: 'm', nationality: 'Russian',
     job: { name: 'mechanic', label: 'Benny\'s', grade: 2, gradeLabel: 'Lead Tech' }, cash: 12900, bank: 2310000, lastPlayed: now - 86400 * 21, playtime: 3600 * 401,
-    prefs: { theme: 'garage', mood: 'midnight_neon', pose: 'lean_car', weapon: 'WEAPON_BAT' }, weapons: [{ name: 'WEAPON_BAT', label: 'Baseball Bat', class: 'melee' }, { name: 'WEAPON_PUMPSHOTGUN', label: 'Pump Shotgun', class: 'shotgun' }], pets: ['rottweiler'],
+    prefs: { theme: 'garage', mood: 'midnight_neon', pose: 'lean_car', weapon: 'WEAPON_BAT' }, weapons: [{ name: 'WEAPON_BAT', label: 'Baseball Bat', class: 'melee' }, { name: 'WEAPON_PUMPSHOTGUN', label: 'Pump Shotgun', class: 'shotgun' }], pets: ['rottweiler'], avatar: AV.me,
   },
 ];
 
 let squad: SquadNui = {
   links: [
-    { id: 11, type: 'couple', slot: 2, visible: true, other: { id: 'AX77P0', name: 'Mia Laurent', job: { label: 'Pillbox EMS' }, online: true } },
-    { id: 12, type: 'squad', slot: 3, visible: true, other: { id: 'BQ11Z2', name: 'Dre Walker', job: { label: 'Unemployed' }, online: false } },
+    { id: 11, type: 'couple', slot: 2, visible: true, other: { id: 'AX77P0', name: 'Mia Laurent', job: { label: 'Pillbox EMS' }, online: true, avatar: AV.mia } },
+    { id: 12, type: 'squad', slot: 3, visible: true, other: { id: 'BQ11Z2', name: 'Dre Walker', job: { label: 'Unemployed' }, online: false, avatar: AV.dre } },
   ],
-  incoming: [{ id: 21, type: 'squad', from: { id: 'KM55R1', name: 'Kai Moreno' }, at: now - 1800 }],
-  outgoing: [{ id: 22, type: 'squad', to: { id: 'LO90C3', name: 'Lena Ortiz' }, at: now - 7200 }],
+  incoming: [{ id: 21, type: 'squad', from: { id: 'KM55R1', name: 'Kai Moreno', avatar: AV.kai }, at: now - 1800 }],
+  outgoing: [{ id: 22, type: 'squad', to: { id: 'LO90C3', name: 'Lena Ortiz', avatar: AV.lena }, at: now - 7200 }],
 };
+
+setupAdminMock(cfg, season);
 
 let selected = 1;
 {
@@ -153,7 +199,7 @@ const payload = (): LobbyPayload => {
   return {
     characters: chars, slots: { ...slots, used: chars.length }, selected, canDelete: true,
     theme: c?.prefs?.theme || 'supercar', mood: c?.prefs?.mood || 'golden_hour', camera, squad, online: 87, maxPlayers: 128,
-    season,
+    season, profile: { avatar: AV.me, name: 'nayzeee' },
   };
 };
 const pushData = () => emit('data', payload());
@@ -174,11 +220,11 @@ function startPlates() {
     const c = charOf(selected);
     const sway = Math.sin(plateT) * 0.003;
     const items: Plate[] = [];
-    if (c) items.push({ key: 'self', x: 0.5 + sway, y: 0.25, visible: true, name: c.name, sub: c.job?.label, badge: 'self' });
+    if (c) items.push({ key: 'self', x: 0.5 + sway, y: 0.25, visible: true, name: c.name, sub: c.job?.label, badge: 'self', avatar: c.avatar });
     for (const l of squad.links) {
       if (!l.visible) continue;
       const x = l.slot === 2 ? 0.635 : l.slot === 3 ? 0.375 : 0.72;
-      items.push({ key: `l${l.id}`, x: x + sway, y: 0.29, visible: true, name: l.other.name, sub: l.type === 'couple' ? 'Partner' : 'Squad', badge: l.type === 'couple' ? 'partner' : 'squad', online: !!l.other.online });
+      items.push({ key: `l${l.id}`, x: x + sway, y: 0.29, visible: true, name: l.other.name, sub: l.type === 'couple' ? 'Partner' : 'Squad', badge: l.type === 'couple' ? 'partner' : 'squad', online: !!l.other.online, avatar: l.other.avatar });
     }
     if (c?.prefs?.pet && c.prefs.pet !== 'none') items.push({ key: 'pet', x: 0.565 + sway, y: 0.66, visible: true, name: c.prefs.petName || 'Pet', badge: 'pet' });
     emit('plates', { items });
@@ -268,7 +314,8 @@ async function handler(name: string, d: any): Promise<unknown> {
     case 'squadSearch': {
       const q = String(d.query).toLowerCase();
       await sleep(250);
-      return { results: people.filter((p) => p.toLowerCase().includes(q)).map((p, i) => ({ id: `C${(i * 7919).toString(36).toUpperCase().padStart(5, '0')}`, name: p, online: i % 2 === 0 })) };
+      const pics = [AV.kai, null, AV.rhea, AV.lena, null];
+      return { results: people.filter((p) => p.toLowerCase().includes(q)).map((p, i) => ({ id: `C${(i * 7919).toString(36).toUpperCase().padStart(5, '0')}`, name: p, online: i % 2 === 0, avatar: pics[i % pics.length] })) };
     }
     case 'squadRequest': {
       const p = people.find((_x, i) => `C${(i * 7919).toString(36).toUpperCase().padStart(5, '0')}` === d.target) || 'Player';
@@ -308,6 +355,21 @@ async function handler(name: string, d: any): Promise<unknown> {
     case 'sound': return true;
     case 'redeem': return String(d.code).toUpperCase() === 'VIP' ? { ok: true, msg: '1 slot(s) added' } : { ok: false, msg: 'Code not found or already used' };
     case 'quit': emit('toast', { type: 'info', text: 'See you soon.' }); return true;
+    case 'rename': {
+      await sleep(350);
+      const c = charOf(d.slot);
+      if (!c) return { ok: false, msg: 'No character' };
+      if (c.renameAvailableAt && c.renameAvailableAt > Date.now() / 1000) return { ok: false, msg: 'You renamed this character recently' };
+      const full = `${d.firstname} ${d.lastname}`;
+      if (full.toLowerCase() === 'john doe') return { ok: false, msg: 'Someone already uses this name', errors: { lastname: 'Someone already uses this name' } };
+      if ((c.bank ?? 0) < (cfg.rename?.cost ?? 0)) return { ok: false, msg: 'Not enough money in the bank' };
+      Object.assign(c, { firstname: d.firstname, lastname: d.lastname, name: full, bank: (c.bank ?? 0) - (cfg.rename?.cost ?? 0), renameAvailableAt: Math.floor(Date.now() / 1000) + 86400 * (cfg.rename?.cooldownDays ?? 0) });
+      pushData();
+      return { ok: true, msg: `Renamed to ${full}` };
+    }
+    case 'admin': return adminMock(d.action, d.data || {});
+    case 'adminBed': return bedMock(d);
+    case 'adminClose': setTimeout(() => emit('admin', { open: false }), 30); return { ok: true };
   }
   return true;
 }
@@ -333,16 +395,36 @@ export function afterBoot() {
   const modal = q.get('modal');
   if (modal === 'settings' || modal === 'quit') setTimeout(() => st.setModal({ kind: modal }), 80);
   if (modal === 'delete') setTimeout(() => st.setModal({ kind: 'delete', slot: 2 }), 80);
+  if (modal === 'rename') setTimeout(() => st.setModal({ kind: 'rename', slot: Number(q.get('slot')) || selected }), 80);
+  // ?hover=<data-orn id> (or 1 = the second character row) pins a hover ornament for screenshots
+  const hover = q.get('hover');
+  if (hover) {
+    const id = hover === '1' ? 'char-2' : hover;
+    let n = 0;
+    const tryHover = () => { if (!forceHover(id) && n++ < 40) setTimeout(tryHover, 100); };
+    setTimeout(tryHover, Number(q.get('hoverAt')) || 700);
+  }
+}
+
+/** ?view=admin&tab=<tab>[&edit=1] — the admin panel over the lobby */
+function openAdmin(q: URLSearchParams) {
+  const tab = (q.get('tab') || 'dashboard') as AdminTab;
+  useAdminUi.setState({ tab, editor: null });
+  emit('admin', { open: true, tabs: ['dashboard', 'players', 'characters', 'slots', 'codes', 'beds', 'seasons', 'tools'], lobby: true, bed: { getUp: 'blink', mattress: 0.6, searchRadius: 30 } });
+  if (q.has('edit')) {
+    setTimeout(() => useAdminUi.setState({ tab: 'beds', editor: { model: 'lux_furn_bed_king_01', label: 'Luxe King (Nolag)', offset: { x: 0.02, y: 0.18, z: 0.71 }, heading: 180, source: 'custom' } }), 150);
+  }
 }
 
 export function go(view: string) {
   switch (view) {
-    case 'start': emit('start', { serverName: 'NAYZEEE', tagline: 'Roleplay', playerName: 'nayzeee', subtitle: 'Connected as %s', prompt: 'Press ENTER to continue', logo: '', socials: cfg.ui.socials }); emit('audio', { ambience: 'city', theme: 'supercar', muted: settings.muted }); break;
+    case 'start': emit('start', { serverName: 'NAYZEEE', tagline: 'Roleplay', playerName: 'nayzeee', avatar: AV.me, subtitle: 'Connected as %s', prompt: 'Press ENTER to continue', logo: '', socials: cfg.ui.socials }); emit('audio', { ambience: 'city', theme: 'supercar', muted: settings.muted }); break;
     case 'lobby': emit('lobby', payload()); emit('select', { slot: selected }); break;
     case 'create': emit('create', { slot: 4 }); break;
-    case 'spawn': handler('play', {}); break;
+    case 'spawn': emit('data', payload()); handler('play', {}); break;
     case 'cutscene': emit('lobby', payload()); setTimeout(() => emit('cutscene', { on: true }), 100); break;
     case 'wake': wakeDemo(); break;
+    case 'admin': emit('lobby', payload()); emit('select', { slot: selected }); setTimeout(() => openAdmin(new URLSearchParams(location.search)), 120); break;
   }
 }
 

@@ -29,6 +29,9 @@
   background: var(--sk-edge, none); opacity: .55; transition: opacity .25s ease;
 }
 [data-decor] .skin:is(:hover, .force-hover)::after { opacity: var(--sk-o-hover, .16); }
+/* small surfaces (rail icons, chips, buttons) stay clean until hovered */
+[data-decor] .skin[data-orn-size=sm]:not(:hover):not(.force-hover)::before,
+[data-decor] .skin[data-orn-size=sm]:not(:hover):not(.force-hover)::after { opacity: 0; }
 [data-decor] .skin:is(:hover, .force-hover)::before { opacity: 1; }
 [data-decor] .skin:is(:hover, .force-hover) {
   box-shadow: 0 0 0 1px rgb(var(--accent-hi) / .55), 0 0 26px -6px rgb(var(--accent) / .85), inset 0 1px 0 rgba(255,255,255,.1);
@@ -65,7 +68,8 @@
 }
 [data-decor=confetti] { --sk-tex: none; --sk-edge: var(--sk-confetti) 0 0 / 48px 48px repeat; }
 [data-decor=confetti] .skin::after { display: none; }
-[data-decor=confetti] .skin::before { opacity: .25; }
+[data-decor=confetti] .skin::before { opacity: .22; }
+[data-decor=confetti] .skin:is(:hover, .force-hover)::before { opacity: .5; }
 [data-decor=rainbow] {
   --sk-tex: none;
   --sk-edge: linear-gradient(90deg, #ff5f5f, #ff9f43, #ffd23f, #3ddc84, #3d8bff, #8b6cf6, #ff5f5f) 0 100% / 200% 2px repeat-x;
@@ -86,7 +90,7 @@
   --sk-tex: var(--sk-tex-bats); --sk-size: 40px; --sk-o: .07;
   --sk-edge: var(--sk-web) 0 0 / 44px 44px no-repeat;
 }
-[data-decor=bats] .skin::before { opacity: .32; }
+[data-decor=bats] .skin::before { opacity: .22; }
 [data-decor=bats] .skin:is(:hover, .force-hover)::before { opacity: .7; }
 [data-decor=bats] .skin:is(:hover, .force-hover) {
   box-shadow: 0 0 0 1px rgb(var(--accent-hi) / .6), 0 0 28px -6px rgb(var(--accent) / .95), 0 0 40px -14px rgb(var(--accent-hi) / .9);

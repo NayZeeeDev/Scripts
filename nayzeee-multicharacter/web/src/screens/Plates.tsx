@@ -15,15 +15,16 @@ function Tag({ p }: { p: Plate }) {
   }
   const self = p.badge === 'self';
   const partner = p.badge === 'partner';
-  const ring = self ? 'shadow-[0_0_0_2px_rgb(var(--accent)),0_0_14px_-2px_rgb(var(--accent))]'
-    : p.online === true ? 'shadow-[0_0_0_2px_#3ddc84,0_0_10px_-2px_rgba(61,220,132,.9)]'
-      : p.online === false ? 'shadow-[0_0_0_2px_#454c51]' : partner ? 'shadow-[0_0_0_2px_#ff5f8f]' : 'shadow-[0_0_0_2px_rgba(255,255,255,.3)]';
+  // ring = presence: accent (you), green (online), grey (offline), pink (partner, unknown presence)
+  const ring = self ? '0 0 0 2px rgb(var(--accent)), 0 0 14px -2px rgb(var(--accent))'
+    : p.online === true ? '0 0 0 2px #3ddc84, 0 0 10px -2px rgba(61,220,132,.9)'
+      : p.online === false ? '0 0 0 2px #454c51' : partner ? '0 0 0 2px #ff5f8f' : '0 0 0 2px rgba(255,255,255,.3)';
   return (
     <div className="flex flex-col items-center">
       <div className="flex items-center">
       <span className="relative z-[1] -mr-[8px]">
-        <Avatar name={p.name} src={p.avatar} size={34} className={cx('!text-[13px] bg-[#0c0d0e]', ring)}
-          style={{ background: 'linear-gradient(145deg, #2a2f33, #121416)' }} />
+        <Avatar name={p.name} src={p.avatar} size={34} className="!text-[13px]"
+          style={{ background: 'linear-gradient(145deg, #2a2f33, #121416)', boxShadow: `${ring}, 0 2px 8px rgba(0,0,0,.5)` }} />
         {partner && <Heart size={12} className="absolute -bottom-[2px] -right-[2px] text-love fill-love drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]" />}
       </span>
       <div className={cx('flex items-center gap-[7px] pl-[16px] pr-[11px] h-[28px] border',
