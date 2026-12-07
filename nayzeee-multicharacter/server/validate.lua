@@ -185,7 +185,7 @@ end
 -- Backstory edit from the lobby: '' clears, nil = invalid
 function Validate.Backstory(b)
     if b == nil then return '' end
-    if type(b) ~= 'string' then return nil end
+    if type(b) ~= 'string' or not utf8.len(b) then return nil end
     b = NZ.Trim(b):gsub('[%c<>]', ' ')
     if b == '' then return '' end
     local max = math.min(R.backstory.max or 600, 600)

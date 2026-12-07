@@ -289,6 +289,7 @@ local function run(house, st)
 
     if W.firstPerson ~= false then
         st.view = GetFollowPedCamViewMode()
+        Wake.view = st.view                         -- for onResourceStop
         SetFollowPedCamViewMode(4)
     end
 
@@ -385,6 +386,7 @@ local function finish(st)
     FreezeEntityPosition(ped, false)
     SetGameplayCamRelativeHeading(0.0)
     if st.view then SetFollowPedCamViewMode(st.view) end
+    Wake.view = nil
     if st.blur then TriggerScreenblurFadeOut(st.skip and 250 or 0) end
     U.Send('wake', { phase = 'done' })
     if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(400) end
@@ -420,5 +422,7 @@ AddEventHandler('onResourceStop', function(res)
     TriggerScreenblurFadeOut(0)
     FreezeEntityPosition(PlayerPedId(), false)
     ClearPedTasks(PlayerPedId())
+    if Wake.view then SetFollowPedCamViewMode(Wake.view) Wake.view = nil end
+    SetGameplayCamRelativeHeading(0.0)
     DoScreenFadeIn(0)
 end)

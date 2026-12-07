@@ -20,15 +20,24 @@ local function discordRoles(src)
     PerformHttpRequest(('https://discord.com/api/v10/guilds/%s/members/%s'):format(cfg.guild, did), function(code, body)
         if code == 200 then
             local data = NZ.Decode(body)
-            p:resolve(data and data.roles or {})
+            p:resolve({ roles = data and data.roles or {}, ok = true })
+        elseif code == 404 then
+            p:resolve({ roles = {}, ok = true })     -- not in the guild: a real answer
         else
-            p:resolve({})
+            p:resolve({ roles = {}, ok = false })
         end
     end, 'GET', '', { Authorization = 'Bot ' .. token })
-    SetTimeout(5000, function() if p.state == 0 then p:resolve({}) end end)
-    local roles = Citizen.Await(p)
-    discordCache[did] = { roles = roles, at = os.time() }
-    return roles
+    SetTimeout(5000, function() if p.state == 0 then p:resolve({ roles = {}, ok = false }) end end)
+    local r = Citizen.Await(p)
+    if r.ok then
+        discordCache[did] = { roles = r.roles, at = os.time() }
+    elseif cached then
+        return cached.roles                         -- Discord hiccup: keep the last known roles
+    else
+        -- outage / timeout: cache for ~30 s only, so role slots come back as soon as Discord does
+        discordCache[did] = { roles = r.roles, at = os.time() - (cfg.cacheMinutes or 10) * 60 + 30 }
+    end
+    return r.roles
 end
 
 -- Slot sources: default < ACE < license < Discord role (highest wins) + granted extra (admin / codes / Tebex)

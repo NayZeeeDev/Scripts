@@ -126,15 +126,22 @@ local function request(id, tries)
         SetTimeout(wait + 50, function() request(id, tries) end)
         return
     end
-    PerformHttpRequest(API:format(id), function(status, body, headers)
+    PerformHttpRequest(API:format(id), function(status, body, headers, err)
         if status == 200 then
             local data = NZ.Decode(body) or {}
             local name = data.global_name or data.username
-            if type(name) ~= 'string' then name = nil elseif #name > 64 then name = name:sub(1, 64) end
+            -- cut by characters, never mid-way through a multi-byte one (emoji names)
+            if type(name) ~= 'string' or not utf8.len(name) then name = nil
+            else local cut = utf8.offset(name, 65); if cut then name = name:sub(1, cut - 1) end end
             finish(id, { avatar = avatarUrl(id, data.avatar), name = name })
         elseif status == 429 and tries < MAX_TRIES then
-            local data = NZ.Decode(body) or {}
-            local h = type(headers) == 'table' and (headers['retry-after'] or headers['Retry-After']) or nil
+            -- non-2xx: FiveM passes the body as the 4th argument (error data), not `body`
+            local raw = body or (type(err) == 'string' and err:match('{.*}')) or nil
+            local data = (raw and NZ.Decode(raw)) or {}
+            local h
+            if type(headers) == 'table' then
+                for k, v in pairs(headers) do if type(k) == 'string' and k:lower() == 'retry-after' then h = v end end
+            end
             local after = tonumber(data.retry_after) or tonumber(h) or 2
             after = math.min(math.max(after, 0.5), 60)
             blockedUntil = math.max(blockedUntil, GetGameTimer() + math.floor(after * 1000))

@@ -20,7 +20,15 @@ local relogFlag = {}
 function api.Playing(charId)
     if not charId then return nil end
     for src, s in pairs(Sessions) do
-        if s.active == charId then return src end
+        if s.active == charId or s.loadingId == charId then return src end
+    end
+    -- after a resource restart our sessions are empty while players are still logged in
+    for _, p in ipairs(GetPlayers()) do
+        local id = tonumber(p)
+        if not Sessions[id] then                    -- tracked players were checked above
+            local ok, active = pcall(Bridge.ActiveId, id)
+            if ok and active ~= nil and tostring(active) == tostring(charId) then return id end
+        end
     end
 end
 
@@ -268,6 +276,7 @@ local prefs = {
     couplePose = function(_, _, c, v)
         if not Config.Squad.enabled or not Config.Squad.couples then return false end
         if v == nil then return nil end
+        if v == 'none' then return 'none' end        -- stored as-is: overrides the theme's default couple pose (§11.1)
         if type(v) ~= 'string' or not NZ.CoupleById(v) then return false end
         if not Squads.HasCouple(c.id) then return false end
         return v
@@ -303,8 +312,9 @@ lib.callback.register('nzm:pref', function(src, charId, key, value)
     if Limited(src, 'pref') then return { ok = false, msg = T('t_rate') } end
     local c = s.byId[charId]
     if c.disabled then return { ok = false, msg = T('t_disabled') } end
-    -- the UI sends 'none' to clear these (JSON null does not survive the NUI bridge)
-    if (key == 'couplePose' or key == 'pet') and value == 'none' then value = nil end
+    -- the UI sends 'none' to clear these (JSON null does not survive the NUI bridge). couplePose keeps 'none'
+    -- so it can switch off a holiday theme's default couple pose.
+    if key == 'pet' and value == 'none' then value = nil end
 
     if key == 'favorite' then
         if type(value) ~= 'boolean' then return { ok = false, msg = T('t_invalid') } end
@@ -344,7 +354,10 @@ lib.callback.register('nzm:rename', function(src, charId, first, last)
     if wait then return { ok = false, msg = T('t_rename_wait', math.max(1, math.ceil((wait - os.time()) / 86400))) } end
 
     local cost = math.max(0, math.floor(tonumber(rc.cost) or 0))
-    local charge = cost > 0 and { account = rc.account == 'cash' and 'cash' or 'bank', amount = cost } or nil
+    -- ox_inventory keeps cash as an item and rewrites the framework's cash on login, so an offline cash charge
+    -- would be undone: charge the bank instead
+    local account = (rc.account == 'cash' and GetResourceState('ox_inventory') ~= 'started') and 'cash' or 'bank'
+    local charge = cost > 0 and { account = account, amount = cost } or nil
     local ok, done, why = pcall(Bridge.Rename, charId, data.firstname, data.lastname, charge)
     if not ok then print(('^1[nzm] rename failed: %s^0'):format(done)) end
     if not ok or not done then
@@ -388,7 +401,9 @@ lib.callback.register('nzm:play', function(src, charId)
     if Sessions.Playing(charId) then return { ok = false, msg = T('t_relog_busy') } end
 
     s.stage = 'loading'
+    s.loadingId = charId                            -- guards admin delete / rename while the framework logs in
     local ok, loaded = pcall(Bridge.Load, src, s.raw[charId])
+    s.loadingId = nil
     if not ok or not loaded then
         if not ok then print(('^1[nzm] load failed: %s^0'):format(loaded)) end
         s.stage = 'select'
@@ -529,7 +544,8 @@ RegisterNetEvent('nzm:server:enterHouse', function()
         n = i
     end
     local ok, err = pcall(function()
-        return exports[hook.resource][hook.fn](src, table.unpack(args, 1, n))
+        local ex = exports[hook.resource]           -- colon form: export proxies take (self, ...)
+        return ex[hook.fn](ex, src, table.unpack(args, 1, n))
     end)
     if not ok then
         print(('^1[nzm] enterHouse (%s): %s:%s failed: %s^0'):format(house.system, hook.resource, hook.fn, tostring(err)))
@@ -546,7 +562,7 @@ end)
 -- Custom spawn handoff (Config.Spawn.custom): release the player to the other resource
 lib.callback.register('nzm:handoff', function(src)
     local s = Sessions[src]
-    if not s or (s.stage ~= 'loaded' and s.stage ~= 'spawning') then return false end
+    if not s or (s.stage ~= 'loaded' and s.stage ~= 'spawning') or s.spawnMode ~= 'custom' then return false end
     enterWorld(src, s)
     return true
 end)
@@ -559,6 +575,8 @@ lib.callback.register('nzm:delete', function(src, charId, typed)
     if Limited(src, 'delete') then return { ok = false, msg = T('t_rate') } end
     local c = Validate.Id(charId) and s.byId[charId]
     if not c then return { ok = false, msg = T('t_error') } end
+    -- a character an admin disabled stays put until an admin enables it again
+    if c.disabled or NZ.Truthy((DB.Get(charId) or {}).disabled) then return { ok = false, msg = T('t_disabled') } end
     if Config.Characters.typeToConfirm and NZ.Trim(type(typed) == 'string' and typed or ''):lower() ~= charName(c):lower() then
         return { ok = false, msg = T('t_name_mismatch') }
     end
@@ -603,11 +621,13 @@ lib.callback.register('nzm:redeem', function(src, code)
     local add, kind
     local row = MySQL.single.await('SELECT slots, uses, used FROM `multichar_codes` WHERE code = ?', { code })
     if row then
-        -- admin code: one redemption per owner, atomic use counter
-        if MySQL.scalar.await('SELECT 1 FROM `multichar_redeemed` WHERE code = ? AND owner = ?', { code, s.owner }) then
+        -- admin code: one redemption per owner (claimed first, so two sessions of one owner can't both pass),
+        -- then the atomic use counter; give the claim back if the code is used up
+        if MySQL.update.await('INSERT IGNORE INTO `multichar_redeemed` (code, owner, at) VALUES (?, ?, ?)', { code, s.owner, os.time() }) ~= 1 then
             return { ok = false, msg = T('t_redeem_bad') }
         end
         if MySQL.update.await('UPDATE `multichar_codes` SET used = used + 1 WHERE code = ? AND used < uses', { code }) ~= 1 then
+            MySQL.update.await('DELETE FROM `multichar_redeemed` WHERE code = ? AND owner = ?', { code, s.owner })
             return { ok = false, msg = T('t_redeem_bad') }
         end
         add, kind = tonumber(row.slots) or 0, 'code'

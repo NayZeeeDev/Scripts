@@ -13,6 +13,27 @@ const LV: Record<DoctorRow['level'], { tone: Tone; icon: JSX.Element; label: str
 
 export const actionTone = (a: string): Tone => (/delete|remove|relog/.test(a) ? 'bad' : /disable|override|reset/.test(a) ? 'warn' : /create|add|set|save/.test(a) ? 'accent' : 'muted');
 
+/** Log details arrive as text or as the table the server stored ({ amount, extra }, { from, to }, ...) */
+function fmtVal(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'number') return String(Math.round(v * 100) / 100);
+  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(fmtVal).join(' ');
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    if ('x' in o && 'y' in o) return [o.x, o.y, o.z].filter((n) => n != null).map(fmtVal).join(' ');
+    return Object.entries(o).filter(([, x]) => x != null && x !== '').map(([k, x]) => `${k} ${fmtVal(x)}`).join(' · ');
+  }
+  return '';
+}
+function fmtDetails(v: unknown): string {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    if ('from' in o && 'to' in o) return `${fmtVal(o.from)} \u2192 ${fmtVal(o.to)}`;
+  }
+  return fmtVal(v);
+}
+
 export default function Tools() {
   const [doc, setDoc] = useState<DoctorRow[] | null>(null);
   const [running, setRunning] = useState(false);
@@ -59,7 +80,7 @@ export default function Tools() {
               <div className="w-[150px] text-[13px] text-fg truncate">{l.admin}</div>
               <div className="w-[130px]"><Chip tone={actionTone(l.action)}>{l.action}</Chip></div>
               <div className="w-[180px] font-mono text-[11px] text-fg-2 truncate">{l.target || '—'}</div>
-              <div className="flex-1 min-w-0 text-[12px] text-fg-3 truncate">{typeof l.details === 'string' ? l.details : l.details != null ? JSON.stringify(l.details) : ''}</div>
+              <div className="flex-1 min-w-0 text-[12px] text-fg-3 truncate">{fmtDetails(l.details)}</div>
             </TRow>
           ))}
         </div>

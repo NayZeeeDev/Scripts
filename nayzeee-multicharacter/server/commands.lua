@@ -51,7 +51,9 @@ function AdminOps.Target(target)
     if id and id > 0 and GetPlayerName(id) then return Bridge.Owner(id), id end
     if type(target) == 'string' then
         target = NZ.Trim(target)
-        if #target >= 8 and #target <= 64 and target:match('^[%w:_%-]+$') then return target, nil end
+        if #target >= 8 and #target <= 64 and target:match('^[%w:_%-]+$') then
+            return Bridge.NormOwner and Bridge.NormOwner(target) or target, nil
+        end
     end
 end
 

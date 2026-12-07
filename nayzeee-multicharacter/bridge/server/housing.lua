@@ -64,7 +64,8 @@ end
 
 local function call(resource, fn, ...)
     local args = table.pack(...)
-    local ok, res = pcall(function() return exports[resource][fn](table.unpack(args, 1, args.n)) end)
+    -- export proxies are function(self, ...): call with the colon form so the first real argument isn't eaten
+    local ok, res = pcall(function() local ex = exports[resource]; return ex[fn](ex, table.unpack(args, 1, args.n)) end)
     if ok then return res end
     NZ.Debug('housing', resource, fn, res)
     return nil

@@ -249,7 +249,9 @@ local function fxWorld(o)
     if Scene.flying and DoesEntityExist(Scene.flying) then
         return GetOffsetFromEntityInWorldCoords(Scene.flying, o.x, o.y, o.z)
     end
-    return NZ.Rel(Scene.main, o)
+    -- on the ground, z is measured from the floor like props (the main mark is the ped root, footHeight up)
+    local p = NZ.Rel(Scene.main, o)
+    return vec3(p.x, p.y, p.z - (Config.Scene.footHeight or 1.0))
 end
 
 local function rgb(c)
@@ -276,7 +278,7 @@ local function fxLoop(f)
     if Scene.flying and DoesEntityExist(Scene.flying) then
         h = StartParticleFxLoopedOnEntity(name, Scene.flying, o.x, o.y, o.z, rot.x + 0.0, rot.y + 0.0, rot.z + 0.0, scale, false, false, false)
     else
-        local p = NZ.Rel(Scene.main, o)
+        local p = fxWorld(o)
         -- StartParticleFxLoopedAtCoord(name, x, y, z, rx, ry, rz, scale, xAxis, yAxis, zAxis, p11)
         h = StartParticleFxLoopedAtCoord(name, p.x, p.y, p.z, rot.x + 0.0, rot.y + 0.0, rot.z + 0.0, scale, false, false, false, false)
     end

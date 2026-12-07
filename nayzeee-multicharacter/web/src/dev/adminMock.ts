@@ -88,10 +88,10 @@ const beds: Bed[] = [
 ];
 
 const logs = [
-  { action: 'saveBed', target: 'lux_furn_bed_king_01', details: 'offset 0.02 0.18 0.71 · heading 180', admin: 'nayzeee', ago: 3600 * 3 },
+  { action: 'saveBed', target: 'lux_furn_bed_king_01', details: { offset: { x: 0.02, y: 0.18, z: 0.71 }, heading: 180, label: 'Luxe King (Nolag)' }, admin: 'nayzeee', ago: 3600 * 3 },
   { action: 'relog', target: '#23 OmarH', details: 'forced relog', admin: 'nayzeee', ago: 3600 * 5 },
-  { action: 'createCode', target: '7QH4-M2XK', details: '1 slot · 25 uses', admin: 'RheaK', ago: 3600 * 9 },
-  { action: 'rename', target: 'NZ4KQ2', details: 'Marcus Vane → Marcus Vance', admin: 'nayzeee', ago: 86400 + 1200 },
+  { action: 'createCode', target: '7QH4-M2XK', details: { slots: 1, uses: 25 }, admin: 'RheaK', ago: 3600 * 9 },
+  { action: 'rename', target: 'NZ4KQ2', details: { from: 'Marcus Vane', to: 'Marcus Vance' }, admin: 'nayzeee', ago: 86400 + 1200 },
   { action: 'disable', target: 'NZ2TX9', details: 'disabled', admin: 'RheaK', ago: 86400 * 2 },
   { action: 'addSlots', target: 'license:41f0c3e8…', details: '+1 (support ticket #4412)', admin: 'nayzeee', ago: 86400 * 3 },
   { action: 'setSeasonOverride', target: 'halloween', details: 'event night', admin: 'nayzeee', ago: 86400 * 38 },

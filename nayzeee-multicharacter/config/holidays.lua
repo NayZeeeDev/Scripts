@@ -15,6 +15,9 @@
       fx          ambient particle effects, e.g. fireworks bursting over the skyline (performance mode skips them)
     In season, characters without a saved lobby open here automatically (Config.Seasonal in config.lua).
 
+    Heights (offset z): props and fx are measured from the floor; lights.extra from the character's root,
+    which stands Config.Scene.footHeight (1.0) above the floor, so a glow inside a pumpkin is around z = -0.6.
+
     Locations come from verified script configs (qb-spawn, Rockstar's own vehicle spawns, public scene
     scripts). Walk each one with /mc_lobby <id> and fine-tune with /mc_coords.
 ]]
@@ -124,7 +127,7 @@ Config.LobbyThemes.valentine = {
     lights = {
         tint = { 255, 200, 215 },
         extra = {
-            { type = 'point', offset = vec3( 1.8, -0.4, 1.0), color = { 255, 170, 90 },  range = 2.5, intensity = 2.4, flicker = 0.18 },  -- candle glow
+            { type = 'point', offset = vec3( 1.8, -0.4, 0.0), color = { 255, 170, 90 },  range = 2.5, intensity = 2.4, flicker = 0.18 },  -- candle glow
             { type = 'point', offset = vec3(-1.6, -1.2, 1.9), color = { 255, 80, 150 },  range = 4.5, intensity = 3.6, pulse = 4.0 },
             { type = 'point', offset = vec3( 1.5, -1.6, 2.1), color = { 200, 40, 90 },   range = 4.5, intensity = 3.0, pulse = 5.0 },
         },
@@ -288,7 +291,7 @@ Config.LobbyThemes.july4 = {
     },
     lights = {
         extra = {
-            { type = 'point', offset = vec3( 2.6, -0.6, 1.1), color = { 255, 140, 60 }, range = 3.0, intensity = 2.2, flicker = 0.2 },   -- grill glow
+            { type = 'point', offset = vec3( 2.6, -0.6, 0.1), color = { 255, 140, 60 }, range = 3.0, intensity = 2.2, flicker = 0.2 },   -- grill glow
             { type = 'point', offset = vec3(-1.8, -1.4, 2.4), color = { 255, 70, 80 },  range = 4.5, intensity = 2.6, pulse = 2.5 },
             { type = 'point', offset = vec3( 1.2, -1.8, 2.6), color = { 70, 110, 255 }, range = 4.5, intensity = 2.6, pulse = 3.1 },
         },
@@ -326,8 +329,8 @@ Config.LobbyThemes.bonfire = {
     lights = {
         tint = { 255, 220, 190 },
         extra = {
-            { type = 'point', offset = vec3(1.9, 1.7, 0.6), color = { 255, 130, 40 }, range = 6.5, intensity = 6.0, flicker = 0.35 },
-            { type = 'point', offset = vec3(1.9, 1.7, 1.6), color = { 255, 80, 20 },  range = 4.0, intensity = 2.5, flicker = 0.5 },
+            { type = 'point', offset = vec3(1.9, 1.7, -0.5), color = { 255, 130, 40 }, range = 6.5, intensity = 6.0, flicker = 0.35 },
+            { type = 'point', offset = vec3(1.9, 1.7, 0.4), color = { 255, 80, 20 },  range = 4.0, intensity = 2.5, flicker = 0.5 },
         },
     },
     fx = {
@@ -368,7 +371,7 @@ Config.LobbyThemes.harvest = {
         tint = { 255, 220, 170 },
         extra = {
             { type = 'point', offset = vec3( 0.0, -6.0, 6.0), color = { 255, 170, 80 },  range = 12.0, intensity = 2.2 },   -- moon glow
-            { type = 'point', offset = vec3(-2.6, -1.4, 1.3), color = { 255, 190, 110 }, range = 3.0, intensity = 1.6, flicker = 0.1 },
+            { type = 'point', offset = vec3(-2.6, -1.4, 0.2), color = { 255, 190, 110 }, range = 3.0, intensity = 1.6, flicker = 0.1 },
         },
     },
     cameras = {
@@ -401,8 +404,8 @@ Config.LobbyThemes.halloween = {
     lights = {
         tint = { 230, 200, 255 },
         extra = {
-            { type = 'point', offset = vec3(-1.6, 1.0, 0.45), color = { 255, 120, 20 }, range = 2.2, intensity = 3.0, flicker = 0.4 },   -- lantern inside the pumpkin
-            { type = 'point', offset = vec3( 2.2, 0.8, 0.45), color = { 255, 120, 20 }, range = 2.2, intensity = 3.0, flicker = 0.4 },
+            { type = 'point', offset = vec3(-1.6, 1.0, -0.6), color = { 255, 120, 20 }, range = 2.2, intensity = 3.0, flicker = 0.4 },   -- lantern inside the pumpkin
+            { type = 'point', offset = vec3( 2.2, 0.8, -0.6), color = { 255, 120, 20 }, range = 2.2, intensity = 3.0, flicker = 0.4 },
             { type = 'point', offset = vec3( 0.0, -3.2, 2.6), color = { 140, 60, 255 }, range = 7.0, intensity = 3.2, pulse = 6.0 },
         },
     },
@@ -434,7 +437,7 @@ Config.LobbyThemes.thanksgiving = {
     lights = {
         tint = { 255, 225, 190 },
         extra = {
-            { type = 'point', offset = vec3(2.0, 1.6, 0.7), color = { 255, 140, 50 }, range = 6.0, intensity = 5.0, flicker = 0.3 },
+            { type = 'point', offset = vec3(2.0, 1.6, -0.4), color = { 255, 140, 50 }, range = 6.0, intensity = 5.0, flicker = 0.3 },
             { type = 'point', offset = vec3(0.0, -3.0, 2.4), color = { 255, 190, 120 }, range = 6.0, intensity = 1.6 },
         },
     },

@@ -38,8 +38,32 @@ function Bridge.Owner(src)
     return lic and lic:gsub('^license:', '') or nil
 end
 
+-- Owner key typed by an admin -> the form this framework stores (ESX: bare license hex)
+function Bridge.NormOwner(key)
+    return (key:gsub('^license2?:', ''))
+end
+
 local function slotOf(identifier)
     return tonumber(identifier:match('^' .. PREFIX .. '(%d+):'))
+end
+
+-- users.accounts is a map { money = n, bank = n } on ESX Legacy; some forks store [{ name = 'bank', money = n }]
+local function accGet(acc, key)
+    if type(acc) ~= 'table' then return 0 end
+    if type(acc[1]) == 'table' then
+        for _, a in ipairs(acc) do if a.name == key then return tonumber(a.money) or 0 end end
+        return 0
+    end
+    return tonumber(acc[key]) or 0
+end
+
+local function accSet(acc, key, value)
+    if type(acc[1]) == 'table' then
+        for _, a in ipairs(acc) do if a.name == key then a.money = value return end end
+        acc[#acc + 1] = { name = key, money = value }
+        return
+    end
+    acc[key] = value
 end
 
 local function normalise(row)
@@ -66,8 +90,8 @@ local function normalise(row)
         height      = tonumber(row.height),
         nationality = row.nationality,
         job         = { name = jobName, label = jobLabel, grade = grade, gradeLabel = gradeLabel },
-        cash        = tonumber(accounts.money) or 0,
-        bank        = tonumber(accounts.bank) or 0,
+        cash        = accGet(accounts, 'money'),
+        bank        = accGet(accounts, 'bank'),
         phone       = row.phone_number or row.phone,
         position    = NZ.Vec(NZ.Decode(row.position)),
         skin        = skin,
@@ -202,9 +226,10 @@ function Bridge.Rename(charId, first, last, charge)
     if charge and (tonumber(charge.amount) or 0) > 0 then
         local acc = NZ.Decode(row.accounts)
         local key = charge.account == 'cash' and 'money' or 'bank'
-        local have = type(acc) == 'table' and tonumber(acc[key]) or 0
+        if type(acc) ~= 'table' then return false, 'funds' end
+        local have = accGet(acc, key)
         if have < charge.amount then return false, 'funds' end
-        acc[key] = have - charge.amount
+        accSet(acc, key, have - charge.amount)
         local n = MySQL.update.await('UPDATE `users` SET `firstname` = ?, `lastname` = ?, `accounts` = ? WHERE `identifier` = ? AND `accounts` = ?',
             { first, last, json.encode(acc), charId, row.accounts })
         if n ~= 1 then return false, 'race' end

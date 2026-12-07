@@ -245,7 +245,7 @@ Steps.ptfx = function(s, my)
     RequestNamedPtfxAsset(asset)
     local deadline = GetGameTimer() + 2000
     while not HasNamedPtfxAssetLoaded(asset) and GetGameTimer() < deadline do Wait(0) end
-    if not alive(my) then RemoveNamedPtfxAsset(asset) return end   -- cutscene already over
+    if not alive(my) then if asset ~= 'core' then RemoveNamedPtfxAsset(asset) end return end   -- cutscene already over
     if not HasNamedPtfxAssetLoaded(asset) then return end
     Cutscene.assets[asset] = true
     local o, scale = s.offset or vec3(0.0, 0.0, 0.0), (s.scale or 1.0) + 0.0
@@ -409,6 +409,6 @@ function Cutscene.Stop()
     Cutscene.token = Cutscene.token + 1
     Cutscene.running = false
     for _, h in ipairs(Cutscene.fx) do StopParticleFxLooped(h, false) end
-    for asset in pairs(Cutscene.assets) do RemoveNamedPtfxAsset(asset) end
+    for asset in pairs(Cutscene.assets) do if asset ~= 'core' then RemoveNamedPtfxAsset(asset) end end   -- core is resident
     Cutscene.fx, Cutscene.assets, Cutscene.entered, Cutscene.jumped, Cutscene.tasks = {}, {}, {}, {}, {}
 end

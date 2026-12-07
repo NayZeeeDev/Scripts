@@ -439,7 +439,7 @@ Client `Scene.StartFx()` after build / `Scene.StopFx()` on teardown: one thread 
 bursts via `UseParticleFxAsset` + `StartParticleFxNonLoopedAtCoord` (+ `SetParticleFxNonLoopedColour`
 r/g/b 0..1 before the call), looped via `StartParticleFxLoopedAtCoord` (tracked, removed on stop).
 Assets requested once, released on stop. Skipped entirely in performance mode. Rel offsets use the
-theme main (or vehicle-local for in-flight themes).
+theme main with z measured from the floor (like props), or vehicle-local for in-flight themes.
 
 ## 13. Housing spawns & "wake up at home" (config/housing.lua: Config.Housing, Config.WakeUp)
 

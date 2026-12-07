@@ -67,7 +67,7 @@ function Characters.Prefs(m)
         theme      = m.theme,
         mood       = m.mood,
         pose       = valid(NZ.PoseById, m.pose),
-        couplePose = valid(NZ.CoupleById, m.couple_pose),
+        couplePose = (m.couple_pose == 'none') and 'none' or valid(NZ.CoupleById, m.couple_pose),
         weapon     = m.weapon,
         pet        = valid(NZ.PetById, m.pet),
         petName    = m.pet_name,

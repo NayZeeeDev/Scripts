@@ -46,6 +46,13 @@ function Bridge.Owner(src)
     return primary
 end
 
+-- Owner key typed by an admin -> the form this framework stores (QB / Qbox: license:<hex>)
+function Bridge.NormOwner(key)
+    if key:find(':', 1, true) then return key end
+    if key:match('^%x+$') then return 'license:' .. key end
+    return key
+end
+
 local function normalise(row, skinRow)
     local ci = NZ.Decode(row.charinfo) or {}
     local job = NZ.Decode(row.job) or {}
@@ -133,7 +140,7 @@ function Bridge.Search(query, exact, limit)
     else
         local like = '%' .. Bridge.LikeEscape(query) .. '%'
         local ok, res = pcall(MySQL.query.await, [[SELECT citizenid, charinfo FROM `players`
-            WHERE CONCAT(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.firstname')), ' ', JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.lastname'))) LIKE ?
+            WHERE LOWER(CONCAT(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.firstname')), ' ', JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.lastname')))) LIKE LOWER(?)
             LIMIT ]] .. limit, { like })
         if ok then
             rows = res or {}
@@ -194,14 +201,16 @@ function Bridge.Delete(src, charId)
             pcall(MySQL.query.await, ('DELETE FROM `%s` WHERE `%s` = ?'):format(t.table, t.column), { charId })
         end
     end
-    local ok = pcall(function()
-        if qbx then exports.qbx_core:DeleteCharacter(charId)
+    pcall(function()
+        if qbx then
+            -- qbx_core: DeleteCharacter(source, citizenid) checks ownership; ForceDeleteCharacter(citizenid) for admins
+            if src and src > 0 then exports.qbx_core:DeleteCharacter(src, charId)
+            else exports.qbx_core:ForceDeleteCharacter(charId) end
         elseif src and src > 0 then QB.core.Player.DeleteCharacter(src, charId)
         else error('console delete') end                    -- console / admin: raw delete below
     end)
-    if not ok then
-        MySQL.update.await('DELETE FROM `players` WHERE `citizenid` = ?', { charId })
-    end
+    -- whatever the core did (or didn't), make sure the character row is gone
+    MySQL.update.await('DELETE FROM `players` WHERE `citizenid` = ?', { charId })
     return true
 end
 
