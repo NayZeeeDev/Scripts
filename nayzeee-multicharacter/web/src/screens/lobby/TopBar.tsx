@@ -30,7 +30,7 @@ export function StatusPill({ onOpenSquad }: { onOpenSquad: (tab?: 'linked' | 're
               {links.length === 0 && <span className="micro text-[10px] text-fg-3 pl-2 pr-1">{t('invite_player')}</span>}
               {links.map((l) => (
                 <span key={l.id} className="relative">
-                  <Avatar name={l.other.name} size={30} ring={l.type === 'couple' ? 'love' : null}
+                  <Avatar name={l.other.name} src={l.other.avatar} size={30} ring={l.type === 'couple' ? 'love' : null}
                     className={cx('border-2 border-[#0c0d0e]', !l.visible && 'opacity-40')} />
                   {l.type === 'couple' && <Heart size={10} className="absolute -bottom-[2px] -right-[1px] text-love fill-love drop-shadow" />}
                 </span>

@@ -1,7 +1,7 @@
 import { Heart, PawPrint, Users } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useStage } from '../App';
-import { cx } from '../components/ui';
+import { Avatar, cx } from '../components/ui';
 import type { Plate } from '../lib/types';
 
 function Tag({ p }: { p: Plate }) {
@@ -15,23 +15,29 @@ function Tag({ p }: { p: Plate }) {
   }
   const self = p.badge === 'self';
   const partner = p.badge === 'partner';
+  const ring = self ? 'shadow-[0_0_0_2px_rgb(var(--accent)),0_0_14px_-2px_rgb(var(--accent))]'
+    : p.online === true ? 'shadow-[0_0_0_2px_#3ddc84,0_0_10px_-2px_rgba(61,220,132,.9)]'
+      : p.online === false ? 'shadow-[0_0_0_2px_#454c51]' : partner ? 'shadow-[0_0_0_2px_#ff5f8f]' : 'shadow-[0_0_0_2px_rgba(255,255,255,.3)]';
   return (
     <div className="flex flex-col items-center">
-      <div className={cx('flex items-center gap-[7px] pl-[9px] pr-[11px] h-[28px] border',
+      <div className="flex items-center">
+      <span className="relative z-[1] -mr-[8px]">
+        <Avatar name={p.name} src={p.avatar} size={34} className={cx('!text-[13px] bg-[#0c0d0e]', ring)}
+          style={{ background: 'linear-gradient(145deg, #2a2f33, #121416)' }} />
+        {partner && <Heart size={12} className="absolute -bottom-[2px] -right-[2px] text-love fill-love drop-shadow-[0_1px_2px_rgba(0,0,0,.8)]" />}
+      </span>
+      <div className={cx('flex items-center gap-[7px] pl-[16px] pr-[11px] h-[28px] border',
         self ? 'bg-gradient-to-r from-accent/70 to-accent/35 border-accent/80 shadow-[0_0_18px_-4px_rgb(var(--accent))]'
           : 'bg-black/60 border-white/[.12]')}
         style={{ clipPath: 'polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%)' }}>
-        {p.online != null && !self && (
-          <span className={cx('w-[6px] h-[6px] rounded-full', p.online ? 'bg-ok shadow-[0_0_6px_rgba(61,220,132,.9)]' : 'bg-fg-4')} />
-        )}
-        {partner && <Heart size={11} className="text-love fill-love" />}
         {p.badge === 'squad' && <Users size={11} className="text-fg-2" />}
         <span className="font-display font-bold text-[16px] uppercase tracking-[.04em] text-white whitespace-nowrap">{p.name}</span>
       </div>
+      </div>
       {p.sub && (
-        <div className={cx('micro text-[8px] mt-[3px] px-[6px] py-[2px] whitespace-nowrap', partner ? 'text-love' : 'text-fg-2', 'bg-black/45')}>{p.sub}</div>
+        <div className={cx('micro text-[8px] mt-[3px] ml-[26px] px-[6px] py-[2px] whitespace-nowrap', partner ? 'text-love' : 'text-fg-2', 'bg-black/45')}>{p.sub}</div>
       )}
-      <span className={cx('w-px h-[10px] mt-[2px]', self ? 'bg-accent' : 'bg-white/30')} />
+      <span className={cx('w-px h-[10px] mt-[2px] ml-[26px]', self ? 'bg-accent' : 'bg-white/30')} />
     </div>
   );
 }

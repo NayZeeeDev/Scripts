@@ -89,7 +89,18 @@ Locales['en'] = {
     c_bed             = 'Lie on a bed and copy a tuned wake-up bed entry (admin)',
     c_admin           = 'Open the multicharacter admin panel',
 
+    -- rename
+    t_rename_off      = 'Renaming is disabled',
+    t_rename_same     = 'That is already this character\'s name',
+    t_rename_wait     = 'You can rename this character again in %s day(s)',
+    t_rename_funds    = 'Renaming costs $%s',
+    t_renamed         = 'Character renamed',
+    t_no_permission   = 'You do not have permission',
+
     -- admin panel / bed editor
+    a_bad_input       = 'Invalid input',
+    a_char_playing    = 'That character is being played. Force a relog first.',
+    a_not_playing     = 'That player is not in the world',
     adm_bed_model     = 'Unknown model: %s',
     adm_bed_busy      = 'Close the scene editor first',
     adm_bed_off       = 'The bed editor is not running',

@@ -4,7 +4,7 @@ import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
 import { SocialIcon } from '../lib/icons';
 import { t } from '../i18n';
-import { cx, Kbd, isTyping } from '../components/ui';
+import { Avatar, cx, Kbd, isTyping } from '../components/ui';
 import { useStage } from '../App';
 
 export default function StartScreen() {
@@ -110,7 +110,10 @@ export default function StartScreen() {
       <div className="absolute micro text-[11px] text-fg-2" style={{ left: px + pw * 0.12, top: py + ph * 0.13 }}>
       <div {...enter('t-up', 1700)}>
         <div className="flex items-center gap-2">
-          <span className="w-[6px] h-[6px] rounded-full bg-ok shadow-[0_0_8px_rgba(61,220,132,.9)]" />
+          {d.avatar !== undefined
+            ? <span className="relative mr-[2px]"><Avatar name={d.playerName || '?'} src={d.avatar} size={26} className="!text-[10px] ring-[1.5px] ring-ok/90" />
+                <span className="absolute -bottom-[1px] -right-[1px] w-[8px] h-[8px] rounded-full bg-ok border-2 border-[#0c0d0e]" /></span>
+            : <span className="w-[6px] h-[6px] rounded-full bg-ok shadow-[0_0_8px_rgba(61,220,132,.9)]" />}
           {subtitle && d.playerName
             ? subtitle.replace('%s', '\u0000').split('\u0000').map((part, i) => (i === 0 ? part : <span key={i}><b className="text-fg font-medium">{d.playerName}</b>{part}</span>))
             : <>{t('start_connected', '')}<b className="text-fg font-medium">{d.playerName || '—'}</b></>}

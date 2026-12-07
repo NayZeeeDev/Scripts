@@ -22,6 +22,7 @@ ServerConfig.Logs = {
         admin     = { enabled = true, color = 0xe5a50a, title = 'Admin action' },
         redeem    = { enabled = true, color = 0x08afa2, title = 'Code redeemed' },
         squad     = { enabled = true, color = 0x8b6cf6, title = 'Squad / couple link' },
+        rename    = { enabled = true, color = 0x3f8cff, title = 'Character renamed' },
     },
 }
 
@@ -82,6 +83,8 @@ ServerConfig.RateLimit = {
     squadGet = 200,       -- squad list fetch (character switching)
     boot     = 2000,      -- lobby open
     refresh  = 1500,
+    rename   = 3000,
+    admin    = 150,       -- per admin panel action
 }
 
 -- Resources that must NOT run next to this one (checked by the install doctor)

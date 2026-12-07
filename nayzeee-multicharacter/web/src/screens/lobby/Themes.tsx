@@ -7,6 +7,7 @@ import { Icon } from '../../lib/icons';
 import { t } from '../../i18n';
 import { cx, Micro, SectionHead, Segmented } from '../../components/ui';
 import HolidayArt, { holidaySwatch } from '../../components/HolidayArt';
+import { useOrnament } from '../../components/Ornament';
 import { holidayMonth, holidayWindow, isHoliday, monthShort, themeAvailable } from '../../lib/seasonal';
 import type { ThemeDef } from '../../lib/types';
 
@@ -34,11 +35,13 @@ export async function savePref(slot: number, key: string, value: unknown) {
 }
 
 function ThemeCard({ th, active, onHover, onPick }: { th: ThemeDef; active: boolean; onHover: () => void; onPick: () => void }) {
+  const orn = useOrnament('top-right', 'md', `theme-${th.id}`);
   return (
     <button
+      ref={orn.ref}
       onMouseEnter={() => { cue('hover'); onHover(); }}
       onClick={onPick}
-      className={cx('group relative h-[98px] overflow-hidden cut cut-sm text-left lift', active ? 'accent-glow' : 'ring-1 ring-white/[.07] hover:ring-white/25')}
+      className={cx('group relative h-[98px] overflow-hidden cut cut-sm text-left lift', orn.cls, active ? 'accent-glow' : 'ring-1 ring-white/[.07] hover:ring-white/25')}
       style={themeArt(th.palette as string[])}
     >
       {/* horizon + geometry */}
@@ -129,11 +132,14 @@ function HolidayCard({ th, active, hero, inSeason, locked, onHover, onPick }: {
   th: ThemeDef; active: boolean; hero?: boolean; inSeason?: boolean; locked: boolean; onHover: () => void; onPick: () => void;
 }) {
   const [nudge, setNudge] = useState(0);
+  const orn = useOrnament('top-right', 'md', `theme-${th.id}`);
   return (
     <button
+      ref={orn.ref}
+      data-orn-off={locked || undefined}
       onMouseEnter={() => { cue('hover'); onHover(); }}
       onClick={() => { if (locked) { cue('error'); setNudge((n) => n + 1); return; } onPick(); }}
-      className={cx('group relative h-full w-full overflow-hidden cut text-left', hero ? '' : 'cut-sm', locked ? 'cursor-not-allowed' : 'lift',
+      className={cx('group relative h-full w-full overflow-hidden cut text-left', !locked && orn.cls, hero ? '' : 'cut-sm', locked ? 'cursor-not-allowed' : 'lift',
         active ? 'accent-glow' : locked ? 'ring-1 ring-white/[.05]' : inSeason ? 'ring-1 ring-white/25 hover:ring-white/45' : 'ring-1 ring-white/[.08] hover:ring-white/30')}
       style={hero ? { ['--cut' as string]: '14px' } : undefined}
     >

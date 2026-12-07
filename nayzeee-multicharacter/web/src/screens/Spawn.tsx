@@ -6,11 +6,18 @@ import { cue } from '../lib/audio';
 import { iconFor } from '../lib/icons';
 import { t } from '../i18n';
 import { cx, HoldButton, isTyping, Micro } from '../components/ui';
+import { useOrnament } from '../components/Ornament';
 import { useStage } from '../App';
 import { Steps } from './Create';
 import type { SpawnOption } from '../lib/types';
 
 const CARD_W = 236;
+
+/** Ref-carrying wrapper so each carousel card can opt into the holiday skin */
+function SkinCard({ id, className, children, ...p }: { id: string; className: string; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  const orn = useOrnament('top-right', 'md', `spawn-${id}`);
+  return <button ref={orn.ref} className={cx(className, orn.cls)} {...p}>{children}</button>;
+}
 const GAP = 14;
 
 function spawnIcon(o: SpawnOption) {
@@ -101,7 +108,7 @@ export default function Spawn() {
                 ? 'radial-gradient(100% 80% at 85% 0%, rgb(var(--accent) / .45), transparent 65%), linear-gradient(165deg, rgba(24,28,30,.94), rgba(9,10,11,.94))'
                 : 'radial-gradient(100% 80% at 85% 0%, rgba(255,255,255,.08), transparent 65%), linear-gradient(165deg, rgba(20,23,25,.88), rgba(9,10,11,.88))');
             return (
-              <button key={o.id}
+              <SkinCard key={o.id} id={o.id}
                 onMouseEnter={() => focus(i)}
                 onClick={() => focus(i)}
                 className={cx('relative shrink-0 text-left cut overflow-hidden transition-all duration-300 ease-out',
@@ -140,7 +147,7 @@ export default function Spawn() {
                     </span>
                   )}
                 </span>
-              </button>
+              </SkinCard>
             );
           })}
         </div>
@@ -154,7 +161,7 @@ export default function Spawn() {
           <ChevronLeft size={22} />
         </button>
         <div className="w-[440px]">
-          <HoldButton label={cur?.wake ? t('spawn_wake_now') : t('spawn_now')}
+          <HoldButton ornId="spawn-confirm" ornPlace="top-right" label={cur?.wake ? t('spawn_wake_now') : t('spawn_now')}
             sub={cur ? `${cur.wake ? t('spawn_wake') : cur.label} // ${t('spawn_of', String(idx + 1).padStart(2, '0'), String(options.length).padStart(2, '0'))}` : ''}
             busy={busy} onComplete={confirm} size="md" />
         </div>

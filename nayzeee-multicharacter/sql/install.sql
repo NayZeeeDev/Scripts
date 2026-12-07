@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS `multichar_characters` (
   `created_at`  INT UNSIGNED NULL DEFAULT NULL,
   `last_played` INT UNSIGNED NULL DEFAULT NULL,
   `playtime`    INT UNSIGNED NOT NULL DEFAULT 0,
+  `renamed_at`  INT UNSIGNED NULL DEFAULT NULL,
   PRIMARY KEY (`charid`),
   KEY `owner` (`owner`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -58,3 +59,44 @@ CREATE TABLE IF NOT EXISTS `multichar_codes` (
 -- Upgrading from 1.x: copy pose / favorite / nationality / backstory over (optional)
 -- INSERT IGNORE INTO multichar_characters (charid, owner, pose, nationality, backstory, favorite, disabled, created_at, last_played, playtime)
 --   SELECT charid, owner, pose, nationality, backstory, favorite, disabled, created_at, last_played, playtime FROM nayzeee_multichar;
+
+CREATE TABLE IF NOT EXISTS `multichar_redeemed` (
+  `code`  VARCHAR(64) NOT NULL,
+  `owner` VARCHAR(64) NOT NULL,
+  `at`    INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`code`, `owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `multichar_beds` (
+  `model`      VARCHAR(64) NOT NULL,
+  `label`      VARCHAR(64) NULL DEFAULT NULL,
+  `off_x`      FLOAT NULL DEFAULT NULL,
+  `off_y`      FLOAT NULL DEFAULT NULL,
+  `off_z`      FLOAT NULL DEFAULT NULL,
+  `heading`    FLOAT NULL DEFAULT NULL,
+  `author`     VARCHAR(64) NULL DEFAULT NULL,
+  `updated_at` INT UNSIGNED NULL DEFAULT NULL,
+  PRIMARY KEY (`model`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `multichar_admin_log` (
+  `id`      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `admin`   VARCHAR(64) NOT NULL,
+  `action`  VARCHAR(32) NOT NULL,
+  `target`  VARCHAR(96) NULL DEFAULT NULL,
+  `details` TEXT NULL,
+  `at`      INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `at` (`at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `multichar_profiles` (
+  `owner`      VARCHAR(64) NOT NULL,
+  `discord`    VARCHAR(32) NULL DEFAULT NULL,
+  `avatar`     VARCHAR(255) NULL DEFAULT NULL,
+  `name`       VARCHAR(64) NULL DEFAULT NULL,
+  `updated_at` INT UNSIGNED NULL DEFAULT NULL,
+  PRIMARY KEY (`owner`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Upgrading an older 2.x install: ALTER TABLE `multichar_characters` ADD COLUMN `renamed_at` INT UNSIGNED NULL DEFAULT NULL;

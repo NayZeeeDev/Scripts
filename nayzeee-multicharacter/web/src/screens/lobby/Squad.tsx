@@ -41,7 +41,7 @@ function LinkCard({ l }: { l: SquadLink }) {
     <div className="glass-dark px-4 py-3">
       <div className="flex items-center gap-3">
         <div className="relative">
-          <Avatar name={l.other.name} size={40} ring={l.type === 'couple' ? 'love' : null} />
+          <Avatar name={l.other.name} src={l.other.avatar} size={40} ring={l.type === 'couple' ? 'love' : null} />
           <span className="absolute -bottom-[1px] -right-[1px] p-[2px] rounded-full bg-ink"><Dot online={l.other.online} /></span>
         </div>
         <div className="flex-1 min-w-0">
@@ -120,7 +120,7 @@ function Requests() {
           <div className="flex flex-col gap-[5px] mt-3">
             {squad.incoming.map((r) => (
               <div key={r.id} className="glass-dark flex items-center gap-3 px-3 py-[10px]">
-                <Avatar name={r.from?.name || '?'} size={34} ring={r.type === 'couple' ? 'love' : 'accent'} />
+                <Avatar name={r.from?.name || '?'} src={r.from?.avatar} size={34} ring={r.type === 'couple' ? 'love' : 'accent'} />
                 <div className="flex-1 min-w-0">
                   <div className="display text-[18px] text-fg truncate">{r.from?.name}</div>
                   <div className="flex items-center gap-2 mt-[3px]"><TypeBadge type={r.type} /><span className="micro text-[8px] text-fg-4">{relTime(r.at)}</span></div>
@@ -131,7 +131,7 @@ function Requests() {
             ))}
             {switches.map((l) => (
               <div key={`s${l.id}`} className="glass-dark flex items-center gap-3 px-3 py-[10px]">
-                <Avatar name={l.other.name} size={34} ring={l.pendingType === 'couple' ? 'love' : 'accent'} />
+                <Avatar name={l.other.name} src={l.other.avatar} size={34} ring={l.pendingType === 'couple' ? 'love' : 'accent'} />
                 <div className="flex-1 min-w-0">
                   <div className="display text-[18px] text-fg truncate">{l.other.name}</div>
                   <div className="micro text-[8px] text-warn mt-[3px] flex items-center gap-1"><ArrowLeftRight size={10} />{t('wants_switch', l.pendingType === 'couple' ? t('type_couple') : t('type_squad'))}</div>
@@ -149,7 +149,7 @@ function Requests() {
           <div className="flex flex-col gap-[5px] mt-3">
             {squad.outgoing.map((r) => (
               <div key={r.id} className="glass-dark flex items-center gap-3 px-3 py-[10px]">
-                <Avatar name={r.to?.name || '?'} size={34} />
+                <Avatar name={r.to?.name || '?'} src={r.to?.avatar} size={34} />
                 <div className="flex-1 min-w-0">
                   <div className="display text-[18px] text-fg-2 truncate">{r.to?.name}</div>
                   <div className="flex items-center gap-2 mt-[3px]"><TypeBadge type={r.type} /><span className="micro text-[8px] text-fg-4">{relTime(r.at)}</span></div>
@@ -168,7 +168,7 @@ function Find() {
   const cfg = useStore((s) => s.cfg)!;
   const squad = useStore((s) => s.squad);
   const [q, setQ] = useState('');
-  const [res, setRes] = useState<{ id: string; name: string; online?: boolean }[] | null>(null);
+  const [res, setRes] = useState<{ id: string; name: string; online?: boolean; avatar?: string | null }[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const min = cfg.squad?.searchMin ?? 3;
@@ -184,7 +184,7 @@ function Find() {
     setLoading(true);
     const id = ++seq.current;
     const h = window.setTimeout(async () => {
-      const r = await post<{ results?: { id: string; name: string; online?: boolean }[] }>('squadSearch', { query });
+      const r = await post<{ results?: { id: string; name: string; online?: boolean; avatar?: string | null }[] }>('squadSearch', { query });
       if (id !== seq.current) return;
       setRes(r?.results || []);
       setLoading(false);
@@ -213,7 +213,7 @@ function Find() {
         {res?.map((r) => (
           <div key={r.id} className="glass-dark flex items-center gap-3 px-3 py-[10px] a-fade">
             <div className="relative">
-              <Avatar name={r.name} size={34} />
+              <Avatar name={r.name} src={r.avatar} size={34} />
               <span className="absolute -bottom-[1px] -right-[1px] p-[2px] rounded-full bg-ink"><Dot online={!!r.online} /></span>
             </div>
             <div className="flex-1 min-w-0">
