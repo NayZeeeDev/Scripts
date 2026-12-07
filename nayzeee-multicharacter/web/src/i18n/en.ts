@@ -183,6 +183,11 @@ const en = {
   quit_confirm: 'Disconnect',
   delete_title: 'Delete %s',
   delete_desc: 'This permanently removes the character, money and items. It can not be undone.',
+  // spawn favourites / job spawns (§26)
+  spawn_job: 'Job',
+  spawn_last: 'Last',
+  spawn_fav: 'Favourite',
+  spawn_unfav: 'Remove favourite',
   // character card (§20) / birthday (§21)
   card_open: 'Character card',
   card_title: 'Character card',

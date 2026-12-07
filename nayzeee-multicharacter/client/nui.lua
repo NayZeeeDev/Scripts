@@ -147,6 +147,7 @@ cb('setPref', function(d) return Main.SetPref(d.slot, d.key, d.value) end)
 cb('play',    async(function(d) Main.Play(d.slot) end))
 
 cb('spawnHover',   async(function(d) Spawn.Hover(d.id) end))
+cb('spawnFav',     function(d) return lib.callback.await('nzm:spawnFav', false, type(d.key) == 'string' and d.key or '') or { ok = false } end)
 cb('spawnConfirm', function(d) return { ok = Spawn.Confirm(d.id) == true } end)
 
 cb('createStart',  function(d) return Create.Start(d.slot) end)

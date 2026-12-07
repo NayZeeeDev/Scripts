@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BedDouble, ChevronLeft, ChevronRight, Eye, History, House, MapPin, Moon, Plane } from 'lucide-react';
+import { BedDouble, Briefcase, ChevronLeft, ChevronRight, Eye, History, House, MapPin, Moon, Plane, Star } from 'lucide-react';
 import { useStore, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
@@ -35,8 +35,23 @@ export default function Spawn() {
   const options = spawn.options;
   const [idx, setIdx] = useState(() => Math.max(0, options.findIndex((o) => o.id === spawn.selected)));
   const [busy, setBusy] = useState(false);
+  const [fav, setFav] = useState<string | null>(() => options.find((o) => o.fav)?.key || null);
+  const favBusy = useRef(false);
   const hoverT = useRef<number>();
   const cur = options[idx];
+  const canFav = (o?: SpawnOption) => !!spawn.favorites && !!o?.key && o.kind !== 'first';
+
+  const toggleFav = async (o?: SpawnOption) => {
+    if (!o || !canFav(o) || favBusy.current || busy) return;
+    favBusy.current = true;
+    const prev = fav;
+    const next = fav === o.key ? '' : o.key!;
+    setFav(next || null);
+    cue('tick');
+    const r = await post<{ ok: boolean }>('spawnFav', { key: next });
+    favBusy.current = false;
+    if (!r || r.ok === false) { setFav(prev); cue('error'); }
+  };
 
   useEffect(() => () => window.clearTimeout(hoverT.current), []);
 
@@ -56,10 +71,11 @@ export default function Spawn() {
       const key = e.key.toLowerCase();
       if (key === 'arrowleft' || key === 'q' || key === 'a') { e.preventDefault(); focus(idx - 1); post('sound', { name: 'nav' }); }
       if (key === 'arrowright' || key === 'e' || key === 'd') { e.preventDefault(); focus(idx + 1); post('sound', { name: 'nav' }); }
+      if (key === 'f') { e.preventDefault(); toggleFav(options[idx]); }
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [idx, options]);
+  }, [idx, options, fav, busy]);
 
   const confirm = async () => {
     if (!cur || busy) return;
@@ -135,8 +151,22 @@ export default function Spawn() {
                     on ? 'bg-[#c8d8ff] text-[#0b1020] shadow-[0_0_16px_-4px_rgba(200,216,255,.9)]' : 'bg-black/55 text-[#c8d8ff]/80 ring-1 ring-[#c8d8ff]/20')}>
                     <Moon size={9} strokeWidth={2.4} fill="currentColor" />{t('spawn_wake')}
                   </span>
+                ) : o.job ? (
+                  <span className={cx('absolute right-3 top-3 flex items-center gap-[5px] h-[18px] px-[7px] micro text-[8px] tracking-[.14em]',
+                    on ? 'bg-accent text-black' : 'bg-black/55 text-accent-hi ring-1 ring-accent/25')}>
+                    <Briefcase size={9} strokeWidth={2.4} />{t('spawn_job')}
+                  </span>
                 ) : o.kind && o.kind !== 'city' && (
-                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{home ? t('spawn_home') : o.kind}</span>
+                  <span className="absolute right-3 top-3 micro text-[8px] px-[6px] py-[2px] bg-black/50 text-fg-2">{home ? t('spawn_home') : o.kind === 'last' ? t('spawn_last') : o.kind}</span>
+                )}
+                {canFav(o) && (fav === o.key || on) && (
+                  <span role="button" title={`${fav === o.key ? t('spawn_unfav') : t('spawn_fav')} (F)`}
+                    onClick={(e) => { e.stopPropagation(); toggleFav(o); }}
+                    className={cx('absolute right-3 w-[26px] h-[26px] grid place-items-center rounded-full transition-colors z-[2]',
+                      (o.wake || o.job || (o.kind && o.kind !== 'city')) ? 'top-[34px]' : 'top-3',
+                      fav === o.key ? 'bg-warn/90 text-black' : 'bg-black/45 text-fg-2 hover:text-white hover:bg-black/70')}>
+                    <Star size={13} strokeWidth={2.2} className={fav === o.key ? 'fill-black' : ''} />
+                  </span>
                 )}
                 <span className="absolute left-4 right-4 bottom-4">
                   <span className={cx('display block truncate', on ? 'text-[26px] text-white' : 'text-[21px] text-fg')}>{o.label}</span>
@@ -171,7 +201,7 @@ export default function Spawn() {
         </button>
       </div>
       </div>
-      <Micro className="absolute left-12 bottom-[34px] text-[9px]">← → {t('key_browse')} · {t('hold')} Enter {t('key_confirm')}</Micro>
+      <Micro className="absolute left-12 bottom-[34px] text-[9px]">← → {t('key_browse')} · {t('hold')} Enter {t('key_confirm')}{spawn.favorites ? <> · F {t('spawn_fav')}</> : null}</Micro>
     </div>
   );
 }

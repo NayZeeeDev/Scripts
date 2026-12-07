@@ -190,12 +190,21 @@ function Spawn.Begin(charId, options, mode, isNew)
     Spawn.list = list
     for i, o in ipairs(options) do
         Spawn.byId[o.id] = o
-        list[i] = { id = o.id, kind = o.kind, label = o.label, desc = o.desc, icon = o.icon, wake = (o.wake == true and wakeEnabled()) or nil }
+        list[i] = { id = o.id, key = o.key, kind = o.kind, label = o.label, desc = o.desc, icon = o.icon,
+                    wake = (o.wake == true and wakeEnabled()) or nil, job = o.job == true or nil, fav = o.fav == true or nil }
     end
+    -- §26 start on the favourite, else the job spawn, else the first option
+    local sel = list[1].id
+    local fav, jobPick
+    for _, o in ipairs(list) do
+        if o.fav and not fav then fav = o.id end
+        if o.job and not jobPick then jobPick = o.id end
+    end
+    sel = fav or (Config.Spawn.jobDefault ~= false and jobPick) or sel
     Main.mode, Main.busy = 'spawn', false
     SetNuiFocus(true, true)
-    U.Send('spawn', { options = list, selected = list[1].id })
-    Spawn.Hover(list[1].id)
+    U.Send('spawn', { options = list, selected = sel, favorites = Config.Spawn.favorites ~= false and not Spawn.isNew })
+    Spawn.Hover(sel)
     if IsScreenFadedOut() then U.FadeIn(500) end
 end
 

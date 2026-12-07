@@ -407,6 +407,9 @@ Config.Spawn = {
     firstSpawn   = vec4(-1037.64, -2737.76, 20.17, 327.0),   -- LSIA arrivals
     cutscene     = true,                   -- theme departure cutscene before entering the world
     fadeIn       = 1200,                   -- ms fade in once in the world
+    favorites    = true,                   -- players can star a spawn (per character): it's picked first next time
+    jobFirst     = true,                   -- job spawn points (config/spawns.lua `jobs`) are listed first with a JOB tag
+    jobDefault   = true,                   -- no favourite: the selector starts on the character's job spawn
 
     -- Hand the player to another spawn resource instead (selector skipped, cutscene still plays).
     -- The event fires client-side with (charId, isNew) after the character is loaded.

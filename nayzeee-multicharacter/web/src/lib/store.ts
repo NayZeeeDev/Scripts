@@ -37,7 +37,7 @@ interface State {
   busy: { on: boolean; text?: string };
   toasts: Toast[];
   createSlot: number;
-  spawn: { options: SpawnOption[]; selected?: string } | null;
+  spawn: { options: SpawnOption[]; selected?: string; favorites?: boolean } | null;
   cutscene: boolean;
   settings: Settings;
   section: Section;
@@ -167,7 +167,7 @@ export const useStore = create<State>((set, get) => ({
         cue('whoosh');
         break;
       case 'spawn':
-        set({ spawn: { options: d?.options || [], selected: d?.selected }, view: 'spawn', modal: null, busy: { on: false }, plates: [] });
+        set({ spawn: { options: d?.options || [], selected: d?.selected, favorites: d?.favorites === true }, view: 'spawn', modal: null, busy: { on: false }, plates: [] });
         cue('whoosh');
         break;
       case 'cutscene':

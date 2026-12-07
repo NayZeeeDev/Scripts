@@ -98,6 +98,11 @@ export interface SpawnOption {
   id: string; kind?: string; label: string; desc?: string; icon?: string;
   /** House spawn that plays the first-person wake-up in bed (contract §13) */
   wake?: boolean;
+  /** §26 stable key used for the favourite */
+  key?: string;
+  /** §26 job spawn point / the character's starred spawn */
+  job?: boolean;
+  fav?: boolean;
 }
 
 export interface Settings {

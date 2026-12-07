@@ -147,7 +147,7 @@ local function spawnOptions(src, s, isNew)
     if cfg.lastLocation and not isNew then
         local pos = (raw and raw.position) or Bridge.Position(s.active)
         if pos then
-            opts[#opts + 1] = { id = 'last', kind = 'last', label = T('last_location'), desc = T('last_location_sub'), icon = 'pin', coords = pos }
+            opts[#opts + 1] = { id = 'last', key = 'last', kind = 'last', label = T('last_location'), desc = T('last_location_sub'), icon = 'pin', coords = pos }
         end
     end
     if cfg.houses then
@@ -160,21 +160,41 @@ local function spawnOptions(src, s, isNew)
                 n = n + 1
                 local id = 'house:' .. n
                 houseOf[id] = h                    -- full entry (system / ref / extra / bed / interior) stays server-side
-                opts[#opts + 1] = { id = id, kind = 'house', label = h.label or T('your_house'), desc = h.desc or T('your_house'),
+                local ref = h.ref or h.id or h.label or n
+                opts[#opts + 1] = { id = id, key = ('house@%s'):format(tostring(ref)):sub(1, 64), kind = 'house',
+                                    label = h.label or T('your_house'), desc = h.desc or T('your_house'),
                                     icon = 'home', coords = h.coords, wake = wake }
             end
         end
     end
     local job, grade = Bridge.ActiveJob(src)
+    local jobOpts = {}
     for _, p in ipairs(Config.SpawnPoints) do
         local ok = not p.newOnly or isNew
         if ok and p.jobs then ok = job ~= nil and p.jobs[job] ~= nil and (grade or 0) >= p.jobs[job] end
-        if ok then opts[#opts + 1] = { id = 'point:' .. p.id, kind = 'city', label = p.label, desc = p.desc, icon = p.icon, coords = p.coords } end
+        if ok then
+            local o = { id = 'point:' .. p.id, key = 'point:' .. p.id, kind = 'city', label = p.label, desc = p.desc, icon = p.icon,
+                        coords = p.coords, job = p.jobs ~= nil or nil }
+            -- §26 job spawns: points tied to the character's job go first (after last location / houses)
+            if o.job and cfg.jobFirst ~= false then jobOpts[#jobOpts + 1] = o else opts[#opts + 1] = o end
+        end
+    end
+    if #jobOpts > 0 then
+        local at = 1
+        for i, o in ipairs(opts) do if o.kind == 'last' or o.kind == 'house' then at = i + 1 end end
+        for i, o in ipairs(jobOpts) do table.insert(opts, at + i - 1, o) end
     end
     if isNew then
-        table.insert(opts, 1, { id = 'first', kind = 'first', label = T('first_spawn'), desc = T('first_spawn_sub'), icon = 'plane', coords = cfg.firstSpawn })
+        table.insert(opts, 1, { id = 'first', key = 'first', kind = 'first', label = T('first_spawn'), desc = T('first_spawn_sub'), icon = 'plane', coords = cfg.firstSpawn })
     end
     if #opts == 0 then return nil, isNew and 'first' or 'last' end
+    -- §26 favourite spawn (per character)
+    if cfg.favorites ~= false and not isNew then
+        local fav = MySQL.scalar.await('SELECT `fav_spawn` FROM `multichar_characters` WHERE charid = ?', { s.active })
+        if type(fav) == 'string' and fav ~= '' then
+            for _, o in ipairs(opts) do if o.key == fav then o.fav = true end end
+        end
+    end
     for _, o in ipairs(opts) do
         local so = {}
         for k, v in pairs(o) do so[k] = v end
@@ -464,6 +484,20 @@ lib.callback.register('nzm:create', function(src, slot, form)
     local opts, mode = spawnOptions(src, s, true)
     s.spawnMode = mode
     return { ok = true, msg = T('t_created'), charId = charId, gender = data.gender, spawn = opts, mode = mode }
+end)
+
+-- §26 star / unstar a spawn option for the active character (key from the current options, '' clears)
+lib.callback.register('nzm:spawnFav', function(src, key)
+    local s = Sessions[src]
+    if Config.Spawn.favorites == false or not s or not s.active or (s.stage ~= 'loaded') or Validate.Limited(src, 'spawnFav', 600) then return { ok = false } end
+    if type(key) ~= 'string' then return { ok = false } end
+    if key ~= '' then
+        local found = false
+        for _, o in pairs(s.spawnOpts or {}) do if o.key == key and o.kind ~= 'first' then found = true break end end
+        if not found then return { ok = false } end
+    end
+    DB.Set(s.active, 'favSpawn', key)                    -- '' = none
+    return { ok = true, key = key }
 end)
 
 -- ── spawn ────────────────────────────────────────────────────────────────

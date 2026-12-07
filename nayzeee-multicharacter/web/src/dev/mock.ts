@@ -276,22 +276,24 @@ async function handler(name: string, d: any): Promise<unknown> {
         emit('busy', { on: false });
         emit('spawn', {
           options: [
-            { id: 'last', kind: 'last', label: 'Last location', desc: 'Where you logged off' },
-            { id: 'house:1', kind: 'house', label: '3671 Whispymound Dr', desc: 'Your property · Vinewood Hills', icon: 'home', wake: true },
-            { id: 'house:2', kind: 'house', label: '0112 S Rockford Dr', desc: 'Apartment · Rockford Hills', icon: 'home', wake: true },
-            { id: 'lsia', kind: 'city', label: 'Los Santos Airport', desc: 'Arrivals terminal', icon: 'plane' },
-            { id: 'legion', kind: 'city', label: 'Legion Square', desc: 'Downtown Los Santos', icon: 'city' },
-            { id: 'pier', kind: 'city', label: 'Del Perro Pier', desc: 'Beachfront, Del Perro', icon: 'beach' },
-            { id: 'vinewood', kind: 'city', label: 'Vinewood Boulevard', desc: 'Uptown Vinewood', icon: 'star' },
-            { id: 'sandy', kind: 'city', label: 'Sandy Shores', desc: 'Blaine County', icon: 'sun' },
-            { id: 'paleto', kind: 'city', label: 'Paleto Bay', desc: 'Northern coast', icon: 'tree' },
-            { id: 'mrpd', kind: 'city', label: 'Mission Row PD', desc: 'On duty', icon: 'shield' },
+            { id: 'last', key: 'last', kind: 'last', label: 'Last location', desc: 'Where you logged off' },
+            { id: 'house:1', key: 'house@whispy', kind: 'house', label: '3671 Whispymound Dr', desc: 'Your property · Vinewood Hills', icon: 'home', wake: true },
+            { id: 'house:2', key: 'house@rockford', kind: 'house', label: '0112 S Rockford Dr', desc: 'Apartment · Rockford Hills', icon: 'home', wake: true },
+            { id: 'point:mrpd', key: 'point:mrpd', kind: 'city', label: 'Mission Row PD', desc: 'On duty', icon: 'shield', job: true },
+            { id: 'point:lsia', key: 'point:lsia', kind: 'city', label: 'Los Santos Airport', desc: 'Arrivals terminal', icon: 'plane' },
+            { id: 'point:legion', key: 'point:legion', kind: 'city', label: 'Legion Square', desc: 'Downtown Los Santos', icon: 'city', fav: true },
+            { id: 'point:pier', key: 'point:pier', kind: 'city', label: 'Del Perro Pier', desc: 'Beachfront, Del Perro', icon: 'beach' },
+            { id: 'point:vinewood', key: 'point:vinewood', kind: 'city', label: 'Vinewood Boulevard', desc: 'Uptown Vinewood', icon: 'star' },
+            { id: 'point:sandy', key: 'point:sandy', kind: 'city', label: 'Sandy Shores', desc: 'Blaine County', icon: 'sun' },
+            { id: 'point:paleto', key: 'point:paleto', kind: 'city', label: 'Paleto Bay', desc: 'Northern coast', icon: 'tree' },
           ],
-          selected: Q.get('spawn') || 'last',
+          favorites: true,
+          selected: Q.get('spawn') || 'point:legion',
         });
       }, 900);
       return true;
     case 'spawnHover': return true;
+    case 'spawnFav': return { ok: true, key: d.key };
     case 'spawnConfirm':
       emit('cutscene', { on: true });
       setTimeout(() => { emit('close', {}); }, 4000);
