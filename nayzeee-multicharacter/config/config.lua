@@ -185,6 +185,13 @@ Config.Characters = {
         cost         = 0,                      -- money taken on rename (0 = free)
         account      = 'bank',                 -- 'bank' | 'cash'
     },
+
+    -- Deleted characters are archived instead of wiped, so staff can restore an accidental delete from the
+    -- admin panel (Characters > Archive). After `days` they're deleted for good. days = 0 deletes right away.
+    archive = {
+        enabled = true,
+        days    = 7,
+    },
 }
 
 Config.Registration = {

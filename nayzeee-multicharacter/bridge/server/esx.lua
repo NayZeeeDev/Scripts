@@ -187,6 +187,36 @@ function Bridge.Delete(_, charId)
     return MySQL.transaction.await(queries) == true
 end
 
+-- ── Archive (restore deleted characters, CONTRACT §19) ──────────────────────
+-- ESX keys everything by the identifier `char<slot>:<owner>`, so an archived character is moved to
+-- `del<time><slot>:<owner>` in every ServerConfig.DeleteTables table: its slot is free again and nothing
+-- reads it until it's restored (or purged with Bridge.Delete).
+local function moveIdentifier(from, to)
+    local queries = {}
+    for _, t in ipairs(ServerConfig.DeleteTables.esx or {}) do
+        if Bridge.TableExists(t.table, t.column) then
+            queries[#queries + 1] = { query = ('UPDATE `%s` SET `%s` = ? WHERE `%s` = ?'):format(t.table, t.column, t.column), values = { to, from } }
+        end
+    end
+    return MySQL.transaction.await(queries) == true
+end
+
+-- -> archivedId | nil
+function Bridge.Archive(charId, owner, slot)
+    local id = ('del%d%d:%s'):format(os.time(), tonumber(slot) or 0, owner or (charId:match(':(.+)$') or ''))
+    if #id > 60 then id = id:sub(1, 60) end
+    if MySQL.scalar.await('SELECT 1 FROM `users` WHERE `identifier` = ? LIMIT 1', { id }) then return nil end
+    return moveIdentifier(charId, id) and id or nil
+end
+
+-- archive row -> new charId | nil, msgKey
+function Bridge.Unarchive(row, slot)
+    local id = ('%s%d:%s'):format(PREFIX, slot, row.owner)
+    if MySQL.scalar.await('SELECT 1 FROM `users` WHERE `identifier` = ? LIMIT 1', { id }) then return nil, 'a_slot_taken' end
+    if not MySQL.scalar.await('SELECT 1 FROM `users` WHERE `identifier` = ? LIMIT 1', { row.charid }) then return nil, 'not_found' end
+    return moveIdentifier(row.charid, id) and id or nil, 't_error'
+end
+
 function Bridge.Logout(src)
     local p = promise.new()
     TriggerEvent('esx:playerLogout', src, function() p:resolve(true) end)

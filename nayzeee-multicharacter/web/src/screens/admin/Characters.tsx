@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Ban, Check, Heart, PencilLine, RotateCcw, Search, ShieldCheck, Trash2, UserSearch, Users, X } from 'lucide-react';
+import { Archive as ArchiveIcon, ArchiveRestore, Ban, Check, Heart, PencilLine, RotateCcw, Search, ShieldCheck, Trash2, UserSearch, Users, X } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { cue } from '../../lib/audio';
 import { t } from '../../i18n';
 import { dateDisplay, money, playtime } from '../../lib/format';
 import { capitalize, nameError, regOpts } from '../../lib/validate';
-import { Avatar, Btn, cx, Dot, Modal } from '../../components/ui';
-import { adminCall, adminDo, jobLabel, useDebounced, type CharDetail, type CharRow, type LinkRow } from './api';
+import { Avatar, Btn, cx, Dot, Modal, Segmented, Toggle } from '../../components/ui';
+import { adminCall, adminDo, jobLabel, useDebounced, type ArchiveData, type CharDetail, type CharRow, type LinkRow } from './api';
 import { ArmButton } from './Players';
 import { Card, Chip, Empty, FieldLabel, KV, Spinner, timeAgo, TRow } from './parts';
 
@@ -53,13 +53,16 @@ function RenameForm({ d, onDone }: { d: CharDetail; onDone: (name: string) => vo
 }
 
 function DeleteModal({ d, onClose, onDeleted }: { d: CharDetail; onClose: () => void; onDeleted: () => void }) {
+  const arch = useStore((s) => s.cfg?.archive);
+  const archiving = !!arch?.enabled && (arch.days ?? 0) > 0;
   const [v, setV] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forever, setForever] = useState(false);
   const ok = v.trim().toLowerCase() === d.name.trim().toLowerCase();
   const go = async () => {
     if (!ok || busy) return;
     setBusy(true);
-    const r = await adminDo('delete', { id: d.id }, t('saved'));
+    const r = await adminDo('delete', { id: d.id, permanent: archiving && forever }, archiving && !forever ? t('adm_ar_moved', arch?.days ?? 7) : t('saved'));
     setBusy(false);
     if (r.ok) { onClose(); onDeleted(); }
   };
@@ -73,8 +76,13 @@ function DeleteModal({ d, onClose, onDeleted }: { d: CharDetail; onClose: () => 
       <Modal onClose={onClose} width={500} title={t('adm_c_delete_title', d.name)} code={`ADMIN_PURGE // ${d.id}`}>
         <div className="px-7 pb-7">
           <div className="flex gap-3 p-4 bg-bad/[.08] border border-bad/25 text-[13px] text-fg-2 leading-snug">
-            <Trash2 size={18} className="text-bad shrink-0 mt-[1px]" />{d.online ? t('adm_c_delete_playing') : t('adm_c_delete_desc')}
+            <Trash2 size={18} className="text-bad shrink-0 mt-[1px]" />{d.online ? t('adm_c_delete_playing') : archiving && !forever ? t('adm_ar_delete_desc', arch?.days ?? 7) : t('adm_c_delete_desc')}
           </div>
+          {archiving && (
+            <label className="flex items-center gap-3 mt-4 cursor-pointer select-none text-[13px] text-fg-2">
+              <Toggle on={forever} onChange={(v) => { cue('tick'); setForever(v); }} />{t('adm_ar_forever')}
+            </label>
+          )}
           <div className="micro text-[9px] text-fg-3 mt-5 mb-2">{t('delete_type', '\u0000').split('\u0000').map((part, i) => (
             <span key={i}>{i > 0 && <span className="text-fg normal-case tracking-normal font-body text-[12px] mx-1">{d.name}</span>}{part}</span>
           ))}</div>
@@ -204,7 +212,72 @@ function Detail({ id, onClose, onChanged }: { id: string; onClose: () => void; o
   );
 }
 
+/** §19: characters deleted in the last N days. Restore puts them back in their slot (or the first free one). */
+function ArchiveView() {
+  const [q, setQ] = useState('');
+  const dq = useDebounced(q.trim(), 320);
+  const [data, setData] = useState<ArchiveData | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    adminCall<ArchiveData>('archive', { query: dq }).then((r) => { if (live) setData(r.ok && r.data ? r.data : { enabled: false, days: 0, rows: [] }); });
+    return () => { live = false; };
+  }, [dq, tick]);
+  const restore = async (id: number) => {
+    if (busy) return;
+    setBusy(id);
+    const r = await adminDo('restore', { id });
+    setBusy(null);
+    if (r.ok) setTick((n) => n + 1);
+  };
+  const purge = async (id: number) => {
+    if (busy) return;
+    setBusy(id);
+    const r = await adminDo('purge', { id }, t('saved'));
+    setBusy(null);
+    if (r.ok) setTick((n) => n + 1);
+  };
+  const daysLeft = (ts: number) => Math.max(0, Math.ceil((ts - Date.now() / 1000) / 86400));
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="relative">
+        <Search size={16} className="absolute left-[14px] top-1/2 -translate-y-1/2 text-fg-3" />
+        <input className="field !pl-[40px]" placeholder={t('adm_ar_search_ph')} value={q} onChange={(e) => setQ(e.target.value)} />
+        {!data && <Spinner className="absolute right-[14px] top-1/2 -translate-y-1/2" />}
+      </div>
+      <div className="micro text-[8px] text-fg-4 mt-2">{data && (data.enabled ? t('adm_ar_hint', data.days) : t('adm_ar_off'))}</div>
+      <div className="flex-1 min-h-0 scrolly mt-3 -mr-2 pr-2">
+        {data && data.rows.length === 0 && <Empty icon={<ArchiveIcon size={20} />} title={t('adm_ar_empty')} sub={data.enabled ? t('adm_ar_hint', data.days) : t('adm_ar_off')} />}
+        <div className="flex flex-col gap-[4px]">
+          {data?.rows.map((r) => (
+            <TRow key={r.id} className="!px-3 border border-white/[.05] bg-[#0a0b0c]/60 !min-h-[58px]">
+              <Avatar name={r.name} size={34} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="display text-[19px] text-fg truncate">{r.name}</span>
+                  <Chip tone={daysLeft(r.purgeAt) <= 1 ? 'bad' : 'warn'}>{t('adm_ar_left', daysLeft(r.purgeAt))}</Chip>
+                </div>
+                <div className="micro text-[8px] text-fg-3 mt-[3px] truncate normal-case tracking-[.06em]">
+                  <span className="font-mono">{r.originalId}</span><span className="mx-[6px] text-fg-4">·</span>{r.job || t('unemployed')}<span className="mx-[6px] text-fg-4">·</span>{t('slot_n', r.slot ?? '?')}
+                </div>
+              </div>
+              <div className="text-right w-[150px]"><div className="micro text-[8px] text-fg-4">{t('adm_ar_deleted')}</div><div className="text-[13px] text-fg-2 mt-[2px]">{timeAgo(r.deletedAt)}</div></div>
+              <div className="w-[170px] font-mono text-[10px] text-fg-4 truncate" title={r.deletedBy}>{r.deletedBy === 'player' ? t('adm_ar_by_player') : r.deletedBy}</div>
+              <div className="w-[230px] flex justify-end gap-2">
+                <Btn small variant="accent" ornId="adm-restore" disabled={busy != null} onClick={() => restore(r.id)}><ArchiveRestore size={13} />{t('adm_ar_restore')}</Btn>
+                <ArmButton label="" armed={t('adm_ar_purge')} danger icon={<Trash2 size={13} />} onFire={() => purge(r.id)} />
+              </div>
+            </TRow>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Characters() {
+  const [mode, setMode] = useState<'search' | 'archive'>(() => (new URLSearchParams(location.search).get('archive') ? 'archive' : 'search'));
   const [q, setQ] = useState(() => (new URLSearchParams(location.search).get('q') || ''));
   const dq = useDebounced(q.trim(), 320);
   const [res, setRes] = useState<CharRow[] | null>(null);
@@ -224,7 +297,10 @@ export default function Characters() {
 
   return (
     <div className="absolute inset-0 flex">
-      <div className={cx('flex flex-col py-6 pl-9 transition-[width] duration-300', sel ? 'w-[470px] pr-5' : 'flex-1 pr-9')}>
+      <div className={cx('flex flex-col py-6 pl-9 transition-[width] duration-300', sel && mode === 'search' ? 'w-[470px] pr-5' : 'flex-1 pr-9')}>
+        <Segmented className="mb-4 self-start" value={mode} onChange={(v) => { cue('tick'); setMode(v); setSel(null); }}
+          items={[{ id: 'search', label: <span className="inline-flex items-center gap-2"><UserSearch size={13} />{t('adm_ar_tab_search')}</span> }, { id: 'archive', label: <span className="inline-flex items-center gap-2"><ArchiveIcon size={13} />{t('adm_ar_tab')}</span> }]} />
+        {mode === 'archive' ? <ArchiveView /> : (<>
         <div className="relative">
           <Search size={16} className="absolute left-[14px] top-1/2 -translate-y-1/2 text-fg-3" />
           <input autoFocus className="field !pl-[40px]" placeholder={t('adm_c_search_ph')} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -255,8 +331,9 @@ export default function Characters() {
             ))}
           </div>
         </div>
+        </>)}
       </div>
-      {sel && (
+      {sel && mode === 'search' && (
         <div className="relative flex-1 min-w-0 border-l border-white/[.06] bg-black/20">
           <Detail id={sel} onClose={() => setSel(null)}
             onChanged={(patch) => setRes((r) => patch ? r?.map((x) => (x.id === sel ? { ...x, ...patch } : x)) || r : r?.filter((x) => x.id !== sel) || r)} />

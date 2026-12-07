@@ -21,6 +21,9 @@ local schema = {
         `last_played` INT UNSIGNED NULL,
         `playtime`    INT UNSIGNED NOT NULL DEFAULT 0,
         `renamed_at`  INT          NULL,
+        `outfit`      VARCHAR(64)  NULL,
+        `vehicle`     VARCHAR(64)  NULL,
+        `fav_spawn`   VARCHAR(64)  NULL,
         PRIMARY KEY (`charid`), KEY `owner` (`owner`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
     [[CREATE TABLE IF NOT EXISTS `multichar_slots` (
@@ -73,6 +76,21 @@ local schema = {
         `at`      INT          NOT NULL,
         PRIMARY KEY (`id`), KEY `at` (`at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
+    -- deleted characters kept for Config.Characters.archive.days so admins can restore them (CONTRACT §19)
+    [[CREATE TABLE IF NOT EXISTS `multichar_archive` (
+        `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        `charid`      VARCHAR(64)  NOT NULL,
+        `original_id` VARCHAR(64)  NOT NULL,
+        `owner`       VARCHAR(64)  NOT NULL,
+        `license`     VARCHAR(80)  NULL,
+        `name`        VARCHAR(96)  NULL,
+        `slot`        TINYINT UNSIGNED NULL,
+        `job`         VARCHAR(64)  NULL,
+        `meta`        TEXT         NULL,
+        `deleted_by`  VARCHAR(64)  NULL,
+        `deleted_at`  INT          NOT NULL,
+        PRIMARY KEY (`id`), KEY `owner` (`owner`), KEY `deleted_at` (`deleted_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
     -- Discord avatar / name per owner (CONTRACT §18) so offline squad members still show theirs
     [[CREATE TABLE IF NOT EXISTS `multichar_profiles` (
         `owner`      VARCHAR(64)  NOT NULL,
@@ -87,6 +105,9 @@ local schema = {
 -- Columns added after the first release: { table, column, definition }
 local columnsAdded = {
     { 'multichar_characters', 'renamed_at', 'INT NULL' },
+    { 'multichar_characters', 'outfit', 'VARCHAR(64) NULL' },
+    { 'multichar_characters', 'vehicle', 'VARCHAR(64) NULL' },
+    { 'multichar_characters', 'fav_spawn', 'VARCHAR(64) NULL' },
 }
 
 local function tableExists(name)
@@ -173,7 +194,21 @@ local columns = {
     theme = 'theme', mood = 'mood', pose = 'pose', couplePose = 'couple_pose', weapon = 'weapon',
     pet = 'pet', petName = 'pet_name', nationality = 'nationality', backstory = 'backstory',
     favorite = 'favorite', disabled = 'disabled', lastPlayed = 'last_played', renamedAt = 'renamed_at',
+    outfit = 'outfit', vehicle = 'vehicle', favSpawn = 'fav_spawn',
 }
+
+-- Meta row back under a (possibly new) charid after an archive restore. favorite is never restored.
+local restoreCols = { 'theme', 'mood', 'pose', 'couple_pose', 'weapon', 'pet', 'pet_name', 'nationality', 'backstory',
+    'disabled', 'created_at', 'last_played', 'playtime', 'renamed_at', 'outfit', 'vehicle', 'fav_spawn' }
+function DB.RestoreMeta(charid, owner, m)
+    m = type(m) == 'table' and m or {}
+    local cols, marks, vals = { 'charid', 'owner' }, { '?', '?' }, { charid, owner }
+    for _, c in ipairs(restoreCols) do
+        if m[c] ~= nil and m[c] ~= json.null then cols[#cols + 1] = c; marks[#marks + 1] = '?'; vals[#vals + 1] = m[c] end
+    end
+    MySQL.update.await('DELETE FROM `multichar_characters` WHERE charid = ?', { charid })
+    MySQL.insert.await(('INSERT INTO `multichar_characters` (`%s`) VALUES (%s)'):format(table.concat(cols, '`,`'), table.concat(marks, ',')), vals)
+end
 
 function DB.Set(charid, key, value)
     local col = columns[key]

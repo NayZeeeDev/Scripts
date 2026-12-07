@@ -169,6 +169,23 @@ export interface UiConfig {
   typeToConfirm?: boolean;
   seasonal?: { enabled?: boolean; overlay?: boolean; showLocked?: boolean };
   rename?: { enabled?: boolean; cooldownDays?: number; cost?: number; account?: string };
+  /** §19 deleted characters kept for `days` (admin restore) */
+  archive?: { enabled?: boolean; days?: number };
+  /** §20 character card / §21 birthday */
+  card?: { enabled?: boolean };
+  birthday?: { enabled?: boolean };
+  /** §22 outfit picker */
+  outfits?: { enabled?: boolean };
+  /** §23 the character's own car in the lobby */
+  vehicles?: { enabled?: boolean };
+  /** §24 photo mode */
+  photo?: { enabled?: boolean; save?: boolean; discord?: boolean; filters?: { id: string; label: string }[] };
+  /** §25 deploy together */
+  together?: { enabled?: boolean; joinInCity?: boolean };
+  /** §26 job spawns / favourite spawn */
+  spawnFavorites?: boolean;
+  /** language code of the active locale (UI strings ship per language) */
+  lang?: string;
 }
 
 export interface StartData { serverName?: string; playerName?: string; avatar?: string | null; logo?: string; prompt?: string; socials?: Social[]; subtitle?: string; tagline?: string; version?: string }

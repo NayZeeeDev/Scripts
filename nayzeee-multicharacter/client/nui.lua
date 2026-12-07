@@ -61,6 +61,7 @@ local function uiConfig()
         },
         rename = { enabled = RN.enabled == true, cooldownDays = tonumber(RN.cooldownDays) or 0,                       -- §16
             cost = tonumber(RN.cost) or 0, account = RN.account or 'bank' },
+        archive = { enabled = (Config.Characters.archive or {}).enabled ~= false, days = tonumber((Config.Characters.archive or {}).days) or 0 },   -- §19
         start = Config.StartScreen,
         themes = themes,
         moods = moods,

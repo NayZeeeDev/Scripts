@@ -183,6 +183,7 @@ const en = {
   quit_confirm: 'Disconnect',
   delete_title: 'Delete %s',
   delete_desc: 'This permanently removes the character, money and items. It can not be undone.',
+  delete_desc_archive: 'This removes the character, money and items. Only staff can bring it back, within %s days.',
   delete_type: 'Type %s to confirm',
   delete_confirm: 'Delete forever',
 
@@ -455,6 +456,22 @@ const en = {
   adm_t_ok: 'OK',
   adm_t_warn: 'Warn',
   adm_t_error: 'Error',
+
+  // admin: archive (§19)
+  adm_ar_tab: 'Archive',
+  adm_ar_tab_search: 'Characters',
+  adm_ar_search_ph: 'Name, license or old id…',
+  adm_ar_hint: 'Deleted characters stay here for %s days, then they are deleted for good.',
+  adm_ar_off: 'The archive is off: deleted characters are removed right away (Config.Characters.archive).',
+  adm_ar_empty: 'No deleted characters',
+  adm_ar_left: '%sd left',
+  adm_ar_deleted: 'Deleted',
+  adm_ar_by_player: 'by the player',
+  adm_ar_restore: 'Restore',
+  adm_ar_purge: 'Delete for good',
+  adm_ar_forever: 'Delete for good (skip the archive)',
+  adm_ar_delete_desc: 'The character goes to the archive. You can restore it from Characters > Archive for %s days.',
+  adm_ar_moved: 'Moved to the archive for %s days',
 
   // misc
   loading: 'Loading',

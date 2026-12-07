@@ -176,7 +176,7 @@ function DeleteModal({ slot, onClose }: { slot: number; onClose: () => void }) {
     <Modal onClose={onClose} width={500} title={t('delete_title', c.name)} code={`RECORD_PURGE // SLOT_${String(slot).padStart(2, '0')}`}>
       <div className="px-7 pb-7">
         <div className="flex gap-3 p-4 bg-bad/[.08] border border-bad/25 text-[13px] text-fg-2 leading-snug">
-          <Trash2 size={18} className="text-bad shrink-0 mt-[1px]" />{t('delete_desc')}
+          <Trash2 size={18} className="text-bad shrink-0 mt-[1px]" />{cfg.archive?.enabled && (cfg.archive.days ?? 0) > 0 ? t('delete_desc_archive', cfg.archive.days ?? 7) : t('delete_desc')}
         </div>
         {needType && (
           <>

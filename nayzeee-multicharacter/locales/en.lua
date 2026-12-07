@@ -107,6 +107,10 @@ Locales['en'] = {
     adm_bed_none      = 'No known bed prop within %.0f m',
     done              = 'Done',
     not_found         = 'Not found',
+    a_restored        = '%s restored to slot %s',
+    a_no_free_slot    = 'That player has no free slot. Add a slot first.',
+    a_slot_taken      = 'That slot is already used',
+    t_archived        = 'Character deleted. Staff can restore it for %s day(s).',
 
     -- UI overrides: any lobby UI string key -> your text (see web/src/i18n/en.ts for the keys)
     ui = {

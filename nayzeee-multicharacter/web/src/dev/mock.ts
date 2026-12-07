@@ -143,6 +143,7 @@ const cfg: UiConfig = {
   typeToConfirm: true,
   seasonal: { enabled: true, overlay: true, showLocked: true },
   rename: { enabled: true, cooldownDays: 30, cost: 5000, account: 'bank' },
+  archive: { enabled: true, days: 7 },
 };
 
 // Pretend season: ?month=1-12 (default December → Christmas in season, everything else locked)

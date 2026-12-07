@@ -195,6 +195,30 @@ function Bridge.Create(src, slot, data)
     return true, p.PlayerData.citizenid
 end
 
+-- ── Archive (restore deleted characters, CONTRACT §19) ──────────────────────
+-- QB / Qbox keep the citizenid (every other table stays linked); the license is prefixed so neither the
+-- core nor this lobby lists the character until it's restored.
+local ARCHIVED = 'nzdel:'
+
+-- -> archivedId (the same citizenid) | nil, plus the original license for the archive row
+function Bridge.Archive(charId)
+    local lic = MySQL.scalar.await('SELECT `license` FROM `players` WHERE `citizenid` = ?', { charId })
+    if not lic then return nil end
+    if lic:sub(1, #ARCHIVED) == ARCHIVED then return charId, lic:sub(#ARCHIVED + 1) end
+    local n = MySQL.update.await('UPDATE `players` SET `license` = ? WHERE `citizenid` = ?', { ARCHIVED .. lic, charId })
+    return n == 1 and charId or nil, lic
+end
+
+-- archive row -> charId | nil, msgKey
+function Bridge.Unarchive(row, slot)
+    local lic = row.license or row.owner
+    if not MySQL.scalar.await('SELECT 1 FROM `players` WHERE `citizenid` = ?', { row.charid }) then return nil, 'not_found' end
+    local n = MySQL.update.await('UPDATE `players` SET `license` = ?, `cid` = ? WHERE `citizenid` = ?', { lic, slot, row.charid })
+    if n ~= 1 then return nil, 't_error' end
+    pcall(MySQL.update.await, [[UPDATE `players` SET `charinfo` = JSON_SET(`charinfo`, '$.cid', ?) WHERE `citizenid` = ?]], { slot, row.charid })
+    return row.charid
+end
+
 function Bridge.Delete(src, charId)
     for _, t in ipairs(ServerConfig.DeleteTables.qb or {}) do
         if Bridge.TableExists(t.table, t.column) then

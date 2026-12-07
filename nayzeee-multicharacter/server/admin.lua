@@ -245,9 +245,33 @@ action('characters', 'rename', function(_, d)
 end)
 
 action('characters', 'delete', function(src, d)
-    local ok, err = AdminOps.DeleteCharacter(src, d.id)         -- audits itself
+    local ok, err = AdminOps.DeleteCharacter(src, d.id, d.permanent == true)   -- audits itself
     if not ok then return fail(err) end
-    return done()
+    return done({ archived = d.permanent ~= true and Archive.Enabled() })
+end)
+
+-- ── archive (restore deleted characters, CONTRACT §19) ───────────────────
+action('characters', 'archive', function(_, d)
+    local q = d.query ~= nil and str(d.query, 64) or ''
+    return okData({ enabled = Archive.Enabled(), days = tonumber((Config.Characters.archive or {}).days) or 0, rows = Archive.List(q) })
+end)
+
+action('characters', 'restore', function(_, d)
+    local id = int(d.id, 1, 2147483647)
+    if not id then return fail('a_bad_input') end
+    local ok, res = Archive.Restore(id)
+    if not ok then return fail(res) end
+    Logs.Send('admin', 0, { { 'Action', 'restore' }, { 'Character', res.name or '-' }, { 'ID', res.charId } })
+    return { ok = true, msg = T('a_restored', res.name or res.charId, res.slot), data = res },
+        { target = res.charId, details = { name = res.name, slot = res.slot } }
+end)
+
+action('characters', 'purge', function(_, d)
+    local id = int(d.id, 1, 2147483647)
+    if not id then return fail('a_bad_input') end
+    local ok, r = Archive.Purge(id)
+    if not ok then return fail(r) end
+    return done(), { target = r.original_id, details = { name = r.name } }
 end)
 
 action('characters', 'disable', function(src, d)

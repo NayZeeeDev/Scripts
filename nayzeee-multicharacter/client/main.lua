@@ -641,6 +641,21 @@ RegisterNetEvent('nzm:client:relogPrepare', function()
     end)
 end)
 
+-- Server changed this player's character list (admin restored a character): refetch while in the lobby
+RegisterNetEvent('nzm:client:lobbyRefresh', function()
+    if not Main.open or Main.mode ~= 'lobby' then return end
+    CreateThread(function()
+        local deadline = GetGameTimer() + 10000
+        while Main.busy and GetGameTimer() < deadline do Wait(100) end
+        if not Main.open or Main.mode ~= 'lobby' then return end
+        local data = lib.callback.await('nzm:refresh', false)
+        if data and not data.error then
+            Main.SetData(data)
+            Main.SendData()
+        end
+    end)
+end)
+
 RegisterNetEvent('nzm:client:notify', function(msg, kind)
     if Main.open and Main.mode ~= 'closed' then return U.Send('toast', { type = kind or 'info', text = msg }) end
     ClientBridge.Notify(msg, kind)

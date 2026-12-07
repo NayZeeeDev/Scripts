@@ -85,17 +85,23 @@ end
 
 -- Delete a character everywhere. Refused while somebody is PLAYING it (force-relog them first).
 -- Returns true or false, msgKey
-function AdminOps.DeleteCharacter(src, charId)
+-- permanent = true skips the archive (deleted for good right away)
+function AdminOps.DeleteCharacter(src, charId, permanent)
     if not Validate.Id(charId) then return false, 'not_found' end
     if Sessions.Playing(charId) then return false, 'a_char_playing' end
     local found = Bridge.FetchByIds({ charId })[1]
     if not found and not DB.Get(charId) then return false, 'not_found' end
-    local ok, done = pcall(Bridge.Delete, 0, charId)
-    if not ok then print(('^1[nzm] admin delete failed: %s^0'):format(done)) end
-    if not ok or not done then return false, 't_error' end
-    DB.Delete(charId)
-    Squads.Purge(charId)
-    Weapons.Forget(charId)
+    local ok, msg
+    if permanent then
+        local pok, done = pcall(Bridge.Delete, 0, charId)
+        if not pok then print(('^1[nzm] admin delete failed: %s^0'):format(done)) end
+        ok = pok and done
+        if ok then DB.Delete(charId) Squads.Purge(charId) Weapons.Forget(charId) end
+        msg = 't_error'
+    else
+        ok, msg = Archive.Delete(0, charId, found, src > 0 and AdminOps.License(src) or 'console')
+    end
+    if not ok then return false, msg or 't_error' end
     for _, s in pairs(Sessions) do                    -- drop it from any open lobby list
         local c = s.byId and s.byId[charId]
         if c then
@@ -104,7 +110,7 @@ function AdminOps.DeleteCharacter(src, charId)
             if s.raw then s.raw[charId] = nil end
         end
     end
-    AdminOps.Audit(src, 'delete', charId, { name = found and Characters.Name(found) or nil })
+    AdminOps.Audit(src, permanent and 'purge' or 'delete', charId, { name = found and Characters.Name(found) or nil, archived = (not permanent and Archive.Enabled()) or nil })
     Logs.Send('deleted', src, { { 'Character', found and Characters.Name(found) or '-' }, { 'ID', charId }, { 'By', 'admin' } })
     return true
 end

@@ -119,6 +119,12 @@ const slotStore: Record<string, number> = {};
 
 const nameOk = (s: string) => /^[A-Za-z][A-Za-z\s'-]{1,15}$/.test(s);
 
+const archive = [
+  { id: 3, charId: 'NZ7RQ1', originalId: 'NZ7RQ1', owner: 'license:9b2c41e07a3d', name: 'Tyler Brooks', slot: 3, job: 'Mechanic', deletedBy: 'player', deletedAt: now() - 3600 * 5, purgeAt: now() - 3600 * 5 + 7 * 86400 },
+  { id: 2, charId: 'NZ1PL0', originalId: 'NZ1PL0', owner: 'license:41f0c3e8b7aa', name: 'Mia Lopez', slot: 2, job: 'Paramedic', deletedBy: 'license:a11ce0ffee42', deletedAt: now() - 86400 * 4, purgeAt: now() - 86400 * 4 + 7 * 86400 },
+  { id: 1, charId: 'NZ0KX9', originalId: 'NZ0KX9', owner: 'license:41f0c3e8b7aa', name: 'Old Test', slot: 4, deletedBy: 'player', deletedAt: now() - 86400 * 6.5, purgeAt: now() - 86400 * 6.5 + 7 * 86400 },
+];
+
 export async function adminMock(action: string, d: Record<string, any>): Promise<unknown> {
   await sleep(action === 'search' ? 180 : action === 'doctor' ? 500 : 90);
   switch (action) {
@@ -160,6 +166,12 @@ export async function adminMock(action: string, d: Record<string, any>): Promise
       chars.splice(i, 1);
       return ok(undefined, 'Character deleted');
     }
+    case 'archive': {
+      const q = String(d.query || '').toLowerCase();
+      return ok({ enabled: true, days: 7, rows: archive.filter((r) => !q || r.name.toLowerCase().includes(q) || r.owner.includes(q)) });
+    }
+    case 'restore': { const i = archive.findIndex((r) => r.id === d.id); const r = archive[i]; if (i >= 0) archive.splice(i, 1); return ok(r, `${r?.name} restored to slot ${r?.slot ?? 1}`); }
+    case 'purge': { const i = archive.findIndex((r) => r.id === d.id); if (i >= 0) archive.splice(i, 1); return ok(undefined, 'Done'); }
     case 'disable': {
       const c = chars.find((x) => x.id === d.id);
       if (!c) return no('Character not found');

@@ -580,14 +580,11 @@ lib.callback.register('nzm:delete', function(src, charId, typed)
     if Config.Characters.typeToConfirm and NZ.Trim(type(typed) == 'string' and typed or ''):lower() ~= charName(c):lower() then
         return { ok = false, msg = T('t_name_mismatch') }
     end
-    local ok, done = pcall(Bridge.Delete, src, charId)
-    if not ok or not done then return { ok = false, msg = T('t_error') } end
-    DB.Delete(charId)
-    Squads.Purge(charId)
-    Weapons.Forget(charId)
+    local ok = Archive.Delete(src, charId, c, 'player')
+    if not ok then return { ok = false, msg = T('t_error') } end
     s.byId[charId], s.bySlot[c.slot], s.raw[charId] = nil, nil, nil
-    Logs.Send('deleted', src, { { 'Character', charName(c) }, { 'ID', charId } })
-    return { ok = true, msg = T('t_deleted') }
+    Logs.Send('deleted', src, { { 'Character', charName(c) }, { 'ID', charId }, { 'Archived', Archive.Enabled() and 'yes' or 'no' } })
+    return { ok = true, msg = Archive.Enabled() and T('t_archived', (Config.Characters.archive or {}).days or 7) or T('t_deleted') }
 end)
 
 -- ── redeem (codes + Tebex) ───────────────────────────────────────────────
