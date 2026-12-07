@@ -6,25 +6,9 @@ import { cue } from '../lib/audio';
 import { t } from '../i18n';
 import { ageFrom, two } from '../lib/format';
 import { cx, HoldButton, IconBtn, Kbd, Micro, Panel, Slider } from '../components/ui';
-import type { UiConfig } from '../lib/types';
+import { capitalize, nameError, regOpts } from '../lib/validate';
 
 type Errors = Partial<Record<'firstname' | 'lastname' | 'dob' | 'nationality' | 'height' | 'backstory' | 'gender', string>>;
-
-function regOpts(cfg: UiConfig) {
-  const r = cfg.registration || ({} as UiConfig['registration']);
-  const obj = <T extends object>(v: unknown, d: T): T & { enabled: boolean } =>
-    v === false ? { ...d, enabled: false } : v && typeof v === 'object' ? { ...d, enabled: true, ...(v as object) } : { ...d, enabled: v !== undefined ? !!v : true };
-  return {
-    nameMin: r.nameMin ?? 2, nameMax: r.nameMax ?? 16, minAge: r.minAge ?? 18, maxAge: r.maxAge ?? 90,
-    height: obj(r.height, { min: 150, max: 210, default: 175 }),
-    nationality: obj(r.nationality, { required: true, default: '' }),
-    backstory: { ...obj(r.backstory, { required: false, min: 20, max: 600 }), enabled: r.backstory ? (r.backstory as { enabled: boolean }).enabled !== false : false },
-    genders: r.genders?.length ? r.genders : ['m', 'f'],
-    blacklist: (r.blacklist || []).map((x) => x.toLowerCase()),
-  };
-}
-
-const capitalize = (s: string) => s.replace(/(^|[\s\-'])(\p{L})(\p{L}*)/gu, (_, a: string, b: string, c: string) => a + b.toUpperCase() + c.toLowerCase());
 
 function parseDob(v: string): { y: number; m: number; d: number } | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
@@ -161,14 +145,9 @@ export default function Create() {
 
   const validate = (): Errors => {
     const e: Errors = {};
-    const nameRe = /^[A-Za-z][A-Za-z\s'-]*$/; // same rule as the server (server/validate.lua)
     for (const k of ['firstname', 'lastname'] as const) {
-      const v = f[k].trim();
-      if (!v) e[k] = t('v_required');
-      else if (v.length < R.nameMin) e[k] = t('v_min', R.nameMin);
-      else if (v.length > R.nameMax) e[k] = t('v_max', R.nameMax);
-      else if (!nameRe.test(v)) e[k] = t('v_letters');
-      else if (R.blacklist.some((b) => v.toLowerCase().includes(b))) e[k] = t('v_blacklist');
+      const err = nameError(f[k], R);
+      if (err) e[k] = err;
     }
     if (!f.dob) e.dob = t('v_required');
     else if (!dob) e.dob = t('v_date');
