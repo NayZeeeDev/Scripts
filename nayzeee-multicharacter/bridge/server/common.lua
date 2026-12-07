@@ -7,7 +7,9 @@ if not NAYZEEE_LOCK_OK then return end
     Bridge.Owner(src)                       -> owner key (license) used for our tables
     Bridge.Fetch(src, owner)                -> list of normalised characters (see below)
     Bridge.FetchByIds(ids)                  -> list of normalised characters by id (offline previews: squads)
-    Bridge.Search(query, exact)             -> list of { id, firstname, lastname } (squad search)
+    Bridge.FetchByOwner(owner)              -> list of normalised characters of an owner key (admin panel)
+    Bridge.Search(query, exact, limit)      -> list of { id, firstname, lastname } (squad / admin search, limit default 25)
+    Bridge.Rename(charId, first, last, charge) -> ok, 'missing'|'funds'|'race'  (offline row; charge = { account, amount }|nil)
     Bridge.Load(src, char)                  -> ok
     Bridge.Create(src, slot, data)          -> ok, charId
     Bridge.Delete(src, charId)              -> ok
@@ -15,7 +17,7 @@ if not NAYZEEE_LOCK_OK then return end
     Bridge.IsLoaded(src)                    -> bool
     Bridge.ActiveId(src)                    -> charId | nil
     Bridge.ActiveJob(src)                   -> name, grade
-    Bridge.NameTaken(first, last)           -> bool
+    Bridge.NameTaken(first, last, exceptId) -> bool (exceptId = character ignored, rename)
     Bridge.AddMoney(src, account, amount)   account = 'cash' | 'bank'
     Bridge.FrameworkStarter(src)            QB defaults
     Bridge.Position(charId)                 -> vec4 | nil

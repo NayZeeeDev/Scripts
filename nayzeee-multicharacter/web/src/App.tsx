@@ -1,5 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useState, type ReactNode } from 'react';
-import { useStore } from './lib/store';
+import { useSkin, useStore } from './lib/store';
+import { OrnamentLayer } from './components/Ornament';
+import Admin from './screens/admin/Admin';
 import { IS_MOCK } from './lib/nui';
 import { cx } from './components/ui';
 import StartScreen from './screens/StartScreen';
@@ -54,6 +56,8 @@ export default function App() {
   const ready = useStore((s) => !!s.cfg);
   const view = useStore((s) => s.view);
   const perf = useStore((s) => s.settings.perf);
+  const admin = useStore((s) => s.admin);
+  const skin = useSkin();
 
   useEffect(() => {
     if (!IS_MOCK) return;
@@ -71,7 +75,7 @@ export default function App() {
     <>
       <FreezeFrame />
       <Stage>
-        <div className={cx('absolute inset-0', perf && 'perf')}>
+        <div className={cx('absolute inset-0', perf && 'perf')} data-decor={skin?.decor || undefined}>
           {view === 'lobby' && <Plates />}
           {view === 'lobby' && <SeasonalOverlay />}
           {view === 'start' && <StartScreen />}
@@ -79,7 +83,9 @@ export default function App() {
           {view === 'create' && <Create />}
           {view === 'spawn' && <Spawn />}
           <Cutscene />
-          {view !== 'none' && <Overlays />}
+          <OrnamentLayer />
+          {admin && <Admin />}
+          {(view !== 'none' || admin) && <Overlays />}
         </div>
       </Stage>
       <WakeOverlay />

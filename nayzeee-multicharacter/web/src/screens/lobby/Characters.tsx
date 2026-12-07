@@ -1,9 +1,10 @@
-import { Lock, Plus, Star, Trash2, Play, Ban } from 'lucide-react';
+import { Lock, Plus, Star, Trash2, Play, Ban, PencilLine } from 'lucide-react';
 import { useStore, useChar } from '../../lib/store';
 import { post } from '../../lib/nui';
 import { cue } from '../../lib/audio';
 import { t } from '../../i18n';
-import { cx, SectionHead } from '../../components/ui';
+import { Avatar, cx, SectionHead } from '../../components/ui';
+import { useOrnament } from '../../components/Ornament';
 import { moneyCompact, relTime, two } from '../../lib/format';
 import type { CharacterNui } from '../../lib/types';
 
@@ -29,6 +30,9 @@ export function useRows(): Row[] {
 function Header() {
   const c = useChar();
   const selected = useStore((s) => s.selected);
+  const renameOn = useStore((s) => !!s.cfg?.rename?.enabled);
+  const setModal = useStore((s) => s.setModal);
+  const canRename = renameOn && !!c && !c.locked && !c.disabled;
   return (
     <div className="flex gap-[6px] h-[112px]">
       <div className="relative flex-1 accent-block cut overflow-hidden" style={{ ['--cut' as string]: '18px' }}>
@@ -39,8 +43,18 @@ function Header() {
         <div className="absolute left-[54px] top-[14px] bottom-[14px] w-px bg-white/25" />
         <div className="absolute left-[72px] right-4 top-[15px]">
           <div className="micro text-[9px] text-black/55 font-semibold">{t('slot_n', two(selected))} · {c ? (c.job?.label || t('unemployed')) : t('open_slot')}</div>
-          <div key={c?.id || selected} className="display text-[44px] leading-[.95] mt-[6px] text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,.25)] a-fade">
-            {c ? c.name : t('create_character')}
+          <div key={c?.id || selected} className="flex items-center gap-[10px] mt-[6px] min-w-0 a-fade">
+            {c && <Avatar name={c.name} src={c.avatar} size={38} className="ring-2 ring-white/70 shadow-[0_2px_8px_rgba(0,0,0,.35)] !text-black/70" />}
+            <span className="display text-[44px] leading-[.95] text-white truncate drop-shadow-[0_1px_1px_rgba(0,0,0,.25)]">
+              {c ? c.name : t('create_character')}
+            </span>
+            {canRename && (
+              <button title={t('rename')} onMouseEnter={() => cue('hover')}
+                onClick={(e) => { e.stopPropagation(); cue('click'); setModal({ kind: 'rename', slot: c!.slot }); }}
+                className="shrink-0 w-[28px] h-[28px] grid place-items-center rounded-full bg-black/20 text-white/85 hover:bg-black/35 hover:text-white transition-colors">
+                <PencilLine size={14} strokeWidth={2.2} />
+              </button>
+            )}
           </div>
           <div className="micro text-[10px] text-white/75 mt-[5px] truncate">
             {c ? <>{c.job?.gradeLabel || '—'}<span className="text-black/40 mx-2">//</span>{t('last_played')} {relTime(c.lastPlayed)}</> : t('open_slot_desc')}
@@ -85,6 +99,7 @@ function CharRow({ c, active }: { c: CharacterNui; active: boolean }) {
   const patch = useStore((s) => s.patchCharacter);
   const toast = useStore((s) => s.toast);
   const dim = c.disabled || c.locked;
+  const orn = useOrnament('right', 'lg', `char-${c.slot}`);
 
   const fav = async () => {
     cue('tick');
@@ -95,20 +110,22 @@ function CharRow({ c, active }: { c: CharacterNui; active: boolean }) {
 
   return (
     <div
+      ref={orn.ref}
       onMouseEnter={() => cue('hover')}
       onClick={() => selectSlot(c.slot)}
       className={cx(
-        'group relative h-[62px] flex items-center gap-3 pl-3 pr-3 cursor-pointer lift border overflow-hidden',
+        'group relative h-[62px] flex items-center gap-3 pl-3 pr-3 cursor-pointer lift border overflow-hidden', orn.cls,
         active
           ? 'border-accent/50 bg-gradient-to-r from-accent/[.28] via-accent/[.12] to-[#0a0b0c]/70 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]'
           : 'border-white/[.05] bg-[#0a0b0c]/70 hover:bg-[#15181a]/80 hover:border-white/10',
       )}
     >
       {active && <span className="absolute left-0 top-0 bottom-0 w-[3px] bg-accent shadow-[0_0_12px_rgb(var(--accent))]" />}
-      <div className={cx('w-[40px] h-[40px] grid place-items-center shrink-0 cut cut-sm display text-[17px]',
+      <div className={cx('relative w-[40px] h-[40px] grid place-items-center shrink-0 cut cut-sm display text-[17px]',
         active ? 'bg-accent/25 text-white' : 'bg-white/[.06] text-fg-2')}>
         {dim ? (c.locked ? <Lock size={16} /> : <Ban size={16} />) : two(c.slot)}
       </div>
+      {c.avatar && !dim && <Avatar name={c.name} src={c.avatar} size={24} className="-ml-[22px] mt-[22px] ring-2 ring-[#0a0b0c] !text-[9px] z-[2]" />}
       <div className={cx('flex-1 min-w-0', dim && 'opacity-50')}>
         <div className="flex items-center gap-2">
           <span className={cx('display text-[21px] truncate', active ? 'text-white' : 'text-fg')}>{c.name}</span>
@@ -141,9 +158,10 @@ function CharRow({ c, active }: { c: CharacterNui; active: boolean }) {
 
 function EmptyRow({ slot, active }: { slot: number; active: boolean }) {
   const create = () => { cue('confirm'); post('sound', { name: 'select' }); post('select', { slot }); };
+  const orn = useOrnament('right', 'lg', 'create');
   return (
-    <div onMouseEnter={() => cue('hover')} onClick={create}
-      className={cx('group relative h-[62px] flex items-center gap-3 pl-3 pr-4 cursor-pointer lift border border-dashed',
+    <div ref={orn.ref} onMouseEnter={() => cue('hover')} onClick={create}
+      className={cx('group relative h-[62px] flex items-center gap-3 pl-3 pr-4 cursor-pointer lift border border-dashed', orn.cls,
         active ? 'border-accent/60 bg-accent/10' : 'border-white/[.14] bg-[#0a0b0c]/50 hover:border-accent/50 hover:bg-accent/[.08]')}>
       <div className="w-[40px] h-[40px] grid place-items-center shrink-0 rounded-full border border-white/15 text-fg-2 group-hover:text-accent-hi group-hover:border-accent/60 transition-colors">
         <Plus size={18} />

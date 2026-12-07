@@ -4,11 +4,13 @@ import { useStore } from '../../lib/store';
 import { cue } from '../../lib/audio';
 import { t } from '../../i18n';
 import { cx } from '../../components/ui';
+import { useOrnament } from '../../components/Ornament';
 import type { Section } from '../../lib/types';
 
 export const RAIL_W = 84;
 
-function Item({ icon, label, active, onClick, badge, kbd }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; badge?: number; kbd?: string }) {
+function Item({ icon, label, active, onClick, badge, kbd, id }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; badge?: number; kbd?: string; id: string }) {
+  const orn = useOrnament('top-right', 'sm', `rail-${id}`);
   return (
     <button
       onMouseEnter={() => cue('hover')}
@@ -19,8 +21,8 @@ function Item({ icon, label, active, onClick, badge, kbd }: { icon: ReactNode; l
         'absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r-[2px] bg-accent transition-all duration-300 ease-out',
         active ? 'h-[30px] opacity-100 shadow-[0_0_14px_rgb(var(--accent))]' : 'h-0 opacity-0',
       )} />
-      <span className={cx(
-        'grid place-items-center w-[44px] h-[44px] rounded-[10px] transition-all duration-200',
+      <span ref={orn.ref} className={cx(
+        'relative overflow-hidden grid place-items-center w-[44px] h-[44px] rounded-[10px] transition-all duration-200', orn.cls,
         active ? 'text-accent-hi bg-gradient-to-br from-accent/25 to-accent/5 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]' : 'text-fg-3 group-hover:text-fg group-hover:bg-white/[.05]',
       )}>
         {icon}
@@ -75,15 +77,15 @@ export default function Rail() {
         <div className="w-8 h-px bg-white/10 my-6" />
 
         <div className="w-full flex flex-col gap-1">
-          <Item icon={<ChevronsRight size={22} strokeWidth={2} />} label={t('rail_characters')} active={section === 'characters'} onClick={() => go('characters')} />
-          <Item icon={<Palette size={20} strokeWidth={1.8} />} label={t('rail_lobby')} kbd="L" active={section === 'lobby'} onClick={() => go('lobby')} />
-          <Item icon={<Shirt size={20} strokeWidth={1.8} />} label={t('rail_customize')} kbd="C" active={section === 'customize'} onClick={() => go('customize')} />
-          {squadOn && <Item icon={<Users size={20} strokeWidth={1.8} />} label={t('rail_squad')} active={section === 'squad'} badge={incoming} onClick={() => go('squad')} />}
+          <Item icon={<ChevronsRight size={22} strokeWidth={2} />} id="characters" label={t('rail_characters')} active={section === 'characters'} onClick={() => go('characters')} />
+          <Item icon={<Palette size={20} strokeWidth={1.8} />} id="lobby" label={t('rail_lobby')} kbd="L" active={section === 'lobby'} onClick={() => go('lobby')} />
+          <Item icon={<Shirt size={20} strokeWidth={1.8} />} id="customize" label={t('rail_customize')} kbd="C" active={section === 'customize'} onClick={() => go('customize')} />
+          {squadOn && <Item icon={<Users size={20} strokeWidth={1.8} />} id="squad" label={t('rail_squad')} active={section === 'squad'} badge={incoming} onClick={() => go('squad')} />}
         </div>
 
         <div className="flex-1" />
-        <Item icon={<Settings2 size={20} strokeWidth={1.8} />} label={t('rail_settings')} onClick={() => setModal({ kind: 'settings' })} />
-        <Item icon={<LogOut size={19} strokeWidth={1.8} />} label={t('rail_quit')} onClick={() => setModal({ kind: 'quit' })} />
+        <Item icon={<Settings2 size={20} strokeWidth={1.8} />} id="settings" label={t('rail_settings')} onClick={() => setModal({ kind: 'settings' })} />
+        <Item icon={<LogOut size={19} strokeWidth={1.8} />} id="quit" label={t('rail_quit')} onClick={() => setModal({ kind: 'quit' })} />
       </div>
     </div>
   );

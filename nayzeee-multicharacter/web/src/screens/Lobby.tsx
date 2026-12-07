@@ -6,6 +6,7 @@ import { cue } from '../lib/audio';
 import { t } from '../i18n';
 import { cx, HoldButton, isTyping, Kbd } from '../components/ui';
 import Rail, { RAIL_W } from './lobby/Rail';
+import { useOrnament } from '../components/Ornament';
 import { Roster, StatusPill } from './lobby/TopBar';
 import Characters, { useRows } from './lobby/Characters';
 import Themes, { MoodChips } from './lobby/Themes';
@@ -45,22 +46,23 @@ function CameraSwitch() {
     <div className="flex flex-col items-center gap-2 a-up">
       <div className="flex items-center gap-2 micro text-[9px] text-fg-3"><Camera size={11} />{t('camera')}<Kbd className="!h-[16px] !text-[9px] ml-1">Tab</Kbd></div>
       <div className="glass-dark rounded-full p-[4px] flex gap-[2px]" style={{ background: 'linear-gradient(180deg, rgba(16,18,20,.82), rgba(8,9,10,.78))' }}>
-        {modes.map((m) => {
-          const disabled = m === 'duo' && !partner;
-          const on = m === camera;
-          return (
-            <button key={m} disabled={disabled}
-              onMouseEnter={() => !disabled && cue('hover')}
-              onClick={() => setCamera(m)}
-              className={cx('h-[34px] px-4 rounded-full flex items-center gap-2 label text-[12px] transition-all duration-200',
-                on ? 'bg-accent text-black shadow-[0_0_18px_-4px_rgb(var(--accent))]' : 'text-fg-2 hover:text-fg hover:bg-white/[.06]',
-                disabled && '!text-fg-4 cursor-not-allowed hover:!bg-transparent')}>
-              {CAM_ICON[m]}{t(`cam_${m}`)}
-            </button>
-          );
-        })}
+        {modes.map((m) => <CamChip key={m} m={m} on={m === camera} disabled={m === 'duo' && !partner} onPick={() => setCamera(m)} />)}
       </div>
     </div>
+  );
+}
+
+function CamChip({ m, on, disabled, onPick }: { m: string; on: boolean; disabled: boolean; onPick: () => void }) {
+  const orn = useOrnament('top', 'sm', `cam-${m}`);
+  return (
+    <button ref={orn.ref} disabled={disabled}
+      onMouseEnter={() => !disabled && cue('hover')}
+      onClick={onPick}
+      className={cx('relative overflow-hidden h-[34px] px-4 rounded-full flex items-center gap-2 label text-[12px] transition-all duration-200', orn.cls,
+        on ? 'bg-accent text-black shadow-[0_0_18px_-4px_rgb(var(--accent))] skin-solid' : 'text-fg-2 hover:text-fg hover:bg-white/[.06]',
+        disabled && '!text-fg-4 cursor-not-allowed hover:!bg-transparent')}>
+      {CAM_ICON[m]}{t(`cam_${m}`)}
+    </button>
   );
 }
 
@@ -94,6 +96,7 @@ function Deploy() {
   const disabled = !char || !!char.disabled || !!char.locked;
   return (
     <HoldButton
+      ornId="deploy"
       label={t('deploy')}
       sub={char ? `${t('deploy_sub')} // ${char.name}` : t('create_character')}
       disabled={disabled}

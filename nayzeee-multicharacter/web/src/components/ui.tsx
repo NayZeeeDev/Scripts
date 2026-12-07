@@ -3,6 +3,7 @@ import { ChevronRight, X } from 'lucide-react';
 import { cue } from '../lib/audio';
 import { useStore, uiBlocked } from '../lib/store';
 import { t } from '../i18n';
+import { useOrnament, type OrnPlace } from './Ornament';
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
@@ -121,10 +122,12 @@ export function IconBtn({ children, onClick, title, active, className, badge, da
 // ── Hold-to-confirm button ─────────────────────────────────────────────────
 export function HoldButton({
   label, sub, onComplete, hotkey = true, duration = 900, disabled, busy, className, size = 'lg', keyLabel = 'Enter', icon,
+  ornId = 'hold', ornPlace = 'right',
 }: {
   label: ReactNode; sub?: ReactNode; onComplete: () => void; hotkey?: boolean; duration?: number; disabled?: boolean; busy?: boolean;
-  className?: string; size?: 'md' | 'lg'; keyLabel?: string; icon?: ReactNode;
+  className?: string; size?: 'md' | 'lg'; keyLabel?: string; icon?: ReactNode; ornId?: string; ornPlace?: OrnPlace;
 }) {
+  const orn = useOrnament(ornPlace, 'lg', ornId);
   const [p, setP] = useState(0);
   const [holding, setHolding] = useState(false);
   const raf = useRef(0);
@@ -180,13 +183,15 @@ export function HoldButton({
   const h = size === 'lg' ? 'h-[64px]' : 'h-[54px]';
   return (
     <button
+      ref={orn.ref}
+      aria-disabled={blocked || undefined}
       onMouseEnter={() => !blocked && cue('hover')}
       onPointerDown={(e) => { if (e.button === 0) begin(); }}
       onPointerUp={() => { if (!done.current) stop(); }}
       onPointerLeave={() => { if (holding && !done.current) stop(); }}
       className={cx(
-        'group relative w-full overflow-hidden cut text-left select-none',
-        h,
+        'group relative w-full overflow-hidden cut text-left select-none skin-solid',
+        orn.cls, h,
         blocked ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
         className,
       )}
@@ -247,16 +252,22 @@ export function Modal({ children, onClose, width = 520, title, code }: {
   );
 }
 
-export function Btn({ children, onClick, variant = 'ghost', className, disabled, small }: {
+export function Btn({ children, onClick, variant = 'ghost', className, disabled, small, ornId }: {
   children: ReactNode; onClick?: () => void; variant?: 'ghost' | 'accent' | 'danger' | 'line'; className?: string; disabled?: boolean; small?: boolean;
+  /** Primary buttons wear the holiday skin + ornament; pass an id to target it in previews */
+  ornId?: string;
 }) {
+  const orn = useOrnament('top-right', 'sm', ornId || 'btn-primary');
+  const skinned = variant === 'accent';
   return (
     <button
+      ref={skinned ? orn.ref : undefined}
       disabled={disabled}
       onMouseEnter={() => !disabled && cue('hover')}
       onClick={(e) => { e.stopPropagation(); if (disabled) return; cue('click'); onClick?.(); }}
       className={cx(
-        'label inline-flex items-center justify-center gap-2 rounded-[4px] transition-all duration-200 whitespace-nowrap',
+        'label relative inline-flex items-center justify-center gap-2 rounded-[4px] transition-all duration-200 whitespace-nowrap',
+        skinned && cx(orn.cls, 'skin-solid overflow-hidden'),
         small ? 'h-[28px] px-3 text-[11px]' : 'h-[40px] px-5 text-[13px]',
         variant === 'accent' && 'bg-accent text-black font-bold hover:bg-accent-hi shadow-[0_0_20px_-6px_rgb(var(--accent)/.8)]',
         variant === 'danger' && 'bg-bad/90 text-white hover:bg-bad',
@@ -278,23 +289,40 @@ export function Dot({ online }: { online?: boolean | null }) {
   );
 }
 
-export function Avatar({ name, size = 36, ring, className }: { name: string; size?: number; ring?: 'accent' | 'love' | null; className?: string }) {
-  const ini = (name || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+/** Discord profile picture (contract §18) with an initials fallback (missing URL, load error, avatars disabled).
+ *  Animated GIFs simply play. */
+export function Avatar({ name, src, size = 36, ring, className, style }: {
+  name: string; src?: string | null; size?: number; ring?: 'accent' | 'love' | 'ok' | 'off' | null; className?: string; style?: CSSProperties;
+}) {
+  const enabled = useStore((s) => s.cfg?.ui?.discordAvatars?.enabled !== false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const ini = (name || '?').trim().split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?';
+  const url = enabled && src && /^(https?:|nui:|data:image\/)/.test(src) ? src : null;
+  const showImg = !!url && failed !== url;
   return (
     <div
       className={cx(
-        'grid place-items-center rounded-full font-display font-bold text-fg shrink-0',
+        'relative grid place-items-center rounded-full font-display font-bold text-fg shrink-0 overflow-hidden',
         ring === 'accent' && 'ring-[1.5px] ring-accent/80',
         ring === 'love' && 'ring-[1.5px] ring-love/80',
+        ring === 'ok' && 'ring-[1.5px] ring-ok/90',
+        ring === 'off' && 'ring-[1.5px] ring-white/20',
         className,
       )}
       style={{
         width: size, height: size, fontSize: size * 0.4,
         background: 'linear-gradient(145deg, rgba(255,255,255,.16), rgba(255,255,255,.03))',
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)',
+        ...style,
       }}
     >
-      {ini}
+      {(!showImg || loaded !== url) && <span className="leading-none">{ini}</span>}
+      {showImg && (
+        <img src={url!} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false}
+          onLoad={() => setLoaded(url)} onError={() => setFailed(url)}
+          className={cx('absolute inset-0 w-full h-full object-cover transition-opacity duration-300', loaded === url ? 'opacity-100' : 'opacity-0')} />
+      )}
     </div>
   );
 }

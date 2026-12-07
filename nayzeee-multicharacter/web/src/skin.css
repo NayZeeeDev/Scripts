@@ -1,0 +1,178 @@
+/* generated patterns (masks are monochrome: colour comes from the accent) */
+:root {
+  --sk-tex-hearts: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cpath d='M7 10.6C3.4 8.1 2.4 6 3.2 4.6 4 3.2 6 3.3 7 4.9 8 3.3 10 3.2 10.8 4.6 11.6 6 10.6 8.1 7 10.6Z'/%3E%3Cpath transform='translate(19 18) scale(.6)' d='M7 10.6C3.4 8.1 2.4 6 3.2 4.6 4 3.2 6 3.3 7 4.9 8 3.3 10 3.2 10.8 4.6 11.6 6 10.6 8.1 7 10.6Z'/%3E%3C/svg%3E");
+  --sk-tex-snow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Ccircle cx='6' cy='7' r='1'/%3E%3Ccircle cx='21' cy='19' r='.8'/%3E%3Ccircle cx='14' cy='27' r='.6'/%3E%3Cg transform='translate(23 6)' stroke='black' stroke-width='.7' stroke-linecap='round'%3E%3Cpath d='M0-3V3M-2.6-1.5 2.6 1.5M-2.6 1.5 2.6-1.5'/%3E%3C/g%3E%3C/svg%3E");
+  --sk-tex-fireworks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath transform='translate(9 10)' d='M0-4l.6 3.4L4 0 .6.6 0 4-.6.6-4 0-.6-.6Z'/%3E%3Cpath transform='translate(26 25) scale(.6)' d='M0-4l.6 3.4L4 0 .6.6 0 4-.6.6-4 0-.6-.6Z'/%3E%3Ccircle cx='28' cy='8' r='.7'/%3E%3Ccircle cx='8' cy='29' r='.6'/%3E%3C/svg%3E");
+  --sk-tex-clover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg transform='translate(8 9)'%3E%3Ccircle cx='0' cy='-2' r='1.9'/%3E%3Ccircle cx='-1.9' cy='1' r='1.9'/%3E%3Ccircle cx='1.9' cy='1' r='1.9'/%3E%3C/g%3E%3Cg transform='translate(24 24) scale(.6)'%3E%3Ccircle cx='0' cy='-2' r='1.9'/%3E%3Ccircle cx='-1.9' cy='1' r='1.9'/%3E%3Ccircle cx='1.9' cy='1' r='1.9'/%3E%3C/g%3E%3C/svg%3E");
+  --sk-tex-petals: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cellipse cx='8' cy='9' rx='3.2' ry='1.6' transform='rotate(-30 8 9)'/%3E%3Cellipse cx='25' cy='24' rx='2.4' ry='1.2' transform='rotate(40 25 24)'/%3E%3C/svg%3E");
+  --sk-tex-embers: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Ccircle cx='7' cy='8' r='1'/%3E%3Ccircle cx='22' cy='20' r='.7'/%3E%3Ccircle cx='15' cy='27' r='.5'/%3E%3C/svg%3E");
+  --sk-tex-sparks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cpath transform='translate(8 8) scale(.8)' d='M0-4l.6 3.4L4 0 .6.6 0 4-.6.6-4 0-.6-.6Z'/%3E%3Ccircle cx='22' cy='21' r='.7'/%3E%3C/svg%3E");
+  --sk-tex-leaves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cpath transform='translate(9 9) rotate(-35)' d='M0-4C2.6-2 2.6 2 0 4-2.6 2-2.6-2 0-4Z'/%3E%3Cpath transform='translate(25 25) rotate(30) scale(.7)' d='M0-4C2.6-2 2.6 2 0 4-2.6 2-2.6-2 0-4Z'/%3E%3C/svg%3E");
+  --sk-tex-bats: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath transform='translate(12 12) scale(.32)' d='M0-3C1-5 1.5-6 2-9L3-5C7-7 11-10 17-9 21-9 25-12 30-10 27-7 26-2 26 2 23-1 20 0 18 3 15 0 12 1 10 4 7 2 4 3 2 5L0 8-2 5C-4 3-7 2-10 4-12 1-15 0-18 3-20 0-23-1-26 2-26-2-27-7-30-10-25-12-21-9-17-9-11-10-7-7-3-5L-2-9C-1.5-6-1-5 0-3Z'/%3E%3Ccircle cx='30' cy='30' r='.6'/%3E%3C/svg%3E");
+  --sk-tex-harvest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34'%3E%3Cpath transform='translate(9 9) rotate(-35)' d='M0-4C2.6-2 2.6 2 0 4-2.6 2-2.6-2 0-4Z'/%3E%3Cpath transform='translate(25 25) rotate(30) scale(.7)' d='M0-4C2.6-2 2.6 2 0 4-2.6 2-2.6-2 0-4Z'/%3E%3C/svg%3E");
+  --sk-web: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='46' fill='none' stroke='white' stroke-width='.6'%3E%3Cpath d='M0 0L46 26M0 0L34 34M0 0L26 46M0 0L46 12M0 0L12 46'/%3E%3Cpath d='M14 4.6Q12 11 4.6 14M24 8.2Q20 19 8.2 24M33 11.4Q28 27 11.4 33M42 14.8Q36 35 14.8 42'/%3E%3C/svg%3E");
+  --sk-frost: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='6'%3E%3Ccircle cx='3' cy='1.2' r='1' fill='white' fill-opacity='.7'/%3E%3Ccircle cx='9' cy='.8' r='.6' fill='white' fill-opacity='.5'/%3E%3Ccircle cx='14' cy='1.6' r='.8' fill='white' fill-opacity='.6'/%3E%3Cpath d='M0 0h18v1.2C14 2.6 11 1.4 9 2.4 6 3.8 3 1.8 0 2.8Z' fill='white' fill-opacity='.55'/%3E%3C/svg%3E");
+  --sk-confetti: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect x='6' y='8' width='4' height='2' rx='.5' fill='%23ff6b3d' transform='rotate(25 8 9)'/%3E%3Crect x='30' y='14' width='4' height='2' rx='.5' fill='%23ffd23f' transform='rotate(-30 32 15)'/%3E%3Crect x='18' y='34' width='3.6' height='1.8' rx='.5' fill='%2313a89e' transform='rotate(60 20 35)'/%3E%3Ccircle cx='40' cy='38' r='1.1' fill='%23ffffff'/%3E%3Ccircle cx='12' cy='26' r='.9' fill='%23ffd23f'/%3E%3C/svg%3E");
+}
+
+/* ══ Holiday UI skin (contract §14) ═══════════════════════════════════════════
+   [data-decor] is set on the stage root while a holiday skin is active. `.skin` marks opted-in surfaces
+   (useOrnament). ::after = decor texture (masked, accent coloured), ::before = decor edge (frost, web, ...). */
+[data-decor] .skin::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background-color: rgb(var(--accent-hi));
+  -webkit-mask-image: var(--sk-tex); -webkit-mask-size: var(--sk-size, 32px); -webkit-mask-repeat: repeat;
+  opacity: var(--sk-o, .06); transition: opacity .25s ease;
+}
+[data-decor] .skin::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: var(--sk-edge, none); opacity: .55; transition: opacity .25s ease;
+}
+[data-decor] .skin:is(:hover, .force-hover)::after { opacity: var(--sk-o-hover, .16); }
+[data-decor] .skin:is(:hover, .force-hover)::before { opacity: 1; }
+[data-decor] .skin:is(:hover, .force-hover) {
+  box-shadow: 0 0 0 1px rgb(var(--accent-hi) / .55), 0 0 26px -6px rgb(var(--accent) / .85), inset 0 1px 0 rgba(255,255,255,.1);
+}
+/* surfaces that are already an accent block (Deploy / hold buttons / primary buttons): white texture */
+[data-decor] .skin.skin-solid::after { background-color: #fff; opacity: .12; }
+[data-decor] .skin.skin-solid:is(:hover, .force-hover)::after { opacity: .22; }
+[data-decor] .skin.skin-solid { box-shadow: none; }
+
+[data-decor=hearts] {
+  --sk-tex: var(--sk-tex-hearts); --sk-size: 30px;
+  --sk-edge: radial-gradient(70% 140% at 100% 50%, rgb(var(--accent-hi) / .22), transparent 70%);
+}
+[data-decor=snow] {
+  --sk-tex: var(--sk-tex-snow); --sk-size: 30px; --sk-o: .08;
+  --sk-edge: var(--sk-frost) 0 0 / 18px 6px repeat-x, linear-gradient(180deg, rgba(225,240,255,.22), rgba(225,240,255,0) 9px);
+}
+[data-decor=snow] .skin:is(:hover, .force-hover) {
+  box-shadow: 0 0 0 1px rgba(226,240,255,.6), 0 0 24px -6px rgba(190,220,255,.75), 0 6px 22px -10px rgb(var(--accent-hi) / .8), inset 0 1px 0 rgba(255,255,255,.35);
+}
+[data-decor=fireworks] {
+  --sk-tex: var(--sk-tex-fireworks); --sk-size: 36px; --sk-o: .08;
+  --sk-edge: linear-gradient(90deg, transparent 0%, rgb(var(--accent-hi) / .9) 50%, transparent 100%) 0 0 / 220% 1px no-repeat,
+             linear-gradient(90deg, transparent 0%, rgb(var(--accent-hi) / .5) 50%, transparent 100%) 100% 100% / 220% 1px no-repeat;
+}
+[data-decor=fireworks] .skin:is(:hover, .force-hover)::before { animation: sk-sweep 1.6s ease-in-out infinite; }
+[data-decor=clover] {
+  --sk-tex: var(--sk-tex-clover); --sk-size: 32px;
+  --sk-edge: linear-gradient(90deg, transparent, rgba(255,216,107,.85) 50%, transparent) 0 100% / 100% 1px no-repeat;
+}
+[data-decor=petals] {
+  --sk-tex: var(--sk-tex-petals); --sk-size: 34px; --sk-o: .08;
+  --sk-edge: radial-gradient(60% 120% at 100% 0%, rgba(255,209,232,.24), transparent 70%);
+}
+[data-decor=confetti] { --sk-tex: none; --sk-edge: var(--sk-confetti) 0 0 / 48px 48px repeat; }
+[data-decor=confetti] .skin::after { display: none; }
+[data-decor=confetti] .skin::before { opacity: .25; }
+[data-decor=rainbow] {
+  --sk-tex: none;
+  --sk-edge: linear-gradient(90deg, #ff5f5f, #ff9f43, #ffd23f, #3ddc84, #3d8bff, #8b6cf6, #ff5f5f) 0 100% / 200% 2px repeat-x;
+}
+[data-decor=rainbow] .skin::after { display: none; }
+[data-decor=rainbow] .skin::before { opacity: .45; }
+[data-decor=rainbow] .skin:is(:hover, .force-hover)::before { animation: sk-rainbow 1.1s linear infinite; }
+[data-decor=embers], [data-decor=sparks] {
+  --sk-tex: var(--sk-tex-embers); --sk-size: 30px; --sk-o: .08;
+  --sk-edge: radial-gradient(120% 70% at 50% 100%, rgb(var(--accent-hi) / .26), transparent 70%);
+}
+[data-decor=sparks] { --sk-tex: var(--sk-tex-sparks); }
+[data-decor=leaves], [data-decor=harvest] {
+  --sk-tex: var(--sk-tex-leaves); --sk-size: 34px; --sk-o: .07;
+  --sk-edge: linear-gradient(0deg, rgb(var(--accent-hi) / .2), transparent 60%);
+}
+[data-decor=bats] {
+  --sk-tex: var(--sk-tex-bats); --sk-size: 40px; --sk-o: .07;
+  --sk-edge: var(--sk-web) 0 0 / 44px 44px no-repeat;
+}
+[data-decor=bats] .skin::before { opacity: .32; }
+[data-decor=bats] .skin:is(:hover, .force-hover)::before { opacity: .7; }
+[data-decor=bats] .skin:is(:hover, .force-hover) {
+  box-shadow: 0 0 0 1px rgb(var(--accent-hi) / .6), 0 0 28px -6px rgb(var(--accent) / .95), 0 0 40px -14px rgb(var(--accent-hi) / .9);
+}
+@keyframes sk-sweep { 0% { background-position: 120% 0, -20% 100%; } 100% { background-position: -20% 0, 120% 100%; } }
+@keyframes sk-rainbow { from { background-position: 0 100%; } to { background-position: 200% 100%; } }
+
+/* ── ornament ─────────────────────────────────────────────────────────────── */
+.orn { position: relative; pointer-events: none; }
+.orn-main { position: absolute; inset: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)) drop-shadow(0 0 12px rgb(var(--accent) / .55)); }
+.orn-main > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.orn-d-snow .orn-main { filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)) drop-shadow(0 0 12px rgba(200,225,255,.45)); }
+.orn-d-bats .orn-main { filter: drop-shadow(0 0 10px rgb(var(--accent-hi) / .7)); }
+.orn-out { animation: orn-out .16s ease-in both !important; }
+@keyframes orn-out { to { opacity: 0; transform: scale(.82); } }
+
+.orn-pop     { animation: orn-pop .38s cubic-bezier(.34,1.56,.64,1) both; }
+.orn-swing   { transform-origin: 50% 0; animation: orn-swing .4s cubic-bezier(.3,1.4,.6,1) both; }
+.orn-burst   { animation: orn-burst .34s cubic-bezier(.2,1.5,.5,1) both; }
+.orn-spin    { animation: orn-spin .4s cubic-bezier(.3,1.35,.6,1) both; }
+.orn-bloom   { animation: orn-bloom .38s cubic-bezier(.3,1.4,.6,1) both; }
+.orn-rise    { transform-origin: 50% 100%; animation: orn-rise .32s cubic-bezier(.3,1.5,.6,1) both; }
+.orn-tumble  { animation: orn-tumble .4s cubic-bezier(.25,1.2,.5,1) both; }
+.orn-flyout  { animation: orn-flyout .38s cubic-bezier(.3,1.35,.6,1) both; }
+@keyframes orn-pop    { 0% { opacity: 0; transform: scale(.25) rotate(-16deg); } 60% { opacity: 1; transform: scale(1.14) rotate(5deg); } 100% { opacity: 1; transform: scale(1) rotate(-4deg); } }
+@keyframes orn-swing  { 0% { opacity: 0; transform: translateY(-14px) rotate(-48deg); } 50% { opacity: 1; transform: rotate(16deg); } 78% { transform: rotate(-6deg); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-burst  { 0% { opacity: 0; transform: scale(.1) rotate(-30deg); } 70% { opacity: 1; transform: scale(1.1); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-spin   { 0% { opacity: 0; transform: scale(.2) rotate(-220deg); } 70% { opacity: 1; transform: scale(1.08) rotate(12deg); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-bloom  { 0% { opacity: 0; transform: scale(.3) rotate(-90deg); } 65% { opacity: 1; transform: scale(1.1) rotate(8deg); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-rise   { 0% { opacity: 0; transform: translateY(10px) scale(.6, .3); } 65% { opacity: 1; transform: scale(.95, 1.12); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-tumble { 0% { opacity: 0; transform: translate(-14px, -46px) rotate(-200deg) scale(.6); } 70% { opacity: 1; transform: translate(2px, 4px) rotate(16deg) scale(1.02); } 100% { opacity: 1; transform: none; } }
+@keyframes orn-flyout { 0% { opacity: 0; transform: translate(-42px, 14px) scale(.3) rotate(-20deg); } 65% { opacity: 1; transform: translate(4px, -6px) scale(1.08) rotate(6deg); } 100% { opacity: 1; transform: none; } }
+
+/* idle life after the entrance (inner svg so it never fights the entrance transform) */
+.orn-d-hearts .orn-main > svg { animation: orn-beat 1.3s ease-in-out .45s infinite; }
+.orn-d-snow .orn-main > svg { transform-origin: 50% 0; animation: orn-sway 2.8s ease-in-out .4s infinite; }
+.orn-d-fireworks .orn-ray { animation: orn-ray 1.4s ease-in-out .4s infinite; }
+.orn-d-clover .orn-main > svg, .orn-d-sparks .orn-main > svg { animation: orn-wobble 3s ease-in-out .4s infinite; }
+.orn-d-petals .orn-main > svg { animation: orn-turn 14s linear .4s infinite; }
+.orn-d-leaves .orn-main > svg, .orn-d-harvest .orn-main > svg { animation: orn-rock 2.6s ease-in-out .4s infinite; }
+.orn-d-bats .orn-main > svg { animation: orn-bob 1.9s ease-in-out .4s infinite; }
+.orn-d-rainbow .orn-arc { stroke-dasharray: 1; animation: orn-draw .4s ease-out both; }
+.orn-flicker { transform-origin: 50% 90%; animation: orn-flicker .5s ease-in-out infinite alternate; }
+.orn-flap { transform-origin: 50% 50%; transform-box: fill-box; animation: orn-flap .2s ease-in-out infinite alternate; }
+@keyframes orn-beat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.08); } 28% { transform: scale(.98); } 42% { transform: scale(1.05); } 60% { transform: scale(1); } }
+@keyframes orn-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes orn-ray { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes orn-wobble { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) scale(1.03); } }
+@keyframes orn-turn { to { transform: rotate(360deg); } }
+@keyframes orn-rock { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(8deg) translateY(2px); } }
+@keyframes orn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes orn-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes orn-flicker { from { transform: scale(1, 1) skewX(0); } to { transform: scale(.94, 1.06) skewX(2deg); } }
+@keyframes orn-flap { from { transform: scaleY(1); } to { transform: scaleY(.45); } }
+
+/* particles */
+.orn-p { position: absolute; display: block; pointer-events: none; opacity: 0; will-change: transform, opacity; }
+.orn-p > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.orn-float    { animation: orn-float 1.9s ease-out infinite; }
+.orn-fall     { animation: orn-fall 2.4s linear infinite; }
+.orn-twinkle  { animation: orn-twinkle 1.7s ease-in-out infinite; }
+.orn-drift    { animation: orn-drift 2.5s ease-in infinite; }
+.orn-confetti { animation: orn-confetti 2s cubic-bezier(.15,.75,.4,1) infinite; }
+.orn-flit     { animation: orn-flit 2.8s ease-in-out infinite; }
+.orn-ember {
+  width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
+  box-shadow: 0 0 6px 1px currentColor; animation: orn-ember 1.9s ease-out infinite;
+}
+.orn-ember.orn-spark { width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; animation-duration: 1.3s; }
+.orn-edge { position: absolute; pointer-events: none; }
+@keyframes orn-float { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -48px) scale(1); } }
+@keyframes orn-fall { 0% { opacity: 0; transform: translate(0, -8px) rotate(0); } 15% { opacity: .95; } 100% { opacity: 0; transform: translate(var(--dx), 44px) rotate(var(--r)); } }
+@keyframes orn-twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: .25; transform: scale(.6) rotate(70deg); } }
+@keyframes orn-drift { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)); } }
+@keyframes orn-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.5); } 8% { opacity: 1; }
+  50% { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--r) * .6)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 28px)) rotate(var(--r)); }
+}
+@keyframes orn-flit { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 25% { opacity: .85; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4); } }
+@keyframes orn-ember { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -58px) scale(.35); } }
+
+/* calm modes: static ornament, no particles */
+.perf .orn-p, .perf .orn-edge { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .orn, .orn * { animation: none !important; }
+  .orn-p, .orn-edge { display: none; }
+  [data-decor] .skin::before { animation: none !important; }
+}

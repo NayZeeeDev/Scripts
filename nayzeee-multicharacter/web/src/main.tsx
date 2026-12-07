@@ -10,6 +10,7 @@ import '@fontsource/barlow/latin-600.css';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import './index.css';
+import './skin.css';
 import App from './App';
 import { IS_MOCK, post, type NuiMessage } from './lib/nui';
 import { useStore } from './lib/store';

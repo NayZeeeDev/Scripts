@@ -10,7 +10,7 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import { create } from 'zustand';
 import { useSkin } from '../lib/store';
 import { SHAPES, mix, shamrockPath, transformPath } from '../lib/seasonal';
-import { cx } from './ui';
+const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
 
 export type OrnPlace = 'right' | 'left' | 'top' | 'top-right' | 'top-left';
 export type OrnSize = 'sm' | 'md' | 'lg';
