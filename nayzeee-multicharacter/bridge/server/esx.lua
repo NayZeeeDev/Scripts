@@ -94,8 +94,15 @@ function Bridge.FetchByIds(ids)
     return list
 end
 
--- Squad search. exact = identifier / stateid match, otherwise full-name LIKE
-function Bridge.Search(query, exact)
+-- Every character of an owner key (admin panel: offline license lookup)
+function Bridge.FetchByOwner(owner)
+    if type(owner) ~= 'string' or owner == '' then return {} end
+    return Bridge.Fetch(nil, owner)
+end
+
+-- Squad / admin search. exact = identifier / stateid match, otherwise full-name LIKE. limit = max rows (default 25)
+function Bridge.Search(query, exact, limit)
+    limit = math.max(1, math.min(math.floor(tonumber(limit) or 25), 100))
     local rows
     if exact then
         rows = {}
@@ -107,7 +114,7 @@ function Bridge.Search(query, exact)
         end
     else
         rows = MySQL.query.await([[SELECT identifier, firstname, lastname FROM `users`
-            WHERE `identifier` LIKE ? AND CONCAT(firstname, ' ', lastname) LIKE ? LIMIT 25]],
+            WHERE `identifier` LIKE ? AND CONCAT(firstname, ' ', lastname) LIKE ? LIMIT ]] .. limit,
             { PREFIX .. '%:%', '%' .. Bridge.LikeEscape(query) .. '%' }) or {}
     end
     local out = {}
@@ -178,8 +185,33 @@ function Bridge.ActiveJob(src)
     return x.job.name, tonumber(x.job.grade) or 0
 end
 
-function Bridge.NameTaken(first, last)
+-- exceptId: identifier to ignore (rename keeps its own name check out)
+function Bridge.NameTaken(first, last, exceptId)
+    if exceptId then
+        return MySQL.scalar.await('SELECT 1 FROM `users` WHERE LOWER(firstname) = LOWER(?) AND LOWER(lastname) = LOWER(?) AND `identifier` <> ? LIMIT 1', { first, last, exceptId }) ~= nil
+    end
     return MySQL.scalar.await('SELECT 1 FROM `users` WHERE LOWER(firstname) = LOWER(?) AND LOWER(lastname) = LOWER(?) LIMIT 1', { first, last }) ~= nil
+end
+
+-- Rename an OFFLINE character (CONTRACT §16). charge = { account = 'cash'|'bank', amount } | nil:
+-- taken from users.accounts JSON ('cash' = ESX 'money') in the same UPDATE, guarded against concurrent changes.
+-- Returns true, or false + 'missing' | 'funds' | 'race'
+function Bridge.Rename(charId, first, last, charge)
+    local row = MySQL.single.await('SELECT `accounts` FROM `users` WHERE `identifier` = ?', { charId })
+    if not row then return false, 'missing' end
+    if charge and (tonumber(charge.amount) or 0) > 0 then
+        local acc = NZ.Decode(row.accounts)
+        local key = charge.account == 'cash' and 'money' or 'bank'
+        local have = type(acc) == 'table' and tonumber(acc[key]) or 0
+        if have < charge.amount then return false, 'funds' end
+        acc[key] = have - charge.amount
+        local n = MySQL.update.await('UPDATE `users` SET `firstname` = ?, `lastname` = ?, `accounts` = ? WHERE `identifier` = ? AND `accounts` = ?',
+            { first, last, json.encode(acc), charId, row.accounts })
+        if n ~= 1 then return false, 'race' end
+        return true
+    end
+    MySQL.update.await('UPDATE `users` SET `firstname` = ?, `lastname` = ? WHERE `identifier` = ?', { first, last, charId })
+    return true
 end
 
 function Bridge.AddMoney(src, account, amount)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Camera, ScanFace, Shirt, Users2, Heart } from 'lucide-react';
-import { useStore, useChar } from '../lib/store';
+import { useStore, useChar, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
 import { t } from '../i18n';
@@ -119,7 +119,7 @@ export default function Lobby() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping() || useStore.getState().modal) return;
+      if (isTyping() || uiBlocked()) return;
       const st = useStore.getState();
       const k = e.key.toLowerCase();
       if (k === 'q' || k === 'e' || k === 'arrowleft' || k === 'arrowright' || k === 'arrowup' || k === 'arrowdown') {

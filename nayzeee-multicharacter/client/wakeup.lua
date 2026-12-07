@@ -12,7 +12,9 @@ if not NAYZEEE_LOCK_OK then return end
                 -> stretch -> NUI done. Controls are disabled meanwhile (thread ends with the wake-up);
                 any key skips after 1.5 s when skippable.
     NUI: wake { phase = 'closed' | 'open' | 'blink' | 'done', ms }
-    Wake.FindBed(origin, radius) / Wake.ModelName(hash) are shared with the admin /mc_bed helper (editor.lua).
+    Bed list = Config.WakeUp.bedProps merged with GlobalState.nzmBeds (DB wins), re-read on every lookup.
+    Shared with the admin tools (editor.lua /mc_bed, admin.lua bed editor): Wake.Models, Wake.Entry, Wake.FindBed,
+    Wake.ModelName, Wake.AutoPlacement, Wake.LiePoint, Wake.BedInfo, Wake.StandSpot.
 ]]
 
 Wake = { active = false, token = 0 }
@@ -22,30 +24,70 @@ local W = Config.WakeUp or {}
 local SKIP_KEYS = { 18, 21, 22, 24, 25, 32, 33, 34, 35, 38, 44, 176, 177, 191, 194, 200, 201, 202, 322 }
 
 -- ── bed models ───────────────────────────────────────────────────────────
-local models, byHash
+-- Bed list = Config.WakeUp.bedProps merged with GlobalState.nzmBeds (admin panel, DB entries win).
+-- Rebuilt on every lookup (GlobalState is read fresh: an admin save applies to the next wake-up).
+local models, byHash = {}, {}
+Wake.ignore = {}                 -- [entity] = true: never picked by FindBed (the admin bed editor's local prop)
 
-local function buildModels()
-    if models then return end
-    models, byHash = {}, {}
-    for key, entry in pairs(W.bedProps or {}) do
-        local hash = (type(key) == 'number' and key) or (type(key) == 'string' and joaat(key)) or nil
-        if hash then
-            local e = type(entry) == 'table' and entry or {}
-            local m = { hash = hash, name = key, offset = e.offset, heading = tonumber(e.heading) }
-            models[#models + 1] = m
-            byHash[U.Hash(hash)] = m
-        end
-    end
+local function keyHash(key)
+    if type(key) == 'number' then return math.tointeger(key) end
+    if type(key) ~= 'string' or key == '' then return nil end
+    if key:match('^%-?%d+$') then return math.tointeger(tonumber(key)) end
+    return joaat(key)
 end
 
--- Config key (model name) of a bed model hash, nil when it is not in bedProps
+-- {x,y,z} | {x=,y=,z=} | vector3 -> vec3 (nil when incomplete)
+local function toVec3(o)
+    local t = type(o)
+    if t ~= 'table' and t ~= 'vector3' and t ~= 'vector4' then return nil end
+    local x, y, z = tonumber(o.x or o[1]), tonumber(o.y or o[2]), tonumber(o.z or o[3])
+    if not x or not y or not z then return nil end
+    return vec3(x + 0.0, y + 0.0, z + 0.0)
+end
+Wake.ToVec3 = toVec3
+
+local function addModel(key, entry, source)
+    local hash = keyHash(key)
+    if not hash then return end
+    local e = type(entry) == 'table' and entry or {}
+    local m = { hash = hash, name = key, offset = toVec3(e.offset), heading = tonumber(e.heading),
+        label = e.label, source = source }
+    local h = U.Hash(hash)
+    if not byHash[h] then models[#models + 1] = m
+    else
+        for i, o in ipairs(models) do if U.Hash(o.hash) == h then models[i] = m break end end
+    end
+    byHash[h] = m
+end
+
+local function buildModels()
+    models, byHash = {}, {}
+    for key, entry in pairs(W.bedProps or {}) do addModel(key, entry, 'config') end
+    local db = GlobalState.nzmBeds
+    if type(db) == 'table' then
+        for key, entry in pairs(db) do addModel(key, entry, 'custom') end
+    end
+    return models, byHash
+end
+
+-- Merged bed list (fresh): array of { hash, name, offset = vec3|nil, heading|nil, label, source }, map by hash
+function Wake.Models() return buildModels() end
+
+-- Bed entry for a model name / hash (merged list), nil when unknown
+function Wake.Entry(model)
+    buildModels()
+    local h = keyHash(model)
+    return h and byHash[U.Hash(h)] or nil
+end
+
+-- Config / DB key (model name) of a bed model hash, nil when it is not a known bed
 function Wake.ModelName(hash)
     buildModels()
     local m = byHash[U.Hash(hash)]
     return m and m.name or nil
 end
 
--- Nearest bed prop around origin -> entity, bedProps entry ({ hash, name, offset, heading })
+-- Nearest bed prop around origin -> entity, bed entry ({ hash, name, offset, heading })
 function Wake.FindBed(origin, radius)
     buildModels()
     if #models == 0 then return nil end
@@ -54,7 +96,7 @@ function Wake.FindBed(origin, radius)
     radius = (radius or W.searchRadius or 30.0) + 0.0
     local best, bestDef, bestD
     local function consider(obj, def)
-        if not obj or obj == 0 or not DoesEntityExist(obj) then return end
+        if not obj or obj == 0 or Wake.ignore[obj] or not DoesEntityExist(obj) then return end
         local d = #(GetEntityCoords(obj) - o)
         if d <= radius and (not bestD or d < bestD) then best, bestDef, bestD = obj, def, d end
     end
@@ -71,29 +113,44 @@ function Wake.FindBed(origin, radius)
 end
 
 -- ── geometry ─────────────────────────────────────────────────────────────
+-- Automatic placement from the model's dimensions (bed-local, ped root): footprint centre,
+-- z = min.z + mattress + footHeight; heading (relative to the bed) along the long axis.
+-- -> offset vec3, heading, size vec3, min, max
+function Wake.AutoPlacement(model)
+    local min, max = GetModelDimensions(model)
+    local sx, sy = max.x - min.x, max.y - min.y
+    local longY = sy >= sx                                -- the body lies along the long side
+    local off = vec3((min.x + max.x) * 0.5, (min.y + max.y) * 0.5, min.z + (W.mattress or 0.6) + (Config.Scene.footHeight or 1.0))
+    return off, (longY and 0.0 or 90.0), vec3(sx, sy, max.z - min.z), min, max
+end
+
+-- Lie point on a bed entity. entry = { offset = vec3 (bed-local right/forward/up) | nil, heading = rel | nil };
+-- nil fields are automatic. -> world vec4 (ped root + heading), local offset used, relative heading used
+function Wake.LiePoint(bed, entry)
+    local autoOff, autoH = Wake.AutoPlacement(GetEntityModel(bed))
+    local off = (entry and toVec3(entry.offset)) or autoOff
+    local rel = (entry and tonumber(entry.heading)) or autoH
+    local p = GetOffsetFromEntityInWorldCoords(bed, off.x, off.y, off.z)
+    return vec4(p.x, p.y, p.z, (GetEntityHeading(bed) + rel) % 360.0), off, rel
+end
+
 -- info = { lie = vec4 (ped root), centre = vec3 (footprint centre on the floor), floorZ, across (unit), half, entity }
-local function bedInfo(bed, def)
-    local foot = Config.Scene.footHeight or 1.0
+function Wake.BedInfo(bed, def)
     local min, max = GetModelDimensions(GetEntityModel(bed))
     local pos, bh = GetEntityCoords(bed), GetEntityHeading(bed)
     local centre = GetOffsetFromEntityInWorldCoords(bed, (min.x + max.x) * 0.5, (min.y + max.y) * 0.5, 0.0)
     local sx, sy = max.x - min.x, max.y - min.y
-    local longY = sy >= sx                                -- the body lies along the long side
+    local longY = sy >= sx
     local floorZ = pos.z + min.z
-    local lie
-    if def and def.offset then
-        lie = GetOffsetFromEntityInWorldCoords(bed, def.offset.x + 0.0, def.offset.y + 0.0, (def.offset.z or 0.0) + 0.0)
-    else
-        lie = vec3(centre.x, centre.y, floorZ + (W.mattress or 0.6) + foot)
-    end
-    local heading = (def and def.heading) and (bh + def.heading) or (longY and bh or bh + 90.0)
+    local lie = Wake.LiePoint(bed, def)
     return {
-        lie = vec4(lie.x, lie.y, lie.z, heading % 360.0),
+        lie = lie,
         centre = vec3(centre.x, centre.y, floorZ), floorZ = floorZ,
         across = longY and NZ.Right(bh) or NZ.Fwd(bh), half = (longY and sx or sy) * 0.5,
         entity = bed,
     }
 end
+local bedInfo = Wake.BedInfo
 
 -- Server-provided bed vec4 (ped root): no entity, sides are perpendicular to the lie heading
 local function pointInfo(b)
@@ -114,7 +171,7 @@ local function freeLen(x, y, z, dir, maxd, ignore)
 end
 
 -- Standing spot beside the bed: the side with more free floor, ground-snapped, facing away from the bed
-local function standSpot(info)
+function Wake.StandSpot(info)
     local foot = Config.Scene.footHeight or 1.0
     local best, bestScore
     for _, sgn in ipairs({ 1.0, -1.0 }) do
@@ -228,7 +285,7 @@ local function run(house, st)
         local bed, def = Wake.FindBed(GetEntityCoords(ped), W.searchRadius)
         if bed then info = bedInfo(bed, def) end
     end
-    st.stand = info and standSpot(info) or nil
+    st.stand = info and Wake.StandSpot(info) or nil
 
     if W.firstPerson ~= false then
         st.view = GetFollowPedCamViewMode()

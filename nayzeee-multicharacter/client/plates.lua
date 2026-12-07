@@ -29,6 +29,9 @@ local function collect()
                 sub = jobLabel(data.job),
                 badge = a.kind == 'self' and 'self' or (a.kind == 'couple' and 'partner' or 'squad'),
                 online = online,
+                -- §18: self -> own Discord avatar (profile, else the character's), squad / couple -> link other.avatar
+                avatar = (a.kind == 'self' and ((Main.info.profile and Main.info.profile.avatar) or (a.char and a.char.avatar)))
+                    or (a.other and a.other.avatar) or nil,
             }
         end
     end
@@ -48,7 +51,8 @@ local function changed(a, b)
     if not b or #a ~= #b then return true end
     for i = 1, #a do
         local x, y = a[i], b[i]
-        if x.key ~= y.key or x.visible ~= y.visible or x.name ~= y.name or x.sub ~= y.sub or x.online ~= y.online then return true end
+        if x.key ~= y.key or x.visible ~= y.visible or x.name ~= y.name or x.sub ~= y.sub or x.online ~= y.online
+            or x.avatar ~= y.avatar then return true end
         if math.abs(x.x - y.x) > EPS or math.abs(x.y - y.y) > EPS then return true end
     end
     return false

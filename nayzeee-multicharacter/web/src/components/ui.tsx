@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronRight, X } from 'lucide-react';
 import { cue } from '../lib/audio';
-import { useStore } from '../lib/store';
+import { useStore, uiBlocked } from '../lib/store';
 import { t } from '../i18n';
 
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ');
@@ -165,7 +165,7 @@ export function HoldButton({
   useEffect(() => {
     if (!hotkey) return;
     const down = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat || isTyping() || useStore.getState().modal) return;
+      if (e.key !== 'Enter' || e.repeat || isTyping() || uiBlocked()) return;
       e.preventDefault();
       begin();
     };

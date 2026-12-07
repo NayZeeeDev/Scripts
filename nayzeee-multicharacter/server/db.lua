@@ -20,6 +20,7 @@ local schema = {
         `created_at`  INT UNSIGNED NULL,
         `last_played` INT UNSIGNED NULL,
         `playtime`    INT UNSIGNED NOT NULL DEFAULT 0,
+        `renamed_at`  INT          NULL,
         PRIMARY KEY (`charid`), KEY `owner` (`owner`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
     [[CREATE TABLE IF NOT EXISTS `multichar_slots` (
@@ -50,10 +51,62 @@ local schema = {
         `code` VARCHAR(64) NOT NULL, `owner` VARCHAR(64) NOT NULL, `at` INT UNSIGNED NOT NULL,
         PRIMARY KEY (`code`, `owner`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
+    -- wake-up beds tuned in the admin panel (CONTRACT §17; merged over Config.WakeUp.bedProps, DB wins)
+    [[CREATE TABLE IF NOT EXISTS `multichar_beds` (
+        `model`      VARCHAR(64) NOT NULL,
+        `label`      VARCHAR(64) NULL,
+        `off_x`      FLOAT       NULL,
+        `off_y`      FLOAT       NULL,
+        `off_z`      FLOAT       NULL,
+        `heading`    FLOAT       NULL,
+        `author`     VARCHAR(64) NULL,
+        `updated_at` INT         NULL,
+        PRIMARY KEY (`model`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
+    -- every write action from the admin panel / admin commands
+    [[CREATE TABLE IF NOT EXISTS `multichar_admin_log` (
+        `id`      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        `admin`   VARCHAR(64)  NOT NULL,
+        `action`  VARCHAR(32)  NOT NULL,
+        `target`  VARCHAR(96)  NULL,
+        `details` TEXT         NULL,
+        `at`      INT          NOT NULL,
+        PRIMARY KEY (`id`), KEY `at` (`at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
+    -- Discord avatar / name per owner (CONTRACT §18) so offline squad members still show theirs
+    [[CREATE TABLE IF NOT EXISTS `multichar_profiles` (
+        `owner`      VARCHAR(64)  NOT NULL,
+        `discord`    VARCHAR(32)  NULL,
+        `avatar`     VARCHAR(255) NULL,
+        `name`       VARCHAR(64)  NULL,
+        `updated_at` INT          NULL,
+        PRIMARY KEY (`owner`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4]],
+}
+
+-- Columns added after the first release: { table, column, definition }
+local columnsAdded = {
+    { 'multichar_characters', 'renamed_at', 'INT NULL' },
 }
 
 local function tableExists(name)
     return MySQL.scalar.await('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1', { name }) ~= nil
+end
+
+local function columnExists(tbl, col)
+    return MySQL.scalar.await('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1', { tbl, col }) ~= nil
+end
+
+local function addColumns()
+    for _, c in ipairs(columnsAdded) do
+        local ok, err = pcall(function()
+            if not columnExists(c[1], c[2]) then
+                MySQL.query.await(('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(c[1], c[2], c[3]))
+                print(('^2[nzm] added column %s.%s^0'):format(c[1], c[2]))
+            end
+        end)
+        if not ok then print(('^1[nzm] adding column %s.%s failed: %s^0'):format(c[1], c[2], err)) end
+    end
 end
 
 local function isEmpty(name)
@@ -88,6 +141,7 @@ MySQL.ready(function()
         local ok, err = pcall(MySQL.query.await, schema[i])
         if not ok then print(('^1[nzm] table setup failed: %s^0'):format(err)) end
     end
+    addColumns()
     migrate()
     DB.ready = true
 end)
@@ -118,7 +172,7 @@ end
 local columns = {
     theme = 'theme', mood = 'mood', pose = 'pose', couplePose = 'couple_pose', weapon = 'weapon',
     pet = 'pet', petName = 'pet_name', nationality = 'nationality', backstory = 'backstory',
-    favorite = 'favorite', disabled = 'disabled', lastPlayed = 'last_played',
+    favorite = 'favorite', disabled = 'disabled', lastPlayed = 'last_played', renamedAt = 'renamed_at',
 }
 
 function DB.Set(charid, key, value)
@@ -133,6 +187,13 @@ end
 function DB.SetFavorite(owner, charid, on)
     MySQL.update.await('UPDATE `multichar_characters` SET favorite = 0 WHERE owner = ?', { owner })
     if on then MySQL.update.await('UPDATE `multichar_characters` SET favorite = 1 WHERE charid = ?', { charid }) end
+end
+
+-- Admin: clear every lobby pref (theme / mood / pose / couple pose / weapon / pet / pet name)
+function DB.ResetPrefs(charid)
+    return MySQL.update.await([[UPDATE `multichar_characters`
+        SET theme = NULL, mood = NULL, pose = NULL, couple_pose = NULL, weapon = NULL, pet = NULL, pet_name = NULL
+        WHERE charid = ?]], { charid })
 end
 
 function DB.AddPlaytime(charid, seconds)

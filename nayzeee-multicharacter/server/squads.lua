@@ -166,6 +166,12 @@ function Squads.Get(charId)
     local ids = {}
     for _, r in ipairs(rows) do local _, o = side(r, charId) ids[#ids + 1] = o end
     local others, meta, stale = chars(ids), DB.Prefs(ids), {}
+    local owners = {}
+    for _, oid in ipairs(ids) do
+        local o = (meta[oid] and meta[oid].owner) or (others[oid] and others[oid].owner)
+        if o then owners[#owners + 1] = o end
+    end
+    Profiles.Preload(owners)
 
     for _, r in ipairs(rows) do
         local sd, oid = side(r, charId)
@@ -191,6 +197,7 @@ function Squads.Get(charId)
                         model  = o.model,
                         skin   = o.skin,
                         gender = o.gender,
+                        avatar = Profiles.Avatar(m.owner or o.owner),
                         prefs  = { pose = prefs.pose, couplePose = prefs.couplePose, weapon = prefs.weapon },
                         weapon = Weapons.Resolve(o.id, prefs.weapon, o.raw),
                     },
@@ -476,6 +483,17 @@ function Squads.Visible(charId, linkId, visible)
     MySQL.update.await(('UPDATE %s SET `%s_visible` = ?, updated_at = ? WHERE id = ?'):format(TABLE, sd), { visible and 1 or 0, os.time(), row.id })
     Squads.Notify(charId)
     return { ok = true }
+end
+
+-- Admin panel: remove any link by id (no ownership), tell both sides. Returns { ok, msg, data = { sender, target, type } }
+function Squads.AdminRemove(linkId)
+    return serial(function()
+        local row = byId(linkId)
+        if not row then return fail('not_found') end
+        MySQL.update.await(('DELETE FROM %s WHERE id = ?'):format(TABLE), { row.id })
+        Squads.Notify(row.sender, row.target)
+        return { ok = true, msg = T('t_sq_removed'), data = { sender = row.sender, target = row.target, type = row.type, status = row.status } }
+    end)
 end
 
 -- Character deleted: drop every link and tell the other sides

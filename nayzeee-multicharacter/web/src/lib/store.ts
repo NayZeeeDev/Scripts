@@ -5,10 +5,12 @@ import type {
 import { post } from './nui';
 import { configureAudio, cue, setAmbience, shutdownAudio } from './audio';
 import { setLocale } from '../i18n';
-import { resolveAccent, setFormat } from './format';
+import { setFormat } from './format';
+import { applyAccentVars, computeAccent, skinTheme } from './skin';
 
 export const DEFAULT_SETTINGS: Settings = {
   scale: 1, muted: false, uiVolume: 0.6, ambientVolume: 0.35, sway: true, dof: true, plates: true, perf: false, bars: true, overlay: true,
+  accentMode: 'server', accentPreset: '', accentHex: '', personalOverHoliday: false, holidaySkin: true,
 };
 
 const EMPTY_SQUAD: SquadNui = { links: [], incoming: [], outgoing: [] };
@@ -18,7 +20,8 @@ export type Modal =
   | { kind: 'settings' }
   | { kind: 'quit' }
   | { kind: 'delete'; slot: number }
-  | { kind: 'removeLink'; id: number; name: string };
+  | { kind: 'removeLink'; id: number; name: string }
+  | { kind: 'rename'; slot: number };
 
 interface State {
   cfg: UiConfig | null;
@@ -45,6 +48,8 @@ interface State {
   freeze: { id: number; fading: boolean; ms: number } | null;
   /** First-person wake-up eyelids (contract §13). seq bumps on every message so repeats replay. */
   wake: { phase: WakePhase; ms?: number; seq: number } | null;
+  /** Admin panel (contract §17) — mounted independently of the lobby views */
+  admin: boolean;
 
   boot: (cfg: UiConfig) => void;
   onMessage: (action: string, data: any) => void;
@@ -63,12 +68,11 @@ let toastId = 1;
 let settingsT: number | undefined;
 let settingsSeq = 0;
 
-function applyAccent(cfg: UiConfig) {
-  const [hi, base, lo] = resolveAccent(cfg.ui?.accent, cfg.ui?.accents);
-  const r = document.documentElement.style;
-  r.setProperty('--accent-hi', hi);
-  r.setProperty('--accent', base);
-  r.setProperty('--accent-lo', lo);
+/** Re-resolve the interface accent: holiday palette > personal colour > server accent (contract §14/§15) */
+export function refreshAccent() {
+  const { cfg, settings, view, lobby } = useStore.getState();
+  if (!cfg) return;
+  applyAccentVars(computeAccent(cfg, settings, skinTheme(cfg, settings, view, lobby?.theme)).rgb);
 }
 
 function audioFrom(cfg: UiConfig | null, s: Settings) {
@@ -103,14 +107,15 @@ export const useStore = create<State>((set, get) => ({
   veil: { on: true, ms: 0 },
   freeze: null,
   wake: null,
+  admin: false,
 
   boot: (cfg) => {
     setLocale(cfg.locale);
     setFormat(cfg.ui?.currency, cfg.ui?.dateFormat);
-    applyAccent(cfg);
     const settings = { ...DEFAULT_SETTINGS, ...(cfg.settings || {}) };
     audioFrom(cfg, settings);
     set({ cfg, settings, ...(cfg.veil === false ? { veil: { on: false, ms: 0 } } : {}) });
+    refreshAccent();
   },
 
   onMessage: (action, d) => {
@@ -201,6 +206,10 @@ export const useStore = create<State>((set, get) => ({
         audioFrom(s.cfg, settings);
         break;
       }
+      case 'admin':
+        set({ admin: !!d?.open });
+        if (d?.open) cue('whoosh');
+        break;
     }
   },
 
@@ -261,3 +270,14 @@ export const useStore = create<State>((set, get) => ({
 }));
 
 export const useChar = () => useStore((s) => s.lobby?.characters.find((c) => c.slot === s.selected));
+
+// Keep the accent in sync with everything it depends on (settings preview is live)
+useStore.subscribe((s, p) => {
+  if (s.cfg !== p.cfg || s.settings !== p.settings || s.view !== p.view || s.lobby?.theme !== p.lobby?.theme) refreshAccent();
+});
+
+/** Holiday theme whose UI skin is active (contract §14), undefined otherwise */
+export const useSkin = () => useStore((s) => skinTheme(s.cfg, s.settings, s.view, s.lobby?.theme));
+
+/** Keyboard owned by something above the lobby (modal / admin panel) */
+export const uiBlocked = () => { const s = useStore.getState(); return !!s.modal || s.admin; };

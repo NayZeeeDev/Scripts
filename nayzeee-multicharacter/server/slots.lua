@@ -32,31 +32,51 @@ local function discordRoles(src)
 end
 
 -- Slot sources: default < ACE < license < Discord role (highest wins) + granted extra (admin / codes / Tebex)
--- Returns total, info (for Settings > Account and /mc_slotsinfo)
+-- Returns total, info (for Settings > Account, /mc_slotsinfo and the admin panel).
+-- src may be nil for an OFFLINE owner: only the license list and the granted extra can be resolved then.
+-- info.sources = { ace = n|nil, license = n|nil, discord = n|nil, codes = extra } (best match per source)
 function Slots.Get(src, owner)
     local cfg = Config.Slots
     local base, source = cfg.default, 'default'
+    local sources = {}
 
-    for perm, n in pairs(cfg.ace or {}) do
-        if n > base and IsPlayerAceAllowed(src, perm) then base, source = n, 'ace:' .. perm end
+    if src then
+        for perm, n in pairs(cfg.ace or {}) do
+            if IsPlayerAceAllowed(src, perm) then
+                if not sources.ace or n > sources.ace then sources.ace = n end
+                if n > base then base, source = n, 'ace:' .. perm end
+            end
+        end
     end
 
-    for _, t in ipairs({ 'license', 'license2' }) do
-        local lic = GetPlayerIdentifierByType(src, t)
+    local lics = {}
+    if src then
+        for _, t in ipairs({ 'license', 'license2' }) do lics[#lics + 1] = GetPlayerIdentifierByType(src, t) end
+    elseif type(owner) == 'string' then
+        local bare = owner:gsub('^license2?:', '')
+        lics = { owner, 'license:' .. bare, 'license2:' .. bare }
+    end
+    for _, lic in ipairs(lics) do
         local n = lic and cfg.licenses[lic]
-        if n and n > base then base, source = n, 'license' end
+        if n then
+            if not sources.license or n > sources.license then sources.license = n end
+            if n > base then base, source = n, 'license' end
+        end
     end
 
-    local roles = discordRoles(src)
+    local roles = src and discordRoles(src)
     if roles then
         for i = 1, #roles do
             local n = cfg.discord.roles[roles[i]]
-            if n and n > base then base, source = n, 'discord' end
+            if n then
+                if not sources.discord or n > sources.discord then sources.discord = n end
+                if n > base then base, source = n, 'discord' end
+            end
         end
     end
 
     local extra = owner and DB.Extra(owner) or 0
+    sources.codes = extra
     local total = math.max(1, math.min(cfg.max, base + extra))
-    return total, { base = base, source = source, extra = extra, total = total, max = cfg.max }
+    return total, { base = base, source = source, extra = extra, total = total, max = cfg.max, sources = sources }
 end
-

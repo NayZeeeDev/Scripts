@@ -87,6 +87,16 @@ local function resolvePet(prefs, allowed)
     return { id = p.id, model = p.model, name = name or p.label }
 end
 
+-- Unix time the character may be renamed again (Config.Characters.rename.cooldownDays), nil = now
+function Characters.RenameAvailableAt(m)
+    local rc = Config.Characters.rename or {}
+    local at = m and tonumber(m.renamed_at)
+    local days = tonumber(rc.cooldownDays) or 0
+    if not at or days <= 0 then return nil end
+    local t = math.floor(at + days * 86400)
+    return t > os.time() and t or nil
+end
+
 -- c = normalised framework character, m = multichar_characters row, src = owner (ace pets), total = unlocked slots
 function Characters.Build(c, m, src, total)
     m = m or {}
@@ -124,6 +134,8 @@ function Characters.Build(c, m, src, total)
         weapons     = Weapons.List(c.id, c.raw),
         pet         = resolvePet(prefs, pets),
         pets        = pets,
+        renameAvailableAt = Characters.RenameAvailableAt(m),
+        avatar      = Profiles.Avatar(m.owner or c.owner),     -- owner's Discord avatar (CONTRACT §18)
     }
 end
 
@@ -136,6 +148,7 @@ function Characters.List(src, owner, total)
         raw[rows[i].id] = rows[i]
     end
     local meta = DB.Prefs(ids)
+    Profiles.Preload({ owner })
 
     local out = {}
     for i = 1, #rows do
@@ -143,7 +156,7 @@ function Characters.List(src, owner, total)
         local m = meta[c.id]
         if not m then
             DB.Ensure(c.id, owner)
-            m = {}
+            m = { owner = owner }
         end
         out[#out + 1] = Characters.Build(c, m, src, total)
     end

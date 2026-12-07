@@ -7,11 +7,123 @@ local function reply(src, msg, kind)
     if src <= 0 then print('[nzm] ' .. msg) else TriggerClientEvent('nzm:client:notify', src, msg, kind or 'info') end
 end
 
--- "12" (online id) or a raw owner key (license)
-local function ownerOf(target)
-    local id = tonumber(target)
-    if id and GetPlayerName(id) then return Bridge.Owner(id), id end
-    if type(target) == 'string' and #target > 8 and #target <= 64 then return target, nil end
+--[[
+    AdminOps: the admin internals shared by the /mc_ commands and the admin panel (server/admin.lua).
+    Every function trusts its caller to have checked the ACE; they validate their own arguments.
+]]
+AdminOps = {}
+
+-- License the admin log stores for src (console = 'console')
+function AdminOps.License(src)
+    if not src or src <= 0 then return 'console' end
+    return GetPlayerIdentifierByType(src, 'license') or ('id:' .. tostring(src))
+end
+
+-- Write action -> multichar_admin_log + Discord log (event defaults to 'admin')
+function AdminOps.Audit(src, action, target, details, event)
+    local enc = nil
+    if details ~= nil then
+        local ok, j = pcall(json.encode, details)
+        enc = ok and j or nil
+    end
+    MySQL.insert('INSERT INTO `multichar_admin_log` (admin, action, target, details, at) VALUES (?, ?, ?, ?, ?)', {
+        AdminOps.License(src):sub(1, 64), tostring(action):sub(1, 32), target ~= nil and tostring(target):sub(1, 96) or nil, enc, os.time(),
+    })
+    local fields = { { 'Action', action } }
+    if target ~= nil then fields[#fields + 1] = { 'Target', tostring(target) } end
+    if type(details) == 'table' then
+        local keys = {}
+        for k in pairs(details) do keys[#keys + 1] = tostring(k) end
+        table.sort(keys)
+        for _, k in ipairs(keys) do
+            local v = details[k]
+            if type(v) == 'table' then local ok, j = pcall(json.encode, v) v = ok and j or '?' end
+            fields[#fields + 1] = { k, tostring(v) }
+        end
+    end
+    Logs.Send(event or 'admin', src, fields)
+end
+
+-- "12" / 12 (online server id) or a raw owner key (license). Returns owner, onlineSrc|nil
+function AdminOps.Target(target)
+    local n = tonumber(target)
+    local id = n and math.tointeger(n)
+    if id and id > 0 and GetPlayerName(id) then return Bridge.Owner(id), id end
+    if type(target) == 'string' then
+        target = NZ.Trim(target)
+        if #target >= 8 and #target <= 64 and target:match('^[%w:_%-]+$') then return target, nil end
+    end
+end
+
+function AdminOps.SetExtra(src, owner, extra)
+    extra = math.max(0, math.floor(extra))
+    DB.SetExtra(owner, extra)
+    AdminOps.Audit(src, 'setSlots', owner, { extra = extra }, 'slots')
+    return extra
+end
+
+function AdminOps.AddExtra(src, owner, amount)
+    amount = math.floor(amount)
+    local extra = DB.AddExtra(owner, amount)
+    AdminOps.Audit(src, 'addSlots', owner, { amount = amount, extra = extra }, 'slots')
+    return extra
+end
+
+-- Redeem code: [%w-_] up to 64 chars, 1-5 slots, 1-10000 uses. Upserts. Returns code or nil, msgKey
+function AdminOps.SaveCode(src, code, slots, uses)
+    code = NZ.Trim(type(code) == 'string' and code or '')
+    if code == '' or #code > 64 or not code:match('^[%w%-_]+$') then return nil, 't_invalid' end
+    slots, uses = math.tointeger(tonumber(slots) or 0), math.tointeger(tonumber(uses or 1) or 0)
+    if not slots or slots < 1 or slots > 5 or not uses or uses < 1 or uses > 10000 then return nil, 't_invalid' end
+    MySQL.insert.await([[INSERT INTO `multichar_codes` (code, slots, uses, used, created_at) VALUES (?, ?, ?, 0, ?)
+        ON DUPLICATE KEY UPDATE slots = VALUES(slots), uses = VALUES(uses)]], { code, slots, uses, os.time() })
+    AdminOps.Audit(src, 'createCode', code, { slots = slots, uses = uses })
+    return code
+end
+
+-- Delete a character everywhere. Refused while somebody is PLAYING it (force-relog them first).
+-- Returns true or false, msgKey
+function AdminOps.DeleteCharacter(src, charId)
+    if not Validate.Id(charId) then return false, 'not_found' end
+    if Sessions.Playing(charId) then return false, 'a_char_playing' end
+    local found = Bridge.FetchByIds({ charId })[1]
+    if not found and not DB.Get(charId) then return false, 'not_found' end
+    local ok, done = pcall(Bridge.Delete, 0, charId)
+    if not ok then print(('^1[nzm] admin delete failed: %s^0'):format(done)) end
+    if not ok or not done then return false, 't_error' end
+    DB.Delete(charId)
+    Squads.Purge(charId)
+    Weapons.Forget(charId)
+    for _, s in pairs(Sessions) do                    -- drop it from any open lobby list
+        local c = s.byId and s.byId[charId]
+        if c then
+            s.byId[charId] = nil
+            if s.bySlot and s.bySlot[c.slot] == c then s.bySlot[c.slot] = nil end
+            if s.raw then s.raw[charId] = nil end
+        end
+    end
+    AdminOps.Audit(src, 'delete', charId, { name = found and Characters.Name(found) or nil })
+    Logs.Send('deleted', src, { { 'Character', found and Characters.Name(found) or '-' }, { 'ID', charId }, { 'By', 'admin' } })
+    return true
+end
+
+-- Disable / enable a character (live lobbies updated). Returns true or false, msgKey
+function AdminOps.SetDisabled(src, charId, disabled)
+    if not Validate.Id(charId) then return false, 'not_found' end
+    local owner = Characters.OwnerOf(charId)
+    if not owner then
+        local c = Bridge.FetchByIds({ charId })[1]
+        if not c then return false, 'not_found' end
+        owner = c.owner or 'unknown'
+    end
+    DB.Ensure(charId, owner)
+    DB.Set(charId, 'disabled', disabled)
+    for _, s in pairs(Sessions) do
+        if s.byId and s.byId[charId] then s.byId[charId].disabled = disabled end
+    end
+    Squads.Notify(charId)
+    AdminOps.Audit(src, disabled and 'disable' or 'enable', charId)
+    return true
 end
 
 -- ── player: relog ─────────────────────────────────────────────────────────
@@ -29,10 +141,9 @@ lib.addCommand('mc_setslots', {
     help = T('c_setslots'), restricted = ADMIN,
     params = { { name = 'target', type = 'string', help = 'Server id or license' }, { name = 'extra', type = 'number', help = 'Extra slots' } },
 }, function(src, args)
-    local owner = ownerOf(args.target)
+    local owner = AdminOps.Target(args.target)
     if not owner then return reply(src, T('not_found'), 'error') end
-    DB.SetExtra(owner, math.floor(args.extra))
-    Logs.Send('slots', src, { { 'Owner', owner }, { 'Extra', args.extra } })
+    AdminOps.SetExtra(src, owner, args.extra)
     reply(src, T('done'), 'success')
 end)
 
@@ -40,10 +151,9 @@ lib.addCommand('mc_addslots', {
     help = T('c_addslots'), restricted = ADMIN,
     params = { { name = 'target', type = 'string', help = 'Server id or license' }, { name = 'amount', type = 'number', help = 'Slots to add (negative removes)' } },
 }, function(src, args)
-    local owner = ownerOf(args.target)
+    local owner = AdminOps.Target(args.target)
     if not owner then return reply(src, T('not_found'), 'error') end
-    local extra = DB.AddExtra(owner, math.floor(args.amount))
-    Logs.Send('slots', src, { { 'Owner', owner }, { 'Extra', extra } })
+    local extra = AdminOps.AddExtra(src, owner, args.amount)
     reply(src, T('done') .. (' (%s)'):format(extra), 'success')
 end)
 
@@ -65,12 +175,8 @@ lib.addCommand('mc_code', {
         { name = 'uses', type = 'number', help = 'Total redemptions (one per player)', optional = true },
     },
 }, function(src, args)
-    local code = tostring(args.code)
-    if #code > 64 or not code:match('^[%w%-_]+$') then return reply(src, T('t_invalid'), 'error') end
-    local slots, uses = math.floor(args.slots), math.max(1, math.floor(args.uses or 1))
-    MySQL.insert.await([[INSERT INTO `multichar_codes` (code, slots, uses, used, created_at) VALUES (?, ?, ?, 0, ?)
-        ON DUPLICATE KEY UPDATE slots = VALUES(slots), uses = VALUES(uses)]], { code, slots, uses, os.time() })
-    Logs.Send('admin', src, { { 'Action', 'code' }, { 'Code', code }, { 'Slots', slots }, { 'Uses', uses } })
+    local code, err = AdminOps.SaveCode(src, tostring(args.code), math.floor(args.slots), math.floor(args.uses or 1))
+    if not code then return reply(src, T(err), 'error') end
     reply(src, T('done'), 'success')
 end)
 
@@ -79,28 +185,14 @@ lib.addCommand('mc_delchar', {
     help = T('c_delchar'), restricted = ADMIN,
     params = { { name = 'charid', type = 'string', help = 'ESX identifier (char1:xxx) or citizenid' } },
 }, function(src, args)
-    if not Validate.Id(args.charid) then return reply(src, T('not_found'), 'error') end
-    if Sessions.Playing(args.charid) then return reply(src, T('t_relog_busy'), 'error') end
-    local ok, done = pcall(Bridge.Delete, 0, args.charid)
-    if not ok or not done then return reply(src, T('t_error'), 'error') end
-    DB.Delete(args.charid)
-    Squads.Purge(args.charid)
-    Weapons.Forget(args.charid)
-    Logs.Send('admin', src, { { 'Action', 'delete' }, { 'Character', args.charid } })
-    reply(src, T('done'), 'success')
+    local ok, err = AdminOps.DeleteCharacter(src, args.charid)
+    reply(src, ok and T('done') or T(err == 'a_char_playing' and 't_relog_busy' or err), ok and 'success' or 'error')
 end)
 
 local function toggle(disabled)
     return function(src, args)
-        if not Validate.Id(args.charid) then return reply(src, T('not_found'), 'error') end
-        DB.Ensure(args.charid, Characters.OwnerOf(args.charid) or 'unknown')
-        DB.Set(args.charid, 'disabled', disabled)
-        for _, s in pairs(Sessions) do
-            if s.byId and s.byId[args.charid] then s.byId[args.charid].disabled = disabled end
-        end
-        Squads.Notify(args.charid)
-        Logs.Send('admin', src, { { 'Action', disabled and 'disable' or 'enable' }, { 'Character', args.charid } })
-        reply(src, T('done'), 'success')
+        local ok, err = AdminOps.SetDisabled(src, args.charid, disabled)
+        reply(src, ok and T('done') or T(err), ok and 'success' or 'error')
     end
 end
 
@@ -119,6 +211,7 @@ lib.addCommand('mc_forcerelog', {
     params = { { name = 'id', type = 'playerId', help = 'Server id' } },
 }, function(src, args)
     local ok = Relog(args.id, true)
+    if ok then AdminOps.Audit(src, 'relog', args.id) end
     reply(src, ok and T('done') or T('t_relog_busy'), ok and 'success' or 'error')
 end)
 
@@ -143,7 +236,8 @@ end)
 
 -- ── install doctor ────────────────────────────────────────────────────────
 -- Catches the setup mistakes that break multicharacter scripts. Runs on start (Config.Doctor) and with /mc_doctor.
-local function doctor()
+-- Returns { { level = 'ok'|'warn'|'error', text } ... } (admin panel 'doctor')
+function AdminOps.Doctor()
     local problems, notes = {}, {}
 
     if NZ.Framework == 'none' then problems[#problems + 1] = 'No framework found (es_extended, qb-core or qbx_core).' end
@@ -203,14 +297,23 @@ local function doctor()
     if Config.Slots.discord.enabled and GetConvar(ServerConfig.DiscordTokenConvar, '') == '' then
         notes[#notes + 1] = ('Discord role slots are enabled but "%s" is not set.'):format(ServerConfig.DiscordTokenConvar)
     end
-
-    print(('^6[nayzeee-multicharacter]^7 v%s  framework: ^5%s^7'):format(NZ.Version, NZ.Framework))
-    if #problems == 0 then
-        print('^2  Install looks good.^7')
-    else
-        for _, p in ipairs(problems) do print('^1  x ' .. p .. '^7') end
+    if Profiles.Enabled() and GetConvar(ServerConfig.DiscordTokenConvar, '') == '' then
+        notes[#notes + 1] = ('Discord avatars are enabled but "%s" is not set: everyone gets Discord\'s default avatar.'):format(ServerConfig.DiscordTokenConvar)
     end
-    for _, n in ipairs(notes) do print('^3  ! ' .. n .. '^7') end
+
+    local out = {}
+    if #problems == 0 then out[1] = { level = 'ok', text = 'Install looks good.' } end
+    for _, p in ipairs(problems) do out[#out + 1] = { level = 'error', text = p } end
+    for _, n in ipairs(notes) do out[#out + 1] = { level = 'warn', text = n } end
+    return out
+end
+
+local doctorColor = { ok = '^2  ', error = '^1  x ', warn = '^3  ! ' }
+local function doctor()
+    local list = AdminOps.Doctor()
+    print(('^6[nayzeee-multicharacter]^7 v%s  framework: ^5%s^7'):format(NZ.Version, NZ.Framework))
+    for _, d in ipairs(list) do print((doctorColor[d.level] or '  ') .. d.text .. '^7') end
+    return list
 end
 
 lib.addCommand('mc_doctor', { help = T('c_doctor'), restricted = ADMIN }, function(src)

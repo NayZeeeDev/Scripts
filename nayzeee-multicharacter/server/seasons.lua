@@ -7,6 +7,7 @@ if not NAYZEEE_LOCK_OK then return end
     Seasons.Available(id)  -> bool   (non-holiday themes are always available)
     Seasons.IsHoliday(id)  -> bool
     Seasons.Payload()      -> { month, day, active, available = { themeId... } }   (BootData.season)
+    Seasons.Override() / Seasons.SetOverride(id|nil)   admin-forced holiday (KVP 'nzm:seasonOverride')
 
     A holiday theme carries `holiday = { month = 1..12, from = 'MM-DD'|nil, to = 'MM-DD'|nil }`.
     Default window = the whole month; from > to wraps the year end. Availability ('season') widens the
@@ -114,7 +115,44 @@ function Seasons.Compute(month, day)
     return out
 end
 
+-- ── admin override (CONTRACT §17): one holiday forced active + available for everyone, persisted in KVP ──
+local KVP = 'nzm:seasonOverride'
+local override = GetResourceKvpString(KVP)
+if override == '' then override = nil end
+
 local cache, cacheKey
+
+-- Override theme id, only while that theme still exists in config
+function Seasons.Override()
+    return override and Config.LobbyThemes and Config.LobbyThemes[override] and override or nil
+end
+
+-- id = holiday theme id, nil clears
+function Seasons.SetOverride(id)
+    if id == nil then
+        DeleteResourceKvp(KVP)
+        override = nil
+    else
+        SetResourceKvp(KVP, id)
+        override = id
+    end
+    cache, cacheKey = nil, nil
+end
+
+local function applyOverride(res)
+    local id = Seasons.Override()
+    if not id then return res end
+    res.active = id
+    res.available[id] = true
+    res.override = id
+    local order = {}
+    for _, tid in ipairs(sortedIds()) do
+        if res.available[tid] then order[#order + 1] = tid end
+    end
+    res.order = order
+    return res
+end
+
 function Seasons.Now()
     local t = os.date('*t')
     local key = t.year * 1000 + t.yday
@@ -127,7 +165,8 @@ function Seasons.Now()
             if th.holiday == nil then res.available[id] = true; res.order[#res.order + 1] = id end
         end
     end
-    cache, cacheKey = res, key
+    local okO, withOverride = pcall(applyOverride, res)
+    cache, cacheKey = okO and withOverride or res, key
     return cache
 end
 

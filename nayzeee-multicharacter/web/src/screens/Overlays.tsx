@@ -215,7 +215,7 @@ export default function Overlays() {
   useEffect(() => {
     if (!modal) return;
     cue('whoosh');
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close(); } };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useStore.getState().admin) { e.stopImmediatePropagation(); close(); } };
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
   }, [modal]);

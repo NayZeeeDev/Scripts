@@ -153,6 +153,21 @@ function Validate.Registration(form)
     return out
 end
 
+-- Rename (lobby + admin panel): same rules as registration. exceptId = the character being renamed
+-- (excluded from uniqueFullName). Returns { firstname, lastname } or nil + { field = errorKey }
+function Validate.Name(first, last, exceptId)
+    local errors, out = {}, {}
+    local f, e1 = name(type(first) == 'string' and first or '')
+    local l, e2 = name(type(last) == 'string' and last or '')
+    if e1 then errors.firstname = e1 else out.firstname = f end
+    if e2 then errors.lastname = e2 else out.lastname = l end
+    if not e1 and not e2 and R.name.uniqueFullName and Bridge.NameTaken(f, l, exceptId) then
+        errors.lastname = 'v_taken'
+    end
+    if next(errors) then return nil, errors end
+    return out
+end
+
 -- error keys -> localised messages with their numbers filled in
 function Validate.Messages(errors)
     local T, msgs = NZ.T, {}

@@ -87,6 +87,13 @@ Locales['en'] = {
     c_code            = 'Create a slot redeem code',
     c_doctor          = 'Run the install doctor',
     c_bed             = 'Lie on a bed and copy a tuned wake-up bed entry (admin)',
+    c_admin           = 'Open the multicharacter admin panel',
+
+    -- admin panel / bed editor
+    adm_bed_model     = 'Unknown model: %s',
+    adm_bed_busy      = 'Close the scene editor first',
+    adm_bed_off       = 'The bed editor is not running',
+    adm_bed_none      = 'No known bed prop within %.0f m',
     done              = 'Done',
     not_found         = 'Not found',
 

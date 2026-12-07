@@ -41,6 +41,8 @@ local function uiConfig()
     for _, p in ipairs(Config.Pets.list or {}) do pets[#pets + 1] = { id = p.id, label = p.label, icon = p.icon or p.kind, kind = p.kind } end
 
     local R, W, UI, SE = Config.Registration, Config.WeaponShowcase, Config.UI, Config.Seasonal or {}
+    local PC, DA = UI.personalColors or {}, UI.discordAvatars or {}
+    local RN = Config.Characters.rename or {}
     return {
         version = NZ.Version,
         veil    = Main.veil ~= false,                 -- false = drop the boot veil right away (e.g. resource restarted mid-game)
@@ -49,7 +51,16 @@ local function uiConfig()
             serverName = UI.serverName, tagline = UI.tagline, logo = UI.logo, accent = accent(), accentKey = UI.accent,
             accents = UI.accents, socials = UI.socials, keys = UI.keys, scale = UI.scale, currency = UI.currency,
             dateFormat = UI.dateFormat, showOnline = UI.showOnline, nameplates = UI.nameplates,
+            holidaySkin = UI.holidaySkin ~= false,                                      -- §14
+            personalColors = {                                                          -- §15
+                enabled = PC.enabled ~= false and next(PC) ~= nil,
+                custom  = PC.custom ~= false,
+                presets = type(PC.presets) == 'table' and PC.presets or {},
+            },
+            discordAvatars = { enabled = DA.enabled ~= false, animated = DA.animated ~= false, size = tonumber(DA.size) or 128 },   -- §18
         },
+        rename = { enabled = RN.enabled == true, cooldownDays = tonumber(RN.cooldownDays) or 0,                       -- §16
+            cost = tonumber(RN.cost) or 0, account = RN.account or 'bank' },
         start = Config.StartScreen,
         themes = themes,
         moods = moods,
@@ -140,6 +151,7 @@ cb('createCancel', async(function() Create.Cancel() end))
 cb('createSubmit', function(d) return Create.Submit(d.form) end)
 
 cb('delete', function(d) return Main.Delete(d.slot, d.confirm) end)
+cb('rename', function(d) return Main.Rename(d.slot, d.firstname, d.lastname) end)
 
 cb('squadSearch', function(d)
     local id = Main.SelectedId()

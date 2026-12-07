@@ -85,6 +85,7 @@ function Start.Show()
         logo       = Config.UI.logo,
         prompt     = S.prompt,
         socials    = Config.UI.socials,
+        avatar     = Main.info.profile and Main.info.profile.avatar or nil,     -- §18 own Discord avatar
     }
     U.Send('start', Start.payload)
     SetNuiFocus(true, true)

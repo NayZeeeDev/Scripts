@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BedDouble, ChevronLeft, ChevronRight, Eye, History, House, MapPin, Moon, Plane } from 'lucide-react';
-import { useStore } from '../lib/store';
+import { useStore, uiBlocked } from '../lib/store';
 import { post } from '../lib/nui';
 import { cue } from '../lib/audio';
 import { iconFor } from '../lib/icons';
@@ -45,7 +45,7 @@ export default function Spawn() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (isTyping()) return;
+      if (isTyping() || uiBlocked()) return;
       const key = e.key.toLowerCase();
       if (key === 'arrowleft' || key === 'q' || key === 'a') { e.preventDefault(); focus(idx - 1); post('sound', { name: 'nav' }); }
       if (key === 'arrowright' || key === 'e' || key === 'd') { e.preventDefault(); focus(idx + 1); post('sound', { name: 'nav' }); }

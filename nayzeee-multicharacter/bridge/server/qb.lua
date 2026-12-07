@@ -111,8 +111,16 @@ function Bridge.FetchByIds(ids)
     return build(rows, false)
 end
 
--- Squad search. exact = citizenid / stateid match, otherwise full-name LIKE
-function Bridge.Search(query, exact)
+-- Every character of an owner key (admin panel: offline license lookup)
+function Bridge.FetchByOwner(owner)
+    if type(owner) ~= 'string' or owner == '' then return {} end
+    local rows = MySQL.query.await('SELECT * FROM `players` WHERE `license` = ?', { owner }) or {}
+    return build(rows, false)
+end
+
+-- Squad / admin search. exact = citizenid / stateid match, otherwise full-name LIKE. limit = max rows (default 25)
+function Bridge.Search(query, exact, limit)
+    limit = math.max(1, math.min(math.floor(tonumber(limit) or 25), 100))
     local rows = {}
     local sb = Config.Squad.searchBy
     if exact then
@@ -123,9 +131,15 @@ function Bridge.Search(query, exact)
             rows = MySQL.query.await(('SELECT citizenid, charinfo FROM `players` WHERE `%s` = ? LIMIT 1'):format(STATEID_COLUMN), { query }) or {}
         end
     else
-        rows = MySQL.query.await([[SELECT citizenid, charinfo FROM `players`
+        local like = '%' .. Bridge.LikeEscape(query) .. '%'
+        local ok, res = pcall(MySQL.query.await, [[SELECT citizenid, charinfo FROM `players`
             WHERE CONCAT(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.firstname')), ' ', JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.lastname'))) LIKE ?
-            LIMIT 25]], { '%' .. Bridge.LikeEscape(query) .. '%' }) or {}
+            LIMIT ]] .. limit, { like })
+        if ok then
+            rows = res or {}
+        else                                                  -- no JSON functions (very old MySQL / MariaDB): raw text match
+            rows = MySQL.query.await('SELECT citizenid, charinfo FROM `players` WHERE `charinfo` LIKE ? LIMIT ' .. limit, { like }) or {}
+        end
     end
     local out = {}
     for i = 1, #rows do
@@ -212,10 +226,36 @@ function Bridge.ActiveJob(src)
     return j.name, tonumber(j.grade and j.grade.level) or 0
 end
 
-function Bridge.NameTaken(first, last)
+-- exceptId: citizenid to ignore (rename keeps its own name check out)
+function Bridge.NameTaken(first, last, exceptId)
     return MySQL.scalar.await([[SELECT 1 FROM `players`
         WHERE LOWER(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.firstname'))) = LOWER(?)
-          AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.lastname'))) = LOWER(?) LIMIT 1]], { first, last }) ~= nil
+          AND LOWER(JSON_UNQUOTE(JSON_EXTRACT(charinfo, '$.lastname'))) = LOWER(?)
+          AND `citizenid` <> ? LIMIT 1]], { first, last, exceptId or '' }) ~= nil
+end
+
+-- Rename an OFFLINE character (CONTRACT §16): players.charinfo firstname / lastname (QBCore + Qbox).
+-- charge = { account = 'cash'|'bank', amount } | nil: taken from players.money JSON in the same UPDATE,
+-- guarded against concurrent changes. Returns true, or false + 'missing' | 'funds' | 'race'
+function Bridge.Rename(charId, first, last, charge)
+    local row = MySQL.single.await('SELECT `charinfo`, `money` FROM `players` WHERE `citizenid` = ?', { charId })
+    if not row then return false, 'missing' end
+    local ci = NZ.Decode(row.charinfo)
+    if type(ci) ~= 'table' then ci = {} end
+    ci.firstname, ci.lastname = first, last
+    if charge and (tonumber(charge.amount) or 0) > 0 then
+        local money = NZ.Decode(row.money)
+        local key = charge.account == 'cash' and 'cash' or 'bank'
+        local have = type(money) == 'table' and tonumber(money[key]) or 0
+        if have < charge.amount then return false, 'funds' end
+        money[key] = have - charge.amount
+        local n = MySQL.update.await('UPDATE `players` SET `charinfo` = ?, `money` = ? WHERE `citizenid` = ? AND `money` = ?',
+            { json.encode(ci), json.encode(money), charId, row.money })
+        if n ~= 1 then return false, 'race' end
+        return true
+    end
+    MySQL.update.await('UPDATE `players` SET `charinfo` = ? WHERE `citizenid` = ?', { json.encode(ci), charId })
+    return true
 end
 
 function Bridge.AddMoney(src, account, amount)

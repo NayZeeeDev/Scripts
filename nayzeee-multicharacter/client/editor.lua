@@ -5,7 +5,8 @@ if not NAYZEEE_LOCK_OK then return end
       nzm:client:coords (themeId?)   copies a placement + camera, absolute AND rel space of a theme main
                                      (vehicle-local too for in-flight themes) to the clipboard + F8
       nzm:client:bed ()              copies a Config.WakeUp.bedProps entry (offset / heading) for the nearest bed
-                                     prop, relative to it (or the absolute vec4 when none is near)
+                                     prop, relative to it (or the absolute vec4 when none is near). Bed list =
+                                     bedProps merged with the admin panel's GlobalState.nzmBeds (Wake.FindBed)
       nzm:client:editor (themeId)    loads a theme with dummy actors in a free-cam preview. Fire again,
                                      Backspace or ESC to leave. Enter = copy (aim at a spot: the placement
                                      is where the camera looks, the camera is where it stands).

@@ -18,6 +18,13 @@ local function defaults()
         perf          = false,
         bars          = true,
         overlay       = true,                 -- seasonal UI overlay (snow, petals ...) when the theme has decor
+        -- personal colours (§15) + holiday skin (§14). The merge only keeps keys whose default is non-nil, so
+        -- "no value" is the empty string: the UI sends accentPreset = '' / accentHex = '' to clear them.
+        accentMode          = 'server',       -- 'server' | 'preset' | 'custom'
+        accentPreset        = '',             -- Config.UI.personalColors.presets key ('' = none)
+        accentHex           = '',             -- '#rrggbb' ('' = none)
+        personalOverHoliday = false,          -- keep my colour while a holiday skin is active
+        holidaySkin         = true,           -- holiday button skin + hover ornaments (§14)
     }
 end
 
@@ -31,6 +38,22 @@ local function merge(base, over)
     out.scale = math.min(math.max(tonumber(out.scale) or 1.0, 0.7), 1.4)
     out.uiVolume = math.min(math.max(tonumber(out.uiVolume) or 0.6, 0.0), 1.0)
     out.ambientVolume = math.min(math.max(tonumber(out.ambientVolume) or 0.35, 0.0), 1.0)
+    -- personal colours: unknown / malformed values fall back to the server colour
+    local pc = Config.UI.personalColors or {}
+    local presets = type(pc.presets) == 'table' and pc.presets or {}
+    if out.accentPreset ~= '' and not presets[out.accentPreset] then out.accentPreset = '' end
+    local hex = out.accentHex:lower()
+    if hex:match('^#%x%x%x$') then hex = '#' .. hex:sub(2, 2):rep(2) .. hex:sub(3, 3):rep(2) .. hex:sub(4, 4):rep(2) end
+    out.accentHex = hex:match('^#%x%x%x%x%x%x$') and hex or ''
+    local mode = out.accentMode
+    if mode == 'preset' then
+        if out.accentPreset == '' then mode = 'server' end
+    elseif mode == 'custom' then
+        if out.accentHex == '' then mode = 'server' end
+    else
+        mode = 'server'
+    end
+    out.accentMode = mode
     return out
 end
 

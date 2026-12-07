@@ -72,6 +72,25 @@ local function rebuild(src, s, charId)
     return c
 end
 
+-- Admin changes (rename / prefs reset / disable): rebuild that character in every lobby that lists it.
+-- refetch = true re-reads the framework row (name / money changed).
+function api.Reload(charId, refetch)
+    local fresh
+    for src, s in pairs(Sessions) do
+        if s.byId and s.byId[charId] and s.raw and s.raw[charId] then
+            if refetch and fresh == nil then
+                local ok, rows = pcall(Bridge.FetchByIds, { charId })
+                fresh = ok and rows and rows[1] or false
+            end
+            if fresh then
+                fresh.slot = fresh.slot or s.raw[charId].slot
+                s.raw[charId] = fresh
+            end
+            rebuild(src, s, charId)
+        end
+    end
+end
+
 local function selected(list)
     local mode = Config.Characters.autoSelect
     local fav, last, first
@@ -103,6 +122,7 @@ local function payload(src, relog)
         selected   = selected(list),
         relog      = relog == true,
         season     = Seasons.Payload(),
+        profile    = Profiles.Get(s.owner, src),     -- own Discord avatar / name (CONTRACT §18), nil when disabled
     }
 end
 
@@ -213,6 +233,7 @@ lib.callback.register('nzm:boot', function(src)
     relogFlag[src] = nil
     Sessions[src] = { owner = owner, stage = 'select' }
     Buckets.Lobby(src)
+    Profiles.Refresh(src, owner)                      -- async: this boot uses the stored avatar, the next one the fresh one
     return payload(src, relog)
 end)
 
@@ -299,6 +320,51 @@ lib.callback.register('nzm:pref', function(src, charId, key, value)
         DB.Set(charId, key, v)
     end
     return { ok = true, msg = T('t_saved'), character = rebuild(src, s, charId) }
+end)
+
+-- ── rename (CONTRACT §16) ─────────────────────────────────────────────────
+lib.callback.register('nzm:rename', function(src, charId, first, last)
+    local rc = Config.Characters.rename or {}
+    local s = Sessions[src]
+    if not s or s.stage ~= 'select' or not Validate.Id(charId) or not s.byId or not s.byId[charId] then return { ok = false, msg = T('t_error') } end
+    if Limited(src, 'rename', ServerConfig.RateLimit.rename or 3000) then return { ok = false, msg = T('t_rate') } end
+    if not rc.enabled then return { ok = false, msg = T('t_rename_off') } end
+    local c = s.byId[charId]
+    if c.disabled then return { ok = false, msg = T('t_disabled') } end
+    if Sessions.Playing(charId) then return { ok = false, msg = T('t_relog_busy') } end
+
+    local data, errors = Validate.Name(first, last, charId)
+    if not data then
+        local msgs = Validate.Messages(errors)
+        return { ok = false, msg = msgs.firstname or msgs.lastname or T('t_invalid'), errors = msgs }
+    end
+    if data.firstname == c.firstname and data.lastname == c.lastname then return { ok = false, msg = T('t_rename_same') } end
+
+    local wait = Characters.RenameAvailableAt(DB.Get(charId))
+    if wait then return { ok = false, msg = T('t_rename_wait', math.max(1, math.ceil((wait - os.time()) / 86400))) } end
+
+    local cost = math.max(0, math.floor(tonumber(rc.cost) or 0))
+    local charge = cost > 0 and { account = rc.account == 'cash' and 'cash' or 'bank', amount = cost } or nil
+    local ok, done, why = pcall(Bridge.Rename, charId, data.firstname, data.lastname, charge)
+    if not ok then print(('^1[nzm] rename failed: %s^0'):format(done)) end
+    if not ok or not done then
+        if why == 'funds' then return { ok = false, msg = T('t_rename_funds', cost) } end
+        return { ok = false, msg = T('t_error') }
+    end
+
+    DB.Ensure(charId, s.owner)
+    DB.Set(charId, 'renamedAt', os.time())
+    local okF, rows = pcall(Bridge.FetchByIds, { charId })
+    local fresh = okF and rows and rows[1]
+    if fresh then
+        fresh.slot = fresh.slot or c.slot
+        s.raw[charId] = fresh
+    else
+        s.raw[charId].firstname, s.raw[charId].lastname = data.firstname, data.lastname
+    end
+    Logs.Send('rename', src, { { 'From', charName(c) }, { 'To', data.firstname .. ' ' .. data.lastname }, { 'ID', charId }, { 'Cost', cost } })
+    Squads.NotifyLinked(charId)                       -- linked lobbies show the new name
+    return { ok = true, msg = T('t_renamed'), character = rebuild(src, s, charId) }
 end)
 
 -- ── play ─────────────────────────────────────────────────────────────────
@@ -547,6 +613,10 @@ lib.callback.register('nzm:redeem', function(src, code)
         add, kind = tonumber(row.slots) or 0, 'code'
     else
         if not ServerConfig.Tebex.enabled then return { ok = false, msg = T('t_redeem_bad') } end
+        -- a transaction redeemed before stays redeemed even if an admin deleted its multichar_codes row
+        if MySQL.scalar.await('SELECT 1 FROM `multichar_redeemed` WHERE code = ? LIMIT 1', { code }) then
+            return { ok = false, msg = T('t_redeem_bad') }
+        end
         add = tebex(code)
         if not add then return { ok = false, msg = T('t_redeem_bad') } end
         -- the primary key makes a transaction id redeemable exactly once, even under a race

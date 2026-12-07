@@ -36,6 +36,10 @@ export interface CharacterNui {
   weapons?: WeaponOpt[];
   pet?: { id: string; model?: string; name?: string } | null;
   pets?: string[];
+  /** Owner's Discord avatar URL (contract §18) */
+  avatar?: string | null;
+  /** Unix seconds when a self rename is allowed again (contract §16) */
+  renameAvailableAt?: number | null;
 }
 
 export type LinkType = 'squad' | 'couple';
@@ -47,10 +51,10 @@ export interface SquadLink {
   visible: boolean;
   pendingType?: LinkType | null;
   pendingByMe?: boolean;
-  other: { id: string; name: string; job?: { label?: string }; online?: boolean; gender?: 'm' | 'f' };
+  other: { id: string; name: string; job?: { label?: string }; online?: boolean; gender?: 'm' | 'f'; avatar?: string | null };
 }
 
-export interface SquadReq { id: number; type: LinkType; from?: { id: string; name: string }; to?: { id: string; name: string }; at?: number }
+export interface SquadReq { id: number; type: LinkType; from?: { id: string; name: string; avatar?: string | null }; to?: { id: string; name: string; avatar?: string | null }; at?: number }
 
 export interface SquadNui { links: SquadLink[]; incoming: SquadReq[]; outgoing: SquadReq[] }
 
@@ -65,6 +69,8 @@ export interface LobbyPayload {
   squad: SquadNui;
   online: number;
   maxPlayers: number;
+  /** The player's own Discord profile (contract §18) */
+  profile?: { avatar?: string | null; name?: string } | null;
   /** Server clock season (contract §11): active = in-season holiday theme id, available = pickable holiday ids */
   season?: SeasonInfo;
 }
@@ -81,6 +87,7 @@ export interface Plate {
   key: string; x: number; y: number; visible: boolean;
   name: string; sub?: string; badge?: 'self' | 'partner' | 'squad' | 'pet';
   online?: boolean | null;
+  avatar?: string | null;
 }
 
 export interface SpawnOption {
@@ -94,6 +101,14 @@ export interface Settings {
   sway: boolean; dof: boolean; plates: boolean; perf: boolean; bars: boolean;
   /** Seasonal particle overlay in holiday lobbies (default on) */
   overlay?: boolean;
+  /** Personal interface colour (contract §15) */
+  accentMode?: 'server' | 'preset' | 'custom';
+  accentPreset?: string;
+  accentHex?: string;
+  /** Keep the personal colour while a holiday lobby is active */
+  personalOverHoliday?: boolean;
+  /** Holiday button styles + hover ornaments (contract §14) */
+  holidaySkin?: boolean;
 }
 
 export interface Social { icon: string; label: string; url?: string }
@@ -125,6 +140,9 @@ export interface UiConfig {
     socials?: Social[]; keys?: Record<string, string>;
     scale?: number; currency?: { locale?: string; code?: string };
     dateFormat?: string; showOnline?: boolean; nameplates?: boolean;
+    holidaySkin?: boolean;
+    personalColors?: { enabled?: boolean; custom?: boolean; presets?: Record<string, string[]> };
+    discordAvatars?: { enabled?: boolean; animated?: boolean; size?: number };
   };
   start?: { enabled?: boolean; prompt?: string; subtitle?: string; orbit?: boolean; music?: string };
   themes: ThemeDef[];
@@ -150,9 +168,10 @@ export interface UiConfig {
   scenePick?: boolean;
   typeToConfirm?: boolean;
   seasonal?: { enabled?: boolean; overlay?: boolean; showLocked?: boolean };
+  rename?: { enabled?: boolean; cooldownDays?: number; cost?: number; account?: string };
 }
 
-export interface StartData { serverName?: string; playerName?: string; logo?: string; prompt?: string; socials?: Social[]; subtitle?: string; tagline?: string; version?: string }
+export interface StartData { serverName?: string; playerName?: string; avatar?: string | null; logo?: string; prompt?: string; socials?: Social[]; subtitle?: string; tagline?: string; version?: string }
 
 export type View = 'none' | 'start' | 'lobby' | 'create' | 'spawn' | 'cutscene' | 'hidden';
 export type Section = 'characters' | 'lobby' | 'customize' | 'squad';

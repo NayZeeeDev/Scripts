@@ -106,7 +106,7 @@ function Main.SquadNui(sq)
             id = l.id, type = l.type, slot = l.slot, visible = l.visible ~= false,
             pendingType = l.pendingType, pendingByMe = l.pendingByMe == true,
             other = {
-                id = o.id, name = o.name, online = o.online == true,
+                id = o.id, name = o.name, online = o.online == true, avatar = o.avatar,        -- §18
                 job = o.job and { label = o.job.label } or nil,
                 weapon = o.weapon and { name = o.weapon.name, label = o.weapon.label, class = o.weapon.class } or nil,
             },
@@ -131,6 +131,7 @@ function Main.Payload()
         online     = Main.info.online or 0,
         maxPlayers = Main.info.maxPlayers or 0,
         season     = seasonNui(),
+        profile    = Main.info.profile,          -- §18 { avatar, name } (own Discord profile)
     }
 end
 
@@ -417,6 +418,29 @@ function Main.Delete(slot, confirm)
     return { ok = true, msg = res.msg or NZ.T('t_deleted') }
 end
 
+-- §16: rename one of the player's own characters from the lobby -> { ok, msg, errors }
+function Main.Rename(slot, first, last)
+    local R = Config.Characters.rename or {}
+    if not R.enabled then return { ok = false, msg = NZ.T('t_error') } end
+    local c = Main.bySlot[tonumber(slot)]
+    if not Main.open or Main.mode ~= 'lobby' or not c then return { ok = false, msg = NZ.T('t_error') } end
+    first, last = NZ.Trim(first), NZ.Trim(last)
+    local res = lib.callback.await('nzm:rename', false, c.id, first, last)
+    if type(res) ~= 'table' then return { ok = false, msg = NZ.T('t_error') } end
+    if not res.ok then return { ok = false, msg = res.msg, errors = res.errors } end
+    local nc = c
+    if type(res.character) == 'table' and res.character.id == c.id then
+        nc = Main.UpdateChar(res.character)
+    else
+        c.firstname, c.lastname = first, last
+        c.name = ('%s %s'):format(first, last)
+    end
+    if Actors.char and Actors.char.id == nc.id then Actors.SetChar(nc) end    -- nameplate reads the actor's char
+    Plates.last = nil                                                         -- force a plates resend
+    Main.SendData()
+    return { ok = true, msg = res.msg, errors = res.errors }
+end
+
 function Main.Redeem(code)
     local r = lib.callback.await('nzm:redeem', false, code)
     if r and r.ok then
@@ -580,6 +604,7 @@ end)
 RegisterNetEvent('nzm:client:open', function()
     CreateThread(function()
         if Editor and Editor.active then Editor.Stop() end
+        if Admin and Admin.open then Admin.Close() end
         Main.Boot(true)
     end)
 end)
