@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS `multichar_characters` (
   `last_played` INT UNSIGNED NULL DEFAULT NULL,
   `playtime`    INT UNSIGNED NOT NULL DEFAULT 0,
   `renamed_at`  INT UNSIGNED NULL DEFAULT NULL,
+  `outfit`      VARCHAR(64)  NULL DEFAULT NULL,
+  `vehicle`     VARCHAR(64)  NULL DEFAULT NULL,
+  `fav_spawn`   VARCHAR(64)  NULL DEFAULT NULL,
   PRIMARY KEY (`charid`),
   KEY `owner` (`owner`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -99,4 +102,24 @@ CREATE TABLE IF NOT EXISTS `multichar_profiles` (
   PRIMARY KEY (`owner`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Upgrading an older 2.x install: ALTER TABLE `multichar_characters` ADD COLUMN `renamed_at` INT UNSIGNED NULL DEFAULT NULL;
+-- Deleted characters kept for Config.Characters.archive.days so admins can restore them
+CREATE TABLE IF NOT EXISTS `multichar_archive` (
+  `id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `charid`      VARCHAR(64)  NOT NULL,
+  `original_id` VARCHAR(64)  NOT NULL,
+  `owner`       VARCHAR(64)  NOT NULL,
+  `license`     VARCHAR(80)  NULL DEFAULT NULL,
+  `name`        VARCHAR(96)  NULL DEFAULT NULL,
+  `slot`        TINYINT UNSIGNED NULL DEFAULT NULL,
+  `job`         VARCHAR(64)  NULL DEFAULT NULL,
+  `meta`        TEXT         NULL,
+  `deleted_by`  VARCHAR(64)  NULL DEFAULT NULL,
+  `deleted_at`  INT          NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `owner` (`owner`),
+  KEY `deleted_at` (`deleted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Upgrading an older 2.x install (the resource also adds these itself on start):
+-- ALTER TABLE `multichar_characters` ADD COLUMN `renamed_at` INT UNSIGNED NULL DEFAULT NULL;
+-- ALTER TABLE `multichar_characters` ADD COLUMN `outfit` VARCHAR(64) NULL, ADD COLUMN `vehicle` VARCHAR(64) NULL, ADD COLUMN `fav_spawn` VARCHAR(64) NULL;

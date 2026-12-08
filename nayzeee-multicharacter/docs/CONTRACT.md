@@ -600,3 +600,114 @@ initials on error/missing; animated GIFs just play. Used in: top-right party pil
 squad panel rows + squad modal rows + requests/search results where an avatar exists, the selected-character
 header card (avatar beside the name), character list rows (small), and NAMEPLATES above the peds (avatar circle at
 the left of the name tag; online dot ring). Respect `cfg.ui.discordAvatars.enabled === false` (initials only).
+
+---------------------------------------------------------------------------------------------
+## 19. Character archive (Config.Characters.archive)
+
+Deleting a character (player delete, `/mc_delchar`, admin delete) goes through `Archive.Delete(src, charId, c, by)`
+(server/archive.lua). With `archive.enabled` and `days > 0` the character is hidden, not wiped:
+* QB / Qbox `Bridge.Archive`: `players.license` is prefixed with `nzdel:`, so the citizenid and every table linked to it
+  stay intact but neither the core nor the lobby lists it.
+* ESX `Bridge.Archive`: the identifier `char<slot>:<owner>` is renamed to `del<time><slot>:<owner>` in every
+  `ServerConfig.DeleteTables` table, which frees the slot.
+* A row goes into `multichar_archive (id PK AI, charid, original_id, owner, license, name, slot, job, meta TEXT
+  (the multichar_characters row as JSON), deleted_by, deleted_at)`; the lobby row is removed, along with squad links
+  and the remembered weapon.
+Admin actions (Characters tab → Archive): `archive { query }` → `{ enabled, days, rows = [{ id, charId, originalId,
+owner, name, slot, job, deletedBy, deletedAt, purgeAt }] }`; `restore { id }` puts the character back in its old slot or
+the first free one (`a_no_free_slot` when full), restores the lobby meta, and refreshes the owner's lobby if they're on
+it; `purge { id }` deletes it for good (`Bridge.Delete`). Expired rows are purged on start and every hour.
+Squad links are **not** restored; players link again.
+The delete modal says "staff can restore it for N days" when the archive is on (`UiConfig.archive = { enabled, days }`).
+
+## 20. Character card (Config.CharacterCard)
+
+The lobby header has an ID-card button (and the `I` key) that opens modal `card`. It shows the identity grid (age, DOB,
+gender, height, nationality, phone), finances (cash, bank, net worth), activity (playtime, created, last played,
+last seen) and the backstory.
+Character gains `phone`, `createdAt` and `location`. The server sends `lastPos` (rounded x/y/z); the client turns it
+into "street, zone" (GetStreetNameAtCoord + GetLabelText(GetNameOfZone), cached) and strips the coords before the NUI.
+UiConfig gains `card = { enabled, money, location, phone }`.
+
+## 21. Birthdays (Config.Birthday)
+
+Character gains `birthday = true` when today (server date) matches the DOB month/day; Feb 29 counts on Feb 28 in
+non-leap years. Lobby: a "Happy birthday, <first name>!" banner with CSS confetti (`banner`), a cake pill on the card.
+Client (client/birthday.lua), once per character per lobby visit, after the walk-in: the `pose` (Config.Poses id) for
+`poseTime` ms unless the character is seated or in a couple pose; `fx` particle bursts around the ped (skipped in
+performance mode; a missing asset is skipped after 3 s); `props` (models not in the game are skipped). Everything is tied
+to `Actors.seq`, so switching characters cancels it. UiConfig gains `birthday = { enabled, banner }`.
+
+## 22. Outfit picker (Config.Outfits)
+
+Server (server/outfits.lua) reads saved outfits for the listed characters, from whichever exists:
+illenium / fivem-appearance `player_outfits` (model, components, props), qb-clothing `player_outfits` (skin JSON),
+esx_property dressing in `datastore_data` (name `property`). Only outfits for the character's current model are listed
+(`max`). Character gains `outfits = [{ id, label }]` (the skins stay server-side) and `prefs.outfit`.
+Customize → Outfit: hover previews (`previewPref { key = 'outfit', value }`), click saves (`setPref outfit`, validated
+against the list). The client dresses the lobby ped with `NZ.MergeOutfit(skin, outfit)`.
+On deploy (`nzm:play`) `Outfits.Commit` merges the outfit into the character's skin, saves it as the current skin
+(`playerskins` active row for QB / Qbox; `users.skin` for ESX), and clears the pref. The character then spawns wearing it.
+
+## 23. Own car in the lobby (Config.LobbyVehicle)
+
+Themes mark their showcase car with `showcase = true` (supercar, street tuner garage and the holiday lobbies with a car).
+Server (server/vehicles.lua) lists the character's owned cars: `player_vehicles` (plate, vehicle, mods) for QB / Qbox,
+or `owned_vehicles` (plate, vehicle props, type `car`) for ESX. Character gains `vehicles = [{ plate, model, label }]` and
+`prefs.vehicle` (plate | `'theme'` | nil = `default`).
+Client: before the scene loads, `Scene.pendingOwn` is set; `spawnOne` swaps the showcase car for the owned model when
+it's in the game, its class is in `classes` and it's no longer than `maxLength` (GetModelDimensions); then
+`lib.setVehicleProperties` applies the mods. `Scene.Showcase(own)` swaps it live when the selected character changes.
+Customize → Car lists each car with `ok = false` / "Too big" when it doesn't fit; themes without a showcase spot
+show a hint. UiConfig gains `vehicles = { enabled, default }`; themes gain `showcase`.
+
+## 24. Photo mode (Config.Photo)
+
+`P` in the lobby (or the camera button) → NUI `photoStart`. client/photo.lua: hides the UI (Main.mode = 'photo'),
+starts a free scripted camera clamped to `radius` around the character and `height` above the floor (WASD,
+Q/E down/up, mouse look, scroll zoom, Shift fast), filters on top of the mood (F, `filters[].modifier` timecycles),
+depth of field (R toggle, ↑/↓ focus distance, SetUseHiDof), Z/X cycle poses, C cycles moods, H hides hints.
+NUI receives `photo { filter, fov, dof, focus, pose, hints, capture }` to draw the HUD.
+Space / Enter takes a photo: `exports['screenshot-basic']:requestScreenshot({ encoding = 'jpg', quality })` → NUI `shot { image }`
+(preview with Save / Post to Discord / Back). Without screenshot-basic, `capture = false` and the HUD says so.
+Gallery: last `gallery` photos in client KVP `nzm_photos` (photoGallery / photoSave / photoDelete).
+Discord: latent client → server event `nzm:server:photo` (base64 jpg, ≤ `maxBytes`), cooldown per player, multipart
+upload to the webhook in convar `convar` (`nzm_photo_webhook`), with "Lobby photo by <character>".
+Esc / Backspace leaves photo mode and restores the lobby camera; scene teardown always stops it.
+UiConfig gains `photo = { enabled, discord, gallery }` (`discord` only when the convar is set).
+
+## 25. Deploy together (Config.Together)
+
+Server (server/together.lua, groups in memory):
+* `nzm:tgInvite(charId, targetCharId)`: the characters must be linked (Squads.Linked), and the target's owner must be on the
+  character screen with that character in their list. The target gets `nzm:client:togetherInvite { from, target }` →
+  NUI `tgInvite` (Accept / Decline, expires after `inviteTimeout`).
+* `nzm:tgRespond(accept)`: accepting creates the group (inviter = leader) or joins it (up to `maxSize`) and selects the
+  invited character for the invitee.
+* `nzm:tgReady(charId, on)`: ready with the selected character. When everyone is ready, `state = 'deploying'` and each
+  member gets `nzm:client:togetherDeploy(charId)`, which deploys that character.
+* On `nzm:play`, a member who is not the leader waits (`mode = 'together'`, "Waiting for the leader to pick a spawn") instead of
+  opening the selector. When the leader spawns, `Together.LeaderSpawned` sends `nzm:client:togetherSpawn(false)` and each
+  member spawns at the leader's point, side by side (`spacing`, alternating right / left).
+* If the leader leaves, drops, or nobody spawns within `spawnTimeout`, members get `togetherSpawn(true)` and open their own selector.
+* `nzm:tgLeave`; deploying solo also leaves. Group state is pushed as `nzm:client:together { id, state, members =
+  [{ name, ready, leader, me, avatar }], charId, leader }` → NUI `together` (bar above the deploy button).
+`joinInCity`: when a linked character is already playing, the spawn selector gains "Join <name>". The coords are read at spawn
+time, 1.4 m behind them. UiConfig gains `together = { enabled, joinInCity }`; squad link `other` gains `lobby` (owner is
+on the character screen).
+
+## 26. Job spawns & favourite spawns (Config.Spawn.favorites / jobFirst / jobDefault)
+
+Every spawn option gains a stable `key` (`last`, `point:<id>`, `house@<ref>`, `first`); "Join <name>" options have none
+and can't be starred. Points with
+`job` / `jobs` in config/spawns.lua that match the character's job get `job = true` (JOB tag) and, with `jobFirst`, are
+listed straight after last location and homes. `nzm:spawnFav(key)` (NUI `spawnFav`, F or the star) stores the
+favourite in `multichar_characters.fav_spawn` ('' clears it). The selector starts on the favourite, else the job spawn
+(`jobDefault`), else the first option. Spawn payload gains `favorites`.
+
+## 27. Languages (Config.Locale)
+
+Built in: `en`, `es`, `fr`, `de`, `pt-BR`. `locales/<code>.lua` holds the server strings. Missing keys (admin panel,
+commands) fall back to `locales/en.lua` per key. The UI ships the same languages in `web/src/i18n/<code>.ts`
+(Partial dictionaries over en.ts). UiConfig gains `lang`; `setLocale(locale, lang)` builds en → language → the
+locale file's `ui = {}` overrides, so a server can still change any single string without rebuilding.

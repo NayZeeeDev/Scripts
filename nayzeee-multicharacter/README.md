@@ -16,6 +16,15 @@ Features:
 - **Wake up at home**: spawn in your own house (11 housing scripts supported) with a first-person wake-up: eyes blink open, you get out of bed (beds found by prop)
 - **Interface**: spawn selector, procedural ambient sound and UI sounds with a mute toggle
 - **Performance**: 0.00 resmon while playing
+- **Deploy together**: invite a linked squadmate who is in the lobby too, ready up and land side by side at the leader's spawn, or join a squadmate who is already in the city
+- **Photo mode** (P): free camera, filters, depth of field, poses and moods, an in-game gallery, and Discord posting (needs `screenshot-basic`)
+- **Outfit picker**: wear any saved outfit (illenium / fivem-appearance, qb-clothing, esx_property) on deploy
+- **Your own car in the lobby**: the character's owned car, with its real mods, stands on the scene's showcase spot
+- **Character card** (I): identity, finances, playtime and last-seen location
+- **Birthdays**: a banner, confetti and a cheer on the character's birthday
+- **Job and favourite spawns**: job spawns first, and a starred favourite spawn per character
+- **Restore deleted characters**: deletes are archived for a few days and staff can restore them from the admin panel
+- **Languages**: English, Spanish, French, German and Brazilian Portuguese (`Config.Locale`)
 
 ## Install
 1. Drop the `nayzeee-multicharacter` folder into your resources. **The folder name must stay exactly this.**
@@ -43,7 +52,7 @@ cd web && npm install && npm run build
 ## Configure
 | File | What's in it |
 |---|---|
-| `config/config.lua` | Branding/accent, title screen, slots, registration, camera, lighting rig, audio, squads, spawn, relog |
+| `config/config.lua` | Branding/accent, language, title screen, slots, archive, registration, character card, outfits, lobby car, photo mode, deploy together, birthdays, camera, lighting rig, audio, squads, spawn, relog |
 | `config/holidays.lua` | The 12 holiday lobbies (January → December) |
 | `config/housing.lua` | Housing integrations (qb-houses, qs, ps, qbx, qb-apartments, vms, rtx, bcs, ak47, nolag) and the wake-up at home (bed props) |
 | `config/themes.lua` | The 9 year-round lobby scenes. Everything is placed **relative to the main character**, so you can move a whole scene by changing `main`. |
@@ -67,10 +76,23 @@ Each theme has a `departure` timeline: camera points plus timed steps such as `e
 Helicopters and jets spawn crew in the front seats. Characters also enter by exact seat index with
 `CPED_CONFIG_FLAG_PreventAutoShuffleToDriversSeat`, so they always sit in the cabin.
 
+### Photo mode → Discord
+Taking photos needs [screenshot-basic](https://github.com/citizenfx/screenshot-basic). To let players post them,
+add a webhook to your server.cfg (it is never sent to clients):
+```
+set nzm_photo_webhook "https://discord.com/api/webhooks/..."
+```
+
+### Languages
+Set `Config.Locale` to `en`, `es`, `fr`, `de` or `pt-BR`. The UI and the server messages switch together.
+To change a single UI string, add it to the `ui = {}` table in `locales/<code>.lua` (keys are in
+`web/src/i18n/en.ts`). There is no rebuild needed. The admin panel and commands stay in English.
+
 ## Commands
 | Command | Who | |
 |---|---|---|
 | `/relog` | everyone | Back to the lobby (cooldown) |
+| `/mc_admin` | admin | Admin panel: players, characters (with the deleted-character archive), slots, codes, beds, seasons, tools |
 | `/mc_lobby <theme>` | admin | Preview a lobby theme |
 | `/mc_coords` | admin | Copy position + camera |
 | `/mc_bed` | admin | Lie on a bed: copies a tuned wake-up bed entry |
