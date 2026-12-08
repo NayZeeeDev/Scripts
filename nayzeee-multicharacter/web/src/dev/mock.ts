@@ -42,6 +42,7 @@ const AV = {
 const cfg: UiConfig = {
   version: '2.0.0',
   locale: { ui: {} },
+  lang: new URLSearchParams(location.search).get('lang') || 'en',
   ui: {
     serverName: 'NAYZEEE', tagline: 'Roleplay', logo: '', accent: ['#0fd4c4', '#08afa2', '#067d74'], accentKey: 'teal',
     accents: { teal: ['#0fd4c4', '#08afa2', '#067d74'], gold: ['#f3d58a', '#d8b35a', '#9c7a2e'], orange: ['#ff8a4c', '#f2622e', '#b8401a'], violet: ['#b79bff', '#8b6cf6', '#5d40c4'], red: ['#ff6b6f', '#e5484d', '#b8262b'] },

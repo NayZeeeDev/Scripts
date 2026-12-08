@@ -30,7 +30,7 @@ Config = {}
 -- ╚══════╝╚══════╝   ╚═╝    ╚═════╝ ╚═╝
 
 Config.Framework = 'auto'           -- 'auto' | 'esx' | 'qb' | 'qbox'
-Config.Locale    = 'en'             -- file in /locales
+Config.Locale    = 'en'             -- 'en' | 'es' | 'fr' | 'de' | 'pt-BR' (file in /locales; the UI ships the same languages)
 Config.Debug     = false            -- console prints for troubleshooting
 Config.Doctor    = true             -- print an install report on server start
 

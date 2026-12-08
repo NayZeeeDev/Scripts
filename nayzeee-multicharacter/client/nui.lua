@@ -49,6 +49,7 @@ local function uiConfig()
         version = NZ.Version,
         veil    = Main.veil ~= false,                 -- false = drop the boot veil right away (e.g. resource restarted mid-game)
         locale  = (NZ.Strings and NZ.Strings.ui) or {},
+        lang    = Locales[Config.Locale] and Config.Locale or 'en',   -- built-in UI language (web/src/i18n)
         ui = {
             serverName = UI.serverName, tagline = UI.tagline, logo = UI.logo, accent = accent(), accentKey = UI.accent,
             accents = UI.accents, socials = UI.socials, keys = UI.keys, scale = UI.scale, currency = UI.currency,

@@ -137,7 +137,7 @@ export const useStore = create<State>((set, get) => ({
   adminInfo: {},
 
   boot: (cfg) => {
-    setLocale(cfg.locale);
+    setLocale(cfg.locale, cfg.lang);
     setFormat(cfg.ui?.currency, cfg.ui?.dateFormat);
     const settings = { ...DEFAULT_SETTINGS, ...(cfg.settings || {}) };
     audioFrom(cfg, settings);
