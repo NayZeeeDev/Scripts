@@ -273,7 +273,21 @@ function promptBox({ title, text, placeholder = '', ok = t('btn.submit', 'Submit
 
 // ═══════════════ POPOVERS / DROPDOWNS / CONTEXT MENU ═══════════════
 let openPop = null; // { el, onClose }
-function closePop() { if (openPop) { const p = openPop; openPop = null; p.el.remove(); if (p.owner) p.owner.classList.remove('open', 'on'); if (p.onClose) p.onClose(); } }
+function closePop() {
+    if (!openPop) return;
+    const p = openPop; openPop = null; p.el.remove();
+    if (p.owner) p.owner.classList.remove('open', 'on');
+    if (p.host) p.host.classList.remove('pop-host');
+    if (p.onClose) p.onClose();
+}
+// Nearest ancestor that clips its children (scrolling lists, cards with overflow hidden)
+function clipRect(el) {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') return n.getBoundingClientRect();
+    }
+    return { top: 0, bottom: window.innerHeight };
+}
 function showPop(owner, html, cls, onClose) {
     closePop();
     const el = document.createElement('div');
@@ -281,7 +295,16 @@ function showPop(owner, html, cls, onClose) {
     el.innerHTML = html;
     owner.appendChild(el);
     owner.classList.add('open');
-    openPop = { el, owner, onClose };
+    // lift the card that holds the popover above the cards after it, so the list isn't drawn behind them
+    const host = owner.closest('#page > *, .pm-wrap > *, .grid-ov > *');
+    if (host) host.classList.add('pop-host');
+    openPop = { el, owner, onClose, host };
+    // dropdown lists open upwards when there isn't room below (inside a scrolling list or near the bottom of the window)
+    if (cls.includes('dd-list')) {
+        const r = el.getBoundingClientRect(), o = owner.getBoundingClientRect(), c = clipRect(owner);
+        const below = Math.min(c.bottom, window.innerHeight) - o.bottom, above = o.top - Math.max(c.top, 0);
+        if (r.bottom > Math.min(c.bottom, window.innerHeight) && above > below) el.classList.add('up');
+    }
     return el;
 }
 
