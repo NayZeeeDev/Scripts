@@ -1799,16 +1799,6 @@ function pageInvest() {
   const fee = (m.fee * 100);
   const breakEven = ((1 + m.fee) / (1 - m.fee) - 1) * 100;
 
-  const help = S.investHelp ? `
-    <section class="panel invest-help"><div class="p-body tight">
-      <div class="ih"><b>${ICON.clock}Prices move every ${m.tick} minutes</b>
-        <span>Each asset drifts up or down on its own. Riskier ones swing harder, both ways.</span></div>
-      <div class="ih"><b>${ICON.coin}${fee.toFixed(0)}% fee each way</b>
-        <span>Buying and selling both cost ${fee.toFixed(0)}%, so a price has to rise about ${breakEven.toFixed(1)}% before you are in profit.</span></div>
-      <div class="ih"><b>${ICON.chart}Return vs. banked profit</b>
-        <span>Return is what you would make selling right now. It only becomes banked profit once you sell.</span></div>
-    </div></section>` : '';
-
   const position = held ? (() => {
     const hPct = held.avgPrice > 0 ? ((held.price - held.avgPrice) / held.avgPrice) * 100 : 0;
     const share = m.value > 0 ? Math.round((held.value / m.value) * 100) : 0;
@@ -1854,11 +1844,14 @@ function pageInvest() {
     </div>`).join('')
     : `<div class="empty">${ICON.none}<b>No trades yet</b><span>Every buy and sell is listed here.</span></div>`;
 
+  // One screen, no scrolling: the market on the left, the asset in the middle,
+  // what you hold and what you did on the right. A long list scrolls inside its
+  // own panel; the chart takes whatever height is left.
   return `
-    <div class="head">
+    <div class="head inv-head">
       <div><h1>Investments</h1>
-        <p>Grow money by buying into assets that move with the city. Prices can fall as well as rise.</p></div>
-      <div class="head-act"><button class="btn-line" data-act="invest-help">${S.investHelp ? 'Hide' : 'How it works'}</button></div>
+        <p>Buy into assets that move with the city. Prices fall as well as rise.</p></div>
+      <div class="head-act"><button class="btn-line" data-act="invest-help">How it works</button></div>
     </div>
 
     <div class="stats">
@@ -1867,19 +1860,19 @@ function pageInvest() {
       ${statTile('coin', 'Banked profit', signed(m.realised), 'From assets you sold', m.realised < 0)}
       ${statTile('bank', 'Ready to invest', money(cash), (account(S.data.primary) || {}).label || 'Personal')}
     </div>
-    ${help}
 
-    <div class="cols invest-top">
-      <section class="panel asset">
+    <div class="inv-grid">
+      <section class="panel inv-asset">
         <div class="p-head">
           <div class="asset-id">${kindBadge(a, true)}<div><h2>${esc(a.label)}</h2>
             <p>${esc((KIND[a.kind] || KIND.stock).label)} · ${riskBadge(a.risk)}</p></div></div>
           <div class="range">${RANGES.map(r => `<button class="${r.id === S.investRange ? 'on' : ''}" data-act="invest-range" data-id="${r.id}">${r.label}</button>`).join('')}</div>
         </div>
-        <div class="p-body tight">
+        <div class="p-body tight inv-body">
           <div class="asset-px"><b>${priceFmt(a.price)}</b>
             <span class="chg ${up ? 'teal' : 'red'}">${pct(rangeChange)} <em>${(RANGES.find(r => r.id === S.investRange) || {}).label}</em></span>
             <span class="chg ${a.change >= 0 ? 'teal' : 'red'} soft">${pct(a.change)} <em>this hour</em></span></div>
+          ${a.about ? `<p class="about" title="${esc(a.about)}">${esc(a.about)}</p>` : ''}
           ${areaChart(pts, up, m)}
           <div class="astats">
             <div><span>24h high</span><b>${priceFmt(a.high ?? a.price)}</b></div>
@@ -1887,7 +1880,6 @@ function pageInvest() {
             <div><span>Hour open</span><b>${priceFmt(a.open ?? a.price)}</b></div>
             <div><span>24h change</span><b class="${(a.change24 || 0) >= 0 ? 'teal' : 'red'}">${pct(a.change24 || 0)}</b></div>
           </div>
-          ${a.about ? `<p class="about">${esc(a.about)}</p>` : ''}
           ${position}
           <div class="asset-acts">
             <button class="btn-teal" data-act="trade-buy" data-asset="${esc(a.id)}">Buy ${esc(a.id)}</button>
@@ -1896,22 +1888,19 @@ function pageInvest() {
         </div>
       </section>
 
-      <section class="panel">
-        <div class="p-head"><div><h2>Market</h2><p>Tap one to see it in detail</p></div></div>
-        <div class="p-body">${market}</div>
-      </section>
-    </div>
-
-    <div class="cols even">
-      <section class="panel">
-        <div class="p-head"><div><h2>Your portfolio</h2><p>Where your invested money sits</p></div>
-          <b class="p-figure">${money(m.value)}</b></div>
-        <div class="p-body tight">${alloc}</div>
-      </section>
-      <section class="panel">
-        <div class="p-head"><div><h2>Recent trades</h2><p>Your last ${Math.max(m.trades.length, 1)} orders</p></div></div>
-        <div class="p-body tight">${trades}</div>
-      </section>
+      <div class="inv-side">
+        <section class="panel inv-market">
+          <div class="p-head"><div><h2>Market</h2><p>${m.assets.length} listed · tap one</p></div></div>
+          <div class="p-body inv-scroll">${market}</div>
+        </section>
+        <section class="panel">
+          <div class="inv-tabs">
+            <button class="${S.investTab !== 'trades' ? 'on' : ''}" data-act="invest-tab" data-tab="portfolio">Portfolio<b>${money(m.value)}</b></button>
+            <button class="${S.investTab === 'trades' ? 'on' : ''}" data-act="invest-tab" data-tab="trades">Recent trades<b>${m.trades.length}</b></button>
+          </div>
+          <div class="p-body tight inv-scroll">${S.investTab === 'trades' ? trades : alloc}</div>
+        </section>
+      </div>
     </div>`;
 }
 
@@ -2157,7 +2146,7 @@ function render() {
 
   const view = document.getElementById('view');
   view.innerHTML = (PAGES[S.page] || pageDashboard)();
-  view.classList.toggle('long', S.page === 'settings' || S.page === 'invest' || S.page === 'loans');
+  view.classList.toggle('long', S.page === 'settings' || S.page === 'loans');
   view.scrollTop = 0;
 
   if (S.page === 'dashboard' && introSettled !== false) loadRecent();
@@ -2357,8 +2346,23 @@ document.getElementById('view').addEventListener('click', async (e) => {
       break;
     }
     case 'invest-pick': S.investAsset = el.dataset.asset; rerenderKeepScroll(); break;
+    case 'invest-tab': S.investTab = el.dataset.tab; rerenderKeepScroll(); break;
     case 'invest-range': S.investRange = el.dataset.id; rerenderKeepScroll(); break;
-    case 'invest-help': S.investHelp = !S.investHelp; rerenderKeepScroll(); break;
+    case 'invest-help': {
+      const m = S.data.market || {};
+      const fee = (m.fee || 0) * 100;
+      const breakEven = ((1 + (m.fee || 0)) / (1 - (m.fee || 0)) - 1) * 100;
+      openModal({ title: 'How investing works', cancel: false, confirm: 'Got it', onConfirm: () => closeModal(),
+        body: `<div class="invest-help">
+          <div class="ih"><b>${ICON.clock}Prices move every ${esc(m.tick)} minutes</b>
+            <span>Each asset drifts up or down on its own. Riskier ones swing harder, both ways.</span></div>
+          <div class="ih"><b>${ICON.coin}${fee.toFixed(fee % 1 ? 1 : 0)}% fee each way</b>
+            <span>Buying and selling both cost ${fee.toFixed(fee % 1 ? 1 : 0)}%, so a price has to rise about ${breakEven.toFixed(1)}% before you are in profit.</span></div>
+          <div class="ih"><b>${ICON.chart}Return vs. banked profit</b>
+            <span>Return is what you would make selling right now. It only becomes banked profit once you sell.</span></div>
+        </div>` });
+      break;
+    }
     case 'trade-buy': tradeModal('buy', el.dataset.asset); break;
     case 'trade-sell': tradeModal('sell', el.dataset.asset); break;
 

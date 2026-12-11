@@ -333,7 +333,8 @@ local function fromTeller(ped, ent)
     return GetOffsetFromEntityGivenWorldCoords(ped, p.x, p.y, p.z)
 end
 
-local function placeCounter(index)
+--- start = 'cash' opens the tool holding the spot where the cash is picked up.
+local function placeCounter(index, start)
     local cfg = Config.Banks[index]
     local ped = Bank.peds[index]
     if not cfg or not ped or not DoesEntityExist(ped) then
@@ -353,16 +354,19 @@ local function placeCounter(index)
     local home = cfg.coords.w
     local tellerAt = GetEntityCoords(ped)
     local heading = GetEntityHeading(machine)
-    local which = 'machine'
+    local which = start == 'cash' and notes and 'cash' or 'machine'
     local valid = true
 
     local function holding() return which == 'machine' and machine or notes end
     local function rel(h) return ((h - home + 180.0) % 360.0) - 180.0 end
 
-    local ok = placing('Money counter · ' .. (cfg.label or 'Bank'), {
-        { 'MOUSE', 'aim where it goes' }, { 'SCROLL', 'turn it (SHIFT finer)' }, { 'E', 'put it down and save' },
-        { 'TAB', 'put it down, move the cash spot' }, { 'BACKSPACE', 'cancel' },
-    }, function(first)
+    local title = which == 'cash' and ('Cash pickup spot · ' .. (cfg.label or 'Bank')) or ('Money counter · ' .. (cfg.label or 'Bank'))
+    local keys = which == 'cash'
+        and { { 'MOUSE', 'aim where the cash lands' }, { 'E', 'put it down and save' },
+              { 'TAB', 'put it down, move the money counter' }, { 'BACKSPACE', 'cancel' } }
+        or  { { 'MOUSE', 'aim where it goes' }, { 'SCROLL', 'turn it (SHIFT finer)' }, { 'E', 'put it down and save' },
+              { 'TAB', 'put it down, move the cash spot' }, { 'BACKSPACE', 'cancel' } }
+    local ok = placing(title, keys, function(first)
         local ent = holding()
         local changed = first
         local at = aim()
@@ -487,7 +491,7 @@ RegisterNUICallback('mgrWorld', function(data, cb)
 
     if what == 'placeCounter' then
         cb({ ok = true })
-        return CreateThread(function() placeCounter(tonumber(data.index)) end)
+        return CreateThread(function() placeCounter(tonumber(data.index), data.start) end)
     end
 
     cb({ ok = false })

@@ -293,7 +293,30 @@ body.mgr-up .mgr-frame{display:block}
   background:rgba(8,9,10,.82);border:1px solid var(--line-soft);padding:4px 9px;border-radius:var(--r-xs)}
 .map-count em{font-style:normal;color:var(--teal)}
 
-.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.tool-grid .tool{padding:9px 10px;gap:9px}
+.tool-grid .tool b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool-grid .tool span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool-grid .tool > div{min-width:0}
+
+/* a branch: its figures beside the counter seen from above */
+.bd-grid{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:10px;margin-top:6px;align-items:stretch}
+.plan-box{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:var(--r-sm);background:var(--inset);
+  border:1px solid var(--line-hair)}
+.plan{width:100%;height:auto;display:block;flex:1;min-height:0}
+.plan-desk{fill:rgba(255,255,255,.04);stroke:var(--line);stroke-width:1}
+.plan-t{fill:var(--ink-3);font-size:8.5px;font-family:inherit;font-weight:300;letter-spacing:.04em}
+.plan-mc{fill:#1f2a2c;stroke:var(--teal-hi);stroke-width:1.4}
+.plan-mc-top{fill:none;stroke:var(--teal-hi);stroke-width:1.2}
+.plan-cash{fill:#e5a50a;stroke:#fff;stroke-width:1.2}
+.plan-ring{fill:none;stroke:rgba(229,165,10,.45);stroke-width:1;stroke-dasharray:3 3}
+.plan-teller{fill:var(--teal);stroke:#fff;stroke-width:1.4}
+.plan-dir{fill:#fff}
+.plan-key{display:flex;justify-content:space-between;font-size:9px;color:var(--ink-3);font-weight:300}
+.plan-key i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:0}
+.plan-key i.k-mc{background:#1f2a2c;border:1px solid var(--teal-hi)}
+.plan-key i.k-cash{background:#e5a50a;border-radius:50%}
+.plan-key i.k-tl{background:var(--teal);border-radius:50%}
 .tool{display:flex;align-items:center;gap:10px;padding:10px 11px;text-align:left;background:var(--inset);
   border:1px solid var(--line-soft);border-radius:var(--r-sm);transition:all var(--fast)}
 .tool:hover{border-color:var(--teal-edge);background:var(--teal-wash)}
@@ -329,6 +352,10 @@ body.mgr-up .mgr-frame{display:block}
   .cf-sum div,.kvs div{padding:6px 9px}
   .who-card{padding:10px 14px}
   .set-row{padding:7px 12px}
+  .ov-health .kvs div:nth-child(n+7){display:none}
+  .mgr-frame .field.row2{gap:8px}
+  .bd-grid{margin-top:4px}
+  .plan-key{display:none}
 }
 
 /* ── placement HUD (no mouse: the player is moving things in the world) ── */

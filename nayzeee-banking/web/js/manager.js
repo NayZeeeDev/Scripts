@@ -243,7 +243,7 @@ async function pageOverview() {
           <div><span>New this week</span><b class="teal">+${mint(d.health.fresh)}</b></div>
           <div><span>Loans running</span><b>${mint(d.loans.n - d.loans.bad)}</b></div>
           <div><span>Bills overdue</span><b class="${d.bills.late ? 'red' : ''}">${mint(d.bills.late)}</b></div>
-        </div>`, { flat: true })}
+        </div>`, { flat: true, cls: 'ov-health' })}
       ${mPanel('Largest accounts', 'Click one to open its owner', `<div class="mlist">${d.top.map((a, i) => `
         <div class="row pick" data-owner="${esc(a.type === 'society' ? '' : a.owner)}">
           <span class="rank">${i + 1}</span>
@@ -664,6 +664,28 @@ function branchList(custom) {
       </div>`).join('') || emptyBox('No branches', 'Stand where a teller should be and add one.', MI.pin)}</div>`, { cls: 'm-fill' })}`;
 }
 
+/** The counter from above: the teller, the money counter turned as it stands,
+ *  and the spot the cash slides to. 1 m = 60 px, the customer's side at the top. */
+function counterPlan(c) {
+  const S = 60, m = c.machine || { x: 0.5, y: 0.4 }, cash = c.counter || { x: 0, y: 0.95 };
+  const P = (o) => ({ X: Number(o.x) * S, Y: -Number(o.y) * S });
+  const mp = P(m), cp = P(cash);
+  const turn = -(Number(c.machineHeading) || 0);
+  return `<svg class="plan" viewBox="-110 -110 220 150">
+    <defs><pattern id="pg" width="15" height="15" patternUnits="userSpaceOnUse"><path d="M15 0H0V15" fill="none" stroke="rgba(255,255,255,.045)"/></pattern></defs>
+    <rect x="-110" y="-110" width="220" height="150" fill="url(#pg)"/>
+    <rect x="-100" y="-80" width="200" height="34" rx="4" class="plan-desk"/>
+    <text x="0" y="-98" class="plan-t" text-anchor="middle">customer side</text>
+    <g transform="translate(${mp.X.toFixed(1)} ${mp.Y.toFixed(1)}) rotate(${turn})">
+      <rect x="-11" y="-8" width="22" height="16" rx="3" class="plan-mc"/><path d="M-6 -8V-12H6V-8" class="plan-mc-top"/></g>
+    <circle cx="${cp.X.toFixed(1)}" cy="${cp.Y.toFixed(1)}" r="7" class="plan-cash"/>
+    <circle cx="${cp.X.toFixed(1)}" cy="${cp.Y.toFixed(1)}" r="13" class="plan-ring"/>
+    <circle cx="0" cy="0" r="10" class="plan-teller"/><path d="M0 -16 L-5 -10 H5 Z" class="plan-dir"/>
+    <text x="0" y="26" class="plan-t" text-anchor="middle">teller</text>
+  </svg>
+  <div class="plan-key"><span><i class="k-mc"></i>Money counter</span><span><i class="k-cash"></i>Cash pickup</span><span><i class="k-tl"></i>Teller</span></div>`;
+}
+
 function branchDetail(r) {
   const c = r.counter || MG.branches.default || {};
   const v = (o) => o ? `${Number(o.x).toFixed(2)}, ${Number(o.y).toFixed(2)}` : '—';
@@ -673,23 +695,27 @@ function branchDetail(r) {
          <div class="field"><label>Name</label><input id="mgrBLabel" value="${esc(r.label)}" maxlength="40"></div>
          <div class="field"><label>Teller model</label><input id="mgrBPed" value="${esc(r.ped)}" maxlength="40"></div>
        </div>
-       <div class="kvs" style="margin-top:4px">
-         <div><span>Teller stands at</span><b class="mono">${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(1)}</b></div>
-         <div><span>Facing</span><b>${Math.round(r.w)}°</b></div>
-         <div><span>From you</span><b class="teal">${fmtDist(distTo(r))}</b></div>
-         <div><span>Money counter (from teller)</span><b class="mono">${v(c.machine)}</b></div>
-         <div><span>Machine turned</span><b>${Math.round(c.machineHeading || 0)}°</b></div>
-         <div><span>Cash spot (from teller)</span><b class="mono">${v(c.counter)}</b></div>
+       <div class="bd-grid">
+         <div class="kvs two">
+           <div title="Height ${r.z.toFixed(2)}"><span>Teller at</span><b class="mono">${r.x.toFixed(1)}, ${r.y.toFixed(1)}</b></div>
+           <div><span>Facing · from you</span><b>${Math.round(r.w)}° · <span class="m-pos" style="display:inline">${fmtDist(distTo(r))}</span></b></div>
+           <div title="Metres from the teller: across, forward"><span>Money counter</span><b class="mono">${v(c.machine)}</b></div>
+           <div><span>Counter turned</span><b>${Math.round(c.machineHeading || 0)}°</b></div>
+           <div title="Metres from the teller: across, forward"><span>Cash pickup</span><b class="mono">${v(c.counter)}</b></div>
+           <div><span>Layout</span><b class="${r.counter ? 'teal' : ''}">${r.counter ? 'This branch' : 'Default'}</b></div>
+         </div>
+         <div class="plan-box">${counterPlan(c)}</div>
        </div>`,
       { flat: true, acts: `<button class="btn-ghost" data-mact="branchBack">All branches</button><button class="btn-teal" data-mact="branchSaveInfo" style="height:25px">Save</button>` })}
     ${mPanel('In the world', 'The tools close this panel while you work and bring it back when you finish', `
       <div class="tool-grid">
-        <button class="tool" data-mact="gotoBranch" data-i="${r.i}">${MI.go}<div><b>Go there</b><span>In front of the teller</span></div></button>
-        <button class="tool" data-mact="placeTeller" data-i="${r.i}">${MI.move}<div><b>Move teller</b><span>Arrows, Q/E to turn, ENTER</span></div></button>
-        <button class="tool" data-mact="tellerHere" data-i="${r.i}">${MI.me}<div><b>Teller to my spot</b><span>Where you stand, facing your way</span></div></button>
-        <button class="tool" data-mact="placeCounter" data-i="${r.i}">${MI.machine}<div><b>Place money counter</b><span>Aim with the mouse, scroll to turn, E</span></div></button>
-        ${r.counter ? `<button class="tool" data-mact="resetCounter" data-i="${r.i}">${MI.undo}<div><b>Default counter</b><span>Drop this branch's layout</span></div></button>` : ''}
-        <button class="tool red" data-mact="deleteBranch" data-i="${r.i}">${MI.trash}<div><b>Remove branch</b><span>Teller, blip and all</span></div></button>
+        <button class="tool" data-mact="gotoBranch" data-i="${r.i}" title="Teleport in front of the teller">${MI.go}<div><b>Go there</b><span>In front of the teller</span></div></button>
+        <button class="tool" data-mact="placeTeller" data-i="${r.i}" title="Arrows to move, Q/E to turn, ENTER to save">${MI.move}<div><b>Move teller</b><span>Arrows · Q/E · ENTER</span></div></button>
+        <button class="tool" data-mact="tellerHere" data-i="${r.i}" title="The teller stands where you are, facing your way">${MI.me}<div><b>Teller to me</b><span>Where you stand</span></div></button>
+        <button class="tool" data-mact="placeCounter" data-i="${r.i}" title="Aim with the mouse, scroll to turn, E to place">${MI.machine}<div><b>Money counter</b><span>Aim · scroll · E</span></div></button>
+        <button class="tool" data-mact="placeCash" data-i="${r.i}" title="Aim where the notes land for the player to collect, E to place">${MI.coin}<div><b>Cash pickup spot</b><span>Where notes land</span></div></button>
+        ${r.counter ? `<button class="tool" data-mact="resetCounter" data-i="${r.i}" title="Go back to the default layout in Config.Teller">${MI.undo}<div><b>Default layout</b><span>Drop this one</span></div></button>` : ''}
+        <button class="tool red" data-mact="deleteBranch" data-i="${r.i}" title="Teller, blip and counter go for every player">${MI.trash}<div><b>Remove branch</b><span>Teller, blip and all</span></div></button>
       </div>`, { flat: true })}`;
 }
 
@@ -699,7 +725,7 @@ function fitMap() {
   if (!wrap) return;
   const body = wrap.parentElement;
   const h = Math.max(200, body.clientHeight - 20);
-  const maxW = Math.max(260, mView().clientWidth * 0.46);
+  const maxW = Math.max(240, mView().clientWidth * (MG.branch != null ? 0.38 : 0.44));
   const w = Math.min(maxW, h * MAP.w / MAP.h);
   wrap.style.width = `${Math.floor(w)}px`;
   wrap.style.height = `${Math.floor(w * MAP.h / MAP.w)}px`;
@@ -1116,6 +1142,7 @@ document.getElementById('mgrView').addEventListener('click', async (e) => {
     case 'gotoBranch': return mWorld('branch', { index: Number(d.i) });
     case 'placeTeller': return mWorld('placeTeller', { index: Number(d.i) });
     case 'placeCounter': return mWorld('placeCounter', { index: Number(d.i) });
+    case 'placeCash': return mWorld('placeCounter', { index: Number(d.i), start: 'cash' });
     case 'branchSaveInfo': {
       const r = MG.branches.rows[MG.branch - 1];
       const label = document.getElementById('mgrBLabel').value, ped = document.getElementById('mgrBPed').value;

@@ -704,9 +704,47 @@ p.note{font-size:12.5px;line-height:1.55;color:var(--ink-3);margin-top:14px}
 @media (max-width:1180px){ .st-grid{grid-template-columns:repeat(2,1fr)} }
 
 /* ═══════════════ INVESTMENTS ═══════════════ */
-.cols.invest-top{grid-template-columns:1fr 340px;flex:none;align-items:start}
-.cols.invest-top ~ .cols.even{flex:none}   /* the Investments page only; Statements keeps its height */
-.invest-help .p-body{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+/* one screen: market | the asset | portfolio and trades. Lists scroll inside their panel. */
+.inv-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:13px}
+.inv-grid > *{min-width:0;min-height:0}
+.inv-grid .panel{min-height:0;overflow:hidden}
+.inv-side{display:grid;grid-template-rows:minmax(0,auto) minmax(0,1fr);gap:13px;min-height:0}
+.inv-market{max-height:100%}
+.inv-market .p-body{max-height:290px}
+.inv-tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line-hair);flex:none}
+.inv-tabs button{position:relative;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 8px 9px;
+  font-size:11px;color:var(--ink-3);font-weight:300;transition:color var(--fast)}
+.inv-tabs button b{font-size:13px;font-weight:600;color:var(--ink-2)}
+.inv-tabs button:hover{color:var(--white)}
+.inv-tabs button.on{color:var(--white)}
+.inv-tabs button.on b{color:var(--white)}
+.inv-tabs button.on::after{content:'';position:absolute;left:8px;right:8px;bottom:-1px;height:2px;border-radius:2px;
+  background:var(--teal);box-shadow:0 0 8px var(--teal)}
+.inv-market .mkt{padding:7px 10px}
+.inv-scroll{overflow-y:auto;gap:7px}
+.inv-scroll::-webkit-scrollbar{width:4px}
+.inv-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px}
+.inv-asset .inv-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.inv-asset .ichart{flex:1;height:auto;min-height:90px;margin:6px 0 2px}
+.inv-asset .about{margin-top:6px;font-size:11px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.inv-asset .astats,.inv-asset .pos,.inv-asset .asset-acts{flex:none}
+.inv-asset .pos{margin-top:8px;padding:10px 12px}
+.inv-asset .asset-acts{margin-top:10px}
+.inv-asset .asset-px > b{font-size:26px}
+.inv-grid .mkt svg{width:56px!important}
+.invest-help{display:grid;gap:14px}
+/* short screens (1366x768): the right column splits evenly, the page tightens */
+@media (max-height:820px){
+  .inv-side{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+  .inv-market .p-body{max-height:none}
+  .inv-asset .about{display:none}
+  .inv-asset .asset-px > b{font-size:22px}
+  .inv-asset .astats div{padding:6px 9px}
+  .inv-asset .pos{padding:8px 10px;margin-top:6px}
+  .inv-asset .asset-acts{margin-top:8px}
+  .inv-asset .asset-acts button{height:32px}
+  .inv-head p{display:none}
+}
 .ih b{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--white)}
 .ih b svg{width:15px;height:15px;stroke-width:1.7;color:var(--teal);flex:none}
 .ih span{display:block;font-size:11.5px;font-weight:300;color:var(--ink-2);line-height:1.55;margin-top:5px}
