@@ -49,6 +49,81 @@ end)
 -- ███████║╚██████╔╝╚██████╗██║███████╗   ██║   ██║███████╗███████║
 -- ╚══════╝ ╚═════╝  ╚═════╝╚═╝╚══════╝   ╚═╝   ╚═╝╚══════╝╚══════╝
 
+-- Societies = framework jobs (auto-detected) + the overrides in societies.lua.
+-- The overrides are copied once at load; Config.Societies is rebuilt from jobs + overrides on every detection.
+local Overrides = Shared.Copy(Config.Societies or {})
+local PALETTE = { '#08afa2', '#5b8def', '#e5a50a', '#a98bf5', '#38c3e8', '#e5484d', '#2fbf71', '#f08a9a' }
+local SMALL_WORDS = { ['of'] = true, ['the'] = true, ['and'] = true, ['de'] = true, ['la'] = true }
+
+-- "Los Santos Police Department" -> "LSPD", "Burgershot" -> "BURG"
+local function shortOf(label, id)
+    local words = {}
+    for w in tostring(label):gmatch('[%w]+') do
+        if not SMALL_WORDS[w:lower()] then words[#words + 1] = w end
+    end
+    local out
+    if #words >= 2 then
+        out = ''
+        for i = 1, math.min(#words, 4) do out = out .. words[i]:sub(1, 1) end
+    else
+        out = (words[1] or id):sub(1, 4)
+    end
+    return out:upper()
+end
+
+local function colorOf(id)
+    local h = 0
+    for i = 1, #id do h = (h * 31 + id:byte(i)) % 2147483647 end
+    return PALETTE[h % #PALETTE + 1]
+end
+
+-- Rebuilds Config.Societies. Returns { detected = n, configured = n, disabled = n, total = n }
+function DetectSocieties()
+    local cfg = Config.SocietyDetection or {}
+    local exclude = {}
+    for _, j in ipairs(cfg.Exclude or {}) do exclude[j] = true end
+    local jobs = {}
+    if cfg.Enabled ~= false and Framework and Framework.GetJobs then
+        local ok, list = pcall(Framework.GetJobs)
+        if ok and type(list) == 'table' then jobs = list
+        elseif not ok then Console.log('warn', 'Could not read the framework jobs: %s', tostring(list)) end
+    end
+
+    local out, counts = {}, { detected = 0, configured = 0, disabled = 0, total = 0 }
+    for name, job in pairs(jobs) do
+        local o = Overrides[name]
+        if o and o.enabled == false then
+            counts.disabled = counts.disabled + 1
+        elseif o or (not exclude[name] and (cfg.Mode == 'all' or job.bossGrade)) then
+            local s = Shared.Copy(o or {})
+            s.label = s.label or job.label or name
+            s.manageGrade = s.manageGrade or job.bossGrade or job.maxGrade
+            s.detected = o == nil
+            out[name] = s
+        end
+    end
+    -- overrides for jobs the framework doesn't have: only kept with standalone = true (e.g. a 'government' account),
+    -- or when the framework reports no jobs at all (custom bridge / detection off)
+    local noJobs, ignored = next(jobs) == nil, {}
+    for name, o in pairs(Overrides) do
+        if not out[name] and o.enabled ~= false and not jobs[name] then
+            if o.standalone or noJobs then out[name] = Shared.Copy(o) else ignored[#ignored + 1] = name end
+        end
+    end
+    table.sort(ignored)
+    counts.ignored = ignored
+    for name, s in pairs(out) do
+        s.label = s.label or (Framework and Framework.GetJobLabel(name)) or name
+        s.short = s.short or shortOf(s.label, name)
+        s.sendGrade = s.sendGrade or 0
+        s.color = s.color or colorOf(name)
+        if s.detected then counts.detected = counts.detected + 1 else counts.configured = counts.configured + 1 end
+        counts.total = counts.total + 1
+    end
+    Config.Societies = out
+    return counts
+end
+
 -- job -> society id (the key in Config.Societies, or a society listing the job in `jobs`)
 function SocietyOfJob(job)
     if not job then return nil end
@@ -460,16 +535,44 @@ local function checkItems()
     end
 end
 
-local function checkSocieties()
+local function checkSocieties(counts)
     local ids = {}
     for id in pairs(Config.Societies) do ids[#ids + 1] = id end
     table.sort(ids)
     if #ids == 0 then
-        return Console.check('societies', 'warn', 'Societies', 'none configured: add jobs to societies.lua to bill as a society')
+        return Console.check('societies', 'warn', 'Societies', 'none found: no job has a boss grade (set Config.SocietyDetection.Mode = \'all\' or add jobs to societies.lua)')
     end
     local shown = {}
     for i = 1, math.min(#ids, 4) do shown[i] = ids[i] end
-    Console.check('societies', 'ok', 'Societies', ('%d configured (%s%s)'):format(#ids, table.concat(shown, ', '), #ids > 4 and (', +' .. (#ids - 4)) or ''))
+    local how = (Config.SocietyDetection or {}).Enabled == false and 'from societies.lua'
+        or ('%d auto-detected, %d from societies.lua'):format(counts.detected, counts.configured)
+    Console.check('societies', 'ok', 'Societies', ('%d (%s): %s%s'):format(#ids, how, table.concat(shown, ', '), #ids > 4 and (', +' .. (#ids - 4)) or ''))
+    if counts.disabled > 0 then Console.log('info', '%d job(s) turned off in societies.lua (enabled = false)', counts.disabled) end
+    if #counts.ignored > 0 then
+        Console.log('info', 'societies.lua lists jobs your framework does not have (ignored, add standalone = true to keep): %s', table.concat(counts.ignored, ', '))
+    end
+end
+
+-- New jobs created while the server runs (ESX jobs edited in the database and refreshed, Qbox CreateJobs, ...)
+local function refreshSocieties()
+    local minutes = tonumber((Config.SocietyDetection or {}).RefreshMinutes) or 0
+    if minutes <= 0 or (Config.SocietyDetection or {}).Enabled == false then return end
+    while true do
+        Wait(minutes * 60000)
+        local before = {}
+        for id in pairs(Config.Societies) do before[id] = true end
+        local ok, err = pcall(DetectSocieties)
+        if not ok then Console.log('warn', 'Society refresh failed: %s', tostring(err))
+        else
+            local added = {}
+            for id in pairs(Config.Societies) do if not before[id] then added[#added + 1] = id end end
+            if #added > 0 then
+                table.sort(added)
+                Console.log('info', 'New societies detected: %s', table.concat(added, ', '))
+                TriggerClientEvent('nayzeee-billing:client:refresh', -1)
+            end
+        end
+    end
 end
 
 -- Money held for players who were offline / society payments waiting for the bank
@@ -498,10 +601,12 @@ CreateThread(function()
         return Console.done('startup')
     end
 
+    local counts = DetectSocieties()
     Console.check('inventory', 'ok', 'Inventory', Inventory.Name())
     local ok, err = pcall(checkItems)
     if not ok then Console.check('items', 'warn', 'Items', 'could not check: ' .. tostring(err)) end
-    checkSocieties()
+    checkSocieties(counts)
+    CreateThread(refreshSocieties)
     ok, err = pcall(checkPayouts)
     if not ok then Console.log('warn', 'payout check failed: %s', tostring(err)) end
 

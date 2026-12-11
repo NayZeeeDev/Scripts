@@ -77,6 +77,23 @@ function Framework.GetJobLabel(job)
     return jobs[job] and jobs[job].label or nil
 end
 
+-- Every job as { [name] = { label, bossGrade (lowest boss grade or nil), maxGrade } } (society auto-detection)
+function Framework.GetJobs()
+    local out = {}
+    for name, job in pairs(ESX.GetJobs and ESX.GetJobs() or {}) do
+        local boss, max
+        for key, g in pairs(job.grades or {}) do
+            local n = tonumber(g.grade) or tonumber(key)
+            if n then
+                max = math.max(max or n, n)
+                if g.name == 'boss' then boss = math.min(boss or n, n) end
+            end
+        end
+        out[name] = { label = job.label or name, bossGrade = boss, maxGrade = max or 0 }
+    end
+    return out
+end
+
 --  ██████╗ ███████╗███████╗██╗     ██╗███╗   ██╗███████╗
 -- ██╔═══██╗██╔════╝██╔════╝██║     ██║████╗  ██║██╔════╝
 -- ██║   ██║█████╗  █████╗  ██║     ██║██╔██╗ ██║█████╗

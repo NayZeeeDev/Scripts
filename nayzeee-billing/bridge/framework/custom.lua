@@ -26,6 +26,7 @@ Framework.AddMoney = todo('AddMoney')                   -- (source, account, amo
 Framework.GetSource = todo('GetSource')                 -- (identifier) -> source or nil (offline)
 Framework.IsAdminGroup = function() return false end    -- (source) -> bool (ACE Config.Admin.Ace is checked separately)
 Framework.GetJobLabel = function(job) return nil end    -- (job) -> label or nil
+Framework.GetJobs = function() return {} end            -- () -> { [name] = { label, bossGrade, maxGrade } } for society auto-detection
 Framework.SearchCharacters = function() return {} end   -- (query, limit) -> { { identifier, name } }
 Framework.GetCharacterName = todo('GetCharacterName')   -- (identifier) -> name or nil (online or offline)
 Framework.GetOfflineBank = function() return nil end    -- (identifier) -> number or nil

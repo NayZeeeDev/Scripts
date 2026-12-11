@@ -26,6 +26,7 @@ Discord: discord.gg/nayzeeedev
 - **Refunds** take the revenue share back from the issuer (unclaimed payouts first, then their bank) and routed VAT back from the VAT society; the society covers the rest. Personal invoices are refunded by their sender.
 
 **Society billing**
+- Societies are detected from the framework's jobs (ESX, QBCore, Qbox): label, boss grade and short tag come from the job. `Config.SocietyDetection` picks jobs with a boss grade (or `Mode = 'all'`), skips `Exclude`, and re-checks every few minutes for new jobs
 - Send invoices as your job, and bill other configured societies (society-to-society)
 - Society-received invoices are paid from the society account
 - **VAT** on new invoices (per-society rate or exempt), optionally routed to a dedicated society (e.g. `government`)
@@ -79,7 +80,7 @@ Discord: discord.gg/nayzeeedev
    ensure nayzeee-billing
    add_ace group.admin nayzeee.billing.admin allow
    ```
-3. Configure `config.lua`, `societies.lua` (jobs that bill as a society) and `presets.lua` (starting templates).
+3. Configure `config.lua` and `presets.lua` (starting templates). Societies are **auto-detected** from your framework's jobs (every job with a boss grade); `societies.lua` only holds optional overrides such as VAT, tips, colours, grades, or `enabled = false` to leave a job out.
 4. Restart. Tables are created and upgraded automatically; data from older installs is kept.
 
 ### Items
