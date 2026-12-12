@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" data-shape="blade">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAYZEEE · Tattoo</title>
+<!--
+  NAYZEEE TATTOO · NUI
+  One page, driven by client/ui.lua and client/audio.lua.
+  Layers: toasts · key prompt · progress · session HUD · menu · confirm · printer · trace · audio.
+  Browser preview: open this file directly; a demo bar switches between every view.
+  No web fonts or CDN: Lexend ships in core/fonts.
+-->
+<link rel="stylesheet" href="core/nz-core.css">
+<link rel="stylesheet" href="app/app.css">
+</head>
+<body>
+
+<div class="nzt" id="app">
+
+  <!-- ── HUD layer (never takes focus) ── -->
+  <div class="toasts" id="toasts"></div>
+  <div id="textui"></div>
+  <div id="progress"></div>
+
+  <aside class="hud nz-frame" id="hud" hidden>
+    <div class="nz-frame-in nz-grain">
+      <header class="hud-head">
+        <div class="nz-lockup">
+          <div class="nz-mark sm"></div>
+          <div><div class="nz-title" id="hud-title">Tattoo session</div><div class="nz-sub" id="hud-sub"></div></div>
+        </div>
+        <span class="nz-tag live" id="hud-mode">Artist</span>
+      </header>
+      <div class="hud-design" id="hud-design"></div>
+      <ol class="hud-steps" id="hud-steps"></ol>
+    </div>
+  </aside>
+
+  <section class="act" id="act" hidden>
+    <div class="act-top">
+      <b id="act-label"><i class="nz-dot" id="act-dot"></i><span></span></b>
+      <span id="act-pct"></span>
+    </div>
+    <div class="act-track nz-cut" id="act-track"><i id="act-fill"></i><span class="act-wipes" id="act-wipes"></span></div>
+    <div class="act-foot">
+      <div class="nz-hints" id="act-keys"></div>
+      <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
+    </div>
+  </section>
+
+  <!-- ── focus layer ── -->
+  <aside class="menu nz-frame" id="menu" hidden>
+    <div class="nz-frame-in nz-grain">
+      <header class="menu-head">
+        <div class="nz-tile" id="menu-icon"></div>
+        <div class="menu-tt"><b id="menu-title"></b><span id="menu-sub"></span></div>
+        <button class="nz-btn close" id="menu-close">Close</button>
+      </header>
+      <div class="menu-design" id="menu-design"></div>
+      <div class="menu-list nz-scroll" id="menu-list"></div>
+      <footer class="menu-foot nz-hints">
+        <span><span class="nz-key">↑↓</span>Move</span>
+        <span><span class="nz-key">Enter</span>Select</span>
+        <span><span class="nz-key">Esc</span>Back</span>
+        <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
+      </footer>
+    </div>
+  </aside>
+
+  <div class="scrim" id="confirm" hidden></div>
+
+  <section class="printer" id="printer" hidden>
+    <div class="pr-panel nz-frame">
+      <div class="nz-frame-in nz-grain">
+        <header class="pr-head">
+          <div class="nz-lockup">
+            <div class="nz-mark"></div>
+            <div><div class="nz-title" id="pr-title">Thermal stencil printer</div><div class="nz-sub" id="pr-sub"></div></div>
+          </div>
+          <button class="nz-btn close" id="pr-close">Close</button>
+        </header>
+        <div class="pr-tools">
+          <div class="pr-search"><i data-ic="search"></i><input class="nz-input" id="pr-search" placeholder="Search designs or collections" spellcheck="false"></div>
+          <div class="pr-seg" id="pr-type">
+            <button data-t="all" class="on">All</button><button data-t="native">Overlay</button><button data-t="addon">Clothing pack</button>
+          </div>
+        </div>
+        <div class="pr-body">
+          <nav class="pr-rail nz-scroll" id="pr-zones"></nav>
+          <div class="pr-list nz-scroll" id="pr-list"></div>
+        </div>
+        <footer class="pr-foot nz-hints">
+          <span id="pr-count"></span>
+          <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
+        </footer>
+      </div>
+    </div>
+
+    <div class="pr-card nz-frame" id="pr-card">
+      <div class="nz-frame-in">
+        <div class="pr-machine">
+          <div class="pr-slot"><span></span></div>
+          <div class="pr-paper" id="pr-paper"><div class="pr-art" id="pr-art"></div><small id="pr-paper-label"></small></div>
+        </div>
+        <div class="pr-meta" id="pr-meta"></div>
+        <div class="pr-msg" id="pr-msg"></div>
+        <button class="nz-btn teal lg block" id="pr-go"><i data-ic="file"></i>Print stencil</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="trace" id="trace" hidden>
+    <div class="tr-head">
+      <span class="nz-chip" id="tr-pass">Light marker</span>
+      <b id="tr-label"></b>
+    </div>
+    <div class="tr-stage" id="tr-stage">
+      <svg viewBox="0 0 100 100" id="tr-svg">
+        <path class="tr-guide" id="tr-guide"/>
+        <path class="tr-base" id="tr-base"/>
+        <path class="tr-ink" id="tr-ink"/>
+        <circle class="tr-ring" id="tr-ring" r="4.2"/>
+        <circle class="tr-dot" id="tr-dot" r="1.3"/>
+      </svg>
+      <div class="tr-cursor" id="tr-cursor"></div>
+    </div>
+    <div class="tr-foot">
+      <div class="tr-meter"><i id="tr-fill"></i></div>
+      <div class="tr-row"><span id="tr-state">Hold Left-Click on the guide and follow it</span><b id="tr-pct">0%</b></div>
+      <div class="nz-hints"><span><span class="nz-key">LMB</span>Hold &amp; follow</span><span><span class="nz-key">Wheel</span>Zoom</span><span><span class="nz-key">Esc</span>Stop</span></div>
+    </div>
+  </section>
+</div>
+
+<script src="core/nz-core.js"></script>
+<script src="app/glyphs.js"></script>
+<script src="app/audio.js"></script>
+<script src="app/app.js"></script>
+</body>
+</html>
