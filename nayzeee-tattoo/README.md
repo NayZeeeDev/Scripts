@@ -120,10 +120,15 @@ nearby sees and hears it.
 - Supports esx_addonaccount, Renewed-Banking, qb-banking, qb-management and okokBanking.
 
 ### Look and feel
-- Every panel uses the **NAYZEEE UI**: Lexend, black surfaces, teal and red accents, and
-  cut-corner `blade` shapes. Change the shape with `Config.UI.shape`.
-- There are NAYZEEE toasts, a progress bar, a step HUD with the design drawn in line art,
-  keyboard-friendly menus and a docked confirm panel.
+- Every panel uses the **NAYZEEE UI** from the multicharacter: Barlow Condensed headings,
+  JetBrains Mono labels, dark glass panels with a chamfered corner, a striped teal accent
+  block and keycap hints. All fonts ship with the resource (SIL OFL, see `nui/app/fonts`).
+- The artist HUD shows the design in line art (it inks in as you work), Zone / Tone / Ink /
+  Role stats and the step list. The customer's HUD is purple so the two are easy to tell apart.
+- The needle bar sits at the bottom: it lights up teal while the needle is on skin and shows
+  the area you are on for full pieces (`Left arm (2/3)`).
+- Menus (arrow keys + Enter), the pay / placement confirm, the stencil printer with its paper
+  feed, and the freehand trace screen all share the same style.
 - Toasts and the progress bar can use ox_lib instead (`Config.UI.notify / progress = 'ox'`).
 
 ---
@@ -175,7 +180,7 @@ Everything is in `config.lua`, split into numbered sections:
 
 | Section | What it controls |
 |---|---|
-| 1. General | framework / target override, debug, NUI shape, toasts and progress (`nui` or `ox`) |
+| 1. General | framework / target override, debug, toasts and progress (`nui` or `ox`) |
 | 2. Job and billing | job names, on-duty check, grade for the printer and for freehand, payment account, society, artist cut |
 | 3. Items | item names and what each step needs and consumes (`Config.StepItems`) |
 | 4. Stations | blip, seats (chair/bed, optional spawned furniture), printer position, dressing props |

@@ -40,7 +40,6 @@ end)
 CreateThread(function()
     local deadline = GetGameTimer() + 10000
     while not NZT.UI.Ready() and GetGameTimer() < deadline do Wait(100) end
-    NZT.UI.Send('shape', { shape = Config.UI.shape })
     NZT.StationC.Setup()
     NZT.Artist.Targets()
     -- restore after a resource restart mid-session

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-shape="blade">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,11 +7,13 @@
 <!--
   NAYZEEE TATTOO · NUI
   One page, driven by client/ui.lua and client/audio.lua.
-  Layers: toasts · key prompt · progress · session HUD · menu · confirm · printer · trace · audio.
+  Layers: toasts · key prompt · progress · session HUD · needle bar · menu · confirm · printer · trace · audio.
+  Style: the NAYZEEE multicharacter language - Barlow Condensed display type, JetBrains Mono
+  micro labels, fake glass (no backdrop-filter: it renders black in FiveM CEF), the
+  bottom-right chamfer and striped teal accent blocks.
   Browser preview: open this file directly; a demo bar switches between every view.
-  No web fonts or CDN: Lexend ships in core/fonts.
+  No web fonts or CDN: everything ships in app/fonts.
 -->
-<link rel="stylesheet" href="core/nz-core.css">
 <link rel="stylesheet" href="app/app.css">
 </head>
 <body>
@@ -23,97 +25,119 @@
   <div id="textui"></div>
   <div id="progress"></div>
 
-  <aside class="hud nz-frame" id="hud" hidden>
-    <div class="nz-frame-in nz-grain">
-      <header class="hud-head">
-        <div class="nz-lockup">
-          <div class="nz-mark sm"></div>
-          <div><div class="nz-title" id="hud-title">Tattoo session</div><div class="nz-sub" id="hud-sub"></div></div>
+  <aside class="hud a-left" id="hud" hidden>
+    <div class="brand"><span class="brand-word">NAYZEEE</span><span class="micro">Tattoo</span></div>
+    <div class="hud-top">
+      <div class="hud-card cut" id="hud-card">
+        <div class="hud-art" id="hud-art"></div>
+        <div class="hud-tx">
+          <div class="micro hud-kicker" id="hud-kicker"></div>
+          <div class="display hud-name" id="hud-name"></div>
+          <div class="micro hud-sub" id="hud-sub"></div>
         </div>
-        <span class="nz-tag live" id="hud-mode">Artist</span>
-      </header>
-      <div class="hud-design" id="hud-design"></div>
-      <ol class="hud-steps" id="hud-steps"></ol>
+      </div>
+      <div class="hud-num glass cut cut-sm">
+        <b class="display" id="hud-step">01</b>
+        <span class="micro">Step</span>
+      </div>
     </div>
+    <div class="hud-stats glass-dark" id="hud-stats"></div>
+    <div class="sh"><i></i><span class="label">Steps</span><em></em><b class="micro" id="hud-count"></b></div>
+    <ol class="hud-steps" id="hud-steps"></ol>
   </aside>
 
   <section class="act" id="act" hidden>
-    <div class="act-top">
-      <b id="act-label"><i class="nz-dot" id="act-dot"></i><span></span></b>
-      <span id="act-pct"></span>
+    <div class="act-btn cut" id="act-btn">
+      <div class="act-bg"></div>
+      <div class="act-fill" id="act-fill"></div>
+      <div class="act-line" id="act-line"></div>
+      <div class="act-ticks" id="act-ticks"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i></div>
+      <div class="act-in">
+        <span class="act-dot" id="act-dot"></span>
+        <div class="act-tx"><div class="display" id="act-label"></div><div class="micro" id="act-sub"></div></div>
+        <div class="act-pct display" id="act-pct"></div>
+      </div>
     </div>
-    <div class="act-track nz-cut" id="act-track"><i id="act-fill"></i><span class="act-wipes" id="act-wipes"></span></div>
-    <div class="act-foot">
-      <div class="nz-hints" id="act-keys"></div>
-      <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
-    </div>
+    <div class="hints" id="act-keys"></div>
   </section>
 
   <!-- ── focus layer ── -->
-  <aside class="menu nz-frame" id="menu" hidden>
-    <div class="nz-frame-in nz-grain">
-      <header class="menu-head">
-        <div class="nz-tile" id="menu-icon"></div>
-        <div class="menu-tt"><b id="menu-title"></b><span id="menu-sub"></span></div>
-        <button class="nz-btn close" id="menu-close">Close</button>
-      </header>
-      <div class="menu-design" id="menu-design"></div>
-      <div class="menu-list nz-scroll" id="menu-list"></div>
-      <footer class="menu-foot nz-hints">
-        <span><span class="nz-key">↑↓</span>Move</span>
-        <span><span class="nz-key">Enter</span>Select</span>
-        <span><span class="nz-key">Esc</span>Back</span>
-        <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
-      </footer>
-    </div>
+  <aside class="menu glass cut cut-lg cut-edge a-right" id="menu" hidden>
+    <header class="menu-head">
+      <div>
+        <div class="micro code" id="menu-code">Menu_C01</div>
+        <div class="display menu-title" id="menu-title"></div>
+        <div class="micro menu-sub" id="menu-sub"></div>
+      </div>
+      <button class="icon-btn" id="menu-close" title="Close"><i data-ic="x"></i></button>
+    </header>
+    <div class="menu-design glass-dark cut cut-sm" id="menu-design"></div>
+    <div class="sh"><i></i><span class="label">Options</span><em></em><b class="micro" id="menu-count"></b></div>
+    <div class="menu-list scrolly" id="menu-list"></div>
+    <footer class="hints menu-foot">
+      <span><span class="kbd">↑↓</span>Move</span>
+      <span><span class="kbd">Enter</span>Select</span>
+      <span><span class="kbd">Esc</span>Back</span>
+    </footer>
   </aside>
 
   <div class="scrim" id="confirm" hidden></div>
 
   <section class="printer" id="printer" hidden>
-    <div class="pr-panel nz-frame">
-      <div class="nz-frame-in nz-grain">
+    <div class="pr glass cut cut-lg cut-edge a-zoom">
+      <nav class="pr-rail">
+        <div class="pr-brand">
+          <div class="micro code">Thermal_P01</div>
+          <div class="brand"><span class="brand-word">NAYZEEE</span></div>
+          <span class="chip accent">Printer</span>
+        </div>
+        <div class="pr-zones scrolly" id="pr-zones"></div>
+        <button class="pr-close" id="pr-close"><i data-ic="x"></i><span class="label">Close</span><span class="kbd">Esc</span></button>
+      </nav>
+
+      <div class="pr-main">
         <header class="pr-head">
-          <div class="nz-lockup">
-            <div class="nz-mark"></div>
-            <div><div class="nz-title" id="pr-title">Thermal stencil printer</div><div class="nz-sub" id="pr-sub"></div></div>
+          <div>
+            <div class="micro code" id="pr-code">Catalog_A01</div>
+            <div class="display pr-title" id="pr-title"></div>
+            <div class="micro pr-sub" id="pr-sub"></div>
           </div>
-          <button class="nz-btn close" id="pr-close">Close</button>
+          <div class="pr-stat"><span class="micro">Designs</span><b class="display" id="pr-total">0</b></div>
         </header>
         <div class="pr-tools">
-          <div class="pr-search"><i data-ic="search"></i><input class="nz-input" id="pr-search" placeholder="Search designs or collections" spellcheck="false"></div>
-          <div class="pr-seg" id="pr-type">
+          <label class="pr-search"><i data-ic="search"></i><input class="field" id="pr-search" placeholder="Search designs or collections" spellcheck="false"></label>
+          <div class="seg" id="pr-type">
             <button data-t="all" class="on">All</button><button data-t="native">Overlay</button><button data-t="addon">Clothing pack</button>
           </div>
         </div>
-        <div class="pr-body">
-          <nav class="pr-rail nz-scroll" id="pr-zones"></nav>
-          <div class="pr-list nz-scroll" id="pr-list"></div>
-        </div>
-        <footer class="pr-foot nz-hints">
-          <span id="pr-count"></span>
-          <span class="nz-sig"><span class="nz-mark xs"></span>NAYZEEE</span>
-        </footer>
+        <div class="sh"><i></i><span class="label">Designs</span><em></em><b class="micro" id="pr-count"></b></div>
+        <div class="pr-list scrolly" id="pr-list"></div>
       </div>
-    </div>
 
-    <div class="pr-card nz-frame" id="pr-card">
-      <div class="nz-frame-in">
+      <aside class="pr-card" id="pr-card">
         <div class="pr-machine">
-          <div class="pr-slot"><span></span></div>
+          <div class="pr-slot"><span></span><i class="micro">TH-80 · Thermal</i></div>
           <div class="pr-paper" id="pr-paper"><div class="pr-art" id="pr-art"></div><small id="pr-paper-label"></small></div>
         </div>
         <div class="pr-meta" id="pr-meta"></div>
         <div class="pr-msg" id="pr-msg"></div>
-        <button class="nz-btn teal lg block" id="pr-go"><i data-ic="file"></i>Print stencil</button>
-      </div>
+        <button class="go cut" id="pr-go">
+          <span class="go-bg accent-block"></span>
+          <span class="go-fill" id="pr-go-fill"></span>
+          <span class="go-in">
+            <span><span class="display">Print stencil</span><span class="micro" id="pr-go-sub">Thermal transfer</span></span>
+            <span class="go-r"><span class="kbd">Enter</span><i data-ic="chev-r"></i></span>
+          </span>
+        </button>
+      </aside>
     </div>
   </section>
 
   <section class="trace" id="trace" hidden>
     <div class="tr-head">
-      <span class="nz-chip" id="tr-pass">Light marker</span>
-      <b id="tr-label"></b>
+      <div class="micro code">Freehand_F01</div>
+      <div class="display tr-label" id="tr-label"></div>
+      <span class="chip" id="tr-pass">Light marker</span>
     </div>
     <div class="tr-stage" id="tr-stage">
       <svg viewBox="0 0 100 100" id="tr-svg">
@@ -125,10 +149,10 @@
       </svg>
       <div class="tr-cursor" id="tr-cursor"></div>
     </div>
-    <div class="tr-foot">
+    <div class="tr-foot glass-dark cut cut-sm">
+      <div class="tr-row"><span class="label" id="tr-state">Hold Left-Click on the guide and follow it</span><b class="display" id="tr-pct">0%</b></div>
       <div class="tr-meter"><i id="tr-fill"></i></div>
-      <div class="tr-row"><span id="tr-state">Hold Left-Click on the guide and follow it</span><b id="tr-pct">0%</b></div>
-      <div class="nz-hints"><span><span class="nz-key">LMB</span>Hold &amp; follow</span><span><span class="nz-key">Wheel</span>Zoom</span><span><span class="nz-key">Esc</span>Stop</span></div>
+      <div class="hints"><span><span class="kbd">LMB</span>Hold &amp; follow</span><span><span class="kbd">Wheel</span>Zoom</span><span><span class="kbd">Esc</span>Stop</span></div>
     </div>
   </section>
 </div>

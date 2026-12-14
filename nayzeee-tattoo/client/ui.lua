@@ -185,7 +185,6 @@ end)
 
 RegisterNUICallback('ready', function(_, cb)
     ready = true
-    UI.Send('shape', { shape = Config.UI.shape })
     cb({ audio = Config.Audio.backend == 'nui' })
 end)
 

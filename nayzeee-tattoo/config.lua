@@ -40,8 +40,6 @@ Config.Framework = 'auto'
 Config.Target = 'auto'
 
 Config.UI = {
-    -- NAYZEEE silhouette for every panel: cut · twin · mirror · bevel · crest · flip · step · blade · notch · round
-    shape = 'blade',
     -- 'nui' = NAYZEEE toasts / progress bars, 'ox' = ox_lib notify / progressCircle
     notify = 'nui',
     progress = 'nui',
