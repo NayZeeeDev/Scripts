@@ -3,6 +3,7 @@
 
     Prompts the server sends ('ask'):
       consent  start a consultation with this artist?
+      tone     which skin tone version of a clothing-pack design (index)
       approve  look at the stencil / sketch in the mirror camera, accept or reject
       pay      agree to the price before the needle starts
 
@@ -86,6 +87,14 @@ RegisterNetEvent(NZT.Event('ask'), function(id, kind, d, timeout)
         })
         stopMirror()
         if not session then result = nil end
+    elseif kind == 'tone' then
+        -- clothing-pack design drawn in several skin tones: pick the one that matches
+        local items = {}
+        for i, label in ipairs(d.tones or {}) do
+            items[#items + 1] = { id = i, label = label, icon = 'user', desc = ('%s · skin tone'):format(d.design) }
+        end
+        result = NZT.UI.Menu({ title = 'Pick your skin tone', sub = ('%s is drawn in %d tones'):format(d.design, #items), icon = 'palette', items = items })
+        result = tonumber(result) or 1
     elseif kind == 'pay' then
         result = NZT.UI.Confirm({
             title = 'Pay for your tattoo',
@@ -100,8 +109,8 @@ end)
 -- APPEARANCE
 -- ═══════════════════════════════════════════════════════════════════════════
 
-RegisterNetEvent(NZT.Event('cust:preview'), function(design, stacks) NZT.Look.Preview(design, stacks) end)
-RegisterNetEvent(NZT.Event('cust:ink'), function(stacks) NZT.Look.Ink(stacks) end)
+RegisterNetEvent(NZT.Event('cust:preview'), function(design, stacks, progress) NZT.Look.Preview(design, stacks, progress) end)
+RegisterNetEvent(NZT.Event('cust:ink'), function(stacks, progress) NZT.Look.Ink(stacks, progress) end)
 RegisterNetEvent(NZT.Event('cust:clear'), function() NZT.Look.Clear() end)
 RegisterNetEvent(NZT.Event('cust:final'), function(design, opacity, clientSave)
     NZT.Look.Final(design, opacity, clientSave)

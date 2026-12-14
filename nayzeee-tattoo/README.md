@@ -95,6 +95,8 @@ nearby sees and hears it.
   (once; a paused session continues without taking them again).
 - **The machine is in the artist's hand** with a glowing LED (optional particle FX) and an
   ink tray set down next to the chair.
+- **Full pieces** (back + both sleeves, for example) move the camera, and the artist, from area to
+  area as the needle progresses.
 - **Progress only moves while LMB is held.** Hovering plays the idle buzz and touching the
   skin crossfades to the heavier skin buzz.
 - **The tattoo darkens live.** The overlay is laid on in stacks, from the faint stencil up to
@@ -206,6 +208,36 @@ slot) go in `Config.Catalog.addon`:
     freehand = true,
 }
 ```
+
+### Full pieces, skin tones and gradual darkening
+Three optional fields on a catalog entry:
+
+| Field | What it does |
+|---|---|
+| `areas = { 'back', 'left_arm', 'right_arm' }` | **Multi-area piece** (any type). It's offered on each of those zones. During the needle stage the progress is split between them, and the artist walks round the chair from one area to the next, starting with the zone the session picked. If the customer's pose doesn't expose the next area, the needle pauses and the customer is asked to change pose (G). |
+| `tones = { { label = 'Light', male = 0, female = 0 }, ... }` | **Skin tones** (clothing packs). The customer picks theirs as soon as the design is chosen. Each tone sets the finished texture, and can also set its own `stencil` and `steps`. The chosen tone is saved, and the lock guard keeps it. |
+| `steps = { 2, 3 }` | **Gradual darkening** (clothing packs). Texture indices from lightest to darkest, shown in turn while the needle works, before the finished texture. |
+
+A full body suit with all three (see `nz_city_suit` in `config.lua`):
+
+```lua
+{ id = 'nz_city_suit', label = 'City Suit', collection = 'NAYZEEE Ink Pack', zone = 'ZONE_TORSO', component = 8,
+  areas = { 'back', 'left_arm', 'right_arm' },
+  male = { drawable = 202, texture = 0 }, female = { drawable = 242, texture = 0 },
+  tones = {
+      { label = 'Light',  male = { texture = 0, stencil = 1, steps = { 2, 3 } },   female = { texture = 0, stencil = 1, steps = { 2, 3 } } },
+      { label = 'Medium', male = { texture = 4, stencil = 5, steps = { 6, 7 } },   female = { texture = 4, stencil = 5, steps = { 6, 7 } } },
+      { label = 'Dark',   male = { texture = 8, stencil = 9, steps = { 10, 11 } }, female = { texture = 8, stencil = 9, steps = { 10, 11 } } },
+  },
+  price = 6500, lock = true },
+```
+
+So that pack needs 12 textures per gender: for each tone, the finished ink, a faint purple stencil, and two
+in-between passes.
+
+> **Skin-replacement packs** (`mp_fm_skin_*_up_*.ytd` and similar) are not tattoos. They replace
+> the base skin texture for **every** character that uses it, so no script can give one to a
+> single player. Ask for the art as a clothing drawable or as native tattoo overlays instead.
 
 ### Curated native designs
 Every tattoo illenium-appearance knows is imported automatically (about 740 of them). To

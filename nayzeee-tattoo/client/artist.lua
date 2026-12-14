@@ -59,9 +59,31 @@ local function notifyRes(res, title)
     return false
 end
 
+-- multi-area pieces: the area a progress value falls in (matches the server)
+local function areaInfo(s, progress)
+    local list = s.areas or { s.zone }
+    local n = #list
+    local i = math.min(n, math.floor((progress or 0) * n / 100 + 0.0001) + 1)
+    return i, list[i], n
+end
+
+local function zoneText(s)
+    local list = s.areas or { s.zone }
+    local out = {}
+    for i, id in ipairs(list) do out[i] = NZT.Zone(id) and NZT.Zone(id).label or id end
+    local text = table.concat(out, ' + ')
+    if s.tone then text = ('%s · %s tone'):format(text, s.tone) end
+    return text
+end
+
+local function poseAllows(s, zoneId)
+    local seat = Player(s.customer).state.nztSeat
+    return seat ~= nil and NZT.PoseAllowsZone(seat.pose, zoneId)
+end
+
 -- walk to the zone's stand point and face the bone
-local function approach(s, ped)
-    local zone = NZT.Zone(s.zone)
+local function approach(s, ped, zoneId)
+    local zone = NZT.Zone(zoneId or s.zone)
     if not (Config.Workflow.walkToZone and zone and ped) then return end
     local me = PlayerPedId()
     local o = NZT.Vec(zone.offset)
@@ -106,7 +128,7 @@ local function hud(s, action, keys)
         mode = 'artist',
         title = 'Tattoo session',
         sub = ('Customer · %s'):format(s.customerName or ''),
-        zone = NZT.Zone(s.zone) and NZT.Zone(s.zone).label or s.zone,
+        zone = zoneText(s),
         workflow = NZT.WorkflowLabel[s.workflow],
         design = s.design,
         steps = stepStates(s),
@@ -138,11 +160,11 @@ end
 
 local function abort(s) TriggerServerEvent(NZT.Event('step:abort'), s.id) end
 
-local function enterWork(s)
+local function enterWork(s, zoneId)
     local ped = customerPed(s)
     if not ped then return nil end
-    approach(s, ped)
-    NZT.Cam.Start(ped, s.zone)
+    approach(s, ped, zoneId)
+    NZT.Cam.Start(ped, zoneId or s.zone)
     Wait(Config.Camera.transition)
     return ped
 end
@@ -211,7 +233,8 @@ local function pickStencil(s)
     local items = {}
     for _, slot in ipairs(slots) do
         local md = slot.metadata or {}
-        local fits = md.zone == zone.gta
+        local e = md.key and NZT.Catalog.Get(md.key)
+        local fits = (e and NZT.Catalog.Fits(e, s.zone)) or (not e and md.zone == zone.gta)
         items[#items + 1] = {
             id = slot.slot, icon = 'file', label = md.design or md.label or 'Stencil',
             desc = ('%s · %s'):format(md.collection or '', (md.zone or ''):gsub('ZONE_', ''):gsub('_', ' '):lower()),
@@ -296,7 +319,8 @@ end
 local function runNeedle(s)
     hud(s, { label = 'Waiting for the customer to pay', status = 'wait' }, {})
     s = begin(s, 'needle') if not s then NZT.ArtistHud(session() or s) return end
-    local ped = enterWork(s)
+    local areaIdx, area, areaCount = areaInfo(s, s.progress)
+    local ped = enterWork(s, area)
     if not ped then abort(s) return end
 
     local cfg = Config.Workflow.needle
@@ -349,6 +373,30 @@ local function runNeedle(s)
 
         if progress >= 100.0 then result = 'done' break end
 
+        -- multi-area piece: this area is done, move round the chair to the next one
+        local i, nextArea = areaInfo(s, progress)
+        if i ~= areaIdx then
+            setHolding(false)
+            TriggerServerEvent(NZT.Event('needle:progress'), s.id, progress)
+            nextReport = progress + cfg.reportEvery
+            local label = NZT.Zone(nextArea).label:lower()
+            if not poseAllows(s, nextArea) then
+                NZT.UI.Notify('info', 'Next area', ('Ask the customer to change pose so you can reach the %s'):format(label))
+                result = 'paused'
+                break
+            end
+            stopAnim('needle')
+            hud(s, { label = ('Moving to the %s'):format(label), status = 'wait', pct = progress }, keys)
+            NZT.Cam.Stop()
+            approach(s, ped, nextArea)
+            NZT.Cam.Start(ped, nextArea)
+            Wait(Config.Camera.transition)
+            if not session() then result = 'ended' break end
+            areaIdx, area = i, nextArea
+            playAnim('needle')
+            last = GetGameTimer()
+        end
+
         -- automatic wipe: vaseline + paper towel
         if progress >= nextWipe then
             setHolding(false)
@@ -368,8 +416,9 @@ local function runNeedle(s)
 
         if now - lastHud > 90 then
             lastHud = now
+            local where = areaCount > 1 and (' · %s (%d/%d)'):format(NZT.Zone(area).label, areaIdx, areaCount) or ''
             NZT.UI.Send('hudAction', {
-                label = holding and 'Needle on skin' or 'Hovering · hold Left-Click to ink',
+                label = (holding and 'Needle on skin' or 'Hovering · hold Left-Click to ink') .. where,
                 status = holding and 'skin' or 'idle', pct = progress,
             })
         end
@@ -482,12 +531,12 @@ function Artist.Consult(targetPed)
     -- 3. freehand design
     local designKey
     if workflow == 'freehand' then
-        local gta = Config.Zones[zoneId].gta
         local items = {}
         for _, e in ipairs(NZT.Catalog.list) do
-            if e.freehand and e.zone == gta then
+            if e.freehand and NZT.Catalog.Fits(e, zoneId) then
                 items[#items + 1] = { id = e.key, label = e.label, icon = e.type == 'addon' and 'shirt' or 'palette', glyph = e.glyph,
-                    desc = ('%s · %s'):format(e.collection, e.type == 'addon' and 'clothing pack' or 'overlay'),
+                    desc = ('%s · %s%s'):format(e.collection, e.type == 'addon' and 'clothing pack' or 'overlay',
+                        e.areas and (' · %d areas'):format(#e.areas) or ''),
                     right = ('$%d'):format(NZT.Catalog.Price(e, 'freehand')) }
             end
         end

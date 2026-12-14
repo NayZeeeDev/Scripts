@@ -350,6 +350,22 @@ Config.Appearance = {
 --   lock = true re-applies the drawable if a clothing change removes it -
 --   only use it when the component slot is dedicated to tattoos.
 --
+--   steps = { 3, 4 }   gradual darkening: texture indices from lightest to
+--                      darkest, shown in turn while the needle works, before the
+--                      finished `texture`. May sit inside male / female too.
+--   tones = { ... }    the same piece drawn in several skin tones. The customer
+--                      picks theirs when the design is chosen; each tone sets
+--                      the texture (and optionally its own stencil / steps):
+--                        { label = 'Medium', male = 2, female = 2 }
+--                        { label = 'Dark', male = { texture = 4, stencil = 5, steps = { 6, 7 } }, female = 4 }
+--
+-- MULTI-AREA PIECES (both types)
+--   areas = { 'back', 'left_arm', 'right_arm' }   Config.Zones ids. The piece
+--   is offered on each of those zones; the needle stage splits its progress
+--   between them and the artist moves round the chair from one to the next
+--   (starting with the zone the session picked). If the customer's pose does
+--   not expose the next area the needle pauses until they change pose (G).
+--
 -- glyph = the line-art sketch the NUI shows for the design (printer card,
 --   tracing guide, needle overlay): rose · skull · dagger · heart · star ·
 --   script · tribal · wave · eagle · koi · snake · sun · moon · anchor.
@@ -378,6 +394,17 @@ Config.Catalog = {
         { id = 'nz_eagle_back', label = 'Eagle Back Piece', collection = 'NAYZEEE Ink Pack', zone = 'ZONE_TORSO', component = 8,
           male = { drawable = 201, texture = 0 }, female = { drawable = 241, texture = 0 }, stencil = 1,
           price = 1800, glyph = 'eagle', freehand = true, lock = false },
+        -- full body suit: back + both sleeves on one drawable, three skin tones,
+        -- two darkening passes per tone
+        { id = 'nz_city_suit', label = 'City Suit', collection = 'NAYZEEE Ink Pack', zone = 'ZONE_TORSO', component = 8,
+          areas = { 'back', 'left_arm', 'right_arm' },
+          male = { drawable = 202, texture = 0 }, female = { drawable = 242, texture = 0 },
+          tones = {
+              { label = 'Light',  male = { texture = 0, stencil = 1, steps = { 2, 3 } },   female = { texture = 0, stencil = 1, steps = { 2, 3 } } },
+              { label = 'Medium', male = { texture = 4, stencil = 5, steps = { 6, 7 } },   female = { texture = 4, stencil = 5, steps = { 6, 7 } } },
+              { label = 'Dark',   male = { texture = 8, stencil = 9, steps = { 10, 11 } }, female = { texture = 8, stencil = 9, steps = { 10, 11 } } },
+          },
+          price = 6500, glyph = 'eagle', freehand = false, lock = true },
         { id = 'nz_snake_leg_r', label = 'Serpent Wrap', collection = 'NAYZEEE Ink Pack', zone = 'ZONE_RIGHT_LEG', component = 4,
           male = { drawable = 180, texture = 0 }, female = { drawable = 190, texture = 0 },
           price = 950, glyph = 'snake', lock = false },

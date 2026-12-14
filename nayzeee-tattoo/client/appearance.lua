@@ -6,10 +6,11 @@
     included) sees.
 
       Look.Gender()                       'm' | 'f'
-      Look.Preview(design, stacks)        stencil / carbon transfer preview
+      Look.Preview(design, stacks, progress?)
                                           native: tattoos re-applied by illenium, then the design added `stacks` times
-                                          addon : the drawable with its stencil texture (if the pack has one)
-      Look.Ink(stacks)                    darken the native preview / switch addon to its inked texture
+                                          addon : the drawable with its stencil texture (no progress) or,
+                                                  once the needle runs, the ink texture for that progress
+      Look.Ink(stacks, progress)          darken: more native stacks / the next addon `steps` texture
       Look.Clear()                        back to the saved look
       Look.Final(design, opacity, save)   make it permanent in illenium's own state (+ save event when save = true)
 
@@ -46,15 +47,21 @@ local function decorate(design, times)
     for _ = 1, times do AddPedDecorationFromHashes(ped, coll, over) end
 end
 
+-- clothing-pack textures for this ped (gender + the skin tone picked in the session)
+local function textures(design)
+    local e = NZT.Catalog.Get(design.key) or design
+    return NZT.Catalog.Textures(e, Look.Gender(), design.tone)
+end
+
 local function variant(design)
-    local v = Look.Gender() == 'f' and design.female or design.male
-    if not v then return nil end
-    return math.floor(tonumber(v.drawable) or 0), math.floor(tonumber(v.texture) or 0)
+    local tx = textures(design)
+    if not tx then return nil end
+    return tx.drawable, tx.texture
 end
 
 -- ═══════════════════════════════════════════════════════════════════════════
 
-function Look.Preview(design, stacks)
+function Look.Preview(design, stacks, progress)
     stacks = math.max(1, stacks or 1)
     local ped = PlayerPedId()
     if preview and preview.design.key ~= design.key then Look.Clear() end
@@ -72,18 +79,15 @@ function Look.Preview(design, stacks)
             texture = GetPedTextureVariation(ped, comp),
             palette = GetPedPaletteVariation(ped, comp),
         }
-        local drawable, texture = variant(design)
-        if not drawable then return end
-        -- stencil texture: a number, or { male = n, female = n } when the fits differ
-        local st = design.stencil
-        if type(st) == 'table' then st = st[Look.Gender() == 'f' and 'female' or 'male'] end
-        local tex = (stacks <= 1 and tonumber(st)) and math.floor(tonumber(st)) or texture
-        SetPedComponentVariation(ped, comp, drawable, tex, 0)
-        preview = { design = design, stacks = stacks, original = original }
+        local tx = textures(design)
+        if not tx then return end
+        local tex = NZT.Catalog.InkTexture(tx, progress)
+        SetPedComponentVariation(ped, comp, tx.drawable, tex, 0)
+        preview = { design = design, stacks = stacks, original = original, tx = tx, tex = tex }
     end
 end
 
-function Look.Ink(stacks)
+function Look.Ink(stacks, progress)
     if not preview then return end
     local d = preview.design
     if d.type == 'native' then
@@ -91,9 +95,13 @@ function Look.Ink(stacks)
             decorate(d, stacks - preview.stacks) -- each extra pass darkens it
             preview.stacks = stacks
         end
-    else
-        local drawable, texture = variant(d)
-        if drawable then SetPedComponentVariation(PlayerPedId(), d.component, drawable, texture, 0) end
+    elseif preview.tx then
+        -- clothing packs darken by swapping through their `steps` textures
+        local tex = NZT.Catalog.InkTexture(preview.tx, progress or 0)
+        if tex ~= preview.tex then
+            preview.tex = tex
+            SetPedComponentVariation(PlayerPedId(), d.component, preview.tx.drawable, tex, 0)
+        end
         preview.stacks = stacks
     end
 end
@@ -131,7 +139,7 @@ function Look.Final(design, opacity, save)
         if drawable then
             pcall(function() ia():setPedComponent(ped, { component_id = design.component, drawable = drawable, texture = texture }) end)
             SetPedComponentVariation(ped, design.component, drawable, texture, 0)
-            if design.lock then Look.Own(design.key) end
+            if design.lock then Look.Own(design.key, design.tone) end
         end
     end
     if save then
@@ -148,15 +156,17 @@ function Look.Previewing() return preview ~= nil end
 
 local owned = {}
 
-function Look.Own(key)
+function Look.Own(key, tone)
     local d = NZT.Catalog.Get(key)
-    if d and d.type == 'addon' and d.lock then owned[key] = d end
+    if d and d.type == 'addon' and d.lock then owned[key] = { key = key, component = d.component, tone = tone } end
 end
 
 local function loadOwned()
-    local keys = lib.callback.await(NZT.Event('addon:owned'), false) or {}
+    local list = lib.callback.await(NZT.Event('addon:owned'), false) or {}
     owned = {}
-    for _, k in ipairs(keys) do Look.Own(k) end
+    for _, o in ipairs(list) do
+        if type(o) == 'table' then Look.Own(o.key, o.tone) else Look.Own(o) end
+    end
 end
 
 CreateThread(function()
@@ -168,7 +178,7 @@ CreateThread(function()
             local ped = PlayerPedId()
             for _, d in pairs(owned) do
                 local drawable, texture = variant(d)
-                if drawable and GetPedDrawableVariation(ped, d.component) ~= drawable then
+                if drawable and (GetPedDrawableVariation(ped, d.component) ~= drawable or GetPedTextureVariation(ped, d.component) ~= texture) then
                     SetPedComponentVariation(ped, d.component, drawable, texture, 0)
                     pcall(function() ia():setPedComponent(ped, { component_id = d.component, drawable = drawable, texture = texture }) end)
                 end

@@ -111,8 +111,24 @@ end)
 -- SESSIONS
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- multi-area pieces: which area a progress value falls in (1-based) and where it starts
+local function areaAt(s, pct)
+    local list = s.areas or { s.zone }
+    local n = #list
+    local i = math.min(n, math.floor((pct or 0) * n / 100 + 0.0001) + 1)
+    return i, list[i], (i - 1) * 100 / n
+end
+
+local function setDesign(s, design)
+    s.design = design
+    s.tone = nil
+    s.areas = design and NZT.Catalog.Areas(design, s.zone) or { s.zone }
+end
+
 local function view(s)
     local d = s.design
+    local labels = d and NZT.Catalog.ToneLabels(d)
+    local _, area = areaAt(s, s.progress)
     return {
         id = s.id, artist = s.artist, customer = s.customer,
         artistName = s.artistName, customerName = s.customerName,
@@ -120,6 +136,7 @@ local function view(s)
         design = d and { key = d.key, label = d.label, glyph = d.glyph, type = d.type, collection = d.collection } or nil,
         done = s.done, approved = s.approved, paid = s.paid, price = s.price,
         busy = s.busy and s.busy.step or nil, progress = s.progress,
+        areas = s.areas, area = area, tone = labels and labels[s.tone or 1] or nil,
     }
 end
 
@@ -130,12 +147,22 @@ local function push(s)
 end
 
 -- full design for the customer's own client (needs hashes / drawables to preview)
-local function designPayload(d)
+local function designPayload(d, s)
     return {
         key = d.key, type = d.type, name = d.name, label = d.label, collection = d.collection, zone = d.zone,
         hashMale = d.hashMale, hashFemale = d.hashFemale, component = d.component,
-        male = d.male, female = d.female, stencil = d.stencil, lock = d.lock, glyph = d.glyph,
+        male = d.male, female = d.female, stencil = d.stencil, steps = d.steps, tones = d.tones,
+        lock = d.lock, glyph = d.glyph, tone = s and s.tone or nil,
     }
+end
+
+-- clothing-pack designs made in several skin tones: the customer picks theirs
+local function pickTone(s)
+    local labels = NZT.Catalog.ToneLabels(s.design)
+    if not labels then s.tone = nil return end
+    if #labels == 1 then s.tone = 1 return end
+    local answer = NZT.Ask(s.customer, 'tone', { design = s.design.label, tones = labels }, 30)
+    s.tone = math.floor(NZT.Clamp(tonumber(answer) or 1, 1, #labels))
 end
 
 local function finalStacks()
@@ -195,7 +222,7 @@ lib.callback.register(NZT.Event('session:consult'), function(src, customer, zone
     if workflow == 'freehand' then
         design = NZT.Catalog.Get(designKey)
         if not (design and design.freehand) then return { ok = false, error = 'Pick a freehand design' } end
-        if design.zone ~= zone.gta then return { ok = false, error = 'That design does not fit this zone' } end
+        if not NZT.Catalog.Fits(design, zoneId) then return { ok = false, error = 'That design does not fit this zone' } end
         local g = Bridge.GetGender(customer)
         if g and not NZT.Catalog.ForGender(design, g) then return { ok = false, error = 'That design is not available for this customer' } end
     end
@@ -216,14 +243,17 @@ lib.callback.register(NZT.Event('session:consult'), function(src, customer, zone
         id = nextId, artist = src, customer = customer,
         artistName = Bridge.GetName(src), customerName = Bridge.GetName(customer),
         artistId = Bridge.GetIdentifier(src),
-        zone = zoneId, workflow = workflow, design = design,
+        zone = zoneId, workflow = workflow,
         price = design and NZT.Catalog.Price(design, workflow) or nil,
         done = {}, approved = false, paid = false, progress = 0, created = os.time(),
     }
+    setDesign(s, design)
     sessions[s.id] = s
     byPlayer[src], byPlayer[customer] = s.id, s.id
     Player(src).state:set('nztSession', { id = s.id, role = 'artist' }, true)
     Player(customer).state:set('nztSession', { id = s.id, role = 'customer' }, true)
+    if design then pickTone(s) end
+    if not sessions[s.id] then return { ok = false, error = 'Session ended' } end
     push(s)
     return { ok = true, session = view(s) }
 end)
@@ -252,7 +282,10 @@ local function checkPresence(s)
     if GetPlayerPed(s.customer) == 0 then return 'The customer left' end
     local seat = Player(s.customer).state.nztSeat
     if not seat then return 'The customer is not seated' end
-    if not NZT.PoseAllowsZone(seat.pose, s.zone) then return 'Ask the customer to change pose - the zone is not exposed' end
+    local _, area = areaAt(s, s.progress)
+    if not NZT.PoseAllowsZone(seat.pose, area) then
+        return ('Ask the customer to change pose - the %s is not exposed'):format(NZT.Zone(area).label:lower())
+    end
     if #(pos(s.artist) - pos(s.customer)) > Config.Workflow.interactDistance + 1.5 then return 'Get closer to the customer' end
     return nil
 end
@@ -288,12 +321,16 @@ lib.callback.register(NZT.Event('step:begin'), function(src, sid, step, extra)
     if step == 'stencil' then
         local design, err = NZT.Items.ReadStencil(src, extra and extra.slot)
         if not design then return { ok = false, error = err } end
-        if design.zone ~= NZT.Zone(s.zone).gta then return { ok = false, error = 'This stencil is for a different body zone' } end
+        if not NZT.Catalog.Fits(design, s.zone) then return { ok = false, error = 'This stencil is for a different body zone' } end
         local g = Bridge.GetGender(s.customer)
         if g and not NZT.Catalog.ForGender(design, g) then return { ok = false, error = 'This design is not available for this customer' } end
         if not NZT.Items.TakeStencil(src, extra.slot) then return { ok = false, error = 'Could not take the stencil' } end
-        s.design = design
+        setDesign(s, design)
         s.price = NZT.Catalog.Price(design, s.workflow)
+        s.busy = { step = step, at = GetGameTimer() } -- hold the session while the customer picks a tone
+        pickTone(s)
+        s.busy = nil
+        if not sessions[s.id] then return { ok = false, error = 'Session ended' } end
     elseif step == 'needle' and not s.needleStarted then
         if not s.approved then return { ok = false, error = 'The customer has not approved the placement' } end
         local missing = NZT.Items.Missing(src, 'needle')
@@ -316,7 +353,7 @@ lib.callback.register(NZT.Event('step:begin'), function(src, sid, step, extra)
             s.progress, s.stacks, s.carried = 0, 1, 0
         end
         s.previewing = true
-        TriggerClientEvent(NZT.Event('cust:preview'), s.customer, designPayload(s.design), s.stacks or 1)
+        TriggerClientEvent(NZT.Event('cust:preview'), s.customer, designPayload(s.design, s), s.stacks or 1, s.progress or 0)
     end
     push(s)
     return { ok = true, session = view(s) }
@@ -338,7 +375,7 @@ lib.callback.register(NZT.Event('step:finish'), function(src, sid, step)
     local needsApproval = step == 'stencil' or (step == 'sketchDark' and Config.Workflow.freehand.customerApproval)
     if needsApproval then
         s.previewing = true
-        TriggerClientEvent(NZT.Event('cust:preview'), s.customer, designPayload(s.design), 1)
+        TriggerClientEvent(NZT.Event('cust:preview'), s.customer, designPayload(s.design, s), 1)
         local answer = NZT.Ask(s.customer, 'approve', { design = s.design.label, zone = s.zone, artist = s.artistName }, Config.Workflow.stencil.approvalTimeout)
         if not sessions[s.id] then return { ok = false, error = 'Session ended' } end
         s.busy = nil
@@ -347,7 +384,7 @@ lib.callback.register(NZT.Event('step:finish'), function(src, sid, step)
             TriggerClientEvent(NZT.Event('cust:clear'), s.customer)
             if step == 'stencil' then
                 if Config.Workflow.stencil.returnOnReject then NZT.Items.GiveStencil(src, s.design, s.artistName) end
-                s.design = nil
+                setDesign(s, nil)
                 s.price = nil
             else
                 s.done.sketchLight, s.done.sketchDark = nil, nil -- redraw from scratch
@@ -366,9 +403,9 @@ lib.callback.register(NZT.Event('step:finish'), function(src, sid, step)
         local opacity = Config.Workflow.needle.finalOpacity
         local ok, how = NZT.Appearance.Persist(s.customer, s.design, {
             gender = Bridge.GetGender(s.customer), opacity = opacity, workflow = s.workflow,
-            artist = s.artistId, bodyZone = s.zone,
+            artist = s.artistId, bodyZone = s.zone, tone = s.tone, areas = s.areas,
         })
-        TriggerClientEvent(NZT.Event('cust:final'), s.customer, designPayload(s.design), opacity, how == 'client')
+        TriggerClientEvent(NZT.Event('cust:final'), s.customer, designPayload(s.design, s), opacity, how == 'client')
         NZT.Sound.Play(src, 'complete', { netId = NetworkGetNetworkIdFromEntity(ped(s.customer)) })
         notify(s.customer, 'success', 'Fresh ink', ('%s is done - keep it clean'):format(s.design.label))
         notify(src, 'success', 'Tattoo complete', ('%s on %s'):format(s.design.label, s.customerName))
@@ -404,12 +441,24 @@ RegisterNetEvent(NZT.Event('needle:progress'), function(sid, pct)
     local elapsed = (GetGameTimer() - s.busy.at) / 1000 + (s.carried or 0)
     local maxPct = elapsed / Config.Workflow.needle.minSeconds * 100 + 2
     if pct > maxPct then pct = maxPct end
+    -- multi-area pieces: no ink on an area the customer's pose does not expose
+    local _, area, from = areaAt(s, pct)
+    local seat = Player(s.customer).state.nztSeat
+    if not (seat and NZT.PoseAllowsZone(seat.pose, area)) then
+        pct = math.min(pct, from)
+        if s.blockedArea ~= area then
+            s.blockedArea = area
+            notify(s.customer, 'info', 'Change pose', ('Press G and pick a pose that shows your %s'):format(NZT.Zone(area).label:lower()))
+        end
+    else
+        s.blockedArea = nil
+    end
     if pct <= (s.progress or 0) then return end
     s.progress = math.min(100, pct)
     local stacks = 1 + math.floor(s.progress / 100 * (finalStacks() - 1) + 0.0001)
-    if stacks > (s.stacks or 1) then
-        s.stacks = stacks
-        TriggerClientEvent(NZT.Event('cust:ink'), s.customer, stacks)
+    if stacks > (s.stacks or 1) or s.design.type == 'addon' then
+        s.stacks = math.max(stacks, s.stacks or 1)
+        TriggerClientEvent(NZT.Event('cust:ink'), s.customer, s.stacks, s.progress)
     end
     TriggerClientEvent(NZT.Event('cust:progress'), s.customer, s.progress)
 end)

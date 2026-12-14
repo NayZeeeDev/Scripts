@@ -7,7 +7,7 @@
       NZT.Appearance.TattooEntry(design)        → illenium tattoo row (native)
       NZT.Appearance.Persist(src, design, opts) → ok, how ('database' | 'client')
           opts = { gender, opacity, workflow, artist, bodyZone }
-      NZT.Appearance.OwnedAddons(identifier)    → { key, ... } clothing-pack tattoos owned
+      NZT.Appearance.OwnedAddons(identifier)    → { { key, tone }, ... } clothing-pack tattoos owned
 
     illenium stores skins as JSON:
       QB / QBX  playerskins (citizenid, model, skin, active)
@@ -80,10 +80,10 @@ function Appearance.TattooEntry(design, opacity)
     }
 end
 
-function Appearance.AddonVariant(design, gender)
-    local v = gender == 'f' and design.female or design.male
-    if not v then return nil end
-    return { component_id = design.component, drawable = math.floor(tonumber(v.drawable) or 0), texture = math.floor(tonumber(v.texture) or 0) }
+function Appearance.AddonVariant(design, gender, tone)
+    local tx = NZT.Catalog.Textures(design, gender, tone)
+    if not tx then return nil end
+    return { component_id = design.component, drawable = tx.drawable, texture = tx.texture }
 end
 
 local function genderOfSkin(skin)
@@ -131,7 +131,7 @@ function Appearance.Persist(src, design, opts)
             if design.type == 'native' then
                 mergeTattoo(skin, Appearance.TattooEntry(design, opts.opacity))
             else
-                local comp = Appearance.AddonVariant(design, gender)
+                local comp = Appearance.AddonVariant(design, gender, opts.tone)
                 if comp then mergeComponent(skin, comp) end
             end
             if saveSkin(identifier, skin) then how = 'database' end
@@ -143,15 +143,22 @@ function Appearance.Persist(src, design, opts)
 
     MySQL.insert('INSERT INTO nayzeee_tattoos (owner, design, label, type, zone, body_zone, workflow, artist, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', {
         identifier, design.key, design.label, design.type, design.zone, opts.bodyZone, opts.workflow or 'stencil', opts.artist,
-        json.encode({ opacity = opts.opacity, component = design.component }),
+        json.encode({ opacity = opts.opacity, component = design.component, tone = opts.tone, areas = opts.areas }),
     })
     return true, how
 end
 
+-- { { key, tone } } - the latest session per clothing-pack design wins
 function Appearance.OwnedAddons(identifier)
-    local rows = MySQL.query.await('SELECT DISTINCT design FROM nayzeee_tattoos WHERE owner = ? AND type = ?', { identifier, 'addon' }) or {}
+    local rows = MySQL.query.await('SELECT design, data FROM nayzeee_tattoos WHERE owner = ? AND type = ? ORDER BY id', { identifier, 'addon' }) or {}
+    local latest, order = {}, {}
+    for _, r in ipairs(rows) do
+        local ok, data = pcall(json.decode, r.data or '')
+        if not latest[r.design] then order[#order + 1] = r.design end
+        latest[r.design] = { key = r.design, tone = ok and type(data) == 'table' and data.tone or nil }
+    end
     local out = {}
-    for _, r in ipairs(rows) do out[#out + 1] = r.design end
+    for _, k in ipairs(order) do out[#out + 1] = latest[k] end
     return out
 end
 

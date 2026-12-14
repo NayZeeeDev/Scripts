@@ -199,16 +199,19 @@ NZ.on('confirmClose', () => { confirmOpen = false; $('#confirm').hidden = true; 
 const pr = { open: false, designs: [], zones: [], zone: 'all', type: 'all', q: '', sel: null, busy: false, printTime: 3500 };
 const MAX_ROWS = 160;
 
+// multi-area pieces list every GTA zone they cover
+const inZone = (d, z) => z === 'all' || (d.zones || [d.zone]).includes(z);
+
 function prFiltered() {
   const q = pr.q.trim().toLowerCase();
   return pr.designs.filter(d =>
-    (pr.zone === 'all' || d.zone === pr.zone) &&
+    inZone(d, pr.zone) &&
     (pr.type === 'all' || d.type === pr.type) &&
     (!q || d.label.toLowerCase().includes(q) || (d.collection || '').toLowerCase().includes(q)));
 }
 
 function prRenderZones() {
-  const count = z => pr.designs.filter(d => z === 'all' || d.zone === z).length;
+  const count = z => pr.designs.filter(d => inZone(d, z)).length;
   $('#pr-zones').innerHTML = [{ id: 'all', label: 'All', icon: 'grid' }, ...pr.zones].map(z =>
     `<button class="rz ${pr.zone === z.id ? 'on' : ''}" data-z="${esc(z.id)}">${NZ.icon(z.icon || 'grid')}<span>${esc(z.label)}</span><em>${count(z.id)}</em></button>`).join('');
   $$('.rz').forEach(b => b.onclick = () => { pr.zone = b.dataset.z; prRenderZones(); prRenderList(); });
@@ -221,7 +224,7 @@ function prRenderList() {
     <button class="dr ${pr.sel && pr.sel.key === d.key ? 'on' : ''}" data-k="${esc(d.key)}">
       <span class="dr-art">${glyph(d.glyph, 'g-paper')}</span>
       <span class="dr-tx"><b>${esc(d.label)}</b><span>${esc(d.collection || '')}</span></span>
-      <span class="dr-tags">${d.type === 'addon' ? '<span class="nz-chip white">Pack</span>' : ''}${d.freehand ? '<span class="nz-chip">Freehand</span>' : ''}
+      <span class="dr-tags">${d.areas ? `<span class="nz-chip white">${d.areas} areas</span>` : ''}${d.tones ? `<span class="nz-chip white">${d.tones} tones</span>` : ''}${d.type === 'addon' ? '<span class="nz-chip white">Pack</span>' : ''}${d.freehand ? '<span class="nz-chip">Freehand</span>' : ''}
         <span class="sx ${d.m ? '' : 'no'}">M</span><span class="sx ${d.f ? '' : 'no'}">F</span></span>
       <span class="dr-p">${NZ.money(d.price)}</span>
     </button>`).join('')
@@ -242,9 +245,9 @@ function prRenderCard(state) {
     <div class="pm-top"><div><small>${esc(d.collection || '')}</small><h2>${esc(d.label)}</h2></div><b class="pm-p">${NZ.money(d.price)}</b></div>
     <div class="pm-grid">
       <div><span>Type</span><b>${d.type === 'addon' ? 'Clothing pack' : 'Native overlay'}</b></div>
-      <div><span>Zone</span><b>${esc(ZONE_NAME(d.zone))}</b></div>
+      <div><span>${d.areas ? 'Areas' : 'Zone'}</span><b>${esc(d.areaLabels || ZONE_NAME(d.zone))}</b></div>
       <div><span>Fits</span><b>${d.m && d.f ? 'Male · Female' : d.m ? 'Male only' : 'Female only'}</b></div>
-      <div><span>Freehand</span><b>${d.freehand ? 'Yes' : 'Catalog only'}</b></div>
+      <div><span>${d.tones ? 'Skin tones' : 'Freehand'}</span><b>${d.tones ? `${d.tones} · customer picks` : d.freehand ? 'Yes' : 'Catalog only'}</b></div>
     </div>`;
   $('#pr-go').disabled = pr.busy;
   if (state !== 'keep') { $('#pr-msg').textContent = ''; $('#pr-msg').className = 'pr-msg'; card.classList.remove('printing', 'printed'); }
