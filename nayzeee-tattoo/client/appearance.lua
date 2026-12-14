@@ -74,7 +74,10 @@ function Look.Preview(design, stacks)
         }
         local drawable, texture = variant(design)
         if not drawable then return end
-        local tex = (stacks <= 1 and design.stencil) and math.floor(design.stencil) or texture
+        -- stencil texture: a number, or { male = n, female = n } when the fits differ
+        local st = design.stencil
+        if type(st) == 'table' then st = st[Look.Gender() == 'f' and 'female' or 'male'] end
+        local tex = (stacks <= 1 and tonumber(st)) and math.floor(tonumber(st)) or texture
         SetPedComponentVariation(ped, comp, drawable, tex, 0)
         preview = { design = design, stacks = stacks, original = original }
     end
