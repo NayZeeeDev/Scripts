@@ -764,17 +764,17 @@ static class T
         Led("nzc_tester_dot_g", new V3(0.0007f, 0.0007f, 0.0002f), 0.5f, 1f, new Rgba32(210, 255, 220, 255), new Rgba32(40, 220, 110, 255));
         // the jeweller's pad the chain lies on during a test: black velvet, a stitched teal edge
         {
-            var half = new V3(0.19f, 0.13f, 0.0045f);
+            var half = new V3(0.25f, 0.17f, 0.006f);
             var pad = Superellipsoid("pad", new V3(0, 0, -half.Z), half, 0.22f, 0.18f, 64, w => new V2(w.X / (half.X * 2) + 0.5f, 0.5f - w.Y / (half.Y * 2)));
             var rnd = new Random(3);
-            var velvet = Solid(760, 520, default, (x, y) =>
+            var velvet = Solid(1000, 680, default, (x, y) =>
             {
                 float n = (float)rnd.NextDouble();
-                float fx = x / 759f, fy = y / 519f;
-                // the stitched line 7 mm in from the edge
-                float ex = MathF.Min(fx, 1 - fx) * 380f, ey = MathF.Min(fy, 1 - fy) * 260f;
+                float fx = x / 999f, fy = y / 679f;
+                // the stitched line 1 cm in from the edge
+                float ex = MathF.Min(fx, 1 - fx) * 500f, ey = MathF.Min(fy, 1 - fy) * 340f;
                 float d = MathF.Min(ex, ey);
-                bool stitch = d > 8.2f && d < 9.6f && ((int)((ex < ey ? fy * 260f : fx * 380f) / 2.6f) % 2 == 0);
+                bool stitch = d > 9.6f && d < 11.2f && ((int)((ex < ey ? fy * 340f : fx * 500f) / 3.0f) % 2 == 0);
                 if (stitch) return new Rgba32(20, 160, 150, 255);
                 byte g = (byte)(14 + n * 10);
                 return new Rgba32(g, (byte)(g + 2), (byte)(g + 4), 255);

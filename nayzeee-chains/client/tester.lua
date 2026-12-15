@@ -16,7 +16,7 @@ Tester = { active = false }
 local cfg = Config.Tester or {}
 local TX = Config.Text
 local UPV = vector3(0.0, 0.0, 1.0)
-local PAD_HALF = vector3(0.19, 0.13, 0.0045)   -- tools/testerkit: nzc_tester_pad
+local PAD_HALF = vector3(0.25, 0.17, 0.006)     -- tools/testerkit: nzc_tester_pad
 local VERDICT = {
     diamond = { TX.tester_diamond or 'Real diamonds', 'ok' },
     moissanite = { TX.tester_moiss or 'Moissanite', 'bad' },
@@ -75,9 +75,20 @@ local function surface(ped, fwd)
             end
         end
     end
-    local at = p + fwd * 0.66
+    local at = p + fwd * 0.70
     local pos = probeDown(vector3(at.x, at.y, feet + 0.5), ped, feet - 0.5)
     return 'ground', pos or vector3(at.x, at.y, feet)
+end
+
+--- the pad rests on the highest point under it (sand, grass and kerbs don't poke through)
+local function restHeight(ped, c, fwd, right)
+    local z = c.z
+    for _, a in ipairs({ -1.0, 0.0, 1.0 }) do for _, b in ipairs({ -1.0, 0.0, 1.0 }) do
+        local q = c + right * (a * (PAD_HALF.x - 0.01)) + fwd * (b * (PAD_HALF.y - 0.01))
+        local pos = probeDown(vector3(q.x, q.y, c.z + 0.12), ped, c.z - 0.12)
+        if pos and pos.z > z then z = pos.z end
+    end end
+    return vector3(c.x, c.y, z + 0.002)
 end
 
 -----------------------------------------------------------------
@@ -90,42 +101,45 @@ local function chainBox(key, letter)
     return GetModelDimensions(joaat(Chains.model(key, letter)))
 end
 
---[[ Laying a chain down. Worn, a chain is shaped by the chest; on the
-     pad it lies face up. chainkit works out from the mesh how far to
-     tip it (t: 0 = front up, 90 = as worn), the height of what lies on
-     the pad (b), its middle (c) and where the stones are (s). Without
-     that (a prop added by hand) the box decides: its back-top and
-     front-bottom edges are where it would touch a table. A long chain
-     lies across the pad, pendant to your left; a short one with its
-     front toward you. ]]
+--[[ Laying a chain down. Off the neck, a chain settles on the pad as low
+     as its shape lets it, the side that faced out facing up. chainkit
+     works that out from the mesh: which way is up (n), which way the
+     pendant points (d), the height of its lowest point (b), the middle
+     of its footprint (c), how long it is (l) and where the stones are
+     (s). A prop added by hand has no mesh to read, so its box decides:
+     its back-top and front-bottom edges are where it would touch.
+     A chain that fits lies with the pendant toward you, a longer one
+     across the pad, pendant to your left. ]]
+local function v3(t) return vector3(t.x or t[1] or 0.0, t.y or t[2] or 0.0, t.z or t[3] or 0.0) end
+
 local function layOf(def, mn, mx)
-    if def and def.lay and def.lay.t and def.lay.c then
-        local l = def.lay
-        return { t = l.t, b = l.b, c = vector3(l.c.x, l.c.y, l.c.z), l = l.l or 0.0, spots = l.s or {}, mesh = true }
+    local l = def and def.lay
+    if l and l.n and l.d and l.c and l.b then
+        return { n = norm(v3(l.n)), d = norm(v3(l.d)), b = l.b, c = v3(l.c), l = l.l or 0.0, spots = l.s or {} }
     end
     local ex, ey, ez = math.max(mx.x - mn.x, 0.02), math.max(mx.y - mn.y, 0.01), math.max(mx.z - mn.z, 0.01)
     local L = math.sqrt(ey * ey + ez * ez)
-    return { t = math.deg(math.atan(ey, ez)), b = (mn.y * ez + mx.z * ey) / L,
-        c = vector3((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5), l = L, spots = {}, mesh = false }
+    return { n = vector3(0.0, ez / L, ey / L), d = vector3(0.0, ey / L, -ez / L), b = (mn.y * ez + mx.z * ey) / L,
+        c = vector3((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5), l = L, spots = {}, guess = true }
 end
 
--- stones a chain without chainkit data gets: (x, t) over the box, t from its back (0) to its front (1)
+-- stones a chain without chainkit data gets: (x, t) over the box, t from its back-top (0) to its front-bottom (1)
 local function guessSpots(mn, mx, long, n, lay)
     local ex, ey, ez = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
     local pts = {}
     if long then
-        pts = { { 0.0, 0.90 }, { -0.33, 0.46 }, { 0.33, 0.46 }, { 0.0, 0.76 }, { 0.38, 0.26 }, { -0.38, 0.26 } }
+        pts = { { 0.0, 0.92 }, { -0.42, 0.5 }, { 0.42, 0.5 }, { -0.3, 0.75 }, { 0.3, 0.75 }, { -0.4, 0.25 }, { 0.4, 0.25 } }
     else
-        for i = 1, math.max(n, 3) do
-            local a = math.rad((i - (math.max(n, 3) + 1) / 2) * 110 / (math.max(n, 3) - 1))
+        local m = math.max(n, 3)
+        for i = 1, m do
+            local a = math.rad((i - (m + 1) / 2) * 110 / (m - 1))
             pts[i] = { 0.43 * math.sin(a), 0.5 + 0.43 * math.cos(a) }
         end
     end
-    local c, s = math.cos(math.rad(lay.t)), math.sin(math.rad(lay.t))
     local out = {}
     for i, p in ipairs(pts) do
-        -- on the line between the touch points (height b), lifted to the top of the links
-        out[i] = vector3(p[1] * ex, mn.y + ey * p[2], mx.z - ez * p[2]) + vector3(0.0, c, s) * 0.005
+        -- on the line between the touch points, lifted to the top of the links
+        out[i] = vector3(p[1] * ex, mn.y + ey * p[2], mx.z - ez * p[2]) + lay.n * 0.005
     end
     return out
 end
@@ -136,12 +150,13 @@ local function layout(key, letter, where, top, fwd, right, count)
     local mn, mx = chainBox(key, letter)
     local lay = layOf(def, mn, mx)
     local long = lay.l > PAD_HALF.y * 2 - 0.03
-    local c, s = math.cos(math.rad(lay.t)), math.sin(math.rad(lay.t))
-    local WE = long and right * -1.0 or fwd * -1.0      -- "along the chain" in the world
-    local ax = cross(WE, UPV)
-    local ay = WE * s + UPV * c
-    local az = WE * -c + UPV * s
-    local function world(p) return ax * p.x + ay * p.y + az * p.z end
+    -- the chain's own frame (K, D, N) onto the world (WK, WD, up)
+    local N, D = lay.n, lay.d
+    local K = cross(D, N)
+    local WD = long and right * -1.0 or fwd * -1.0
+    local WK = cross(WD, UPV)
+    local function world(p) return WK * dot(p, K) + WD * dot(p, D) + UPV * dot(p, N) end
+    local ax, ay, az = world(vector3(1.0, 0.0, 0.0)), world(vector3(0.0, 1.0, 0.0)), world(vector3(0.0, 0.0, 1.0))
     local mid = world(lay.c)
     local chainAt = padTop - vector3(mid.x, mid.y, 0.0) + UPV * (-lay.b + 0.0008)
 
@@ -150,7 +165,7 @@ local function layout(key, letter, where, top, fwd, right, count)
     local spots = {}
     for _, p in ipairs(lay.spots) do
         if #spots >= n then break end
-        spots[#spots + 1] = vector3(p.x, p.y, p.z)
+        spots[#spots + 1] = v3(p)
     end
     if #spots < n then
         for _, p in ipairs(guessSpots(mn, mx, long, n, lay)) do
@@ -222,6 +237,7 @@ function Tester.start(slot)
     local fwd = norm(vector3(f0.x, f0.y, 0.0))
     local right = vector3(fwd.y, -fwd.x, 0.0)
     local where, top = surface(ped, fwd)
+    top = restHeight(ped, top, fwd, right)
     local s = { ents = {}, leds = {}, cam = nil, where = where }
     FreezeEntityPosition(ped, true)
     WornProps.hideSelf(true) -- your own chain doesn't hang into the view
@@ -252,7 +268,7 @@ function Tester.start(slot)
             if e then SetEntityVisible(e, false, false); s.leds[i] = e end
         end
 
-        -- the camera: from your eyes, down at the pad, wide enough for the whole chain
+        -- the camera: from your eyes, down at the pad, wide enough for the whole chain (no depth of field: GTA's smears the pad's edges)
         local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
         local camPos = head + fwd * 0.10 + UPV * 0.02
         local look = L.padTop - fwd * 0.01
@@ -260,10 +276,6 @@ function Tester.start(slot)
         local baseFov = math.max(30.0, math.min(60.0, math.deg(2.0 * math.atan((L.spread + 0.05) / dist))))
         s.cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', camPos.x, camPos.y, camPos.z, 0.0, 0.0, 0.0, baseFov, false, 0)
         PointCamAtCoord(s.cam, look.x, look.y, look.z)
-        SetCamUseShallowDofMode(s.cam, true)
-        SetCamNearDof(s.cam, math.max(0.05, dist - 0.20))
-        SetCamFarDof(s.cam, dist + 0.30)
-        SetCamDofStrength(s.cam, 0.75)
         SetCamActive(s.cam, true)
         RenderScriptCams(true, true, 700, true, true)
         local cf = norm(look - camPos)
@@ -298,7 +310,6 @@ function Tester.start(slot)
             EnableControlAction(0, 249, true) -- push to talk
             SetEntityLocallyInvisible(PlayerPedId())
             HideHudAndRadarThisFrame()
-            SetUseHiDof()
             -- a warm jeweller's lamp over the pad, a cool fill from your side: the stones sparkle
             local lamp = L.padTop + UPV * 0.42 + fwd * 0.06
             DrawLightWithRange(lamp.x, lamp.y, lamp.z, 255, 236, 205, 1.1, 3.2)

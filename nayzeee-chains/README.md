@@ -160,8 +160,9 @@ under a warm jeweller's lamp, the tester in your hand, the view through a loupe.
 leans in), hold **LMB** on each marked stone and keep it there (hands shake a little): the LED bar warms up, then
 reads, and the panel keeps a reading per stone.
 
-How a chain lies on the pad and where its stones are comes from its mesh: chainkit works it out when it converts
-the chain (chains converted by an older chainkit are converted once more, by themselves, on the next start).
+How a chain lies on the pad and where its stones are comes from its mesh: chainkit works out how it settles when
+it's taken off the neck and set down (as low as its shape lets it, face up, nothing sinking into the pad) and finds
+the stones on it. Chains converted by an older chainkit are converted once more, by themselves, on the next start.
 Props added by hand in `Config.Chains` lie by their size instead.
 
 | Stones | Reading |
