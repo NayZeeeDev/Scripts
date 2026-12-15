@@ -149,6 +149,9 @@ local function layout(key, letter, where, top, fwd, right, count)
     local def = Chains.def(key)
     local mn, mx = chainBox(key, letter)
     local lay = layOf(def, mn, mx)
+    if Config.Debug then
+        print(('[nayzeee-chains] tester: %s lies %s'):format(key, lay.guess and 'by its size (no chainkit data for it yet)' or 'by its mesh (chainkit)'))
+    end
     local long = lay.l > PAD_HALF.y * 2 - 0.03
     -- the chain's own frame (K, D, N) onto the world (WK, WD, up)
     local N, D = lay.n, lay.d

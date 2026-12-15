@@ -194,6 +194,12 @@ AddEventHandler('nzc:chainkit:msg', function(src, kind, data)
         end
         tell(src, { kind = 'status', status = ChainProps.status() })
         if booting and CC.AutoBuild and todo > 0 then autoBuild = true end
+    elseif kind == 'laid' then
+        -- chainkit read how chains lie on the tester pad from their props (chainmap.json changed, nothing to restream)
+        if (data.laid or 0) > 0 then
+            Console.log('ok', 'chainkit laid out %d chain(s) for the diamond tester', data.laid)
+            Registry.reload()
+        end
     elseif kind == 'skip' or kind == 'warn' then
         -- why a chain wasn't converted (or is very heavy): shown in the studio's Convert tab
         local p = ChainProps.problems

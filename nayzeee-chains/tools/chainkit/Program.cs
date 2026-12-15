@@ -80,6 +80,7 @@ static class P
             {
                 case "scan":
                 {
+                    LayPass(outDir, map);
                     var found = Find(drops, roots, outDir);
                     var diff = map.Diff(found);
                     Emit("scan", diff.ToJson(found, map));
@@ -91,6 +92,7 @@ static class P
                     var diff = map.Diff(found);
                     var todo = all ? found : diff.New.Concat(diff.Changed).ToList();
                     Build(outDir, map, todo, diff.Removed, prune);
+                    LayPass(outDir, map);
                     return 0;
                 }
                 case "icons":
@@ -355,6 +357,43 @@ static class P
                 "this_is_a_map 'yes'\ndata_file 'DLC_ITYP_REQUEST' 'stream/nzc_chains.ytyp'\nfiles { 'chainmap.json', 'icons/*.png' }\n");
         }
         Emit("done", new JsonObject { ["built"] = ok, ["tried"] = todo.Count, ["removed"] = prune ? removed.Count : 0, ["kept"] = prune ? 0 : removed.Count, ["chains"] = map.Entries.Count });
+    }
+
+    // the diamond tester's data for chains converted before chainkit made it (or whose clothing files are
+    // gone since): read from the converted prop itself, which is the very mesh the game draws. Quick, no
+    // reconversion, no source files needed.
+    static void LayPass(string outDir, ChainMap map)
+    {
+        int laid = 0, failed = 0;
+        foreach (var kv in map.Entries.ToList())
+        {
+            var e = kv.Value;
+            var v = e["lay"]?["v"];
+            if (v != null && v.GetValue<int>() >= 2) continue;
+            var prop = e["variants"]?.AsArray().Select(x => x?["prop"]?.GetValue<string>()).FirstOrDefault(x => x != null);
+            var ydrPath = prop == null ? null : Path.Combine(outDir, "stream", prop + ".ydr");
+            var tmp = Path.Combine(Path.GetTempPath(), "chainkit_lay_" + Guid.NewGuid().ToString("n"));
+            try
+            {
+                if (ydrPath == null || !File.Exists(ydrPath)) { e["lay"] = new JsonObject { ["v"] = 2 }; failed++; continue; }
+                Directory.CreateDirectory(tmp);
+                var ydr = new YdrFile(); ydr.Load(File.ReadAllBytes(ydrPath));
+                var geos = ParseGeometries(YdrXml.GetXml(ydr, tmp));
+                e["lay"] = geos.Count > 0 ? Lay(geos) : new JsonObject { ["v"] = 2 };
+                if (geos.Count > 0) laid++; else failed++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"  {kv.Key}: could not work out how it lies flat ({ex.Message})");
+                e["lay"] = new JsonObject { ["v"] = 2 };
+                failed++;
+            }
+            finally { try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { } }
+        }
+        if (laid + failed == 0) return;
+        map.Save(outDir);
+        Console.WriteLine($"laid out {laid} chain(s) for the diamond tester" + (failed > 0 ? $", {failed} without a readable prop" : ""));
+        Emit("laid", new JsonObject { ["laid"] = laid, ["failed"] = failed });
     }
 
     // laying the chain down ---------------------------------------------------------------------------
@@ -1120,8 +1159,6 @@ static class P
                 else if (e["sig"]?.GetValue<string>() != s.Sig || e["src"]?.GetValue<string>() != s.Ydd) d.Changed.Add(s);
                 // converted before chainkit noted the clothing's bone: once more, so it can fit itself
                 else if (e["bone"] == null) d.Changed.Add(s);
-                // converted before chainkit worked out how it lies flat on the tester pad: once more
-                else if (e["lay"]?["v"] == null || e["lay"]["v"].GetValue<int>() < 2) d.Changed.Add(s);
             }
             foreach (var kv in Entries) if (!seen.Contains(kv.Key)) d.Removed.Add(kv.Key);
             return d;
