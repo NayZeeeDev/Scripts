@@ -30,7 +30,10 @@ end
 detect()
 
 local function ensure()
-    if Config.Inventory == 'auto' and (INV == 'framework' or (INV == 'qb-inventory' and not qbinv and up('qb-inventory'))) then detect() end
+    if Config.Inventory ~= 'auto' then return end
+    -- found nothing yet, settled on a fallback, or ox_inventory came up after we picked something else
+    if INV == 'framework' or (INV == 'qb-inventory' and not qbinv and up('qb-inventory'))
+        or (INV ~= 'ox_inventory' and up('ox_inventory')) then detect() end
 end
 Inv.Detect = detect
 

@@ -254,7 +254,7 @@ AddEventHandler('nzc:chainkit:msg', function(src, kind, data)
 end)
 
 AddEventHandler('nzc:chainkit:exit', function(src, mode, code, tail)
-    if ChainProps.running == mode or mode == 'scan' then ChainProps.running = false end
+    ChainProps.running = false -- one chainkit at a time: whatever exited, the converter is free again
     if bootBuild and mode ~= 'scan' then
         bootBuild = false -- the start-up build died without saying it was done
         startProps()

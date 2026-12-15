@@ -115,17 +115,24 @@ RegisterNetEvent('nzc:store:buy', function(key, letter)
     local price = Chains.price(key)
     if not price then return end
     local v = Chains.variant(key, letter)
+    if not v then return done(src, false, T.no_chain) end
     busy[src] = true
-    if not Inv.CanCarry(src, Chains.meta(key, v.letter)) then busy[src] = nil return done(src, false, noRoom(src)) end
-    if not Bridge.RemoveMoney(src, price, cfg.Currency, 'jewelry-store') then busy[src] = nil return done(src, false, T.no_money) end
-    if not newChain(src, key, v.letter, ('bought (%s)'):format(Chains.money(price))) then
-        -- pockets filled up in between: give the money back
-        Bridge.AddMoney(src, price, cfg.Currency, 'jewelry-store refund')
-        busy[src] = nil
-        return done(src, false, noRoom(src))
-    end
+    -- whatever happens in here, the player is never left "busy" for the rest of the session
+    local ok, err = pcall(function()
+        if not Inv.CanCarry(src, Chains.meta(key, v.letter)) then return done(src, false, noRoom(src)) end
+        if not Bridge.RemoveMoney(src, price, cfg.Currency, 'jewelry-store') then return done(src, false, T.no_money) end
+        if not newChain(src, key, v.letter, ('bought (%s)'):format(Chains.money(price))) then
+            -- pockets filled up in between: give the money back
+            Bridge.AddMoney(src, price, cfg.Currency, 'jewelry-store refund')
+            return done(src, false, noRoom(src))
+        end
+        done(src, true, T.bought:format(Chains.label(key, v.letter)))
+    end)
     busy[src] = nil
-    done(src, true, T.bought:format(Chains.label(key, v.letter)))
+    if not ok then
+        Console.log('error', 'store buy (%s, %s): %s', tostring(src), tostring(key), tostring(err))
+        done(src, false, 'Something went wrong at the counter.')
+    end
 end)
 
 RegisterNetEvent('nzc:store:craft', function(key, letter)
@@ -135,6 +142,7 @@ RegisterNetEvent('nzc:store:craft', function(key, letter)
     local mats = recipe(key)
     if not mats or not Chains.price(key) then return end
     local v = Chains.variant(key, letter)
+    if not v then return done(src, false, T.no_chain) end
     for _, m in ipairs(mats) do
         if Inv.Count(src, m.item) < m.count then return done(src, false, T.no_materials) end
     end
@@ -142,6 +150,7 @@ RegisterNetEvent('nzc:store:craft', function(key, letter)
     busy[src] = true
     TriggerClientEvent('nzc:store:working', src, cfg.Craft.Time or 4000, 'craft')
     SetTimeout(cfg.Craft.Time or 4000, function()
+      local fine, err = pcall(function()
         if not GetPlayerName(src) then busy[src] = nil return end
         for _, m in ipairs(mats) do
             if Inv.Count(src, m.item) < m.count then busy[src] = nil return done(src, false, T.no_materials) end
@@ -161,6 +170,12 @@ RegisterNetEvent('nzc:store:craft', function(key, letter)
         if not ok then for _, t in ipairs(taken) do Inv.AddItem(src, t.item, t.count) end end
         busy[src] = nil
         done(src, ok, ok and T.crafted:format(Chains.label(key, v.letter)) or noRoom(src))
+      end)
+      if not fine then
+          busy[src] = nil
+          Console.log('error', 'store craft (%s, %s): %s', tostring(src), tostring(key), tostring(err))
+          if GetPlayerName(src) then done(src, false, 'Something went wrong at the counter.') end
+      end
     end)
 end)
 
@@ -186,6 +201,10 @@ RegisterNetEvent('nzc:store:repair', function(slot)
         m.broken = nil
         local fixed = Chains.meta(m.chain, m.variant, m)
         local ok, lost = Inv.SetMeta(src, slot, fixed)
+        if not ok and not lost then
+            -- it never left the pockets and wasn't fixed: the money goes back
+            Bridge.AddMoney(src, price, cfg.Currency, 'jewelry-repair refund')
+        end
         if lost then
             -- it came out of the pockets but wouldn't go back in: on the counter floor, not gone
             local c = GetEntityCoords(GetPlayerPed(src))

@@ -140,6 +140,18 @@ local function pedCoords(src)
     return GetEntityCoords(ped)
 end
 Drops.pedCoords = pedCoords
+Drops.flush = flush
+
+-- chains in the air (thrown, snapping off): if the resource stops before they land, they land right away
+Drops.flying = {}
+AddEventHandler('onResourceStop', function(res)
+    if res ~= RES then return end
+    for id, d in pairs(Drops.flying) do
+        Drops.flying[id] = nil
+        Drops.add(d)
+    end
+    if cfg.Persist then flush() end
+end)
 
 -----------------------------------------------------------------
 -- set down (from the neck / hand, or straight from the pockets)
@@ -159,7 +171,7 @@ RegisterNetEvent('nzc:s:place', function(from, slot, coords, rot)
     local meta
     if from == 'slot' then
         meta = Inv.TakeSlot(src, slot)
-        if meta then meta.worn = nil; Worn.refresh(src) end
+        if meta then meta = Worn.clean(meta); Worn.refresh(src) end
     else
         meta = Worn.strip(src)
     end
@@ -191,15 +203,20 @@ RegisterNetEvent('nzc:s:pickup', function(id, wear)
         return Worn.notify(src, 'That isn\'t yours.', 'error')
     end
 
+    -- mid tug of war: no swapping a cheap chain onto the neck (or grabbing one) while someone pulls yours
+    if SnatchBusy and SnatchBusy(src) then return Worn.notify(src, T.busy, 'error') end
+
     picking[id] = true
     local meta = d.meta
     local ok
     if wear and meta.broken then Worn.notify(src, T.broken, 'error') end
     if wear and not meta.broken and Chains.exists(d.chain) then
         Drops.remove(d.id)
-        ok = Worn.set(src, meta)
+        local added
+        ok, added = Worn.set(src, meta)
         if ok then Worn.notify(src, T.wearing:format(meta.label), 'success')
-        else Drops.add(d) end -- couldn't put it on: back on the floor
+        elseif added then ok = true -- in their pockets, just not worn
+        else Drops.add(d) end -- couldn't take it at all: back on the floor
     else
         if not Inv.CanCarry(src, meta) then
             picking[id] = nil

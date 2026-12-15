@@ -53,13 +53,14 @@ function Registry.build()
             for _, v in ipairs(e.variants) do
                 if type(v.prop) == 'string' then vars[#vars + 1] = { letter = tostring(v.letter or 'a'), prop = v.prop } end
             end
-            list[key] = {
+            -- no usable texture: not a chain anyone can buy or wear
+            list[key] = #vars > 0 and {
                 key = key, label = e.label or key, origin = e.origin or 'drop',
                 gender = e.gender, collection = e.collection, ['local'] = e['local'],
                 centre = vec(e.centre), min = vec(e.min), max = vec(e.max),
                 bone = tonumber(e.bone), -- the ped skeleton bone the clothing was skinned to (the automatic fit uses it)
                 variants = vars, fit = {},
-            }
+            } or nil
         end
     end
 

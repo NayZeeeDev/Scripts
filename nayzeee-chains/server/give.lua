@@ -86,18 +86,25 @@ RegisterNetEvent('nzc:s:offerAnswer', function(id, accept)
     local meta = offered(src, o.slot)
     if not meta or meta.serial ~= o.serial then return Worn.notify(target, T.no_chain, 'error') end
 
+    -- the offered chain out of the giver: exactly that slot, or exactly the one they wear (never "the other one")
+    local function takeOffered()
+        local taken
+        if o.slot then taken = Inv.TakeSlot(src, o.slot) else taken = Worn.strip(src) end
+        if not taken then return nil end
+        Worn.refresh(src) -- it may have been the one they wore
+        return Worn.clean(taken)
+    end
+
     if o.kind == 'give' then
         if not Inv.CanCarry(target, meta) then
             Worn.notify(src, T.no_room, 'error')
             return Worn.notify(target, T.no_room, 'error')
         end
-        local taken = o.slot and Inv.TakeSlot(src, o.slot) or Worn.strip(src)
+        local taken = takeOffered()
         if not taken then return end
-        taken.worn = nil
-        Worn.refresh(src) -- it may have been the one they wore
         if not Inv.Add(target, taken) then
-            -- couldn't hand it over after all: back where it came from
-            if o.slot then Inv.Add(src, taken) else Worn.set(src, taken) end
+            -- couldn't hand it over after all: back where it came from (or at their feet)
+            if o.slot then Worn.giveBack(src, taken) else local _, added = Worn.set(src, taken); if not added then Worn.giveBack(src, taken) end end
             return Worn.notify(src, T.no_room, 'error')
         end
         anims(src, target)
@@ -108,12 +115,11 @@ RegisterNetEvent('nzc:s:offerAnswer', function(id, accept)
     elseif o.kind == 'puton' then
         -- their own chain just comes off into their pockets; the new one goes in their pockets, worn
         if not Inv.CanCarry(target, meta) then return Worn.notify(target, T.no_room, 'error') end
-        local taken = o.slot and Inv.TakeSlot(src, o.slot) or Worn.strip(src)
+        local taken = takeOffered()
         if not taken then return end
-        Worn.refresh(src)
-        if not Worn.set(target, taken) then
-            taken.worn = nil
-            if o.slot then Inv.Add(src, taken) else Worn.set(src, taken) end
+        local _, added = Worn.set(target, taken)
+        if not added then
+            if o.slot then Worn.giveBack(src, taken) else local _, back = Worn.set(src, taken); if not back then Worn.giveBack(src, taken) end end
             return Worn.notify(target, T.no_room, 'error')
         end
         anims(src, target)
@@ -122,10 +128,20 @@ RegisterNetEvent('nzc:s:offerAnswer', function(id, accept)
         Logs.send('info', 'Chain put on', ('%s put %s on %s'):format(Logs.who(src), taken.label or '?', Logs.who(target)))
 
     elseif o.kind == 'swap' then
-        if not Worn.get(src) or not Worn.get(target) then return end
-        local a, b = Worn.strip(src), Worn.strip(target)
-        Worn.set(src, b)
-        Worn.set(target, a)
+        -- the TARGET's chain first (they're the one who could have moved it since the offer): no chain of theirs,
+        -- no swap, and the giver hasn't lost anything
+        local b = Worn.strip(target)
+        if not b then return Worn.notify(src, T.nothing_to_take, 'error') end
+        local a = Worn.strip(src)
+        if not a then
+            local _, back = Worn.set(target, b)
+            if not back then Worn.giveBack(target, b) end
+            return Worn.notify(target, T.no_chain, 'error')
+        end
+        local _, okA = Worn.set(src, b)
+        if not okA then Worn.giveBack(src, b) end
+        local _, okB = Worn.set(target, a)
+        if not okB then Worn.giveBack(target, a) end
         anims(src, target)
         Worn.notify(src, T.swapped, 'success')
         Worn.notify(target, T.swapped, 'success')

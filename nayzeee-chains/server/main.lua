@@ -32,6 +32,22 @@ local function clean(meta)
     return m
 end
 
+Worn.clean = clean
+
+--- A chain that can't go anywhere else lands at the player's feet: whatever fails, no chain is ever deleted.
+function Worn.toFloor(src, meta)
+    if not meta then return end
+    local c = GetEntityCoords(GetPlayerPed(src))
+    Drops.add({ meta = clean(meta), coords = { x = c.x, y = c.y, z = c.z - 0.9 }, rot = { x = 0.0, y = 0.0, z = 0.0 }, thrown = true })
+end
+
+--- Into the pockets, or at their feet when that fails.
+function Worn.giveBack(src, meta)
+    if not meta then return end
+    local m = clean(meta)
+    if not (GetPlayerName(src) and Inv.CanCarry(src, m) and Inv.Add(src, m)) then Worn.toFloor(src, m) end
+end
+
 local function publish(src)
     local w = Worn.list[src]
     if not GetPlayerName(src) then return end
@@ -98,17 +114,17 @@ end
 function Worn.get(src) return Worn.list[src] end
 
 --- Put on a chain that isn't in the pockets yet (snatched, caught, picked up, given). The one worn now stays in
---- the pockets. Returns ok.
+--- the pockets. Returns worn, added: `added` = it is in their inventory now (worn or not), so never add it again.
 function Worn.set(src, meta)
     local key, letter = Chains.fromMeta(meta)
-    if not key or meta.broken then return false end
+    if not key or meta.broken then return false, false end
     local m = Chains.meta(key, letter, clean(meta))
     m.serial = m.serial or newSerial()
     m.worn = true
     m = Chains.meta(key, letter, m)
-    if not Inv.CanCarry(src, m) or not Inv.Add(src, m) then return false end
+    if not Inv.CanCarry(src, m) or not Inv.Add(src, m) then return false, false end
     Worn.refresh(src, m.serial)
-    return Worn.list[src] ~= nil
+    return Worn.list[src] ~= nil, true
 end
 
 --- Take the worn chain off the player AND out of their inventory (it's thrown, placed, snatched, handed over).
@@ -217,11 +233,23 @@ end)
 -- a worn chain that left the pockets (dropped, given through the inventory, put in a stash) comes off the neck
 if GetResourceState('ox_inventory') ~= 'missing' then
     CreateThread(function()
-        Wait(2000)
+        -- ox_inventory may start after us: wait for the bridge to find it (up to 30 s)
+        for _ = 1, 30 do
+            Wait(1000)
+            Inv.ItemExists() -- runs the bridge's detection again
+            if Inv.Name == 'ox_inventory' then break end
+        end
         if Inv.Name ~= 'ox_inventory' then return end
         pcall(function()
             exports.ox_inventory:registerHook('swapItems', function(payload)
                 local from, to = payload.fromInventory, payload.toInventory
+                -- mid tug of war the chain being fought over can't be stashed, dropped or handed away
+                local slot = type(payload.fromSlot) == 'table' and payload.fromSlot or nil
+                if type(from) == 'number' and from ~= to and slot and slot.metadata and slot.metadata.worn
+                    and SnatchBusy and SnatchBusy(from) then
+                    Worn.notify(from, T.busy, 'error')
+                    return false
+                end
                 SetTimeout(150, function()
                     if type(from) == 'number' then Worn.refresh(from) end
                     if type(to) == 'number' and to ~= from then Worn.refresh(to) end

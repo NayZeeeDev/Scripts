@@ -55,10 +55,16 @@ RegisterNetEvent('nzc:s:throw', function(path, rest)
         local c = Drops.pedCoords(p)
         if c and #(c - land) < 150.0 then TriggerClientEvent('nzc:c:throwFx', p, fx) end
     end
+    -- in the air it belongs nowhere: remember it, so a restart mid-flight lands it instead of losing it
+    local flight = { meta = meta, coords = { x = land.x, y = land.y, z = land.z }, rot = { x = r.x, y = r.y, z = r.z }, ownerSrc = src, thrown = true }
+    local flightId = ('%d:%d'):format(src, GetGameTimer())
+    Drops.flying[flightId] = flight
     Worn.notify(src, T.thrown:format(meta.label), 'info')
     Logs.send('throw', 'Chain thrown', ('%s threw %s (%.1fm)'):format(Logs.who(src), meta.label or '?', #(pts[1] - land)))
 
     SetTimeout(duration, function()
+        if not Drops.flying[flightId] then return end -- already landed (the resource stopped)
+        Drops.flying[flightId] = nil
         -- catch: the closest other player right where it lands
         if cfg.Catch then
             local best, bestD = nil, cfg.CatchRadius or 1.6

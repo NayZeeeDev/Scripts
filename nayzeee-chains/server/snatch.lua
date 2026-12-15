@@ -97,6 +97,9 @@ end
 local function take(snatcher, victim, what)
     local meta
     if what.kind == 'worn' then
+        -- it has to be the very chain they wore when the snatch started (not one swapped on mid-tug)
+        local now = Worn.refresh(victim)
+        if not now or (what.serial and now.serial ~= what.serial) then return false end
         meta = Worn.strip(victim)
         if not meta then return false end
     else
@@ -260,7 +263,7 @@ RegisterNetEvent('nzc:s:snatch', function(target)
     -- what is there to take?
     local what
     local w = Worn.get(target)
-    if w then what = { kind = 'worn', key = w.key, letter = w.letter } end
+    if w then what = { kind = 'worn', key = w.key, letter = w.letter, serial = w.serial } end
 
     -- both sides are taken while we ask, so nobody else can grab the same victim meanwhile
     busy[src], busy[target] = 'asking', 'asking'
