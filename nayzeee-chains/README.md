@@ -154,9 +154,15 @@ as `<prop>.png`, which is what the item's `metadata.image` points at.
 ## Diamond tester
 
 A first-person mini game with its own prop (a dual diamond / moissanite tester: chrome probe, LED bar, knurled cap,
-grip, clip). Use the **Diamond Tester** item (or *Test the stones* in a chain's menu): the chain lies on a velvet
-pad in front of you, the tester in your hand. Aim the probe with the mouse, hold **LMB** on each marked stone and
-keep it there (hands shake a little): the LED bar warms up, then reads.
+grip, clip). Use the **Diamond Tester** item (or *Test the stones* in a chain's menu). Facing a table or counter, you
+lay a velvet pad on it and stand; anywhere else you kneel and lay it on the ground. The chain lies face up on the pad
+under a warm jeweller's lamp, the tester in your hand, the view through a loupe. Aim the probe with the mouse (scroll
+leans in), hold **LMB** on each marked stone and keep it there (hands shake a little): the LED bar warms up, then
+reads, and the panel keeps a reading per stone.
+
+How a chain lies on the pad and where its stones are comes from its mesh: chainkit works it out when it converts
+the chain (chains converted by an older chainkit are converted once more, by themselves, on the next start).
+Props added by hand in `Config.Chains` lie by their size instead.
 
 | Stones | Reading |
 |---|---|

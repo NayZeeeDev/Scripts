@@ -90,6 +90,28 @@ function Util.delete(entity)
 end
 
 --- Centre of a model's bounding box, in its own local space (converted chains: ~0,0,0).
+-- SetEntityMatrix's docs name the first vector "forward", but in GTA's own matrix the first column is the entity's
+-- X axis (right). Which one this game build really takes is checked on the first call (where did local +X end up?)
+-- and then always used.
+local matrixXFirst = nil
+
+local function rawMatrix(e, a, b, u, o)
+    SetEntityMatrix(e, a.x, a.y, a.z, b.x, b.y, b.z, u.x, u.y, u.z, o.x, o.y, o.z)
+end
+
+--- Place an entity by its axes: right (local +X), forward (+Y), up (+Z) and where its origin goes.
+function Util.setMatrix(e, right, fwd, up, origin)
+    if matrixXFirst == nil then
+        rawMatrix(e, right, fwd, up, origin)
+        local p = GetEntityCoords(e)
+        local x = GetOffsetFromEntityInWorldCoords(e, 1.0, 0.0, 0.0) - p
+        if #(x - right) < 0.05 then matrixXFirst = true
+        elseif #(x - fwd) < 0.05 then matrixXFirst = false; rawMatrix(e, fwd, right, up, origin) end
+        return
+    end
+    if matrixXFirst then rawMatrix(e, right, fwd, up, origin) else rawMatrix(e, fwd, right, up, origin) end
+end
+
 function Util.modelCentre(hash)
     local mn, mx = GetModelDimensions(hash)
     return vector3((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5), mn, mx

@@ -357,6 +357,101 @@ static class P
         Emit("done", new JsonObject { ["built"] = ok, ["tried"] = todo.Count, ["removed"] = prune ? removed.Count : 0, ["kept"] = prune ? 0 : removed.Count, ["chains"] = map.Entries.Count });
     }
 
+    // laying the chain down ---------------------------------------------------------------------------
+    //
+    // Worn, a chain is shaped by the chest. On a pad it has to lie face up, so tip it about its own x axis
+    // from "front up" (0 deg) to "as worn" (90 deg) and keep the pose where the most of it (by surface
+    // area) lies in one thin slab: that slab goes on the pad. Whatever is under the slab (the back of a
+    // long chain's neck loop) tucks under it. Then the stones: the densest clusters of geometry on the
+    // top of the slab (settings and gems are dense), at least 3.2 cm apart, densest first.
+    //   t = tilt (deg), b = height of the slab's floor, c = middle of what lies on the pad,
+    //   w / l = its size across x / along the chain, s = stone spots (prop space, on the top surface)
+    static JsonObject Lay(List<Geo> geos)
+    {
+        var cen = new List<Vector3>(); var area = new List<float>();
+        foreach (var g in geos)
+            for (int k = 0; k + 2 < g.I.Count; k += 3)
+            {
+                int a = g.I[k], b = g.I[k + 1], c = g.I[k + 2];
+                if (a >= g.P.Count || b >= g.P.Count || c >= g.P.Count) continue;
+                var A = g.P[a]; var B = g.P[b]; var C = g.P[c];
+                float ar = Vector3.Cross(B - A, C - A).Length() * 0.5f;
+                if (ar <= 0) continue;
+                cen.Add((A + B + C) / 3); area.Add(ar);
+            }
+        if (cen.Count == 0) return new JsonObject();
+        float total = area.Sum();
+        const float Slab = 0.016f, Bin = 0.002f;
+        float bestScore = float.MinValue, bestT = 0, bestB = 0;
+        for (int deg = -20; deg <= 90; deg += 2)
+        {
+            float r = deg * MathF.PI / 180f;
+            var n = new Vector3(0, MathF.Cos(r), MathF.Sin(r));
+            float lo = float.MaxValue, hi = float.MinValue;
+            var h = new float[cen.Count];
+            for (int i = 0; i < cen.Count; i++) { h[i] = Vector3.Dot(cen[i], n); lo = Math.Min(lo, h[i]); hi = Math.Max(hi, h[i]); }
+            int bins = (int)((hi - lo) / Bin) + 2;
+            var hist = new float[bins];
+            for (int i = 0; i < cen.Count; i++) hist[(int)((h[i] - lo) / Bin)] += area[i];
+            int win = (int)(Slab / Bin);
+            var pre = new float[bins + 1];
+            for (int i = 0; i < bins; i++) pre[i + 1] = pre[i] + hist[i];
+            for (int i = 0; i < bins; i++)
+            {
+                float inSlab = pre[Math.Min(bins, i + win)] - pre[i];
+                float below = pre[Math.Max(0, i - win / 2)];          // well under the floor: tucked under the pad
+                float score = (inSlab - 0.4f * below) / total - Math.Abs(deg - 45) * 0.0002f;
+                if (score > bestScore) { bestScore = score; bestT = deg; bestB = lo + i * Bin; }
+            }
+        }
+        float tr = bestT * MathF.PI / 180f;
+        var N = new Vector3(0, MathF.Cos(tr), MathF.Sin(tr));
+        var E = new Vector3(0, MathF.Sin(tr), -MathF.Cos(tr));   // along the pad, (x, E, N) right-handed
+        // what lies on the pad (not tucked under it): its footprint
+        float u0 = float.MaxValue, u1 = float.MinValue, v0 = float.MaxValue, v1 = float.MinValue;
+        var top = new Dictionary<(int, int), (float a, float h)>();
+        const float Cell = 0.006f;
+        for (int i = 0; i < cen.Count; i++)
+        {
+            float hh = Vector3.Dot(cen[i], N);
+            if (hh < bestB - 0.004f) continue;
+            float u = cen[i].X, v = Vector3.Dot(cen[i], E);
+            u0 = Math.Min(u0, u); u1 = Math.Max(u1, u); v0 = Math.Min(v0, v); v1 = Math.Max(v1, v);
+            var key = ((int)MathF.Floor(u / Cell), (int)MathF.Floor(v / Cell));
+            if (!top.TryGetValue(key, out var t)) t = (0f, float.MinValue);
+            top[key] = (t.a + area[i], Math.Max(t.h, hh));
+        }
+        if (top.Count == 0) return new JsonObject();
+        // smooth the density over 3x3 cells (a stone and its setting), then pick spaced peaks
+        var dens = new Dictionary<(int, int), float>();
+        foreach (var kv in top)
+        {
+            float sum = 0;
+            for (int du = -1; du <= 1; du++) for (int dv = -1; dv <= 1; dv++)
+                if (top.TryGetValue((kv.Key.Item1 + du, kv.Key.Item2 + dv), out var o)) sum += o.a;
+            dens[kv.Key] = sum;
+        }
+        var spots = new List<Vector3>();
+        foreach (var kv in dens.OrderByDescending(x => x.Value))
+        {
+            if (spots.Count >= 8) break;
+            var cell = top[kv.Key];
+            // the spot: the cell's middle, at the top surface there
+            float u = (kv.Key.Item1 + 0.5f) * Cell, v = (kv.Key.Item2 + 0.5f) * Cell;
+            var p = new Vector3(u, 0, 0) + E * v + N * cell.h;
+            if (spots.Any(q => Vector3.Distance(q, p) < 0.032f)) continue;
+            spots.Add(p);
+        }
+        var mid = new Vector3((u0 + u1) / 2, 0, 0) + E * ((v0 + v1) / 2) + N * bestB;
+        static JsonArray J(Vector3 v) => new(MathF.Round(v.X, 4), MathF.Round(v.Y, 4), MathF.Round(v.Z, 4));
+        return new JsonObject
+        {
+            ["t"] = bestT, ["b"] = MathF.Round(bestB, 4), ["c"] = J(mid),
+            ["w"] = MathF.Round(u1 - u0, 4), ["l"] = MathF.Round(v1 - v0, 4),
+            ["s"] = new JsonArray(spots.Select(q => (JsonNode)J(q)).ToArray()),
+        };
+    }
+
     // drawable parsing -------------------------------------------------------------------------------
 
     static readonly Dictionary<string, int> Sizes = new()
@@ -700,6 +795,9 @@ static class P
             var all = geos.SelectMany(g => g.P).ToList();
             var mn = all.Aggregate(Vector3.Min); var mx = all.Aggregate(Vector3.Max);
             map.Set(s, id, built, centre, mn, mx, tris, verts, outShaders.Select(o => o.Kind).Distinct().ToArray());
+            // how it lies on a jeweller's pad, and where its stones are (the diamond tester)
+            try { map.Entries[s.Key]["lay"] = Lay(geos); }
+            catch (Exception e) { Console.WriteLine($"  {s.Key}: could not work out how it lies flat ({e.Message})"); map.Entries[s.Key]["lay"] = new JsonObject(); }
             // the ped bone the clothing was skinned to (most chains: 100% one bone), so the game can stick the prop to it
             var weights = new Dictionary<int, double>();
             foreach (var g in geos) foreach (var kv in g.Weights) weights[kv.Key] = weights.GetValueOrDefault(kv.Key) + kv.Value;
@@ -984,6 +1082,8 @@ static class P
                 else if (e["sig"]?.GetValue<string>() != s.Sig || e["src"]?.GetValue<string>() != s.Ydd) d.Changed.Add(s);
                 // converted before chainkit noted the clothing's bone: once more, so it can fit itself
                 else if (e["bone"] == null) d.Changed.Add(s);
+                // converted before chainkit worked out how it lies on the tester pad: once more
+                else if (e["lay"] == null) d.Changed.Add(s);
             }
             foreach (var kv in Entries) if (!seen.Contains(kv.Key)) d.Removed.Add(kv.Key);
             return d;

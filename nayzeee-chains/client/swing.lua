@@ -86,7 +86,7 @@ local function step(entity, s, dt)
         M = M3.mul(M3.axis(axis / sinA, math.deg(math.atan(sinA, cosA))), Trest)
     end
     -- the chain's own centre sits where the string ends (its pivot is its centre)
-    SetEntityMatrix(entity, M[2], M[5], M[8], M[1], M[4], M[7], M[3], M[6], M[9], C.x, C.y, C.z)
+    Util.setMatrix(entity, vector3(M[1], M[4], M[7]), vector3(M[2], M[5], M[8]), vector3(M[3], M[6], M[9]), C)
 end
 
 local function loop()

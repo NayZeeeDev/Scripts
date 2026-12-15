@@ -437,7 +437,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 
 /* ═══════════════ diamond tester ═══════════════ */
 .tester{position:absolute;inset:0;pointer-events:none}
-.ts-card{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);width:400px;filter:var(--ds-2);animation:cin 260ms var(--ease) both}
+/* the loupe: the edges of the view fall off into a soft dark ring, a warm glow where the lamp is */
+.ts-vig{position:absolute;inset:0;background:
+  radial-gradient(ellipse 62% 58% at 50% 56%,rgba(255,226,180,.05) 0%,transparent 55%),
+  radial-gradient(ellipse 78% 74% at 50% 54%,transparent 58%,rgba(3,6,8,.46) 84%,rgba(3,6,8,.82) 100%);
+  animation:tsVig 700ms var(--ease) both}
+@keyframes tsVig{from{opacity:0}to{opacity:1}}
+.ts-card{position:absolute;top:var(--edge);left:var(--edge);width:330px;filter:var(--ds-2);animation:tsIn 260ms var(--ease) both}
+@keyframes tsIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 .ts-card .ch-in{padding:12px 14px 12px;background:linear-gradient(var(--panel),var(--base))}
 .ts-card .ch-in::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--teal),transparent 70%)}
 .ts-top{display:flex;align-items:center;gap:10px}
@@ -446,16 +453,39 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .ts-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ts-tx small{font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--teal-hi)}
 .ts-tx b{font-size:14px;font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ts-dots{display:flex;gap:5px}
-.ts-dots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--line);background:var(--raise)}
-.ts-dots i.on{background:var(--teal);border-color:var(--teal);box-shadow:0 0 8px var(--teal)}
-.ts-bar{height:4px;border-radius:99px;background:var(--raise);overflow:hidden;margin-top:11px}
+.ts-count{font-size:11px;font-weight:600;color:var(--ink-2);padding:3px 8px;border-radius:99px;background:var(--raise);font-variant-numeric:tabular-nums}
+/* the meter: ten cells like the tester's own LEDs, amber, then yellow-green, then green; the red MOISS lamp */
+.ts-cells{display:flex;align-items:center;gap:2px}
+.ts-cells i{width:14px;height:7px;border-radius:2px;background:var(--raise);box-shadow:inset 0 0 0 1px rgba(255,255,255,.04);transition:background 80ms,box-shadow 80ms}
+.ts-cells i.lo{background:#e5a50a;box-shadow:0 0 6px rgba(229,165,10,.55)}
+.ts-cells i.mid{background:#b6d22a;box-shadow:0 0 6px rgba(182,210,42,.5)}
+.ts-cells i.hi{background:#2fd67a;box-shadow:0 0 7px rgba(47,214,122,.6)}
+.ts-moiss{margin-left:6px;font-size:8.5px;font-weight:700;letter-spacing:.14em;color:var(--ink-3);padding:1px 4px;border-radius:3px;background:var(--raise);transition:all 120ms}
+.ts-moiss.on{color:#fff;background:var(--red);box-shadow:0 0 9px rgba(var(--red-rgb),.7)}
+.ts-live{margin-top:11px;padding:8px 9px;border-radius:var(--r-sm);background:rgba(0,0,0,.28);display:flex;justify-content:center}
+.ts-live .ts-cells i{width:20px;height:10px}
+.ts-bar{height:3px;border-radius:99px;background:var(--raise);overflow:hidden;margin-top:9px}
 .ts-bar i{display:block;height:100%;background:var(--teal);transform:scaleX(0);transform-origin:left;transition:transform 60ms linear}
 .ts-say{margin-top:8px;font-size:11.5px;color:var(--ink-2);transition:color 160ms}
 .ts-say.bad{color:var(--red)}
+.ts-list{margin-top:10px;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:9px}
+.ts-row{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--ink-3)}
+.ts-row .ts-cells i{width:9px;height:5px}
+.ts-row .ts-moiss{font-size:7.5px;margin-left:4px}
+.ts-n{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-3);width:16px}
+.ts-r{margin-left:auto;font-weight:500}
+.ts-row.next .ts-n,.ts-row.next .ts-r{color:var(--teal-hi)}
+.ts-row.done .ts-n{color:var(--ink-2)}
+.ts-row.ok .ts-r{color:var(--teal-hi)} .ts-row.bad .ts-r{color:var(--red)} .ts-row.meh .ts-r{color:var(--amber)}
 .tester.on .ts-card .ch-frame,.tester.on .ts-card{--line:var(--teal-edge)}
-.ts-result{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:360px;filter:var(--ds-2);animation:cin 320ms var(--ease) both;text-align:center}
-.ts-result .ch-in{padding:18px 18px 16px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(var(--panel),var(--base))}
+.ts-result{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:360px;filter:var(--ds-2);animation:tsPop 320ms var(--ease) both;text-align:center}
+@keyframes tsPop{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}
+.ts-result .ch-in{padding:18px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:4px;background:linear-gradient(var(--panel),var(--base))}
+.ts-seal{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;margin-bottom:6px;background:var(--raise)}
+.ts-seal svg{width:20px;height:20px}
+.ts-result.ok .ts-seal{color:var(--teal-hi);box-shadow:0 0 0 1px var(--teal-edge),0 0 18px rgba(var(--teal-rgb),.35)}
+.ts-result.bad .ts-seal{color:var(--red);box-shadow:0 0 0 1px var(--red-edge),0 0 18px rgba(var(--red-rgb),.3)}
+.ts-result.meh .ts-seal{color:var(--amber);box-shadow:0 0 0 1px var(--amber-edge)}
 .ts-result small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-3)}
 .ts-result b{font-size:26px;font-weight:600;letter-spacing:-.02em}
 .ts-result span{font-size:12px;color:var(--ink-2)}

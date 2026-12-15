@@ -123,7 +123,7 @@ local function place(it, p, heading)
     local R = M3.mul(M3.rz(heading), M3.rx(it.pitch or PITCH_RING))
     local o = p - M3.apply(R, it.c)
     local right, fwd, up = M3.apply(R, vector3(1, 0, 0)), M3.apply(R, vector3(0, 1, 0)), M3.apply(R, vector3(0, 0, 1))
-    SetEntityMatrix(it.entity, fwd.x, fwd.y, fwd.z, right.x, right.y, right.z, up.x, up.y, up.z, o.x, o.y, o.z)
+    Util.setMatrix(it.entity, right, fwd, up, o)
 end
 
 -- the name sits at ONE height for the whole visit (above the biggest chain in the store), so it never jumps

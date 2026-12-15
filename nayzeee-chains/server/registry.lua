@@ -11,6 +11,20 @@ Registry = { overrides = {}, owners = {}, stones = {} }   -- stones stay on the 
 local RES = GetCurrentResourceName()
 local FILE = 'data/overrides.json'
 
+--- chainkit's tester data: tilt, floor, middle, size and stone spots (or nil)
+local function layOf(l)
+    if type(l) ~= 'table' or type(l.t) ~= 'number' or type(l.b) ~= 'number' or type(l.c) ~= 'table' then return nil end
+    local out = { t = l.t, b = l.b, c = { x = tonumber(l.c[1]) or 0.0, y = tonumber(l.c[2]) or 0.0, z = tonumber(l.c[3]) or 0.0 },
+        w = tonumber(l.w) or 0.0, l = tonumber(l.l) or 0.0, s = {} }
+    for i, p in ipairs(type(l.s) == 'table' and l.s or {}) do
+        if i > 8 then break end
+        if type(p) == 'table' and tonumber(p[1]) and tonumber(p[2]) and tonumber(p[3]) then
+            out.s[#out.s + 1] = { x = tonumber(p[1]), y = tonumber(p[2]), z = tonumber(p[3]) }
+        end
+    end
+    return out
+end
+
 local function vec(t)
     if type(t) ~= 'table' then return nil end
     local x, y, z = tonumber(t.x or t[1]), tonumber(t.y or t[2]), tonumber(t.z or t[3])
@@ -59,6 +73,7 @@ function Registry.build()
                 gender = e.gender, collection = e.collection, ['local'] = e['local'],
                 centre = vec(e.centre), min = vec(e.min), max = vec(e.max),
                 bone = tonumber(e.bone), -- the ped skeleton bone the clothing was skinned to (the automatic fit uses it)
+                lay = layOf(e.lay),      -- how it lies on the tester pad and where its stones are (chainkit)
                 variants = vars, fit = {},
             } or nil
         end

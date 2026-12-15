@@ -1,12 +1,14 @@
 -----------------------------------------------------------------
 -- Diamond tester: the first-person mini game
 --
--- The chain lies on a black velvet pad in front of you, the tester
--- in your hand. Aim the probe with the mouse, hold [LMB] on a stone
--- and keep it there (hands shake a little). The LED bar warms up,
--- then shows the reading the server gives: a full bar for diamonds,
--- the red MOISS light for moissanite, a few amber cells for glass.
--- Test every marked stone and the chain says what it is.
+-- Table or counter in front of you: you lay the velvet pad on it and
+-- stand. Nothing there: you kneel and lay it on the ground. The chain
+-- lies out on the pad, a warm lamp over it, the tester in your hand.
+-- Aim the probe with the mouse (scroll leans in), hold [LMB] on a
+-- stone and keep it there (hands shake a little). The LED bar warms
+-- up, then shows the reading the server gives: a full bar for
+-- diamonds, the red MOISS light for moissanite, a few amber cells for
+-- glass. Test every marked stone and the chain says what it is.
 -----------------------------------------------------------------
 
 Tester = { active = false }
@@ -14,12 +16,15 @@ Tester = { active = false }
 local cfg = Config.Tester or {}
 local TX = Config.Text
 local UPV = vector3(0.0, 0.0, 1.0)
+local PAD_HALF = vector3(0.19, 0.13, 0.0045)   -- tools/testerkit: nzc_tester_pad
 local VERDICT = {
     diamond = { TX.tester_diamond or 'Real diamonds', 'ok' },
     moissanite = { TX.tester_moiss or 'Moissanite', 'bad' },
     fake = { TX.tester_fake or 'Fake stones', 'bad' },
     none = { TX.tester_none_stones or 'No stones in it', 'meh' },
 }
+local KNEEL = { dict = 'amb@medic@standing@kneel@base', clip = 'base' }
+local KNEEL_IN = { dict = 'amb@medic@standing@kneel@enter', clip = 'enter' }
 
 local function norm(v) local l = #v; return l > 1e-6 and v / l or v end
 local function cross(a, b) return vector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) end
@@ -35,77 +40,171 @@ local function spawn(model, at)
     return e
 end
 
---- place an entity by axes: right, forward, up and its origin
-local function put(e, r, f, u, o)
-    SetEntityMatrix(e, f.x, f.y, f.z, r.x, r.y, r.z, u.x, u.y, u.z, o.x, o.y, o.z)
+local function sound(name, set) PlaySoundFrontend(-1, name, set, true) end
+
+-----------------------------------------------------------------
+-- where: a table / counter in front of you, or the ground
+-----------------------------------------------------------------
+
+local function probeDown(from, ped, low)
+    local h = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, from.x, from.y, low, 1 | 16, ped, 7)
+    local _, hit, pos, normal = GetShapeTestResult(h)
+    if hit == 1 then return pos, normal end
 end
 
-local function sound(name, set) PlaySoundFrontend(-1, name, set, true) end
+--- 'table' and the pad's centre on it, or 'ground' and a spot in front of you
+local function surface(ped, fwd)
+    local p = GetEntityCoords(ped)
+    local feet = p.z - 1.0
+    local g = probeDown(vector3(p.x, p.y, p.z), ped, p.z - 2.5)
+    if g then feet = g.z end
+    -- walk out from you: the first flat spot at table height, then far enough in that the pad fits on it
+    for d = 0.30, 0.80, 0.05 do
+        local at = p + fwd * d
+        local pos, n = probeDown(vector3(at.x, at.y, feet + 1.35), ped, feet - 0.2)
+        if pos and n.z > 0.85 then
+            local height = pos.z - feet
+            if height > 0.55 and height < 1.25 then
+                local c = d + PAD_HALF.y + 0.02
+                local cp = p + fwd * c
+                local pos2, n2 = probeDown(vector3(cp.x, cp.y, feet + 1.35), ped, feet - 0.2)
+                if pos2 and n2.z > 0.85 and math.abs(pos2.z - pos.z) < 0.04 then return 'table', pos2 end
+                return 'table', pos
+            elseif height > 0.25 then
+                break -- something in the way that isn't a table
+            end
+        end
+    end
+    local at = p + fwd * 0.66
+    local pos = probeDown(vector3(at.x, at.y, feet + 0.5), ped, feet - 0.5)
+    return 'ground', pos or vector3(at.x, at.y, feet)
+end
 
 -----------------------------------------------------------------
 -- the scene
 -----------------------------------------------------------------
 
-local function layout(ped, key, letter)
-    local f0 = GetEntityForwardVector(ped)
-    local fwd = norm(vector3(f0.x, f0.y, 0.0))
-    local right = vector3(fwd.y, -fwd.x, 0.0)
-    local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
-    local pad = head + fwd * 0.40 - UPV * 0.40
-    local cam = head + fwd * 0.07 + UPV * 0.02
-
-    -- the chain lies flat: a ring as worn, a long chain laid along the pad
+local function chainBox(key, letter)
     local d = Chains.def(key)
-    local mn, mx
-    if d and d.min and d.max then mn, mx = vector3(d.min.x, d.min.y, d.min.z), vector3(d.max.x, d.max.y, d.max.z)
-    else mn, mx = GetModelDimensions(joaat(Chains.model(key, letter))) end
-    local ex, ey, ez = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
-    local long = ez > math.max(ex, ey) * 0.75
-    -- chain axes in the world (model x / y / z)
-    local cx, cy, cz = right, fwd, UPV
-    if long then cy, cz = UPV * -1.0, fwd end -- model +z (up the chain) points away from you, model +y down into the pad
-    local function world(p) return cx * p.x + cy * p.y + cz * p.z end
-    local bottom = math.huge
-    for _, a in ipairs({ mn.x, mx.x }) do for _, b in ipairs({ mn.y, mx.y }) do for _, c in ipairs({ mn.z, mx.z }) do
-        local w = world(vector3(a, b, c)); if w.z < bottom then bottom = w.z end
-    end end end
-    local chainAt = pad + UPV * (-bottom + 0.0015)
-
-    -- the stones to test: on the side of the chain nearest you (the pendant of a long chain)
-    local stones = {}
-    local n = math.max(1, math.floor(cfg.Stones or 3))
-    if long then
-        local pts = { vector3(0.0, 0.0, mn.z * 0.78), vector3(-ex * 0.28, 0.0, mx.z * 0.55), vector3(ex * 0.28, 0.0, mx.z * 0.55),
-            vector3(0.0, 0.0, mn.z * 0.45), vector3(-ex * 0.36, 0.0, 0.0) }
-        for i = 1, n do stones[i] = pts[(i - 1) % #pts + 1] end
-    else
-        local rx, ry = ex * 0.5 * 0.86, ey * 0.5 * 0.86
-        for i = 1, n do
-            local a = math.rad(-90 + (i - (n + 1) / 2) * (n > 1 and 70 / (n - 1) or 0) * 1.0)
-            stones[i] = vector3(rx * math.cos(a), ry * math.sin(a), mx.z * 0.55)
-        end
-    end
-    for i, p in ipairs(stones) do
-        local w = chainAt + world(p)
-        stones[i] = { pos = w, done = false }
-    end
-    return { fwd = fwd, right = right, pad = pad, cam = cam, chainAt = chainAt, axes = { cx, cy, cz }, stones = stones }
+    if d and d.min and d.max then return vector3(d.min.x, d.min.y, d.min.z), vector3(d.max.x, d.max.y, d.max.z) end
+    return GetModelDimensions(joaat(Chains.model(key, letter)))
 end
 
------------------------------------------------------------------
--- the game
------------------------------------------------------------------
+--[[ Laying a chain down. Worn, a chain is shaped by the chest; on the
+     pad it lies face up. chainkit works out from the mesh how far to
+     tip it (t: 0 = front up, 90 = as worn), the height of what lies on
+     the pad (b), its middle (c) and where the stones are (s). Without
+     that (a prop added by hand) the box decides: its back-top and
+     front-bottom edges are where it would touch a table. A long chain
+     lies across the pad, pendant to your left; a short one with its
+     front toward you. ]]
+local function layOf(def, mn, mx)
+    if def and def.lay and def.lay.t and def.lay.c then
+        local l = def.lay
+        return { t = l.t, b = l.b, c = vector3(l.c.x, l.c.y, l.c.z), l = l.l or 0.0, spots = l.s or {}, mesh = true }
+    end
+    local ex, ey, ez = math.max(mx.x - mn.x, 0.02), math.max(mx.y - mn.y, 0.01), math.max(mx.z - mn.z, 0.01)
+    local L = math.sqrt(ey * ey + ez * ez)
+    return { t = math.deg(math.atan(ey, ez)), b = (mn.y * ez + mx.z * ey) / L,
+        c = vector3((mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5), l = L, spots = {}, mesh = false }
+end
+
+-- stones a chain without chainkit data gets: (x, t) over the box, t from its back (0) to its front (1)
+local function guessSpots(mn, mx, long, n, lay)
+    local ex, ey, ez = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
+    local pts = {}
+    if long then
+        pts = { { 0.0, 0.90 }, { -0.33, 0.46 }, { 0.33, 0.46 }, { 0.0, 0.76 }, { 0.38, 0.26 }, { -0.38, 0.26 } }
+    else
+        for i = 1, math.max(n, 3) do
+            local a = math.rad((i - (math.max(n, 3) + 1) / 2) * 110 / (math.max(n, 3) - 1))
+            pts[i] = { 0.43 * math.sin(a), 0.5 + 0.43 * math.cos(a) }
+        end
+    end
+    local c, s = math.cos(math.rad(lay.t)), math.sin(math.rad(lay.t))
+    local out = {}
+    for i, p in ipairs(pts) do
+        -- on the line between the touch points (height b), lifted to the top of the links
+        out[i] = vector3(p[1] * ex, mn.y + ey * p[2], mx.z - ez * p[2]) + vector3(0.0, c, s) * 0.005
+    end
+    return out
+end
+
+local function layout(key, letter, where, top, fwd, right, count)
+    local padTop = top + UPV * (PAD_HALF.z * 2 + 0.0004)
+    local def = Chains.def(key)
+    local mn, mx = chainBox(key, letter)
+    local lay = layOf(def, mn, mx)
+    local long = lay.l > PAD_HALF.y * 2 - 0.03
+    local c, s = math.cos(math.rad(lay.t)), math.sin(math.rad(lay.t))
+    local WE = long and right * -1.0 or fwd * -1.0      -- "along the chain" in the world
+    local ax = cross(WE, UPV)
+    local ay = WE * s + UPV * c
+    local az = WE * -c + UPV * s
+    local function world(p) return ax * p.x + ay * p.y + az * p.z end
+    local mid = world(lay.c)
+    local chainAt = padTop - vector3(mid.x, mid.y, 0.0) + UPV * (-lay.b + 0.0008)
+
+    -- the stones: chainkit's (densest first), topped up with guesses if it found fewer than the test needs
+    local n = math.max(1, math.floor(count or cfg.Stones or 3))
+    local spots = {}
+    for _, p in ipairs(lay.spots) do
+        if #spots >= n then break end
+        spots[#spots + 1] = vector3(p.x, p.y, p.z)
+    end
+    if #spots < n then
+        for _, p in ipairs(guessSpots(mn, mx, long, n, lay)) do
+            if #spots >= n then break end
+            local far = true
+            for _, q in ipairs(spots) do if #(q - p) < 0.025 then far = false end end
+            if far then spots[#spots + 1] = p end
+        end
+        local k = 0
+        while #spots < n do k = k + 1; spots[#spots + 1] = spots[k] + vector3(0.01 * k, 0.0, 0.0) end
+    end
+    local stones = {}
+    local reach = { x = PAD_HALF.x - 0.02, y = PAD_HALF.y - 0.02 }
+    for i, p in ipairs(spots) do
+        local w = chainAt + world(p)
+        local off = w - padTop
+        reach.x = math.max(reach.x, math.abs(dot(off, right)) + 0.03)
+        reach.y = math.max(reach.y, math.abs(dot(off, fwd)) + 0.03)
+        stones[i] = { pos = w, done = false }
+    end
+    -- how far the chain spreads from the pad's centre (for the camera); what's tucked under the pad doesn't count
+    local spread = PAD_HALF.x
+    for _, a in ipairs({ mn.x, mx.x }) do for _, b in ipairs({ mn.y, mx.y }) do for _, cc in ipairs({ mn.z, mx.z }) do
+        local w = chainAt + world(vector3(a, b, cc))
+        if w.z > padTop.z - 0.01 then
+            local off = w - padTop
+            spread = math.max(spread, math.abs(dot(off, right)), math.abs(dot(off, fwd)))
+        end
+    end end end
+    return {
+        where = where, fwd = fwd, right = right, top = top, padTop = padTop, chainAt = chainAt,
+        axes = { ax, ay, az }, stones = stones, reach = reach, spread = math.min(spread, 0.32),
+    }
+end
 
 local function finishScene(s)
-    if s.cam then RenderScriptCams(false, true, 450, true, true); DestroyCam(s.cam, false) end
+    if s.cam then RenderScriptCams(false, true, 500, true, true); DestroyCam(s.cam, false) end
     for _, e in ipairs(s.ents) do Util.delete(e) end
     for _, e in pairs(s.leds) do Util.delete(e) end
-    FreezeEntityPosition(PlayerPedId(), false)
+    local ped = PlayerPedId()
+    if s.where == 'ground' then
+        StopAnimTask(ped, KNEEL.dict, KNEEL.clip, 2.0)
+        ClearPedTasks(ped)
+    end
+    FreezeEntityPosition(ped, false)
     WornProps.hideSelf(false)
     NUI.send('tester:close')
     NUI.hint(nil)
     Tester.active = false
 end
+
+-----------------------------------------------------------------
+-- the game
+-----------------------------------------------------------------
 
 function Tester.start(slot)
     if Tester.active or cfg.Enabled == false then return end
@@ -119,38 +218,65 @@ function Tester.start(slot)
     if not d then return end
     Tester.active = true
 
-    local L = layout(ped, d.key, d.letter)
-    local s = { ents = {}, leds = {}, cam = nil }
+    local f0 = GetEntityForwardVector(ped)
+    local fwd = norm(vector3(f0.x, f0.y, 0.0))
+    local right = vector3(fwd.y, -fwd.x, 0.0)
+    local where, top = surface(ped, fwd)
+    local s = { ents = {}, leds = {}, cam = nil, where = where }
     FreezeEntityPosition(ped, true)
     WornProps.hideSelf(true) -- your own chain doesn't hang into the view
 
     local ok, err = pcall(function()
-        local pad = spawn('nzc_tester_pad', L.pad)
-        if pad then put(pad, L.right, L.fwd, UPV, L.pad); s.ents[#s.ents + 1] = pad end
+        -- get down to it (or stay standing at a table)
+        if where == 'ground' and Util.loadDict(KNEEL_IN.dict) and Util.loadDict(KNEEL.dict) then
+            TaskPlayAnim(ped, KNEEL_IN.dict, KNEEL_IN.clip, 4.0, -4.0, -1, 2, 0.0, false, false, false)
+            Wait(900)
+            TaskPlayAnim(ped, KNEEL.dict, KNEEL.clip, 4.0, -4.0, -1, 1, 0.0, false, false, false)
+            Wait(250)
+        end
+        local L = layout(d.key, d.letter, where, top, fwd, right, d.count)
+
+        local pad = spawn('nzc_tester_pad', L.top)
+        if pad then Util.setMatrix(pad, right, fwd, UPV, L.padTop); s.ents[#s.ents + 1] = pad end
         local chain = Util.spawnChain(d.key, d.letter, L.chainAt)
         if chain then
             FreezeEntityPosition(chain, true)
-            put(chain, L.axes[1], L.axes[2], L.axes[3], L.chainAt)
+            Util.setMatrix(chain, L.axes[1], L.axes[2], L.axes[3], L.chainAt)
             s.ents[#s.ents + 1] = chain
         end
-        local tester = spawn('nzc_tester', L.pad)
+        local tester = spawn('nzc_tester', L.top)
         if not tester then error('the tester model isn\'t streaming (nayzeee-chains/stream)') end
         s.ents[#s.ents + 1] = tester
         for i, led in ipairs(TesterParts.leds) do
-            local e = spawn(led.model, L.pad)
+            local e = spawn(led.model, L.top)
             if e then SetEntityVisible(e, false, false); s.leds[i] = e end
         end
 
-        s.cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', L.cam.x, L.cam.y, L.cam.z, 0.0, 0.0, 0.0, 42.0, false, 0)
-        PointCamAtCoord(s.cam, L.pad.x, L.pad.y, L.pad.z + 0.01)
+        -- the camera: from your eyes, down at the pad, wide enough for the whole chain
+        local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
+        local camPos = head + fwd * 0.10 + UPV * 0.02
+        local look = L.padTop - fwd * 0.01
+        local dist = #(look - camPos)
+        local baseFov = math.max(30.0, math.min(60.0, math.deg(2.0 * math.atan((L.spread + 0.05) / dist))))
+        s.cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', camPos.x, camPos.y, camPos.z, 0.0, 0.0, 0.0, baseFov, false, 0)
+        PointCamAtCoord(s.cam, look.x, look.y, look.z)
+        SetCamUseShallowDofMode(s.cam, true)
+        SetCamNearDof(s.cam, math.max(0.05, dist - 0.20))
+        SetCamFarDof(s.cam, dist + 0.30)
+        SetCamDofStrength(s.cam, 0.75)
         SetCamActive(s.cam, true)
-        RenderScriptCams(true, true, 650, true, true)
-        NUI.send('tester:open', { label = d.label, count = d.count, text = TX })
-        NUI.hint(TX.hint_tester or '<kc>Mouse</kc> Aim  <kc>LMB</kc> Hold on a stone  <kc>Backspace</kc> Stop', 'tester')
+        RenderScriptCams(true, true, 700, true, true)
+        local cf = norm(look - camPos)
+        local cr = norm(cross(cf, UPV))
+        local cu = cross(cr, cf)
 
-        -- aim (metres on the pad, from its centre), the bar and the reading
-        local aim = { x = 0.03, y = -0.03 }
-        local camPos = L.cam
+        NUI.send('tester:open', { label = d.label, count = d.count, text = TX })
+        NUI.hint(TX.hint_tester or '<kc>Mouse</kc> Aim  <kc>LMB</kc> Hold on a stone  <kc>Scroll</kc> Lean in  <kc>Backspace</kc> Stop', 'tester')
+
+        -- aim (metres on the pad, from its centre), smoothed so the probe has weight
+        local aim = { x = 0.04, y = -0.05 }
+        local held = { x = aim.x, y = aim.y }
+        local zoom = 1.0
         local holdMs = d.hold or 1400
         local progress, onStone, reading, readingAt, lit, litMoiss = 0.0, nil, nil, 0, 0, false
         local probing, doneCount = false, 0
@@ -172,23 +298,38 @@ function Tester.start(slot)
             EnableControlAction(0, 249, true) -- push to talk
             SetEntityLocallyInvisible(PlayerPedId())
             HideHudAndRadarThisFrame()
+            SetUseHiDof()
+            -- a warm jeweller's lamp over the pad, a cool fill from your side: the stones sparkle
+            local lamp = L.padTop + UPV * 0.42 + fwd * 0.06
+            DrawLightWithRange(lamp.x, lamp.y, lamp.z, 255, 236, 205, 1.1, 3.2)
+            local fill = camPos - cf * 0.05 + cr * 0.25
+            DrawLightWithRange(fill.x, fill.y, fill.z, 190, 220, 255, 1.0, 1.2)
 
             if IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 194) or IsDisabledControlJustPressed(0, 200) then
                 TriggerServerEvent('nzc:tester:cancel')
                 break
             end
 
-            -- the mouse moves the probe over the pad; a hand never holds perfectly still
+            -- scroll: lean in / out
+            if IsDisabledControlJustPressed(0, 241) then zoom = math.max(0.55, zoom - 0.08)
+            elseif IsDisabledControlJustPressed(0, 242) then zoom = math.min(1.0, zoom + 0.08) end
+            SetCamFov(s.cam, baseFov * zoom)
+
+            -- the mouse moves the probe over the pad (as far as the stones are); a hand never holds perfectly still
             local mx, my = GetDisabledControlNormal(0, 1), GetDisabledControlNormal(0, 2)
-            aim.x = math.max(-0.10, math.min(0.10, aim.x + mx * 0.05))
-            aim.y = math.max(-0.07, math.min(0.07, aim.y - my * 0.05))
+            local sens = 0.045 * zoom
+            aim.x = math.max(-L.reach.x, math.min(L.reach.x, aim.x + mx * sens))
+            aim.y = math.max(-L.reach.y, math.min(L.reach.y, aim.y - my * sens))
+            local k = math.min(1.0, dt * 16.0)
+            held.x = held.x + (aim.x - held.x) * k
+            held.y = held.y + (aim.y - held.y) * k
             local t = now / 1000.0
             local jx = jit * (math.sin(t * 2.3) * 0.6 + math.sin(t * 5.1 + 1.3) * 0.4)
             local jy = jit * (math.sin(t * 1.9 + 0.7) * 0.6 + math.sin(t * 4.3) * 0.4)
-            local target = L.pad + L.right * (aim.x + jx) + L.fwd * (aim.y + jy)
+            local target = L.padTop + right * (held.x + jx) + fwd * (held.y + jy)
 
             -- the stone under the probe (flat distance)
-            local hover, hoverD = nil, 0.0058
+            local hover, hoverD = nil, 0.0062
             for i, st in ipairs(L.stones) do
                 if not st.done then
                     local dd = #(vector3(st.pos.x - target.x, st.pos.y - target.y, 0.0))
@@ -198,33 +339,34 @@ function Tester.start(slot)
 
             local pressing = IsDisabledControlPressed(0, 24)
             -- the tip rests on the stone while pressing, hovers otherwise
-            local tipZ = (hover and L.stones[hover].pos.z or L.chainAt.z) + (pressing and 0.0004 or 0.010)
+            local tipZ = (hover and L.stones[hover].pos.z or L.chainAt.z) + (pressing and 0.0004 or 0.012)
             local tip = vector3(target.x, target.y, tipZ)
 
             -- the tester: probe at the tip, body toward your right hand, the LED window facing you
-            local hand = tip + L.right * 0.075 - L.fwd * 0.045 + UPV * 0.06
+            local hand = tip + cr * 0.075 + cu * 0.03 - cf * 0.07
             local Y = norm(tip - hand)
             local toCam = norm(camPos - tip)
             local Z = norm(toCam - Y * dot(toCam, Y))
             local X = cross(Y, Z)
             local tp = TesterParts.tip
             local origin = tip - (X * tp.x + Y * tp.y + Z * tp.z)
-            put(tester, X, Y, Z, origin)
+            Util.setMatrix(tester, X, Y, Z, origin)
             for i, e in pairs(s.leds) do
                 local p = TesterParts.leds[i].pos
-                put(e, X, Y, Z, origin + X * p.x + Y * p.y + Z * p.z)
+                Util.setMatrix(e, X, Y, Z, origin + X * p.x + Y * p.y + Z * p.z)
             end
 
-            -- markers on the stones still to test
-            for _, st in ipairs(L.stones) do
+            -- markers on the stones still to test: a soft teal glint
+            for i, st in ipairs(L.stones) do
                 if not st.done then
-                    local p = st.pos + UPV * 0.0035
-                    DrawMarker(28, p.x, p.y, p.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0028, 0.0028, 0.0028, 8, 175, 162, 150, false, false, 2, false, nil, nil, false)
+                    local p = st.pos + UPV * 0.004
+                    local pulse = 0.0024 + 0.0008 * math.sin(t * 4.0 + i)
+                    DrawMarker(28, p.x, p.y, p.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, pulse, pulse, pulse, 8, 175, 162, hover == i and 230 or 140, false, false, 2, false, nil, nil, false)
                 end
             end
 
             if reading then
-                -- show the reading for a moment: the bar runs up, a beep per cell
+                -- show the reading for a moment: the bar runs up, a tick per cell
                 local want = reading.bar
                 local shown = math.min(want, math.floor((now - readingAt) / 55))
                 if shown > lit then
@@ -285,7 +427,12 @@ function Tester.start(slot)
                 local v = VERDICT[r.stones] or VERDICT.none
                 NUI.send('tester:result', { title = v[1], tone = v[2], label = d.label })
                 if v[2] == 'ok' then sound('CHALLENGE_UNLOCKED', 'HUD_AWARDS') else sound('ERROR', 'HUD_FRONTEND_DEFAULT_SOUNDSET') end
-                Wait(2600)
+                local untilT = GetGameTimer() + 2600
+                while GetGameTimer() < untilT do
+                    SetEntityLocallyInvisible(PlayerPedId())
+                    HideHudAndRadarThisFrame()
+                    Wait(0)
+                end
             end
         end
     end)
