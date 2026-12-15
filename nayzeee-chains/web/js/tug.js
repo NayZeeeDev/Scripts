@@ -19,6 +19,7 @@ function tugRope(rope) {
 }
 
 H['tug:start'] = (d) => {
+  clearTimeout(TG.hide); TG.hide = null;
   TG.d = d;
   $('.cl-side.me .cl-role', tugEl).textContent = d.role === 'snatcher' ? d.text.you : d.text.them;
   $('.cl-side.me .cl-name', tugEl).textContent = 'You';
@@ -61,5 +62,6 @@ H['tug:end'] = (r) => {
   $('b', res).textContent = r.win ? (r.role === 'snatcher' ? 'Snatched' : 'Held on') : (r.role === 'snatcher' ? 'Slipped' : 'Snatched');
   $('span', res).textContent = r.win ? (r.role === 'snatcher' ? 'It\'s yours now.' : 'They didn\'t get it.') : (r.role === 'snatcher' ? 'They held on.' : 'They took your chain.');
   res.hidden = false;
-  setTimeout(() => { tugEl.hidden = true; TG.d = null; }, 1600);
+  // remembered, so a new tug starting within 1.6 s (a snatch-back) isn't hidden by this one's result
+  TG.hide = setTimeout(() => { TG.hide = null; tugEl.hidden = true; TG.d = null; }, 1600);
 };

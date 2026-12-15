@@ -32,7 +32,14 @@ local tryHeading, pedTurn, savedHeading = 0.0, 0.0, nil
 local preloaded = {}
 
 local UP = vector3(0.0, 0.0, 1.0)
-local PITCH = -70.0          -- the display tilts each chain toward the customer
+-- how the display tilts each chain toward the customer, by its shape (chains are modelled as worn):
+local PITCH_RING = -70.0     -- a ring / choker (wide, flat): its face turned up to the customer
+local PITCH_HANG = -10.0     -- a long chain that hangs (taller than wide): upright, like on a bust
+
+local function pitchFor(mn, mx)
+    local ex, ey, ez = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
+    return ez > math.max(ex, ey) * 0.75 and PITCH_HANG or PITCH_RING
+end
 
 -----------------------------------------------------------------
 -- counter geometry (same as the backpack store)
@@ -97,7 +104,7 @@ local function spawnSlot(key, letter, offset)
     if mode == 'tryon' then SetEntityVisible(entity, false, false) end
     local c, mn, mx = Util.modelCentre(hash)
     local it = {
-        entity = entity, key = key, letter = letter, c = c,
+        entity = entity, key = key, letter = letter, c = c, pitch = pitchFor(mn, mx),
         top = math.max(mx.x - c.x, mx.y - c.y, mx.z - c.z),
         from = offset, to = offset, o = offset, alpha = -1, yaw = 0.0,
     }
@@ -113,17 +120,16 @@ end
 
 --- Mesh centre at `p`, tilted toward the customer, turned `heading` about the vertical.
 local function place(it, p, heading)
-    local R = M3.mul(M3.rz(heading), M3.rx(PITCH))
+    local R = M3.mul(M3.rz(heading), M3.rx(it.pitch or PITCH_RING))
     local o = p - M3.apply(R, it.c)
     local right, fwd, up = M3.apply(R, vector3(1, 0, 0)), M3.apply(R, vector3(0, 1, 0)), M3.apply(R, vector3(0, 0, 1))
     SetEntityMatrix(it.entity, fwd.x, fwd.y, fwd.z, right.x, right.y, right.z, up.x, up.y, up.z, o.x, o.y, o.z)
 end
 
+-- the name sits at ONE height for the whole visit (above the biggest chain in the store), so it never jumps
 local function sendLabel()
-    local centre
-    for _, it in ipairs(live) do if it.to == 0 then centre = it end end
-    if not centre then return end
-    local point = view.anchor + UP * (centre.top + 0.05)
+    if not view then return end
+    local point = view.anchor + UP * (view.labelH or 0.16)
     local ok, x, y = GetScreenCoordFromWorldCoord(point.x, point.y, point.z)
     if ok then NUI.send('store:label', { x = x, y = y }) end
 end
@@ -150,7 +156,8 @@ local function rebuild(prev, cur, nxt)
         if prev then spawnSlot(prev.key, prev.letter, -1) end
         if nxt then spawnSlot(nxt.key, nxt.letter, 1) end
     end
-    anim.start = GetGameTimer()
+    -- a slow model load can outlast the animation (the frame loop then clears it): start it again, fresh
+    anim = { start = GetGameTimer(), duration = cfg.TransitionTime or 420, rise = true }
 end
 
 local function shift(dir, incoming)
@@ -363,6 +370,7 @@ end
 -----------------------------------------------------------------
 
 local pending, working, collapsed = nil, false, false
+local session = 0      -- bumped on every open: work started for an older visit stops touching the counter
 
 local function closeStore()
     if not open then return end
@@ -390,21 +398,37 @@ end
 
 Store.close = function() closeStore() end
 
+local opening = false
+
 function Store.show(location)
-    if open or Menu.open or (Studio and Studio.open) or Hold.active() or Place.active() or Snatch.tug then return end
+    if open or opening then return end
+    if (Studio and Studio.open) or Hold.active() or Place.active() or Snatch.tug then
+        return CB.Notify(Config.Text.busy, 'error') -- say why, never just nothing
+    end
+    Menu.close() -- the chain menu (if it's up) goes away when the store opens
     local ped = PlayerPedId()
     if IsPedInAnyVehicle(ped, false) then return CB.Notify('Not while you are in a vehicle.', 'error') end
+    opening = true -- a second open while the server answers (double click, target + command) does nothing
     local data = lib.callback.await('nzc:store:open', false)
+    opening = false
+    if open then return end
     if not data then return CB.Notify(Config.Text.too_far, 'error') end
     if #data.items == 0 and #data.repairs == 0 then return CB.Notify('Nothing for sale here.', 'error') end
+    session = session + 1
 
     view = buildView(location)
+    local tallest = 0.10
     for _, item in ipairs(data.items) do
         for _, v in ipairs(item.variants) do
             local h = joaat(v.prop)
-            if IsModelInCdimage(h) and not preloaded[h] then preloaded[h] = true; RequestModel(h) end
+            if IsModelInCdimage(h) then
+                if not preloaded[h] then preloaded[h] = true; RequestModel(h) end
+                local mn, mx = GetModelDimensions(h)
+                tallest = math.max(tallest, #(mx - mn) / 2)
+            end
         end
     end
+    view.labelH = math.min(tallest + 0.04, 0.32)
     savedHeading = GetEntityHeading(ped)
     FreezeEntityPosition(ped, true)
     WornProps.hideSelf(true)
@@ -457,13 +481,20 @@ RegisterNUICallback('store:view', function(data, cb)
         return
     end
     working = true
-    applyView(data, false)
-    while pending and open do
+    local mine = session
+    -- an error here must never leave the counter frozen (every later view would only queue up)
+    local ok, err = pcall(applyView, data, false)
+    while ok and pending and open and session == mine do
         local d, force = pending, collapsed
         pending, collapsed = nil, false
-        applyView(d, force)
+        ok, err = pcall(applyView, d, force)
     end
-    working = false
+    if not ok then print('^1[nayzeee-chains] store view: ' .. tostring(err) .. '^0') end
+    -- closed (or closed and opened again) meanwhile: what this view spawned doesn't belong to the counter now
+    if session ~= mine or not open then
+        if session == mine then clearSlots() end
+    end
+    if session == mine then working = false end
 end)
 
 RegisterNUICallback('store:variant', function(data, cb)
@@ -554,7 +585,10 @@ CreateThread(function()
         for _, loc in ipairs(cfg.Locations or {}) do
             if (CB.Target == 'none' or not hasPed[loc]) and #(coords - loc.coords) < 2.5 then near = loc break end
         end
-        if near and (open or Hold.active() or Place.active() or Snatch.tug) then near = nil end
+        local ped = PlayerPedId()
+        if near and (open or Hold.active() or Place.active() or Snatch.tug or (Studio and Studio.open)
+            or IsEntityDead(ped) or IsPedInAnyVehicle(ped, false)
+            or (NUI.hintText and NUI.hintText ~= '<kc>E</kc> Browse chains')) then near = nil end
         if near and not open then
             if not showing then showing = true; NUI.hint('<kc>E</kc> Browse chains', 'store') end
             if IsControlJustPressed(0, 38) then

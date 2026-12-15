@@ -188,13 +188,20 @@
   }
 
   /* ---------- actions ---------- */
+  // if the server never answers, free the buttons again; cancelled when the store closes or reopens
+  let fallback = null;
+  function later(ms) {
+    clearTimeout(fallback);
+    fallback = setTimeout(() => { fallback = null; if (busy && D) { busy = false; renderTabs(); renderItem(false); } }, ms);
+  }
+
   function buy() {
     const it = cur();
     if (!it || busy || q('stBuy').disabled || tab === 'repair') return;
     busy = true;
     renderItem(false);
     post(tab === 'craft' ? 'store:craft' : 'store:buy', { key: it.key, letter: letterOf(it) });
-    setTimeout(() => { if (busy) { busy = false; renderTabs(); renderItem(false); } }, (tab === 'craft' ? 12000 : 4000));
+    later(tab === 'craft' ? 12000 : 4000);
   }
 
   function toggleTry() {
@@ -234,7 +241,7 @@
       busy = true;
       renderItem(false);
       post('store:repair', { slot: +r.dataset.repair });
-      setTimeout(() => { if (busy) { busy = false; renderTabs(); renderItem(false); } }, 10000);
+      later(10000);
     }
   });
 
@@ -280,6 +287,8 @@
   H['store:open'] = (d) => {
     D = d;
     tab = 'buy'; index = 0; busy = false; mode = 'counter';
+    clearTimeout(fallback); fallback = null;
+    q('stWork').classList.add('hide'); // a craft / repair left running by an earlier visit
     q('stTitle').textContent = d.title || (d.text && d.text.store_title) || 'Jewelry Store';
     setWallet(d.wallet);
     list = filtered();

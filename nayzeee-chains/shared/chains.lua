@@ -89,8 +89,9 @@ function Chains.fit(key, mode, female)
     local d = Chains.list[key]
     local fits = d and d.fit or {}
     local own = female and fits[mode .. '_f'] or (not female and fits[mode]) or nil
-    if not own and mode == 'worn' and AutoFit then
-        local a = AutoFit.get(key, female)
+    if not own and AutoFit then
+        -- worked out automatically: on the neck from the skeleton, in the hand from the hold pose
+        local a = mode == 'worn' and AutoFit.get(key, female) or mode == 'hold' and AutoFit.getHold(key, female) or nil
         if a then return copy(a) end
     end
     local f = own or (female and fits[mode]) or (not female and fits[mode .. '_f'])

@@ -7,14 +7,20 @@
 -- your pockets. A worn chain stays in the inventory.
 -----------------------------------------------------------------
 
-Menu = { open = false }
+Menu = {}
 
 local TX = Config.Text
 local ID, LIST = 'nzc_chain_item', 'nzc_chain_list'
 
+--- Is one of the chain menus on screen right now? Asked from ox_lib itself: picking an option closes the menu
+--- without any callback, so a flag of our own would stay "open" forever and block the store.
+function Menu.isOpen()
+    local id = lib.getOpenContextMenu and lib.getOpenContextMenu()
+    return id == ID or id == LIST
+end
+
 function Menu.close()
-    if Menu.open then lib.hideContext(false) end
-    Menu.open = false
+    if Menu.isOpen() then lib.hideContext(false) end
 end
 
 local function blocked()
@@ -99,9 +105,7 @@ function Menu.item(info, parent)
             { title = about(info), icon = 'gem', readOnly = true },
             table.unpack(options),
         },
-        onExit = function() Menu.open = false end,
     })
-    Menu.open = true
     lib.showContext(ID)
 end
 
@@ -128,8 +132,7 @@ function Menu.show()
             onSelect = function() Menu.item(p, LIST) end,
         }
     end
-    lib.registerContext({ id = LIST, title = TX.menu_title or 'Chains', options = options, onExit = function() Menu.open = false end })
-    Menu.open = true
+    lib.registerContext({ id = LIST, title = TX.menu_title or 'Chains', options = options })
     lib.showContext(LIST)
 end
 

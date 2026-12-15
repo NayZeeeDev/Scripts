@@ -25,6 +25,10 @@ local function answer(yes)
 end
 
 RegisterNetEvent('nzc:c:offer', function(o)
+    -- in the store or the studio the Y / X keys can't reach the game: say no straight away (the giver is told)
+    if (Store and Store.open) or (Studio and Studio.open) then
+        return TriggerServerEvent('nzc:s:offerAnswer', o.id, false)
+    end
     Give.offer = o
     o.hint = Config.Text.hint_offer
     NUI.send('offer:show', o)

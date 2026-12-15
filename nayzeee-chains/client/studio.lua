@@ -60,7 +60,8 @@ local PRESETS = {
         { key = 'low',      label = 'Long chain',    bone = 24818, at = { r = 0.0, f = 0.13, u = -0.02 }, pitch = 35 },
     },
     hold = {
-        -- the hold poses raise the LEFT hand, so that's the default
+        -- Automatic: the same as players get without a saved fit (hangs from the hand the pose raises)
+        { key = 'auto',   label = 'Automatic',      from = 'hold' },
         { key = 'hang_l', label = 'Dangle · left',  bone = 18905, at = { r = 0.0, f = 0.06, u = 0.0 }, pitch = 90, hang = true },
         { key = 'hang_r', label = 'Dangle · right', bone = 57005, at = { r = 0.0, f = 0.06, u = 0.0 }, pitch = 90, hang = true },
         { key = 'fist_r', label = 'In the fist',    bone = 28422, at = { r = 0.0, f = 0.0,  u = 0.0 }, pitch = 0 },
@@ -252,6 +253,15 @@ local function applyPreset(key)
     for _, p in ipairs(PRESETS[mode]) do if p.key == key then pre = p end end
     if not pre then return end
     local ped = PlayerPedId()
+
+    if pre.from == 'hold' then
+        local f = AutoFit.solveHold(ped, currentKey)
+        if not f then return CB.Notify('Couldn\'t work it out: let the pose play for a second, then try again.', 'error') end
+        tune.bone, tune.pos, tune.rot = f.bone, tbl(f.pos), tbl(f.rot, 3)
+        attachHelper(tune.bone)
+        attachPreview()
+        return
+    end
 
     if pre.from == 'clothing' then
         local d = Chains.def(currentKey)
@@ -471,11 +481,13 @@ local opening = false
 local function openStudio()
     if opening then return end
     if open then return close() end
+    -- mid tug of war / setting down / in the store: the studio would unfreeze or confuse all of that
+    if Snatch.tug or Place.active() or (Store and Store.open) then return CB.Notify(Config.Text.busy, 'error') end
     opening = true
     local ok, err = pcall(function()
     if IsPedInAnyVehicle(PlayerPedId(), false) then return CB.Notify('Get out of the vehicle first.', 'error') end
     if Hold.active() then Hold.stop(false) end
-    if Menu.open then Menu.close() end
+    Menu.close()
     if not lib.callback.await('nzc:studio:allowed', false) then return CB.Notify(Config.Text.no_admin, 'error') end
     if not ensureHelper() then return CB.Notify('Could not create the studio helper prop.', 'error') end
 

@@ -26,6 +26,22 @@ function FitMath.eulerM(rot, conv)
     return M3.mul(m, AXFN[o[3]](rot[o[3]] * s[o[3]]))
 end
 
+--- Which euler convention gives these measured rotations? samples = { { rot = {x,y,z}, A = 3x3 the game produced }, ... }
+--- Returns a convention (order + signs) that explains every sample, or nil.
+function FitMath.identify(samples)
+    local best, bestErr = nil, math.huge
+    for _, order in ipairs(PERMS) do
+        for sx = -1, 1, 2 do for sy = -1, 1, 2 do for sz = -1, 1, 2 do
+            local conv = { order = order, sign = { x = sx, y = sy, z = sz } }
+            local e = 0.0
+            for _, smp in ipairs(samples) do e = e + M3.err(FitMath.eulerM(smp.rot, conv), smp.A) end
+            if e == e and e < bestErr then best, bestErr = conv, e end
+        end end end
+    end
+    if best and bestErr < 1e-3 * #samples then return best, bestErr end
+    return nil, bestErr
+end
+
 function FitMath.attachM(rot, conv)
     return M3.mul(M3.mul(conv.L or I3, FitMath.eulerM(rot, conv)), conv.R or I3)
 end

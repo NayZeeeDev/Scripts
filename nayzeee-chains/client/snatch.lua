@@ -52,7 +52,8 @@ RegisterNetEvent('nzc:c:tugStart', function(d)
     if Snatch.tug then return end
     Snatch.tug = d
     if Hold.active() then Hold.stop(false) end
-    if Menu.open then Menu.close() end
+    Place.cancel() -- no setting down the chain that's being fought over
+    Menu.close()
     if Store.open and Store.close then Store.close() end
     if Studio.open and Studio.close then Studio.close() end
     local me = PlayerPedId()

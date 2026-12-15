@@ -29,6 +29,8 @@ local function spawn(d)
     local c = d.coords
     local entity = Util.spawnChain(d.chain, d.variant, c)
     if not entity then return end
+    -- picked up (or the list was resent) while the model loaded: this drop isn't there any more
+    if list[d.id] ~= d or props[d.id] then Util.delete(entity) return end
     SetEntityCoordsNoOffset(entity, c.x, c.y, c.z, false, false, false)
     SetEntityRotation(entity, d.rot.x, d.rot.y, d.rot.z, 2, false)
     FreezeEntityPosition(entity, true)
@@ -84,11 +86,17 @@ CreateThread(function()
     while true do
         if next(list) then
             local pc = GetEntityCoords(PlayerPedId())
-            for id, d in pairs(list) do
+            -- a copy: spawning waits for models, and the list can change meanwhile
+            local snapshot = {}
+            for id, d in pairs(list) do snapshot[#snapshot + 1] = { id, d } end
+            for _, e in ipairs(snapshot) do
+                local id, d = e[1], e[2]
+                if list[id] ~= d then goto continue end
                 local dx, dy, dz = d.coords.x - pc.x, d.coords.y - pc.y, d.coords.z - pc.z
                 local dd = dx * dx + dy * dy + dz * dz
                 if not props[id] and dd < inSq then spawn(d)
                 elseif props[id] and dd > outSq then despawn(id) end
+                ::continue::
             end
             Wait(1500)
         else
@@ -103,8 +111,9 @@ if CB.Target == 'none' then
         local pc = GetEntityCoords(PlayerPedId())
         local best, bestD = nil, cfg.PickupDistance or 2.0
         for id in pairs(props) do
-            local d = #(list[id].coords - pc)
-            if d < bestD then best, bestD = id, d end
+            local it = list[id]
+            local d = it and #(it.coords - pc)
+            if d and d < bestD then best, bestD = id, d end
         end
         return best
     end

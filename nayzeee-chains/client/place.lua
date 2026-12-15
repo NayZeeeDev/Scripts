@@ -34,6 +34,10 @@ local NBLOCK = #BLOCK
 
 function Place.active() return placing end
 
+local cancelled = false
+--- Stop setting it down (a tug of war started, the store opened ...): the chain stays where it was.
+function Place.cancel() if placing then cancelled = true end end
+
 --- Where the entity origin goes so the lowest point of the turned mesh rests on the hit.
 local function originFor(hit, rot, centre, mn, mx)
     local R = M3.euler(rot.x, rot.y, rot.z)
@@ -63,6 +67,7 @@ function Place.start(key, letter, from, slot)
     local centre, mn, mx = Util.modelCentre(hash)
 
     placing = true
+    cancelled = false
     if from == 'worn' then WornProps.hideSelf(true) end
     NUI.hint(Config.Text.hint_place, 'place')
 
@@ -149,7 +154,7 @@ function Place.start(key, letter, from, slot)
                 end
             end
 
-            if IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 194) or IsPedInAnyVehicle(ped, false) or IsEntityDead(ped) then
+            if cancelled or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 194) or IsPedInAnyVehicle(ped, false) or IsEntityDead(ped) then
                 break
             end
             Wait(0)

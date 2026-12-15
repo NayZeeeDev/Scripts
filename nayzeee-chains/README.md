@@ -72,8 +72,9 @@ relative to where the bone sits in the skeleton's **rest pose**. The script ship
 so the prop is attached with exactly the clothing's own offset from the bone. It moves the way the clothing does,
 whatever pose the character is in, male or female. **Nothing is streamed as clothing.**
 
-The one thing checked in game is how GTA turns that rotation into attach angles: once per bone, ever (two invisible
-markers on the bone, read in the same frame), then kept in KVP.
+The one thing checked in game is how GTA turns a rotation into attach angles: once per player, ever (invisible
+markers on a bone, three test turns), then kept in KVP. Holding a chain up works the same way: it hangs from the hand
+the hold pose raises, with its top in the fingers.
 
 A fit saved in the studio always wins over it.
 
@@ -115,7 +116,7 @@ Ready-to-run programs for Linux and Windows go in `tools/chainkit/linux-x64` and
 **Fit** — *On the neck* and *In the hand*, each with:
 - **Start from**: *From clothing* (exactly where the clothing sat, on the bone it was rigged to: the same as the
   automatic fit), *Neck*, *Long chain*; in the hand
-  *Dangle right / left*, *In the fist*
+  *Automatic* (what players get without a saved fit), *Dangle right / left*, *In the fist*
 - **Move** left/right, forward/back, up/down (relative to the character) with step sizes; hold to repeat
 - **Rotate** Turn / Tilt / Lean around the **chain's own centre**
 - **Bone**, **Exact values**, *config.lua* copy, *Last saved*, *Default*

@@ -136,7 +136,7 @@ end
 local BLOCK = { 24, 25, 37, 44, 45, 47, 58, 140, 141, 142, 143, 257, 263, 264, 177, 194, 200, 38, 51 }
 
 function Hold.start()
-    if holding or Snatch.tug then return end
+    if holding or Snatch.tug or Place.active() or (Store and Store.open) or (Studio and Studio.open) then return end
     local key, letter = WornProps.mine()
     if not key then return CB.Notify(Config.Text.no_chain, 'error') end
     local ped = PlayerPedId()

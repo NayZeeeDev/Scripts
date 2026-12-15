@@ -95,7 +95,9 @@ That's it: **no fitting needed**. Try it: **Look** tab → **Put one in my pocke
 Optional, all in the studio:
 
 - **Look** tab: the store price, a name per colour (*Gold*, *Iced* …), for sale or not
-- **Fit** tab → **In the hand**: how it sits when someone holds it up
+- **Fit** tab → **In the hand**: only to change how it hangs when someone holds it up. Without a saved fit it
+  works itself out: it hangs from the hand the hold pose raises, top in the fingers (a choker as a loop facing
+  forward, a long chain straight down)
 - **Icon** tab: a nicer inventory picture (the converter already drew one)
 - **Fit** tab: only if you want a chain to sit differently than the clothing did (a saved fit always wins).
   Fits are saved **per body**: fit it again on a female ped for female players. In the chain list, an outlined
