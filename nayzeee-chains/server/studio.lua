@@ -58,6 +58,9 @@ local function clean(patch)
         end
         what[#what + 1] = 'texture names'
     end
+    if patch.stones ~= nil and ({ diamond = true, moissanite = true, fake = true, none = true })[patch.stones] then
+        out.stones = patch.stones; what[#what + 1] = 'stones: ' .. patch.stones
+    end
     if patch.forSale ~= nil then out.forSale = patch.forSale == true; what[#what + 1] = 'for sale' end
     if patch.craftable ~= nil then out.craftable = patch.craftable == true; what[#what + 1] = 'craftable' end
     if patch.price ~= nil then
@@ -156,5 +159,6 @@ lib.callback.register('nzc:studio:owners', function(src, key)
         online[#online + 1] = { id = p, name = Bridge.GetCharName(p), license = Bridge.GetLicense(p) }
     end
     table.sort(online, function(a, b) return a.id < b.id end)
-    return { owners = Registry.owners[key] or {}, online = online }
+    return { owners = Registry.owners[key] or {}, online = online,
+        stones = Registry.stones[key] or (Config.Tester and Config.Tester.DefaultStones) or 'diamond' }
 end)

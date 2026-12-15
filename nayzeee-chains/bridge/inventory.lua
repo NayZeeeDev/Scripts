@@ -173,21 +173,24 @@ function Inv.Chains(src)
 end
 
 --- ox_inventory: using the item calls this export (item server = { export = 'nayzeee-chains.nz_chain' })
-function Inv.HookUse(cb)
+--- Using an item calls cb(src, slot). ox_inventory: item server = { export = 'nayzeee-chains.<item>' }
+function Inv.HookUseItem(name, cb)
     ensure()
     -- always defined (only ox_inventory ever calls it), so it works even when ox_inventory started after us
-    exports(Config.Item, function(event, item, inventory, slot)
+    exports(name, function(event, item, inventory, slot)
         if event == 'usingItem' then
             cb(inventory.id, slot)
-            return false -- we take the item ourselves
+            return false -- we handle it ourselves, nothing is used up
         end
     end)
     -- QBCore / Qbox / ESX usable items (also how qb-inventory and qs-inventory use items)
-    Bridge.RegisterUsable(Config.Item, function(src, data)
+    Bridge.RegisterUsable(name, function(src, data)
         if ox then return end
         cb(src, data and data.slot)
     end)
 end
+
+function Inv.HookUse(cb) return Inv.HookUseItem(Config.Item, cb) end
 
 --- How many of an item (materials for crafting)
 function Inv.Count(src, item)

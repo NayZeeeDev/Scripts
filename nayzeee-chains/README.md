@@ -143,13 +143,39 @@ as `<prop>.png`, which is what the item's `metadata.image` points at.
 |---|---|
 | **Wear** | use the chain in your inventory (drag it to use) → its menu → *Put on*. Like a backpack, a worn chain **stays in your inventory** (it says *WEARING*): drop it, trade it or stash it and it comes off your neck. Stays on through relogs. `/chain` (K) opens the same menu |
 | **Take off** | `/chain` → *Take off* |
-| **Hold up** | `/chain` → *Hold up* (or `/chainhold`). Everyone sees it in your hand. **G** throw, **E** set down, **BACKSPACE** put it back on |
+| **Hold up** | `/chain` → *Hold up* (or `/chainhold`). It hangs from the hand the pose raises and **swings** as you move, turn and stop, on everyone's screen (`Config.Hold.Physics`). **G** throw, **E** set down, **BACKSPACE** put it back on |
 | **Throw** | aims where you look, arcs, bounces off walls. Lands on the ground, or a player standing there **catches** it |
 | **Set down** | ghost follows where you look: **E** place, **SCROLL** turn (SHIFT fine), **↑ ↓** tilt, **BACKSPACE** cancel. Works from the neck, the hand or straight from your pockets |
 | **Pick up** | third-eye the chain (*Pick up*, *Pick up & wear*) or **E** without a target script |
 | **Wear someone else's** | it's just an item: snatch it, catch it, pick it up, put it on |
 | **Give / swap** | `/chain` → *Give*, *Put it on them*, *Swap chains*; they accept with **Y** |
 | **Snatch** | third-eye a player → *Snatch Chain* (or `/snatch`). A tug of war: both mash **SPACE**, the server moves the rope. Grab from behind for a head start. Cuffed / hands up / downed players can't fight back. 15% of the time the chain **snaps** and hits the floor for anyone to grab |
+
+## Diamond tester
+
+A first-person mini game with its own prop (a dual diamond / moissanite tester: chrome probe, LED bar, knurled cap,
+grip, clip). Use the **Diamond Tester** item (or *Test the stones* in a chain's menu): the chain lies on a velvet
+pad in front of you, the tester in your hand. Aim the probe with the mouse, hold **LMB** on each marked stone and
+keep it there (hands shake a little): the LED bar warms up, then reads.
+
+| Stones | Reading |
+|---|---|
+| Real diamonds | full bar, green beep |
+| Moissanite | full bar **and** the red MOISS light |
+| Fake (glass / CZ) | stalls in the amber zone |
+
+After every stone, the chain item says what it is (*tested: real diamonds*), and **Inspect chain** shows it.
+What a chain's stones are is set in the studio (**Look → Stones**, players never see it), per item with
+`/givefakechain [id] [chain] fake|moissanite`, else `Config.Tester.DefaultStones`. The server keeps the answer:
+readings come one per stone, no faster than a steady hand, and only a full test marks the item.
+
+Install the item (`install/ox_inventory.lua` / `install/qb-core.lua`) and copy `install/images/nz_diamond_tester.png`
+into your inventory's images. The prop is streamed by this resource (`stream/`, made by `tools/testerkit`).
+
+## Inspect a chain
+
+Third-eye a player wearing (or holding) a chain → **Inspect chain** (or `/inspectchain`): name, value, condition,
+who it was made for, who it was snatched from and what a diamond tester said (`Config.Inspect`).
 
 ## The jewelry store
 

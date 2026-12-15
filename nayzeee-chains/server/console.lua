@@ -29,7 +29,7 @@ local LEVEL = {
 }
 
 -- the order rows appear in, whatever order the checks finish in
-local ORDER = { 'ox_lib', 'framework', 'inventory', 'item', 'target', 'screenshot', 'converter', 'props', 'chains', 'store', 'drops' }
+local ORDER = { 'ox_lib', 'framework', 'inventory', 'item', 'tester', 'target', 'screenshot', 'converter', 'props', 'chains', 'store', 'drops' }
 local rank = {}
 for i, k in ipairs(ORDER) do rank[k] = i end
 

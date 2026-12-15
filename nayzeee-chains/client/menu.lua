@@ -82,6 +82,14 @@ function Menu.item(info, parent)
         end
     end
 
+    if info.canTest and Tester then
+        options[#options + 1] = {
+            title = TX.menu_test or 'Test the stones', icon = 'magnifying-glass',
+            description = info.tested and (TX.tester_already or 'Tested: %s'):format(info.tested) or (TX.menu_test_d or 'Diamond tester'),
+            onSelect = function() Tester.start(info.slot) end,
+        }
+    end
+
     if info.worn then
         options[#options + 1] = {
             title = TX.menu_takeoff or 'Take off', icon = 'arrow-down',

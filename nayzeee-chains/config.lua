@@ -110,6 +110,8 @@ Config.Wear = {
 -- Hold your chain up for everyone to see. While holding: [G] throw it, [E] set it down, [BACKSPACE] put it back on.
 Config.Hold = {
     Command = 'chainhold',         -- Toggle holding your chain up. false to disable the command
+    Physics = true,                -- the chain swings from the hand (walk, turn, stop). Off = stuck to the hand
+    Damping = 0.985,               -- how long it keeps swinging: 0.95 settles fast, 0.99 swings on and on
     Keybind = false,               -- e.g. 'J'
     -- The pose while holding. The studio's Hold tab previews them; pick the one that suits your fits.
     Anim    = 'show',
@@ -296,6 +298,29 @@ Config.Store = {
 
 -- Hand your chain to someone, put it straight on their neck, or swap chains with them (couples).
 -- They get a prompt: [Y] accept  [X] decline  (rebindable in Settings > Key Bindings > FiveM)
+-- ██████╗ ██╗ █████╗ ███╗   ███╗ ██████╗ ███╗   ██╗██████╗     ████████╗███████╗███████╗████████╗███████╗██████╗
+-- The diamond tester: a first-person mini game. Use the tester item (or "Test the stones" in a chain's menu), put
+-- the probe on each marked stone and hold it steady. Real diamonds fill the bar, moissanite lights the red MOISS
+-- light, fakes stall low. The chain item then says what it is. What each chain's stones are: the studio's Look tab
+-- (Stones), or /givefakechain for a fake one.
+Config.Tester = {
+    Enabled       = true,
+    Item          = 'nz_diamond_tester',  -- install/ox_inventory.lua has it
+    RequireItem   = true,                 -- false: anyone can test from the chain menu without the item
+    Stones        = 3,                    -- stones to probe per test
+    HoldTime      = 1400,                 -- ms the probe has to stay on a stone
+    Jitter        = 1.0,                  -- hand shake (0 = rock steady, 2 = after three coffees)
+    DefaultStones = 'diamond',            -- chains the studio didn't set: 'diamond' | 'moissanite' | 'fake' | 'none'
+}
+
+-- third-eye a player wearing a chain > Inspect chain (value, made for, snatched from, diamond test)
+Config.Inspect = {
+    Enabled     = true,
+    Distance    = 3.0,
+    TargetLabel = 'Inspect chain',
+    Command     = 'inspectchain',   -- the same for the player in front of you. false = off
+}
+
 Config.Give = {
     Enabled  = true,
     Distance = 2.5,
@@ -390,6 +415,19 @@ Config.Text = {
     menu_give       = 'Hand to someone', menu_give_d    = 'Give it to the person in front of you',
     menu_puton      = 'Put it on them',  menu_puton_d   = 'Straight on their neck, theirs goes in their pockets',
     menu_swap       = 'Swap chains',     menu_swap_d    = 'You both wear the other one\'s chain',
+    menu_test       = 'Test the stones', menu_test_d    = 'Diamond tester: real, moissanite or fake?',
+
+    -- the diamond tester
+    tester_title    = 'Diamond tester',
+    tester_pick     = 'Test which chain?',
+    tester_aim      = 'Put the probe on a marked stone and hold it steady',
+    tester_none     = 'You need a diamond tester.',
+    tester_already  = 'Tested: %s',
+    tester_diamond  = 'Real diamonds',
+    tester_moiss    = 'Moissanite',
+    tester_fake     = 'Fake stones',
+    tester_none_stones = 'No stones in it',
+    hint_tester     = '<kc>Mouse</kc> Aim  <kc>LMB</kc> Hold on a stone  <kc>Backspace</kc> Stop',
     put_on          = 'Put on',
     take_off        = 'Take off',
     hold_up         = 'Hold up',

@@ -434,3 +434,29 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .mn-acts.two{grid-template-columns:repeat(3,1fr);margin-top:-5px}
 .mn-broken{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--red);margin-left:6px}
 .s-btn.buy.sm{min-width:0}
+
+/* ═══════════════ diamond tester ═══════════════ */
+.tester{position:absolute;inset:0;pointer-events:none}
+.ts-card{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);width:400px;filter:var(--ds-2);animation:cin 260ms var(--ease) both}
+.ts-card .ch-in{padding:12px 14px 12px;background:linear-gradient(var(--panel),var(--base))}
+.ts-card .ch-in::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--teal),transparent 70%)}
+.ts-top{display:flex;align-items:center;gap:10px}
+.ts-ic{width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r-sm);background:var(--raise);color:var(--teal)}
+.ts-ic svg{width:16px;height:16px}
+.ts-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.ts-tx small{font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--teal-hi)}
+.ts-tx b{font-size:14px;font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-dots{display:flex;gap:5px}
+.ts-dots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--line);background:var(--raise)}
+.ts-dots i.on{background:var(--teal);border-color:var(--teal);box-shadow:0 0 8px var(--teal)}
+.ts-bar{height:4px;border-radius:99px;background:var(--raise);overflow:hidden;margin-top:11px}
+.ts-bar i{display:block;height:100%;background:var(--teal);transform:scaleX(0);transform-origin:left;transition:transform 60ms linear}
+.ts-say{margin-top:8px;font-size:11.5px;color:var(--ink-2);transition:color 160ms}
+.ts-say.bad{color:var(--red)}
+.tester.on .ts-card .ch-frame,.tester.on .ts-card{--line:var(--teal-edge)}
+.ts-result{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:360px;filter:var(--ds-2);animation:cin 320ms var(--ease) both;text-align:center}
+.ts-result .ch-in{padding:18px 18px 16px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(var(--panel),var(--base))}
+.ts-result small{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-3)}
+.ts-result b{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.ts-result span{font-size:12px;color:var(--ink-2)}
+.ts-result.ok b{color:var(--teal-hi)} .ts-result.bad b{color:var(--red)} .ts-result.meh b{color:var(--amber)}

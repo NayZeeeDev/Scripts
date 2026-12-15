@@ -6,7 +6,7 @@
 -- converter output and config.lua. Keep that file when you update.
 -----------------------------------------------------------------
 
-Registry = { overrides = {}, owners = {} }   -- owners stay on the server: [key] = { { license, name }, ... }
+Registry = { overrides = {}, owners = {}, stones = {} }   -- stones stay on the server too (only a tester tells)   -- owners stay on the server: [key] = { { license, name }, ... }
 
 local RES = GetCurrentResourceName()
 local FILE = 'data/overrides.json'
@@ -97,7 +97,10 @@ function Registry.build()
 
     -- exclusive chains: the licenses stay here; clients only learn that a chain is exclusive and who it's made for (names)
     Registry.owners = {}
+    Registry.stones = {}
     for key, d in pairs(list) do
+        local so = Registry.overrides[key]
+        if type(so) == 'table' and type(so.stones) == 'string' then Registry.stones[key] = so.stones end
         if d.forSale == nil then d.forSale = Config.Store.SellAll ~= false end
         if d.craftable == nil then d.craftable = true end
         local o = Registry.overrides[key]

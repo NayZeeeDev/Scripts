@@ -54,7 +54,8 @@ You only install **one folder**, `nayzeee-chains`. The script makes the second o
    - The two `add_filesystem_permission` lines let it put the chain pictures into ox_inventory and nayzeee-chainprops.
    On the very first start the console may say it can't find `nayzeee-chainprops`: that's fine, it doesn't exist
    until the first chain is built.
-3. Open `install/ox_inventory.lua` and paste the item into `ox_inventory/data/items.lua`.
+3. Open `install/ox_inventory.lua` and paste **both** items (the chain and the diamond tester) into
+   `ox_inventory/data/items.lua`, and copy `install/images/nz_diamond_tester.png` into `ox_inventory/web/images`.
    (qb-inventory / qs-inventory: `install/qb-core.lua`.)
 4. Restart the server. In game, `/chainstudio` opens the studio.
 
@@ -144,6 +145,8 @@ Nothing in your clothing packs is blocked unless you list it.
 | `/chainstorehere` | admin | prints where you stand, for `Config.Store.Locations` |
 | `/chain` (K) | everyone | the chain menu (also opens when you use the chain in your inventory): put on / take off, hold up, set down, hand to someone, put it on them, swap |
 | `/snatch` | everyone | snatch the chain of the player in front of you |
+| `/inspectchain` | everyone | look at the chain of the player in front of you (also third-eye → Inspect chain) |
+| `/givefakechain [id] [name] [fake/moissanite]` | admin / console | a chain whose stones aren't real (for the diamond tester) |
 
 ---
 

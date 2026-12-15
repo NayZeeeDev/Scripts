@@ -22,6 +22,7 @@ local function me() return GetPlayerServerId(PlayerId()) end
 local function remove(sid)
     local p = props[sid]
     if not p then return end
+    Swing.stop(p.entity)
     Util.delete(p.entity)
     props[sid] = nil
 end
@@ -35,10 +36,10 @@ local function refresh(sid, ped)
     -- not fitted for this body yet: work it out from the clothing (once, then cached), meanwhile the rough spot.
     -- Asked on every pass, so a player who kept running the first time gets it as soon as they stand still.
     if mode == 'worn' and not Chains.hasFit(st.c, 'worn', female) then AutoFit.request(st.c) end
-    if mode == 'hold' and not Chains.hasFit(st.c, 'hold', female) then AutoFit.requestHold(st.c, ped) end
+    if mode == 'hold' and Config.Hold.Physics == false and not Chains.hasFit(st.c, 'hold', female) then AutoFit.requestHold(st.c, ped) end
     local sig = ('%s|%s|%s|%d|%s|%d'):format(st.c, st.v or 'a', mode, ped, female and 'f' or 'm', version)
     local p = props[sid]
-    if p and p.sig == sig and DoesEntityExist(p.entity) and IsEntityAttachedToEntity(p.entity, ped) then return end
+    if p and p.sig == sig and DoesEntityExist(p.entity) and (IsEntityAttachedToEntity(p.entity, ped) or Swing.has(p.entity)) then return end
 
     local entity = p and DoesEntityExist(p.entity) and p.model == Chains.model(st.c, st.v) and p.entity or nil
     if not entity then
@@ -46,6 +47,12 @@ local function refresh(sid, ped)
         entity = Util.spawnChain(st.c, st.v, GetEntityCoords(ped))
         if not entity then return end
     end
+    -- held up without a saved hand fit: it swings from the hand instead of being stuck to it
+    if mode == 'hold' and Config.Hold.Physics ~= false and not Chains.hasFit(st.c, 'hold', female) and Swing.start(entity, ped, st.c) then
+        props[sid] = { entity = entity, sig = sig, model = Chains.model(st.c, st.v) }
+        return
+    end
+    Swing.stop(entity)
     local f = Chains.fit(st.c, mode, female)
     Util.attach(entity, ped, f.bone, f.pos, f.rot)
     props[sid] = { entity = entity, sig = sig, model = Chains.model(st.c, st.v) }

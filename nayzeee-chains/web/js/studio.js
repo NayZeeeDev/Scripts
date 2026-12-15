@@ -192,7 +192,13 @@ function sdOwners(c) {
   const list = arr(o.owners);
   const has = (lic) => list.some((w) => w.license === lic);
   const short = (lic) => String(lic || '').replace('license:', '').slice(0, 10) + '…';
+  const ST = [['diamond', 'Real diamonds'], ['moissanite', 'Moissanite'], ['fake', 'Fake'], ['none', 'No stones']];
   return `<div class="card sd-card">
+    <div class="sd-ch">Stones <em>what a diamond tester finds · players never see this</em></div>
+    <div class="sd-chips">${ST.map(([k, l]) => chip(`data-sd="stones" data-v="${k}"`, esc(l), o.stones === k)).join('')}</div>
+    <div class="sd-note">One fake for a player: <b>/givefakechain [id] [chain] fake</b>.</div>
+  </div>
+  <div class="card sd-card">
     <div class="sd-ch">Owners <em>${list.length ? 'only these game licenses can buy it' : 'nobody: anyone can buy it'}</em></div>
     ${list.length ? `<div class="sd-names">${list.map((w, i) => `<div class="t-warning"><em>OWNER</em>${esc(w.name)} <span style="color:var(--ink-3);margin-left:auto">${esc(short(w.license))}</span>
       <button class="btn sm ghost" data-sd="ownerDel" data-v="${i}" title="Remove">${icon('x')}</button></div>`).join('')}</div>` : ''}
@@ -375,6 +381,11 @@ sdRoot.addEventListener('click', (e) => {
       list.push({ license: lic, name });
       SD.owners.owners = list;
       post('studio:setOwners', { owners: list });
+      return sdRight();
+    }
+    case 'stones': {
+      if (SD.owners) SD.owners.stones = v;
+      post('studio:setStones', { stones: v });
       return sdRight();
     }
     case 'ownerDel': {

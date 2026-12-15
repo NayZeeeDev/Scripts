@@ -663,6 +663,11 @@ on('studio:owners', function()
     if data then data.key = currentKey; NUI.send('studio:owners', data) end
 end, false)
 
+on('studio:setStones', function(d)
+    if not currentKey or type(d.stones) ~= 'string' then return end
+    TriggerServerEvent('nzc:studio:save', currentKey, { stones = d.stones })
+end, false)
+
 on('studio:setOwners', function(d)
     if not currentKey or type(d.owners) ~= 'table' then return end
     TriggerServerEvent('nzc:studio:save', currentKey, { owners = d.owners })

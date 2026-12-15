@@ -131,6 +131,9 @@ function Chains.meta(key, letter, extra)
     if m.worn then parts[1] = 'WEARING · ' .. parts[1] end
     if m.madeFor then parts[#parts + 1] = 'made for ' .. m.madeFor end
     if m.stolenFrom then parts[#parts + 1] = 'snatched from ' .. m.stolenFrom end
+    if m.tested then
+        parts[#parts + 1] = ({ diamond = 'tested: real diamonds', moissanite = 'tested: MOISSANITE', fake = 'tested: FAKE stones', none = 'tested: no stones' })[m.tested] or 'tested'
+    end
     m.description = table.concat(parts, ' · ')
     return m
 end

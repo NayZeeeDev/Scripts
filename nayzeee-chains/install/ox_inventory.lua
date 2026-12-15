@@ -10,3 +10,14 @@
     description = 'Jewellery',
     server = { export = 'nayzeee-chains.nz_chain' },
 },
+
+-- The diamond tester (the mini game). Copy install/images/nz_diamond_tester.png into ox_inventory/web/images.
+['nz_diamond_tester'] = {
+    label = 'Diamond Tester',
+    weight = 120,
+    stack = false,
+    close = true,
+    consume = 0,
+    description = 'Real diamond, moissanite or glass? Put the probe on the stone.',
+    server = { export = 'nayzeee-chains.nz_diamond_tester' },
+},

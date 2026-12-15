@@ -285,6 +285,7 @@ local function slotInfo(src, slot)
     return {
         slot = slot, key = key, variant = letter, label = Chains.label(key, letter), worn = meta.worn == true,
         broken = meta.broken == true, value = Chains.money(Chains.value(key)), stolenFrom = meta.stolenFrom, madeFor = meta.madeFor,
+        tested = meta.tested, canTest = Tester and Tester.has(src) or false,
     }
 end
 Worn.slotInfo = slotInfo
@@ -320,6 +321,23 @@ RegisterNetEvent('nzc:s:hold', function(on)
 end)
 
 -- what the chain menu shows
+-- someone looks closely at the chain another player wears (third-eye > Inspect chain)
+lib.callback.register('nzc:inspect', function(src, target)
+    target = tonumber(target)
+    if not target or target == src or not GetPlayerName(target) then return nil end
+    if Logs.throttle(src, 'inspect', 800) then return nil end
+    local a, b = GetEntityCoords(GetPlayerPed(src)), GetEntityCoords(GetPlayerPed(target))
+    if #(a - b) > ((Config.Inspect and Config.Inspect.Distance) or 3.0) + 1.0 then return nil end
+    local w = Worn.refresh(target)
+    if not w then return nil end
+    local m = w.meta
+    return {
+        label = Chains.label(w.key, w.letter), value = Chains.money(Chains.value(w.key)),
+        madeFor = m.madeFor, stolenFrom = m.stolenFrom, broken = m.broken == true, tested = m.tested,
+        holding = w.holding == true, wearer = Bridge.GetCharName(target),
+    }
+end)
+
 lib.callback.register('nzc:menu', function(src)
     local w = Worn.refresh(src)
     local pockets = {}

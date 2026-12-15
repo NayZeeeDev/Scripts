@@ -18,6 +18,7 @@ client_scripts {
     'client/util.lua',
     'client/fitmath.lua',
     'client/autofit.lua',
+    'client/swing.lua',
     'client/nui.lua',
     'client/clothing.lua',
     'client/worn.lua',
@@ -27,6 +28,9 @@ client_scripts {
     'client/drops.lua',
     'client/snatch.lua',
     'client/give.lua',
+    'client/inspect.lua',
+    'client/tester_parts.lua',
+    'client/tester.lua',
     'client/store.lua',
     'client/appearance.lua',
     'client/studio.lua',
@@ -46,6 +50,7 @@ server_scripts {
     'server/snatch.lua',
     'server/give.lua',
     'server/store.lua',
+    'server/tester.lua',
     'server/studio.lua',
     'server/icons.lua',
     'server/convert.lua',
@@ -53,6 +58,9 @@ server_scripts {
     'server/icons.js',
     'server/chainkit.js',
 }
+
+-- the diamond tester prop (made by tools/testerkit), streamed by this resource
+data_file 'DLC_ITYP_REQUEST' 'stream/nzc_tester.ytyp'
 
 ui_page 'web/index.html'
 
