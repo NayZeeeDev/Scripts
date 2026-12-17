@@ -256,8 +256,8 @@ Config.Store = {
             -- The jeweller stands here, behind the counter; the chains float over it toward the customer
             -- (the display always faces whoever opens the store). Stand where the jeweller should be, facing
             -- the customers, and use /chainstorehere (admin) to print your spot.
-            coords  = vector3(-622.95, -229.95, 38.06),
-            heading = 305.0,
+            coords  = vector3(-623.4660, -230.3607, 38.0571),
+            heading = 309.1874,
             ped     = 'u_f_y_jewelass_01',   -- the Vangelico assistant. false = no ped (an [E] prompt instead)
             blip    = { sprite = 617, color = 46, scale = 0.75, label = 'Jewelry Store' },
             display = { forward = 0.70, height = 0.30, camDistance = 0.85, camHeight = 0.12 },
