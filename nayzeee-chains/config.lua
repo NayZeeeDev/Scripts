@@ -253,8 +253,9 @@ Config.Store = {
     Locations = {
         {
             label   = 'Vangelico',
-            -- The jeweller stands here; the chains float over the counter in front of them.
-            -- Stand where they should be and use /chainstorehere (admin) to print your spot.
+            -- The jeweller stands here, behind the counter; the chains float over it toward the customer
+            -- (the display always faces whoever opens the store). Stand where the jeweller should be, facing
+            -- the customers, and use /chainstorehere (admin) to print your spot.
             coords  = vector3(-622.95, -229.95, 38.06),
             heading = 305.0,
             ped     = 'u_f_y_jewelass_01',   -- the Vangelico assistant. false = no ped (an [E] prompt instead)

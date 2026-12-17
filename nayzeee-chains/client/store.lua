@@ -20,7 +20,7 @@ if not cfg or not cfg.Enabled then return end
 local open = false
 local mode = 'counter'      -- 'counter' | 'tryon'
 local storePeds = {}
-local hasPed = {}            -- [location] = a jeweller really spawned there
+local hasPed = {}            -- [location] = the jeweller spawned there (the ped)
 local view = nil
 local counterCam, tryCam = nil, nil
 local live = {}
@@ -45,13 +45,33 @@ end
 -- counter geometry (same as the backpack store)
 -----------------------------------------------------------------
 
+local SLOT = {
+    [-2] = { side = -0.70, depth = 0.40, alpha = 0 },
+    [-1] = { side = -0.36, depth = 0.20, alpha = 150 },
+    [0]  = { side = 0.0,   depth = 0.0,  alpha = 255 },
+    [1]  = { side = 0.36,  depth = 0.20, alpha = 150 },
+    [2]  = { side = 0.70,  depth = 0.40, alpha = 0 },
+}
+
+-- can the camera see this spot (nothing solid between, the spot not inside a counter or cabinet)?
+local function clearView(from, to)
+    local h = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, PlayerPedId(), 7)
+    local _, hit = GetShapeTestResult(h)
+    return hit ~= 1
+end
+
 local function buildView(location)
     local d = location and location.display or {}
     local base, h
+    local ped = PlayerPedId()
     if location then
         base, h = location.coords, location.heading or 0.0
+        -- the counter faces whoever is shopping: from the jeweller toward you (a heading saved the wrong way round
+        -- would otherwise put the camera behind the counter)
+        local me = GetEntityCoords(ped)
+        local to = vector3(me.x - base.x, me.y - base.y, 0.0)
+        if #to > 0.45 and not d.chain and not d.cam then h = GetHeadingFromVector_2d(to.x, to.y) end
     else
-        local ped = PlayerPedId()
         base = GetOffsetFromEntityInWorldCoords(ped, 0.0, 1.4, 0.0)
         h = (GetEntityHeading(ped) + 180.0) % 360.0
     end
@@ -63,26 +83,32 @@ local function buildView(location)
     local flat = vector3(look.x, look.y, 0.0)
     local len = #flat
     flat = len < 0.001 and vector3(0.0, 1.0, 0.0) or flat / len
-    return {
+    local v = {
         anchor = anchor, cam = camPos, fwd = flat, right = vector3(flat.y, -flat.x, 0.0),
-        heading = GetHeadingFromVector_2d(flat.x, flat.y), fov = d.fov or 38.0,
+        heading = GetHeadingFromVector_2d(flat.x, flat.y), fov = d.fov or 38.0, facing = h,
     }
+    -- the chains either side: where the camera can see them. Behind / inside a counter, they come closer
+    v.slots = { [0] = SLOT[0] }
+    for _, sgn in ipairs({ -1, 1 }) do
+        local pick = nil
+        for _, c in ipairs({ { 0.36, 0.20 }, { 0.34, 0.05 }, { 0.30, -0.10 }, { 0.26, -0.22 }, { 0.22, -0.30 } }) do
+            local p = anchor + v.right * (c[1] * sgn) + flat * c[2]
+            if clearView(camPos, p) and clearView(anchor, p) then pick = c; break end
+        end
+        pick = pick or { 0.36, 0.20 }
+        v.slots[sgn] = { side = pick[1] * sgn, depth = pick[2], alpha = 150 }
+        v.slots[sgn * 2] = { side = pick[1] * sgn * 1.95, depth = pick[2] * 2.0, alpha = 0 }
+    end
+    return v
 end
-
-local SLOT = {
-    [-2] = { side = -0.70, depth = 0.40, alpha = 0 },
-    [-1] = { side = -0.36, depth = 0.20, alpha = 150 },
-    [0]  = { side = 0.0,   depth = 0.0,  alpha = 255 },
-    [1]  = { side = 0.36,  depth = 0.20, alpha = 150 },
-    [2]  = { side = 0.70,  depth = 0.40, alpha = 0 },
-}
 
 local function slotAt(o)
     o = math.max(-2.0, math.min(2.0, o))
     local lo = math.floor(o)
     local hi = math.min(2, lo + 1)
     local t = o - lo
-    local a, b = SLOT[lo], SLOT[hi]
+    local S = (view and view.slots) or SLOT
+    local a, b = S[lo], S[hi]
     if not cfg.SideChains then
         a = { side = a.side, depth = a.depth, alpha = lo == 0 and 255 or 0 }
         b = { side = b.side, depth = b.depth, alpha = hi == 0 and 255 or 0 }
@@ -97,10 +123,14 @@ local function ease(t) return t < 0.5 and 4 * t * t * t or 1 - (-2 * t + 2) ^ 3 
 -----------------------------------------------------------------
 
 local function spawnSlot(key, letter, offset)
-    local entity, hash = Util.spawnChain(key, letter, view.anchor - UP * 3.0)
+    local entity, hash = Util.spawnChain(key, letter, view.anchor)
     if not entity then return nil end
     FreezeEntityPosition(entity, true)
     SetEntityAlpha(entity, 0, false)
+    -- inside a shop interior (an MLO): the prop belongs to the room you're in, or it's never drawn there
+    local ped = PlayerPedId()
+    local interior = GetInteriorFromEntity(ped)
+    if interior ~= 0 then ForceRoomForEntity(entity, interior, GetRoomKeyFromEntity(ped)) end
     if mode == 'tryon' then SetEntityVisible(entity, false, false) end
     local c, mn, mx = Util.modelCentre(hash)
     local it = {
@@ -263,7 +293,11 @@ local function hideCounterProps()
     local h = cfg.HideProps
     if not h or h.Enabled == false then return end
     local radius, maxSize = h.Radius or 1.4, h.MaxSize or 1.2
-    local spots = { view.anchor, view.anchor + view.right * 0.36 + view.fwd * 0.2, view.anchor - view.right * 0.36 + view.fwd * 0.2 }
+    local spots = { view.anchor }
+    for _, k in ipairs({ -1, 1 }) do
+        local sl = view.slots[k]
+        spots[#spots + 1] = view.anchor + view.right * sl.side + view.fwd * sl.depth
+    end
     local function near(c)
         for _, p in ipairs(spots) do if #(c - p) < radius then return true end end
         return false
@@ -417,6 +451,9 @@ function Store.show(location)
     session = session + 1
 
     view = buildView(location)
+    -- the jeweller turns to you
+    local jeweller = location and hasPed[location]
+    if jeweller and DoesEntityExist(jeweller) then SetEntityHeading(jeweller, view.facing) end
     local tallest = 0.10
     for _, item in ipairs(data.items) do
         for _, v in ipairs(item.variants) do
@@ -553,8 +590,8 @@ CreateThread(function()
         if loc.ped then
             local hash = Util.loadModel(loc.ped)
             if hash then
-                hasPed[loc] = true
                 local ped = CreatePed(4, hash, loc.coords.x, loc.coords.y, loc.coords.z - 1.0, loc.heading or 0.0, false, false)
+                hasPed[loc] = ped
                 FreezeEntityPosition(ped, true)
                 SetEntityInvincible(ped, true)
                 SetBlockingOfNonTemporaryEvents(ped, true)

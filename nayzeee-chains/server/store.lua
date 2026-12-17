@@ -224,9 +224,10 @@ lib.addCommand('chainstorehere', { help = 'Print your spot for a jewelry store l
     local ped = GetPlayerPed(src)
     local c, h = GetEntityCoords(ped), GetEntityHeading(ped)
     local line = ('coords = vector3(%.2f, %.2f, %.2f), heading = %.1f,'):format(c.x, c.y, c.z, h)
-    Console.log('info', 'Jewelry store spot from %s, paste into Config.Store.Locations:', GetPlayerName(src) or src)
+    Console.log('info', 'Jewelry store spot from %s (where the jeweller stands, facing the customers), paste into Config.Store.Locations:', GetPlayerName(src) or src)
     print('    ' .. line) -- raw on purpose: it's meant to be copied
     TriggerClientEvent('chat:addMessage', src, { args = { 'Jewelry store', line } })
+    TriggerClientEvent('chat:addMessage', src, { args = { 'Jewelry store', 'Stand where the jeweller works, behind the counter, facing the customers.' } })
 end)
 
 -- the start-up block
