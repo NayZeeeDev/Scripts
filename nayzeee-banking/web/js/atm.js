@@ -64,6 +64,25 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
 
 const el = (id) => document.getElementById(id);
 
+/** Kit title: uppercase, the last word outlined. */
+function setTitle(node, text) {
+  if (!node) return;
+  const words = String(text == null ? '' : text).trim().toUpperCase().split(/\s+/);
+  if (words.length < 2) { node.textContent = words[0] || ''; return; }
+  const last = words.pop();
+  node.innerHTML = `${esc(words.join(' '))} <span class="o">${esc(last)}</span>`;
+}
+
+/* the step shown on the status strip */
+const STEPS = {
+  boot: 'Welcome', insert: 'Insert card', pin: 'Enter PIN', home: 'Main menu',
+  statement: 'Statement', amount: 'Amount', transfer: 'Transfer', busy: 'Working', done: 'Complete'
+};
+function setStep(text) {
+  const s = el('stripStep');
+  if (s) s.textContent = text;
+}
+
 function hexToRgb(hex) {
   const h = String(hex || '').replace('#', '');
   const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
@@ -80,12 +99,15 @@ function applyTheme(ui) {
   root.setProperty('--teal', ui.accent);
   root.setProperty('--teal-hi', ui.accentLight || ui.accent);
   root.setProperty('--teal-lo', ui.accentDark || ui.accent);
+  root.setProperty('--teal-rgb', `${r},${g},${b}`);
   root.setProperty('--teal-wash', `rgba(${r},${g},${b},.14)`);
-  root.setProperty('--teal-edge', `rgba(${r},${g},${b},.4)`);
+  root.setProperty('--teal-edge', `rgba(${r},${g},${b},.45)`);
+  root.setProperty('--glow', `rgba(${r},${g},${b},.32)`);
 
   if (ui.danger) {
     const [dr, dg, db] = hexToRgb(ui.danger);
     root.setProperty('--red', ui.danger);
+    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
     root.setProperty('--red-wash', `rgba(${dr},${dg},${db},.14)`);
   }
 
@@ -110,7 +132,7 @@ function applyTheme(ui) {
   swap('stLogo', 'stBrand');
 
   // the boot screen shows the badge over the bank's name
-  if (ui.name) el('bootName').textContent = String(ui.name).toUpperCase();
+  if (ui.name) { setTitle(el('bootName'), ui.name); el('stripName').textContent = String(ui.name).toUpperCase(); }
   const logo = el('bootLogo');
   const mark = el('bootMark');
   const badge = ui.mark || ui.logo;
@@ -164,6 +186,7 @@ function show(name) {
   }, changing ? 140 : 0));
 
   A.view = name;
+  if (STEPS[name] && name !== 'amount' && name !== 'done') setStep(STEPS[name]);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -190,7 +213,8 @@ function renderSides(sides) {
       const entry = A.sides[id];
       if (!entry) return `<i class="slot" data-id="${id}"></i>`;
 
-      return `<i class="slot live ${A.hover === id ? 'hot' : ''}" data-id="${id}">
+      const exit = entry.act === 'exit' || entry.act === 'cancel';
+      return `<i class="slot live ${exit ? 'exit' : ''} ${A.hover === id ? 'hot' : ''}" data-id="${id}">
         <b>${esc(entry.label)}</b></i>`;
     }).join('');
   });
@@ -239,8 +263,18 @@ function renderPin(length, error) {
 }
 
 function renderHome(d) {
-  el('homeBrand').textContent = (d.serverName || 'Banking').toUpperCase();
+  setTitle(el('homeBrand'), d.serverName || 'Banking');
   el('homeBalance').textContent = money(d.balance);
+  el('homeCash').textContent = money(d.cash);
+
+  // membership tier and money waiting in Pending, when tiers are on
+  const t = d.tier;
+  el('homeTierCell').classList.toggle('hidden', !t);
+  el('homePendCell').classList.toggle('hidden', !t || !(t.pending > 0));
+  if (t) {
+    el('homeTier').textContent = t.label || '—';
+    el('homePending').textContent = money(t.pending);
+  }
   el('homeCardType').textContent = (d.cardType || 'Debit Card').toUpperCase();
 
   const last = String(d.cardNumber || '').slice(-4) || '••••';
@@ -279,7 +313,7 @@ function renderStatement(st) {
   const recent = (st.rows || []).slice(-6).reverse();
   el('stRows').innerHTML = recent.length
     ? recent.map(r => `
-        <div class="st-row">
+        <div class="st-row ${r.direction === 'in' ? 'in' : ''}">
           <div class="txt"><b>${esc(r.label)}</b><span>${esc(r.stamp)}</span></div>
           <div class="amt ${r.direction === 'in' ? 'in' : ''}">
             ${r.direction === 'in' ? '+' : '−'}${money(r.amount)}</div>
@@ -289,6 +323,7 @@ function renderStatement(st) {
 
 function renderAmount(d) {
   el('amountLabel').textContent = d.mode === 'deposit' ? 'Cash on hand' : 'Current Balance';
+  setStep(d.mode === 'deposit' ? 'Deposit' : 'Withdraw');
   el('amountBalance').textContent = money(d.mode === 'deposit' ? d.cash : d.balance);
 
   const input = el('amountInput');
@@ -308,7 +343,7 @@ function renderTransfer(d) {
   el('transferHint').classList.toggle('hidden', picking);
   if (picking) {
     el('payeeHint').textContent = d.pages > 1
-      ? `Press the button beside a name, or its number · page ${d.page} of ${d.pages}`
+      ? `Page ${d.page} of ${d.pages} · press the button beside a name, or its number`
       : 'Press the button beside a name, or its number';
     return;
   }
@@ -333,7 +368,8 @@ function renderDone(d) {
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 8v6M12 17.4v.01"/><circle cx="12" cy="12" r="9"/></svg>';
 
-  el('doneTitle').textContent = d.title || (d.ok ? 'Done' : 'Declined');
+  setTitle(el('doneTitle'), d.title || (d.ok ? 'Done' : 'Declined'));
+  setStep(d.ok ? 'Complete' : 'Declined');
   el('doneText').textContent = d.text || '';
   el('doneBalance').textContent = money(d.balance);
 }
@@ -351,7 +387,8 @@ window.addEventListener('message', (e) => {
       A.currency = m.currency || '$';
       A.currencyRight = !!m.currencyRight;
       applyTheme(m.ui);
-      el('bootName').textContent = ((m.ui && m.ui.name) || m.serverName || 'Banking').toUpperCase();
+      setTitle(el('bootName'), (m.ui && m.ui.name) || m.serverName || 'Banking');
+      el('stripName').textContent = String((m.ui && m.ui.name) || m.serverName || 'Banking').toUpperCase();
       applyIsland(m.island, m.outside);
       show('boot');
       break;
@@ -389,7 +426,7 @@ window.addEventListener('message', (e) => {
       break;
 
     case 'busy':
-      el('busyText').textContent = m.text || 'Processing';
+      setTitle(el('busyText'), m.text || 'Processing');
       show('busy');
       break;
 

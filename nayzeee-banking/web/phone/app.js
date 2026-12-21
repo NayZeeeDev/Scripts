@@ -126,12 +126,22 @@ function applyTheme(ui) {
   if (!ui) return;
   const root = document.documentElement.style;
 
-  root.setProperty('--accent', ui.accent);
-  root.setProperty('--accent-hi', ui.accentLight || ui.accent);
-  root.setProperty('--accent-lo', ui.accentDark || ui.accent);
-  if (ui.danger) root.setProperty('--red', ui.danger);
+  if (ui.accent) {
+    const [ar, ag, ab] = hexToRgb(ui.accent);
+    root.setProperty('--accent', ui.accent);
+    root.setProperty('--accent-hi', ui.accentLight || ui.accent);
+    root.setProperty('--accent-lo', ui.accentDark || ui.accent);
+    root.setProperty('--accent-rgb', `${ar},${ag},${ab}`);
+    root.setProperty('--glow', `rgba(${ar},${ag},${ab},.3)`);
+  }
+  if (ui.danger) {
+    const [dr, dg, db] = hexToRgb(ui.danger);
+    root.setProperty('--red', ui.danger);
+    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
+  }
+  if (ui.name && el('splashName')) el('splashName').textContent = ui.name;
 
-  const [r, g, b] = hexToRgb(ui.accentDark || ui.accent);
+  const [r, g, b] = hexToRgb(ui.accentDark || ui.accent || '#067d74');
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   root.setProperty('--accent-ink', lum > 0.45 ? '#001512' : '#00201d');
 

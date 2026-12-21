@@ -344,9 +344,9 @@ Perk names are free-form: add `perks = { gym = 0.5 }` to a tier and `GetDiscount
 
 ## 🎨 The interface
 
-The bank, the Banking Manager and the PIN pad are built on the NAYZEEE CS UI kit: black and white panels with the teal rail, Lexend headings with an outlined last word, chrome icons and hold-to-confirm buttons for money that can't come back. The fonts, icons and Font Awesome are bundled in `web/kit/`, so nothing is loaded from the internet. Everyday pages (dashboard, ledger, Vault, Pending, membership, cards, bills, investments) fit a 1366×768 screen without scrolling.
+The bank, the Banking Manager, the PIN pad, the in-world ATM screen and the phone app are all built on the NAYZEEE CS UI kit: black and white panels with the teal rail, Lexend headings with an outlined last word, chrome icons and hold-to-confirm buttons for money that can't come back. The fonts, icons and Font Awesome are bundled in `web/kit/`, so nothing is loaded from the internet. Everyday pages (dashboard, ledger, Vault, Pending, membership, cards, bills, investments) fit a 1366×768 screen without scrolling.
 
-The dashboard shows checking against its cap as a ring, the Vault with its milestones, Pending money and the tier. The ledger filters by Deposits, Withdrawals, Transfers, Savings and Pending. The phone app gains Tier, Vault, Pending and Find ATM blocks.
+The dashboard shows checking against its cap as a ring, the Vault with its milestones, Pending money and the tier. The ledger filters by Deposits, Withdrawals, Transfers, Savings and Pending. The ATM screen has a status strip showing each step of the visit, labels beside the machine's real buttons (the way out in red), and the player's cash, tier and Pending money on its main menu. The phone app has a dark keypad, kit panels and Tier, Vault, Pending and Find ATM blocks.
 
 ---
 

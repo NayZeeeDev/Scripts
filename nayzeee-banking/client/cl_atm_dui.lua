@@ -447,7 +447,9 @@ local function goHome()
     overdraft  = DUI.data.overdraft,
     cardType   = DUI.card and DUI.card.typeLabel or 'Debit Card',
     cardNumber = DUI.card and DUI.card.number or '',
-    serverName = Config.ServerName
+    serverName = Config.ServerName,
+    cash       = DUI.data.cash or 0,
+    tier       = DUI.data.tier
   })
   showSides()
 end
@@ -524,6 +526,12 @@ goDone = function(ok, title, text)
   end)
 end
 
+-- the tier line on the home screen: name, cap and money waiting in Pending
+local function tierBrief(t)
+  if type(t) ~= 'table' then return nil end
+  return { label = t.label, cap = t.checkingCap or 0, pending = t.pendingTotal or 0 }
+end
+
 local function refresh()
   local data = ask('nz_bank:getData', 'atm')
   -- an error comes back as { ok = false }: keep what is on screen rather than show $0
@@ -534,6 +542,7 @@ local function refresh()
   DUI.data.primary = data.primary
   DUI.data.overdraft = data.overdraft
   DUI.data.payees = data.payees or {}
+  DUI.data.tier = tierBrief(data.tier)
 end
 
 -- ═══════════════════════════════════════════════════════════
@@ -802,7 +811,8 @@ function Bank.useATMScreen(entity, model, card, data)
     cash      = data.player and data.player.cash or 0,
     primary   = data.primary,
     overdraft = data.overdraft,
-    payees    = data.payees or {}
+    payees    = data.payees or {},
+    tier      = tierBrief(data.tier)
   }
   DUI.pin, DUI.buffer, DUI.busy = '', '', false
   DUI.state = 'boot'

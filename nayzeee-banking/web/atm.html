@@ -10,24 +10,32 @@
 <div class="island" id="island">
 <div class="screen" id="screen">
 
+  <!-- status strip: the bank's name and which step of the visit this is -->
+  <div class="strip" id="strip">
+    <div class="strip-l"><i class="dot"></i><b id="stripName">BANKING</b></div>
+    <div class="strip-r"><span id="stripStep">Welcome</span><em>Secure terminal</em></div>
+  </div>
+
   <!-- boot -->
   <section class="view up" data-view="boot">
     <div class="boot">
-      <div class="mark" id="bootMark"></div>
+      <span class="chrome lg" id="bootMark"><img src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph lock"></i></span>
       <img class="boot-logo hidden" id="bootLogo" alt="">
-      <b id="bootName">BANKING</b>
-      <div class="track"><i></i></div>
+      <b class="title" id="bootName">BANKING</b>
+      <small class="label">Starting secure session</small>
+      <div class="bar"><i></i></div>
     </div>
   </section>
 
   <!-- insert card -->
   <section class="view" data-view="insert">
     <div class="center">
-      <svg class="big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round">
-        <rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h3"/>
-      </svg>
-      <b>INSERT YOUR CARD</b>
-      <span>Use the slot on the right</span>
+      <div class="slot-art">
+        <div class="ins-card"><i class="emv"></i><i class="rail"></i><b>•••• 0000</b></div>
+        <div class="ins-slot"></div>
+      </div>
+      <b class="title">Insert your <span class="o">card</span></b>
+      <span class="lead">Use the slot on the right of the machine</span>
     </div>
   </section>
 
@@ -35,14 +43,14 @@
   <section class="view" data-view="pin">
     <div class="center">
       <img class="pin-art hidden" id="pinArt" alt="">
-      <svg class="shield" id="pinShield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2.5 4.5 5.5v6c0 4.4 3.1 8.5 7.5 10 4.4-1.5 7.5-5.6 7.5-10v-6L12 2.5z"/>
-        <circle cx="12" cy="10.5" r="1.6"/><path d="M12 12.1v3"/>
-      </svg>
-      <b>ENTER PIN</b>
-      <span>Use the keypad or your keyboard</span>
+      <span class="chrome" id="pinShield"><img src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph lock"></i></span>
+      <b class="title">Enter <span class="o">PIN</span></b>
       <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
       <span class="err" id="pinErr"></span>
+      <div class="hints">
+        <span><kbd>0-9</kbd>Type your PIN</span>
+        <span><kbd>CLEAR</kbd>Delete a digit</span>
+      </div>
     </div>
   </section>
 
@@ -51,26 +59,34 @@
     <div class="head">
       <div class="brand">
         <img class="brand-logo hidden" id="homeLogo" alt="">
-        <b id="homeBrand">BANKING</b>
+        <b class="title sm" id="homeBrand">BANKING</b>
       </div>
       <div class="card-tag">
-        <img class="card-art hidden" id="homeCardArt" alt="">
         <div>
           <span id="homeCardType">DEBIT CARD</span>
           <em id="homeCardNo">•••• •••• •••• ••••</em>
         </div>
+        <img class="card-art hidden" id="homeCardArt" alt="">
       </div>
     </div>
-    <div class="balance">
-      <span>Account Balance</span>
+
+    <div class="panel balance">
+      <small class="label">Checking balance</small>
       <b id="homeBalance">$0</b>
       <em class="od hidden" id="homeOverdraft"></em>
     </div>
+
+    <div class="cells" id="homeCells">
+      <div><small>Cash on hand</small><span id="homeCash">$0</span></div>
+      <div class="hidden" id="homeTierCell"><small>Membership</small><span><i class="crown"></i><b id="homeTier">—</b></span></div>
+      <div class="hidden" id="homePendCell"><small>Pending</small><span class="amber" id="homePending">$0</span></div>
+    </div>
+
     <div class="opts">
-      <span class="line">Choose an option with the buttons beside the screen</span>
       <div class="pad-hint" id="padHint">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"/></svg>
-        Or use the keypad
+        <kbd>◀ ▶</kbd><span>Press the buttons beside the screen</span>
+        <i class="sep"></i>
+        <kbd>1-9</kbd><span>Or use the keypad</span>
       </div>
     </div>
   </section>
@@ -80,61 +96,58 @@
     <div class="head">
       <div class="brand">
         <img class="brand-logo hidden" id="stLogo" alt="">
-        <b id="stBrand">STATEMENT</b>
+        <b class="title sm" id="stBrand">STATEMENT</b>
       </div>
       <div class="card-tag">
-        <span id="stPeriod">Last 7 days</span>
-        <em id="stAccount">•••• ••••</em>
+        <div>
+          <span id="stPeriod">Last 7 days</span>
+          <em id="stAccount">•••• ••••</em>
+        </div>
       </div>
     </div>
 
-    <div class="st-top">
-      <div><span>Opening</span><b id="stOpen">$0</b></div>
-      <div><span>Closing</span><b id="stClose">$0</b></div>
+    <div class="cells four">
+      <div><small>Opening</small><span id="stOpen">$0</span></div>
+      <div><small>Closing</small><span id="stClose">$0</span></div>
+      <div><small>Paid in</small><span class="in" id="stIn">$0</span></div>
+      <div><small>Paid out</small><span class="out" id="stOut">$0</span></div>
     </div>
 
-    <div class="st-flow">
-      <div class="in"><span>Paid in</span><b id="stIn">$0</b></div>
-      <div class="out"><span>Paid out</span><b id="stOut">$0</b></div>
-    </div>
-
-    <div class="st-rows" id="stRows"></div>
-    <span class="hint">Take your statement from the slot</span>
+    <div class="panel st-rows" id="stRows"></div>
+    <span class="hint"><kbd>⎙</kbd>Take your statement from the slot</span>
   </section>
 
   <!-- amount -->
   <section class="view" data-view="amount">
     <div class="balance small">
-      <span id="amountLabel">Current Balance</span>
+      <small class="label" id="amountLabel">Current Balance</small>
       <b id="amountBalance">$0</b>
     </div>
     <div class="field">
-      <span>Enter Amount</span>
+      <small class="label">Enter amount</small>
       <div class="input" id="amountInput">0</div>
     </div>
     <div class="quick" id="amountQuick"></div>
+    <span class="hint"><kbd>ENTER</kbd>Confirm<kbd>CLEAR</kbd>Delete a digit</span>
   </section>
 
   <!-- transfer -->
   <section class="view" data-view="transfer">
     <!-- step 1: pick a saved payee with the side buttons or its number -->
     <div class="center hidden" id="payeePick">
-      <svg class="big" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5"/>
-        <path d="M16 7.5h5M18.5 5v5"/>
-      </svg>
-      <b>WHO ARE YOU PAYING?</b>
-      <span id="payeeHint">Press the button beside a name, or its number</span>
+      <span class="chrome"><img src="kit/icons/male.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph user"></i></span>
+      <b class="title">Who are you <span class="o">paying?</span></b>
+      <span class="lead" id="payeeHint">Press the button beside a name, or its number</span>
     </div>
 
     <!-- step 2: the amount -->
     <div class="field" id="transferToField">
-      <span>To</span>
+      <small class="label">To</small>
       <div class="input small-txt" id="transferTo">—</div>
       <em class="sub" id="transferNumber"></em>
     </div>
     <div class="field" id="transferAmountField">
-      <span>Amount</span>
+      <small class="label">Amount</small>
       <div class="input" id="transferAmount">0</div>
     </div>
     <span class="hint" id="transferHint">Type the amount, then press ENTER</span>
@@ -143,9 +156,12 @@
   <!-- working -->
   <section class="view" data-view="busy">
     <div class="center">
-      <div class="spinner"></div>
-      <b id="busyText">Processing</b>
-      <span>Please wait</span>
+      <div class="spin-wrap">
+        <div class="spinner"></div>
+        <span class="chrome sm"><img src="kit/icons/hourglass.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph wait"></i></span>
+      </div>
+      <b class="title" id="busyText">Processing</b>
+      <span class="lead">Please wait</span>
     </div>
   </section>
 
@@ -155,10 +171,10 @@
       <div class="badge" id="doneBadge">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
       </div>
-      <b id="doneTitle">Done</b>
-      <span id="doneText"></span>
-      <div class="balance small" style="margin-top:18px">
-        <span>New Balance</span>
+      <b class="title" id="doneTitle">Done</b>
+      <span class="lead" id="doneText"></span>
+      <div class="panel balance small">
+        <small class="label">New balance</small>
         <b id="doneBalance">$0</b>
       </div>
     </div>
