@@ -65,6 +65,7 @@ end
 local function sweepSavings(acc, shortfall)
     local c = cfg()
     if not c.savingsFirst then return 0 end
+    if Bank.vaultOn and Bank.vaultOn() then return 0 end   -- the Vault is never swept
 
     local savings = Bank.getSavings(acc.owner)
     if not savings or savings.balance <= 0 then return 0 end
@@ -117,7 +118,7 @@ function Bank.overdraftHeadroom(acc)
     if not eligible(acc) then return 0 end
     local c = cfg()
     local room = 0
-    if c.savingsFirst ~= false and Bank.getSavings then
+    if c.savingsFirst ~= false and Bank.getSavings and not (Bank.vaultOn and Bank.vaultOn()) then
         local sav = Bank.getSavings(acc.owner)
         if sav and sav.balance and sav.balance > 0 then room = room + sav.balance end
     end

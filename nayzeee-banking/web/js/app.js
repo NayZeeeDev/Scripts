@@ -41,12 +41,14 @@ function applyTheme(ui) {
   root.setProperty('--teal-lo', ui.accentDark || ui.accent);
   root.setProperty('--teal-wash', `rgba(${r},${g},${b},.11)`);
   root.setProperty('--teal-edge', `rgba(${r},${g},${b},.34)`);
+  root.setProperty('--teal-rgb', `${r},${g},${b}`);
 
   if (ui.danger) {
     const [dr, dg, db] = hexToRgb(ui.danger);
     root.setProperty('--red', ui.danger);
     root.setProperty('--red-wash', `rgba(${dr},${dg},${db},.11)`);
     root.setProperty('--red-edge', `rgba(${dr},${dg},${db},.34)`);
+    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
   }
   if (ui.background) root.setProperty('--base', ui.background);
   if (ui.panel) root.setProperty('--panel', ui.panel);
@@ -55,7 +57,15 @@ function applyTheme(ui) {
 
   // the bank's own name where the generic word used to be
   const title = document.querySelector('.bar-brand .title-txt');
-  if (title) title.textContent = ui.name || 'Banking';
+  if (title) title.innerHTML = outlineLast(ui.name || 'Banking');
+}
+
+/** "NAYZEEE BANK" → NAYZEEE <outlined>BANK</outlined>, the kit's title style. */
+function outlineLast(text) {
+  const words = String(text || '').trim().split(/\s+/);
+  if (words.length < 2) return esc(words[0] || '');
+  const last = words.pop();
+  return `${esc(words.join(' '))} <span class="cs-outline">${esc(last)}</span>`;
 }
 
 /** Swap the built-in mark for the bank's badge (Config.UI.mark), everywhere it sits. */
@@ -185,6 +195,8 @@ window.addEventListener('message', (e) => {
     document.body.classList.remove('up');
   } else if (m.action === 'paper') {
     openPaper(m.data);
+  } else if (m.action === 'tierUp') {
+    tierUp(m.data);
   }
 });
 
@@ -592,19 +604,22 @@ function amountModal(kind) {
   if (!acc) return;
 
   const isDep = kind === 'deposit';
-  const max = isDep ? S.data.player.cash : acc.balance;
+  const vaultOn = typeof tierOn === 'function' && tierOn();
+  const pocket = S.data.config.pocketCap || 0;
+  const room = pocket > 0 ? Math.max(0, pocket - S.data.player.cash) : Infinity;
+  const max = isDep ? S.data.player.cash : Math.min(acc.balance, room);
   const steps = [500, 1000, 5000, 25000].filter(v => v <= max);
 
   openModal({
     title: isDep ? 'Deposit cash' : 'Withdraw cash',
     text: isDep
       ? `You are carrying ${money(S.data.player.cash)}.`
-      : `${acc.label} holds ${money(acc.balance)}.`,
+      : `${acc.label} holds ${money(acc.balance)}.${pocket > 0 ? ` You can carry ${money(room)} more cash (limit ${money(pocket)}).` : ''}`,
     confirm: isDep ? 'Deposit' : 'Withdraw',
     body: `
       <div class="field">
         <label>Account</label>
-        <select data-name="account">${accountOptions(acc.id, a => isDep ? a.can.deposit : a.can.withdraw)}</select>
+        <select data-name="account">${accountOptions(acc.id, a => (isDep ? a.can.deposit : a.can.withdraw) && !(vaultOn && a.type === 'savings' && !isDep))}</select>
       </div>
       <div class="field">
         <label>Amount</label>
@@ -748,19 +763,42 @@ function chrome() {
   billTally.textContent = bills;
   billTally.className = 'tally' + (bills > 0 ? ' hot' : '');
 
+  // tiers: the bar's tier and pending pills, the Vault's name, the tier pages
+  const t = (typeof tierOn === 'function' && tierOn()) ? d.tier : null;
+  const tierName = document.getElementById('tierName');
+  if (tierName) tierName.textContent = t ? t.label : (d.credit && d.credit.band) || '—';
+  const barTier = document.getElementById('barTier');
+  if (barTier) barTier.querySelector('span').textContent = t ? 'Tier' : 'Credit';
+  const pend = t ? (t.pendingTotal || 0) : 0;
+  const barPending = document.getElementById('barPending');
+  if (barPending) barPending.classList.toggle('hidden', !(pend > 0));
+  const pendingAmt = document.getElementById('pendingAmt');
+  if (pendingAmt) pendingAmt.textContent = money(pend);
+  const tallyPending = document.getElementById('tallyPending');
+  if (tallyPending) {
+    tallyPending.textContent = t ? (t.pending || []).length : 0;
+    tallyPending.className = 'tally' + (pend > 0 ? ' amber' : '');
+  }
+  const navVault = document.getElementById('navVault');
+  if (navVault) navVault.textContent = t ? 'Vault' : 'Savings';
+  const sideAtm = document.querySelector('.side-atm');
+  if (sideAtm) sideAtm.classList.toggle('hidden', isATM());
+
   const now = new Date();
   document.getElementById('clock').textContent =
     `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   // ATM runs a reduced menu
-  const atmPages = ['dashboard', 'transactions', 'savings', 'bills'];
+  const atmPages = ['dashboard', 'transactions', 'savings', 'pending', 'bills'];
   const off = {
     cards:   d.config.features && d.config.features.cards === false,
     savings: d.config.features && d.config.features.savings === false,
     loans:   d.config.features && d.config.features.loans === false,
     bills:   d.config.features && d.config.features.bills === false,
     invest:  d.config.features && d.config.features.market === false,
-    statements: d.config.features && d.config.features.statements === false
+    statements: d.config.features && d.config.features.statements === false,
+    pending: !t,
+    tiers:   !t
   };
 
   // the bank's own side nav only: the Banking Manager's sits on the same page
@@ -835,64 +873,7 @@ function setFlow(key) {
 const ratePct = (r) => String(+((Number(r) || 0) * 100).toFixed(2));
 
 /* ═══════════════ PAGES ═══════════════ */
-function pageDashboard() {
-  const d = S.data;
-  const acc = account(d.primary) || { label: '—', balance: 0, number: '' };
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const first = (d.player.name || '').split(' ')[0];
-
-
-  return `
-    <div class="head">
-      <div>
-        <h1>${greet}, ${esc(first)}</h1>
-        <p>Your wallet, cards, transfers and cashflow in one place.</p>
-      </div>
-      <div class="head-act">
-        <button class="btn-line" data-act="transfer">Transfer</button>
-        <button class="btn-line" data-act="withdraw">Withdraw</button>
-        <button class="btn-teal" data-act="deposit">Deposit</button>
-      </div>
-    </div>
-
-    <div class="stats">
-      ${statTile('bank', 'Total balance', money(acc.balance), acc.label)}
-      ${statTile('out', 'Spending', money(d.summary.spending), 'This month', true)}
-      ${statTile('in', 'Income', money(d.summary.income), 'This month')}
-      ${statTile('bag', 'Savings', money(d.summary.savings), (d.savings || {}).open ? `${ratePct(d.savings.rate)}% interest` : 'Not open')}
-    </div>
-
-    <div class="cols">
-      <div class="stack">
-        <section class="panel">
-          <div class="p-head">
-            <div><h2>Cashflow</h2><p id="flowSub">${FLOW[flowKey()].sub}</p></div>
-            <div class="flow-seg">${Object.keys(FLOW).map(k => `<button class="${flowKey() === k ? 'on' : ''}" data-act="flow" data-flow="${k}">${FLOW[k].label}</button>`).join('')}</div>
-          </div>
-          <div class="p-body tight">
-            <div class="flow-top">
-              <div class="num" ${S.quiet ? '' : `data-countup="${acc.balance}"`} style="font-size:26px;font-weight:700;letter-spacing:-.04em;color:var(--white)">${money(acc.balance)}</div>
-              <div class="flow-tot" id="flowTot">${flowTotals()}</div>
-            </div>
-            <div class="chart ${S.quiet ? '' : 'anim'}" id="flowChart">${flowBars()}</div>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="p-head">
-            <div><h2>Latest transactions</h2><p>Across ${esc(acc.label)}</p></div>
-            <button class="btn-ghost" data-act="goto" data-page="transactions">${ICON.chart} See all</button>
-          </div>
-          <div class="p-body" id="recent">${skeletonRows(3)}</div>
-        </section>
-      </div>
-
-      <div class="stack">
-        ${cardPanel()}
-      </div>
-    </div>`;
-}
+/* pageDashboard lives in vault.js with the tier ring */
 
 function statTile(icon, label, value, sub, red) {
   return `<div class="stat">
@@ -1212,7 +1193,7 @@ function pageTransactions() {
     : `<table>
         <thead><tr><th>Action</th><th>Date</th><th class="right">Amount</th></tr></thead>
         <tbody>${r.rows.map(t => `<tr>
-          <td><b>${esc(t.label)}</b></td>
+          <td><span class="cat ${t.category === 'pending' ? 'pend' : t.direction === 'in' ? '' : 'out'}"><i class="fa-solid fa-${LEDGER_ICON[t.category] || (t.direction === 'in' ? 'arrow-down' : 'arrow-up')}"></i><b>${esc(t.label)}</b></span></td>
           <td>${esc(t.stamp)}</td>
           <td class="right"><span class="amount ${t.direction === 'in' ? 'in' : 'out'}">
             ${t.direction === 'in' ? '+' : '−'} ${money(t.amount)}</span></td>
@@ -1226,26 +1207,21 @@ function pageTransactions() {
 
   return `
     <div class="head">
-      <div><h1>Transactions</h1><p>Search and filter everything that has moved through this account.</p></div>
+      <div><span class="cs-eyebrow teal">Ledger</span><h1>Transactions</h1><p>Filter and search everything that has moved through this account.</p></div>
       <div class="head-act">
+        <div class="field lg-search"><i class="fa-solid fa-magnifying-glass"></i>
+          <input data-act="tx-search" placeholder="Search" value="${esc(S.tx.search)}">
+        </div>
         <div class="field"><select data-act="tx-account">${accountOptions(acc && acc.id)}</select></div>
       </div>
     </div>
 
     <div class="cols">
       <section class="panel">
-        <div class="p-head">
-          <div class="field" style="flex:1;max-width:260px">
-            <input data-act="tx-search" placeholder="Search transactions" value="${esc(S.tx.search)}">
-          </div>
-          <div class="field" style="width:150px">
-            <select data-act="tx-category">
-              <option value="all">All activity</option>
-              ${['deposit', 'withdraw', 'transfer', 'card', 'loan', 'interest', 'bill', 'payroll', 'fee']
-                .map(c => `<option value="${c}" ${S.tx.category === c ? 'selected' : ''}>${c[0].toUpperCase() + c.slice(1)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
+        <div class="p-head"><div class="lg-tools">
+          <div class="lg-filter">${LEDGER_FILTERS.filter(f => f.id !== 'pending' || (typeof tierOn === 'function' && tierOn()))
+            .map(f => `<button class="cs-chip ${S.tx.category === f.id ? 'on' : ''}" data-act="tx-filter" data-cat="${f.id}"><i class="fa-solid fa-${f.icon}"></i>${f.label}</button>`).join('')}</div>
+        </div></div>
         <div class="p-body tight">${rows}</div>
       </section>
 
@@ -1262,6 +1238,17 @@ function pageTransactions() {
       </div>
     </div>`;
 }
+
+/* the ledger's filters (Savings takes interest with it on the server) */
+const LEDGER_FILTERS = [
+  { id: 'all', label: 'All', icon: 'layer-group' }, { id: 'deposit', label: 'Deposits', icon: 'arrow-down' },
+  { id: 'withdraw', label: 'Withdrawals', icon: 'arrow-up' }, { id: 'transfer', label: 'Transfers', icon: 'paper-plane' },
+  { id: 'savings', label: 'Savings', icon: 'vault' }, { id: 'pending', label: 'Pending', icon: 'hourglass-half' },
+  { id: 'card', label: 'Card', icon: 'credit-card' }, { id: 'bill', label: 'Bills', icon: 'file-invoice-dollar' }
+];
+const LEDGER_ICON = { deposit: 'arrow-down', withdraw: 'arrow-up', transfer: 'paper-plane', card: 'credit-card', loan: 'coins',
+  interest: 'piggy-bank', savings: 'vault', pending: 'hourglass-half', bill: 'file-invoice-dollar', payroll: 'briefcase',
+  fee: 'receipt', admin: 'gear', trade: 'chart-line' };
 
 function donut(pct, centre, label, tone) {
   const R = 76, C = 2 * Math.PI * R;
@@ -2094,8 +2081,9 @@ function pageStatements() {
 
 /* ═══════════════ RENDER ═══════════════ */
 const PAGES = {
-  dashboard: pageDashboard, transactions: pageTransactions, shared: pageShared,
-  society: pageSociety, savings: pageSavings, loans: pageLoans,
+  dashboard: () => pageDashboard(), transactions: pageTransactions, shared: pageShared,
+  society: pageSociety, savings: () => pageSavingsOrVault(), loans: pageLoans,
+  pending: () => pagePending(), tiers: () => pageTiers(),
   bills: pageBills, scheduled: pageScheduled, invest: pageInvest,
   cards: pageCards, settings: pageSettings, statements: pageStatements
 };
@@ -2149,12 +2137,17 @@ function render() {
   view.classList.toggle('long', S.page === 'settings' || S.page === 'loans');
   view.scrollTop = 0;
 
+  view.querySelectorAll('.head h1').forEach(h => {
+    if (!h.children.length) h.innerHTML = outlineLast(h.textContent);
+  });
+  if (typeof playRings === 'function') playRings();
   if (S.page === 'dashboard' && introSettled !== false) loadRecent();
   // behind the intro nothing is seen yet; boot() plays it once the bank slides in
   if (!S.quiet && introSettled !== false) countUpFigures();
   if (S.page === 'transactions') loadTransactions();
   if (S.page === 'shared') { loadMembers(); loadPanelTx('sharedTx', S.sharedId); }
   if (S.page === 'cards') loadStatement();
+  if (S.page === 'savings' && S.data.savingsId && document.getElementById('vaultTx')) loadPanelTx('vaultTx', S.data.savingsId);
   if (S.page === 'society') {
     const soc = accountsOfType('society').find(a => a.id === S.societyId) || accountsOfType('society')[0];
     if (soc) { loadPanelTx('societyTx', soc.id); loadPayroll(soc.owner); }
@@ -2195,7 +2188,7 @@ async function loadRecent() {
   const res = await post('nz_bank:getTransactions', S.data.primary, 1, '', 'all');
   const box = document.getElementById('recent');
   if (!box) return;
-  const fit = Math.max(2, Math.floor((box.clientHeight - 8) / 56));
+  const fit = Math.max(2, Math.floor((box.clientHeight - 8) / 60));
   box.innerHTML = (res.rows && res.rows.length)
     ? res.rows.slice(0, fit).map(txRow).join('')
     : `<div class="empty">${ICON.none}<b>Nothing here yet</b><span>Your account activity will appear here.</span></div>`;
@@ -2206,7 +2199,7 @@ async function loadPanelTx(id, accountId) {
   const res = await post('nz_bank:getTransactions', accountId, 1, '', 'all');
   const box = document.getElementById(id);
   if (!box) return;
-  const fit = Math.max(2, Math.floor((box.clientHeight - 8) / 56));
+  const fit = Math.max(2, Math.floor((box.clientHeight - 8) / 60));
   box.innerHTML = (res.rows && res.rows.length)
     ? res.rows.slice(0, fit).map(txRow).join('')
     : `<div class="empty">${ICON.none}<b>No activity yet</b><span>Movements will show up here.</span></div>`;
@@ -2264,8 +2257,10 @@ async function loadMembers() {
 
 /* ═══════════════ EVENTS ═══════════════ */
 document.getElementById('btnClose').addEventListener('click', closeUI);
+document.getElementById('barPending').addEventListener('click', () => { S.page = 'pending'; chrome(); render(); });
 
 document.querySelector('.side').addEventListener('click', (e) => {
+  if (e.target.closest('[data-act="find-atm"]')) return findAtm();
   const nav = e.target.closest('.nav');
   if (!nav) return;
   S.page = nav.dataset.page;
@@ -2406,6 +2401,20 @@ document.getElementById('view').addEventListener('click', async (e) => {
       break;
     }
     case 'savings-goal': savingsGoalModal(); break;
+
+    /* the Vault, Pending, the ATM finder */
+    case 'vault-preset': setVaultAmt(vaultRoom() * parseFloat(el.dataset.f)); break;
+    case 'vault-release': vaultReleaseModal(); break;
+    case 'find-atm': await findAtm(); break;
+    case 'claim':
+    case 'claim-all': {
+      el.disabled = true;
+      const res = await post('nz_bank:claimPending', act === 'claim' ? id : null);
+      if (reply(res)) await refresh(); else el.disabled = false;
+      break;
+    }
+    case 'tx-filter':
+      S.tx.category = el.dataset.cat; S.tx.page = 1; loadTransactions(); break;
 
     /* loans */
     case 'loan-request': loanConfirmModal(el.dataset.tier); break;

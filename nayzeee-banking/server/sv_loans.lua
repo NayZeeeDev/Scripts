@@ -295,7 +295,7 @@ local function requestLoan(xPlayer, tierId)
     -- one row for what actually landed, the fee named on it (a separate fee row
     -- for money that never arrived threw statements out)
     local paid, newBal = Bank.credit(acc.id, tier.amount - fee, {
-        category = 'loan',
+        category = 'loan', uncapped = true,
         label = fee > 0 and ('%s loan (after %s%s fee)'):format(tier.label, Config.Currency, fee) or ('%s loan'):format(tier.label),
         actor = identifier, actorName = Bank.fullName(xPlayer)
     })

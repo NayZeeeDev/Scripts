@@ -42,6 +42,7 @@ server_scripts {
     'server/sv_loans.lua',
     'server/sv_savings.lua',
     'server/sv_overdraft.lua',
+    'server/sv_tiers.lua',         -- account tiers, the Vault lock, Pending money, pocket cash
     'server/sv_statements.lua',
     'server/sv_bills.lua',
     'server/sv_invoices.lua',      -- other billing scripts' invoices in the Bills tab
@@ -59,7 +60,9 @@ files {
     'web/index.html',
     'web/css/style.css',
     'web/js/app.js',
+    'web/js/vault.js',            -- tiers, the Vault, Pending, the dashboard
     'web/css/manager.css',
+    'web/css/skin.css',           -- the CS UI kit look, over style.css
     'web/js/manager.js',
 
     'web/atm.html',
@@ -70,6 +73,12 @@ files {
     'web/phone/app.js',
     'web/phone/style.css',
     'web/phone/icon.png',
+
+    'web/kit/kit.css',            -- CS UI kit: components, Lexend, chrome icons, Font Awesome
+    'web/kit/fonts/*.woff2',
+    'web/kit/icons/*.png',
+    'web/kit/fa/css/*.css',
+    'web/kit/fa/webfonts/*.woff2',
 
     'web/images/*.png',
     'web/images/cards/*.png',     -- the rendered cards the bank, phone and ATM show

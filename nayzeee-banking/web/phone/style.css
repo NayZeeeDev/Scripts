@@ -6,7 +6,13 @@
    accent doing all the work. Brand colour comes from Config.UI so
    the whole app repaints from one hex.
    ═══════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap');
+/* Lexend, bundled (no internet needed) */
+@font-face{font-family:'Lexend';font-weight:300;src:url('../kit/fonts/lexend-300.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:400;src:url('../kit/fonts/lexend-400.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:500;src:url('../kit/fonts/lexend-500.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:600;src:url('../kit/fonts/lexend-600.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:700;src:url('../kit/fonts/lexend-700.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:800;src:url('../kit/fonts/lexend-800.woff2') format('woff2')}
 
 :root{
   --bg:#000;
@@ -448,3 +454,11 @@ h3.sec{font-size:13px;font-weight:600;color:var(--ink-3);
 /* the server's own logo, in the Money header */
 .top-logo{max-height:22px;max-width:40%;object-fit:contain;opacity:.9;
   margin:0 auto;display:block}
+
+/* account tiers */
+.b-btn{margin-top:14px;width:100%;height:40px;border-radius:12px;border:1px solid var(--accent,#08afa2);background:transparent;color:var(--accent,#08afa2);
+  font:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.b-btn:hover{background:var(--accent,#08afa2);color:#00201d}
+.pend-block .b-amount{color:#f5b84b}
+.pend-block .b-btn{border-color:#f5b84b;color:#f5b84b}
+.pend-block .b-btn:hover{background:#f5b84b;color:#1a1200}

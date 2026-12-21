@@ -98,6 +98,16 @@ Existing money is not migrated. If you're moving off another banking script, run
 
 **Tellers** — cash at a branch goes over the counter: the teller counts it through a money counter and slides it across for you to pick up, or takes your deposit and counts it.
 
+**Account tiers** — Starter, Silver, Gold and Black (rename them in config). Each one sets how much the checking account and the Vault can hold and adds perks (taxi, property and customs discounts, Vault interest). Players move up on their own as their Vault grows.
+
+**The Vault** — savings that are locked away: safe from death, fines and bail. Optionally released with a cooldown and a penalty.
+
+**Pending money** — money that would push checking over its cap waits in Pending until there is room, then the player claims it.
+
+**Pocket cash and digital money** — a cap on cash carried out of the bank, an optional cash wipe on death, and a threshold above which purchases must be paid by bank.
+
+**ATM finder** — one click sets a waypoint to the nearest ATM.
+
 ---
 
 ## 💳 Card types
@@ -257,6 +267,86 @@ Other creators can bill without touching events at all:
 ```lua
 exports['nayzeee-banking']:sendBill(playerId, 'mechanic', 2500, 'Engine rebuild', 'T. Kane')
 ```
+
+---
+
+## 🏅 Tiers, the Vault and Pending money
+
+Switch it all off with `Config.Tiers.enabled = false`: the bank then works as before, with ordinary savings.
+
+```lua
+Config.Tiers = {
+    enabled    = true,
+    stackPerks = true,   -- a tier keeps the perks of the ones below it
+    pendingDays = 0,     -- days Pending money waits before it lands over the cap anyway (0 = never)
+    levels = {
+        { id = 'starter', label = 'Starter', unlockAt = 0,      checkingCap = 15000,   savingsCap = 5000 },
+        { id = 'silver',  label = 'Silver',  unlockAt = 5000,   checkingCap = 100000,  savingsCap = 10000,   perks = { taxi = 0.20 } },
+        { id = 'gold',    label = 'Gold',    unlockAt = 10000,  checkingCap = 500000,  savingsCap = 100000,  perks = { property = 0.20 } },
+        { id = 'black',   label = 'Black',   unlockAt = 100000, checkingCap = 2000000, savingsCap = 2000000, perks = { customs = 0.10, interest = true } },
+    },
+}
+```
+
+**Moving up.** A tier is reached when the Vault balance hits its `unlockAt`. Tiers never go down, so spending doesn't cost a player their card. Keep each `unlockAt` at or under the Vault cap of the tier before it, or nobody can reach it; the startup block warns you if one can't be reached. New players are placed by the savings they already hold. Staff can set a tier with the `SetTier` export.
+
+**Checking caps and Pending.** Money that would push the checking account over its cap (pay, transfers, deposits, refunds) isn't lost: the part that doesn't fit goes to **Pending**, and the player gets a notice. The Pending page and the phone show it, and **Claim** moves as much as fits, oldest first. Money staff add in the Banking Manager and loan payouts skip the cap.
+
+**The Vault.** With `Config.Vault.lock = true` money moved into the Vault stays there. Nothing can take it: not withdrawals, transfers, fines, bills, overdraft or death. Only staff in the Banking Manager can.
+
+```lua
+Config.Vault = {
+    lock = true,              -- false lets players release money...
+    release = {
+        cooldownHours = 24,   -- ...once every 24 hours
+        penalty = 0.10,       -- 10% of what is released is kept by the bank
+        min = 100,
+    },
+    minDeposit = 1,
+}
+```
+
+Interest on the Vault is a perk: with tiers on, only tiers whose perks include `interest = true` earn it.
+
+**Pocket cash.** `Config.Pocket.cap` (default $20,000) is the most cash a player can carry out of an ATM or teller. With `Config.Pocket.autoWipe = true` cash on hand is lost on death (checked against the ped on the server). Most servers leave that off and call `WipePocketCash` from their own death or hospital script instead.
+
+**Digital money.** Purchases at or over `Config.Digital.threshold` (default $1,000) should be paid from the bank. The bank can't stop another script taking cash, so shops ask with `MustPayDigital` / `CanPayCash` and charge with `RemoveDigitalMoney`, below.
+
+**Cash only goes in at a counter.** Cash deposits are made at an ATM or a branch teller; the phone and the bank menu away from a branch can move money but not take cash.
+
+**ATM finder.** The **Find ATM** button in the sidebar, on the dashboard and in the phone sets a waypoint to the nearest ATM. It uses the machines streamed around the player first and then the list in `Config.ATMFinder.locations`, so add your own map's ATMs there.
+
+### Using it from other resources
+
+```lua
+local B = exports['nayzeee-banking']
+
+-- a $1,500 car part: bank only
+if B:MustPayDigital(1500) then
+    if not B:CanAffordDigital(src, 1500) then return notify(src, 'Not enough in the bank') end
+    local ok, why = B:RemoveDigitalMoney(src, 1500, 'Customs: turbo')
+end
+
+-- a taxi fare with the player's tier discount
+local price, off = B:ApplyDiscount(src, 'taxi', 120)    -- 96, 24 on Silver
+
+B:GetDiscount(src, 'property')   -- 0.2 on Gold
+B:GetTier(src)                   -- { index, id, label, perks, checkingCap, savingsCap }
+B:GetCheckingCap(src)
+B:GetPendingTotal(src)
+B:WipePocketCash(src, 'death')   -- returns the amount taken
+B:SetTier(src or identifier, 3)  -- staff tools
+```
+
+Perk names are free-form: add `perks = { gym = 0.5 }` to a tier and `GetDiscount(src, 'gym')` returns it.
+
+---
+
+## 🎨 The interface
+
+The bank, the Banking Manager and the PIN pad are built on the NAYZEEE CS UI kit: black and white panels with the teal rail, Lexend headings with an outlined last word, chrome icons and hold-to-confirm buttons for money that can't come back. The fonts, icons and Font Awesome are bundled in `web/kit/`, so nothing is loaded from the internet. Everyday pages (dashboard, ledger, Vault, Pending, membership, cards, bills, investments) fit a 1366×768 screen without scrolling.
+
+The dashboard shows checking against its cap as a ring, the Vault with its milestones, Pending money and the tier. The ledger filters by Deposits, Withdrawals, Transfers, Savings and Pending. The phone app gains Tier, Vault, Pending and Find ATM blocks.
 
 ---
 
@@ -715,6 +805,7 @@ The resource also checks the columns it relies on when it starts. If a table was
 | `nz_bank_transactions.counterparty` | The phone's **Recent** list | Keeps working |
 | `nz_bank_accounts.od_since` / `od_fees`, `nz_bank_settings.overdraft` | **Overdraft protection** | Keeps working |
 | `nz_bank_loans.paid_count` / `started_at` / `last_credit` / `closed_at` | **Loan anti-churn** and credit from repayments | Keeps working |
+| `nz_bank_tiers` / `nz_bank_pending` | **Tiers, the Vault lock and Pending money** | Keeps working, with ordinary savings |
 
 No missing column can take the bank down. Each optional part of the account payload is read behind its own guard, so a feature that fails is simply left out rather than leaving players looking at an error.
 
@@ -940,6 +1031,19 @@ exports['nayzeee-banking']:getMarketPrice(assetId)
 exports['nayzeee-banking']:setMarketPrice(assetId, price)
 exports['nayzeee-banking']:getHoldings(identifier)
 
+-- tiers, Vault and digital money (see "Tiers, the Vault and Pending money")
+exports['nayzeee-banking']:MustPayDigital(amount)
+exports['nayzeee-banking']:CanPayCash(source, amount)
+exports['nayzeee-banking']:CanAffordDigital(source, amount)
+exports['nayzeee-banking']:RemoveDigitalMoney(source, amount, reason)
+exports['nayzeee-banking']:WipePocketCash(source, reason)
+exports['nayzeee-banking']:GetTier(source)
+exports['nayzeee-banking']:GetDiscount(source, kind)
+exports['nayzeee-banking']:ApplyDiscount(source, kind, price)
+exports['nayzeee-banking']:GetCheckingCap(source)
+exports['nayzeee-banking']:GetPendingTotal(source)
+exports['nayzeee-banking']:SetTier(sourceOrIdentifier, index)
+
 -- cards
 exports['nayzeee-banking']:chargeCard(cardId, amount, label)
 exports['nayzeee-banking']:chargeCardByNumber(cardNumber, amount, label)
@@ -984,7 +1088,7 @@ TriggerEvent('nz_bank:paycheck', source, amount, 'Police')
 | **All accounts** | Search every account in the bank |
 | **Branches & tellers** | Every branch on a map of the city (scroll to zoom, drag to move, click anywhere to teleport there). Per branch: rename it, change the teller model, go there, **move the teller** by hand, put the teller where you stand, **place the money counter** and the spot where cash changes hands, or remove the branch. Add a new branch where you stand |
 | **Market** | Prices, today's move and holders; set a price by hand for an event or a crash |
-| **Settings** | 143 settings in 12 groups (general, branches, teller counter, physical cash, ATMs, accounts, cards and credit, loans, savings and overdraft, bills and payroll, investments, phone, papers and sound) as switches, numbers, lists and colour pickers, with search. Each one saves the moment it changes and reaches every player at once. **Reset** brings back the value in config.lua, **Copy to config.lua** gives you the changes as Lua lines to paste in |
+| **Settings** | 167 settings in 13 groups (general, branches, teller counter, physical cash, ATMs, accounts, cards and credit, loans, savings and overdraft, tiers and the Vault, bills and payroll, investments, phone, papers and sound) as switches, numbers, lists and colour pickers, with search. Each one saves the moment it changes and reaches every player at once. **Reset** brings back the value in config.lua, **Copy to config.lua** gives you the changes as Lua lines to paste in |
 | **Staff activity** | Every change made in the panel, newest first |
 
 **Moving things in the world.** The panel steps aside and a small guide shows the keys. **Moving a teller:** arrows to move (relative to the camera), PAGE UP/DOWN for height, Q/E to turn, G to snap to where you stand. SHIFT moves faster and ALT finer, ENTER saves for everyone and BACKSPACE cancels. **Placing the money counter:** the machine follows where you look (move the mouse), the scroll wheel turns it (hold SHIFT for fine steps) and **E** puts it down and saves it for everyone. To move the spot where the cash slides to as well, press TAB instead of E: the machine stays put and you are holding the cash, then E. **Cash pickup spot** opens the same tool already holding the cash, for when only the place players collect their notes from needs moving. The branch panel draws the counter from above (teller, money counter and pickup spot) so the layout can be checked at a glance. It stays on the teller's side of the counter (the marker turns red when it is too far) and BACKSPACE cancels. The teller has to be spawned near you to place a counter, so go to the branch first.

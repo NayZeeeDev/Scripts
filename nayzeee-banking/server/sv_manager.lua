@@ -227,7 +227,7 @@ staff('adjust', function(src, accountId, mode, amount, reason)
     reason = Bank.cut(tostring(reason or ''):match('^%s*(.-)%s*$'), 60)
     local label = reason ~= '' and ('Adjustment · ' .. reason) or 'Adjustment'
     local _, name = who(src)
-    local opts = { category = 'admin', label = label, actorName = name, force = true, noOverdraft = true }
+    local opts = { category = 'admin', label = label, actorName = name, force = true, noOverdraft = true, uncapped = true }
 
     if mode == 'set' then
         if amount < 0 then return fail('A balance cannot be set below zero here.') end
@@ -720,7 +720,7 @@ local function console(args)
         local acc, name = account()
         local amount = Bank.round(tonumber(args[3]) or 0)
         if not acc or amount <= 0 then return Console.log('warn', 'usage: bankingmanager %s <playerId|account> <amount>', action) end
-        local opts = { category = 'admin', label = 'Adjustment', actorName = 'Console', force = true, noOverdraft = true }
+        local opts = { category = 'admin', label = 'Adjustment', actorName = 'Console', force = true, noOverdraft = true, uncapped = true }
         local ok
         if action == 'give' then
             ok = Bank.credit(acc.id, amount, opts)

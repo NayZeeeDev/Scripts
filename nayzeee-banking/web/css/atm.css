@@ -4,7 +4,13 @@
    here is sized for a small panel viewed at an angle: heavy
    weights, high contrast, no thin strokes.
    ═══════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap');
+/* Lexend, bundled (no internet needed) */
+@font-face{font-family:'Lexend';font-weight:300;src:url('../kit/fonts/lexend-300.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:400;src:url('../kit/fonts/lexend-400.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:500;src:url('../kit/fonts/lexend-500.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:600;src:url('../kit/fonts/lexend-600.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:700;src:url('../kit/fonts/lexend-700.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-weight:800;src:url('../kit/fonts/lexend-800.woff2') format('woff2')}
 
 :root{
   --void:#000; --base:#08090a; --panel:#0e1011; --raise:#15181a;

@@ -37,6 +37,9 @@ local ALLOWED = {
     ['nz_bank:settleDefault']   = true,
     ['nz_bank:openSavings']     = true,
     ['nz_bank:setSavingsGoal']  = true,
+    ['nz_bank:vaultDeposit']    = true,
+    ['nz_bank:vaultRelease']    = true,
+    ['nz_bank:claimPending']    = true,
     ['nz_bank:payBill']         = true,
     ['nz_bank:issueBill']       = true,
     ['nz_bank:createScheduled'] = true,
@@ -654,4 +657,67 @@ AddEventHandler('onResourceStop', function(resource)
 
     -- last, because it waits on an animation and the server
     if Bank.leaveATM then Bank.leaveATM() end
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  ATM FINDER · TIER UP · CASH ON DEATH
+-- ═══════════════════════════════════════════════════════════
+--- Nearest machine: one the game has streamed in is exact, otherwise the
+--- closest street ATM from Config.ATMFinder.locations.
+local function nearestATM()
+    local pos = GetEntityCoords(PlayerPedId())
+    local models = {}
+    for _, m in ipairs(Config.ATMModels or {}) do models[m] = true end
+
+    local best, bestD
+    for _, obj in ipairs(GetGamePool('CObject')) do
+        local ok, model = pcall(GetEntityModel, obj)
+        if ok and models[model] then
+            local c = GetEntityCoords(obj)
+            local d = #(pos - c)
+            if not bestD or d < bestD then best, bestD = c, d end
+        end
+    end
+    if not best then
+        for _, c in ipairs((Config.ATMFinder and Config.ATMFinder.locations) or {}) do
+            local d = #(vec2(pos.x, pos.y) - vec2(c.x, c.y))
+            if not bestD or d < bestD then best, bestD = c, d end
+        end
+    end
+    return best, bestD
+end
+
+--- Set a waypoint on the nearest ATM. Used by the bank and the phone app.
+function Bank.findAtm()
+    if not (Config.ATMFinder and Config.ATMFinder.enabled ~= false) then
+        return { ok = false, msg = 'The ATM finder is switched off.' }
+    end
+    local c, d = nearestATM()
+    if not c then return { ok = false, msg = 'No ATM found nearby.' } end
+    SetNewWaypoint(c.x, c.y)
+    local street = GetStreetNameFromHashKey((GetStreetNameAtCoord(c.x, c.y, c.z or 0.0)))
+    return { ok = true, distance = math.floor(d + 0.5), street = street }
+end
+
+RegisterNUICallback('findAtm', function(_, cb) cb(Bank.findAtm()) end)
+
+RegisterNetEvent('nz_bank:tierUp', function(data)
+    if Bank.isOpen then SendNUIMessage({ action = 'tierUp', data = data }) end
+end)
+
+-- Config.Pocket.autoWipe: tell the server the moment the player goes down.
+-- The server checks the ped itself before taking anything.
+CreateThread(function()
+    local down = false
+    while true do
+        if Config.Pocket and Config.Pocket.autoWipe then
+            local dead = IsEntityDead(PlayerPedId())
+            if dead and not down then TriggerServerEvent('nz_bank:died') end
+            down = dead
+            Wait(500)
+        else
+            down = false
+            Wait(2000)
+        end
+    end
 end)

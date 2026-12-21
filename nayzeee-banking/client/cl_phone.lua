@@ -233,6 +233,18 @@ RegisterNUICallback('phone:getData', function(_, cb)
     cb(lib.callback.await('nz_bank:getData', false, 'phone') or {})
 end)
 
+RegisterNUICallback('phone:claimPending', function(_, cb)
+    cb(lib.callback.await('nz_bank:claimPending', false) or {})
+end)
+
+RegisterNUICallback('phone:vaultDeposit', function(data, cb)
+    cb(lib.callback.await('nz_bank:vaultDeposit', false, tonumber(data.amount) or 0) or {})
+end)
+
+RegisterNUICallback('phone:findAtm', function(_, cb)
+    cb(Bank.findAtm and Bank.findAtm() or { ok = false, msg = 'The ATM finder is switched off.' })
+end)
+
 RegisterNUICallback('phone:transactions', function(data, cb)
     cb(lib.callback.await('nz_bank:getTransactions', false,
         data.account, data.page or 1, '', 'all') or {})

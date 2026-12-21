@@ -169,6 +169,7 @@ function Bank.buildPayload(src, context)
             report = optional('credit report', Bank.creditReport, identifier)
         },
         savings   = Bank.getSavingsState(identifier),
+        tier      = optional('account tiers', Bank.tierState, identifier, personal),
         overdraft = optional('overdraft', Bank.getOverdraftState, identifier, personal),
         bills     = Bank.getBills(identifier),
         scheduled = optional('scheduled transfers', Bank.getScheduled, identifier),
@@ -193,7 +194,10 @@ function Bank.buildPayload(src, context)
                 overdraft  = Config.Overdraft and Config.Overdraft.enabled or false,
                 statements = Config.Statements and Config.Statements.enabled or false,
                 business   = not Config.Phone or Config.Phone.business ~= false,
+                tiers      = Bank.tiersOn and Bank.tiersOn() or false,
             },
+            pocketCap       = Config.Pocket and Config.Pocket.cap or 0,
+            digitalAt       = Config.Digital and Config.Digital.threshold or 0,
             currency        = Config.Currency,
             currencyRight   = Config.CurrencyRight or false,
             paper           = (Config.Paper and Config.Paper.enabled and Bank.inventory() ~= 'esx') or false,
@@ -311,7 +315,7 @@ Bank.callback('nz_bank:deposit', function(src, accountId, amount, fromMachine)
     if not perms.deposit then return { ok = false, msg = 'You do not have deposit rights here.' } end
     if Bank.flag(acc.frozen) then return { ok = false, msg = 'This account is frozen.' } end
 
-    if acc.type == 'savings' and (acc.balance + amount) > Config.Savings.maxBalance then
+    if acc.type == 'savings' and (acc.balance + amount) > Bank.savingsCap(acc.owner) then
         return { ok = false, msg = 'That exceeds the savings limit.' }
     end
 
@@ -363,6 +367,17 @@ function Bank.withdrawAt(src, xPlayer, accountId, amount, point, dry)
     if not acc then return { ok = false, msg = err } end
     if not perms.withdraw then return { ok = false, msg = 'You do not have withdrawal rights here.' } end
     if Bank.flag(acc.frozen) then return { ok = false, msg = 'This account is frozen.' } end
+
+    if acc.type == 'savings' and Bank.vaultOn and Bank.vaultOn() then
+        return { ok = false, msg = 'Money in the Vault cannot be taken out as cash.' }
+    end
+    local pocket = Config.Pocket and Config.Pocket.cap or 0
+    if pocket > 0 and Bank.getCash(xPlayer) + amount > pocket then
+        local room = math.max(0, pocket - Bank.getCash(xPlayer))
+        return { ok = false, msg = room > 0
+            and ('You can only carry %s%s in cash. Take out %s%s or less.'):format(Config.Currency, pocket, Config.Currency, room)
+            or ('You are already carrying the most cash allowed (%s%s).'):format(Config.Currency, pocket) }
+    end
 
     local cap = Config.Accounts.withdrawLimits[acc.type] or 0
     if cap > 0 and amount > cap then
@@ -465,7 +480,7 @@ function Bank.doTransfer(fromId, toNumber, amount, actorId, actorName, label)
     if Bank.flag(target.frozen) then return false, 'The receiving account is frozen.' end
 
     -- savings has a ceiling however the money arrives, not just as cash
-    if target.type == 'savings' and (target.balance + amount) > Config.Savings.maxBalance then
+    if target.type == 'savings' and (target.balance + amount) > Bank.savingsCap(target.owner) then
         return false, 'That would take the savings account over its limit.'
     end
 
@@ -484,7 +499,8 @@ function Bank.doTransfer(fromId, toNumber, amount, actorId, actorName, label)
         counterpartyName = target.label
     })
     if not ok then
-        return false, res == 'insufficient' and 'Not enough in the account.' or 'Transfer failed.'
+        return false, res == 'insufficient' and 'Not enough in the account.'
+            or res == 'locked' and 'Money in the Vault is locked and cannot be sent.' or 'Transfer failed.'
     end
 
     local credited = Bank.credit(target.id, amount, {
@@ -727,9 +743,11 @@ Bank.callback('nz_bank:getTransactions', function(src, accountId, page, search, 
         where = where .. ' AND label LIKE ?'
         args[#args + 1] = '%' .. Bank.cut(search, 32) .. '%'
     end
-    if category and category ~= 'all' then
+    if category == 'savings' then
+        where = where .. " AND category IN ('savings', 'interest')"
+    elseif category and category ~= 'all' then
         where = where .. ' AND category = ?'
-        args[#args + 1] = category
+        args[#args + 1] = Bank.cut(category, 24)
     end
 
     local total = MySQL.scalar.await(('SELECT COUNT(*) FROM nz_bank_transactions WHERE %s'):format(where), args) or 0

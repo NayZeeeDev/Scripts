@@ -462,6 +462,29 @@ Config.ATM = {
 
 Config.ATMModels = { `prop_atm_01`, `prop_atm_02`, `prop_atm_03`, `prop_fleeca_atm` }
 
+-- ATM FINDER
+-- The "Nearest ATM" button sets a GPS waypoint. Machines the game has streamed
+-- in near the player are found exactly; further out it picks from this list of
+-- street ATMs. Add your own (MLO / custom maps) at the end.
+Config.ATMFinder = {
+    enabled = true,
+    locations = {
+        vec2(-386.73, 6045.95), vec2(-284.04, 6224.39), vec2(-135.17, 6365.74), vec2(-110.75, 6467.70), vec2(-94.97, 6455.30),
+        vec2(155.43, 6641.99), vec2(174.67, 6637.22), vec2(1703.14, 6426.78), vec2(1735.11, 6411.04), vec2(1702.84, 4933.59),
+        vec2(1686.75, 4815.81), vec2(1967.33, 3744.29), vec2(1821.92, 3683.48), vec2(1174.53, 2705.28), vec2(540.04, 2671.01),
+        vec2(2564.40, 2585.10), vec2(2558.68, 349.60), vec2(2558.05, 389.48), vec2(1077.69, -775.80), vec2(1139.02, -469.89),
+        vec2(1168.98, -457.24), vec2(1153.88, -326.54), vec2(381.28, 323.25), vec2(236.46, 217.47), vec2(265.00, 212.17),
+        vec2(285.20, 143.57), vec2(157.77, 233.55), vec2(-164.57, 233.51), vec2(-1827.04, 785.52), vec2(-1409.39, -99.26),
+        vec2(-1205.35, -325.58), vec2(-2072.41, -316.96), vec2(-2975.72, 379.77), vec2(-2962.60, 482.19), vec2(-3044.22, 595.24),
+        vec2(-3144.13, 1127.42), vec2(-3241.10, 996.69), vec2(-1305.40, -706.24), vec2(-538.23, -854.42), vec2(-711.16, -818.96),
+        vec2(-717.61, -915.88), vec2(-526.57, -1222.90), vec2(-256.83, -719.65), vec2(-203.55, -861.59), vec2(112.41, -776.16),
+        vec2(112.93, -818.71), vec2(119.90, -883.83), vec2(149.46, -1038.95), vec2(-846.30, -340.40), vec2(-56.19, -1752.53),
+        vec2(-261.69, -2012.64), vec2(314.19, -278.62), vec2(-351.53, -49.53), vec2(24.59, -946.06), vec2(-1570.20, -546.65),
+        vec2(-1415.91, -211.83), vec2(33.23, -1347.85), vec2(129.22, -1292.35), vec2(287.65, -1282.65), vec2(289.01, -1256.55),
+        vec2(295.84, -895.64), vec2(-302.41, -829.95), vec2(5.13, -919.95),
+    },
+}
+
 -- Printed papers: receipts, statements and credit reports as items you can keep and
 -- hand over. Using one reads it. Printed at a branch or an ATM. Needs an inventory
 -- with metadata (ox_inventory, qs-inventory, qb-inventory) and the items from
@@ -655,6 +678,75 @@ Config.Savings = {
     maxBalance    = 5000000,  -- Cap on deposits, transfers in and interest
     withdrawFee   = 0.0,
     requireOnline = false,    -- true only pays interest to players who are logged in
+}
+
+-- ████████╗██╗███████╗██████╗ ███████╗
+-- ╚══██╔══╝██║██╔════╝██╔══██╗██╔════╝
+--    ██║   ██║█████╗  ██████╔╝███████╗
+--    ██║   ██║██╔══╝  ██╔══██╗╚════██║
+--    ██║   ██║███████╗██║  ██║███████║
+--    ╚═╝   ╚═╝╚══════╝╚═╝  ╚═╝╚══════╝
+-- ACCOUNT TIERS, THE VAULT AND PENDING MONEY
+-- Every player starts on the first tier. Locking money away in the Vault
+-- (the savings account) moves them up a tier the moment the vault reaches the
+-- next tier's `unlockAt`. Tiers are kept for good once reached.
+--
+--   checkingCap  most the personal account can hold. Money that would take it
+--                past this (wages, transfers, sales, refunds) waits in Pending
+--                and is claimed with one click once there is room. Nothing is lost.
+--   savingsCap   most the Vault can hold on this tier (replaces Savings.maxBalance)
+--   perks        discounts other scripts read through the exports in the README:
+--                taxi (ride-share, taxi), property (garages, houses), customs
+--                (vehicle customs and liveries). interest = the Vault earns
+--                Savings.interestRate. Perks carry up: Gold keeps Silver's.
+--
+-- Turn the whole block off with enabled = false: savings then work as before
+-- (Savings.maxBalance, interest for everyone, withdrawals allowed).
+Config.Tiers = {
+    enabled    = true,
+    stackPerks = true,     -- false: each tier only has the perks written on it
+    levels = {
+        { id = 'starter', label = 'Starter', tag = 'Getting started', unlockAt = 0,
+          checkingCap = 15000,   savingsCap = 5000,    perks = {} },
+        { id = 'silver',  label = 'Silver',  tag = 'Ride for less',   unlockAt = 5000,
+          checkingCap = 100000,  savingsCap = 10000,   perks = { taxi = 0.20 } },
+        { id = 'gold',    label = 'Gold',    tag = 'Home and garage', unlockAt = 10000,
+          checkingCap = 500000,  savingsCap = 100000,  perks = { property = 0.20 } },
+        { id = 'black',   label = 'Black',   tag = 'Premium',         unlockAt = 100000,
+          checkingCap = 2000000, savingsCap = 2000000, perks = { customs = 0.10, interest = true } },
+    },
+    -- Money held in Pending is kept this many days, then returned to the
+    -- account anyway (over the cap) so nothing sits there for ever. 0 = never.
+    pendingDays = 0,
+}
+
+-- THE VAULT
+-- Money moved into the Vault is out of reach: no ATM or teller withdrawals,
+-- no shops or cards, no overdraft sweeps, and fines, bail and the death wipe
+-- cannot touch it (they all take from cash or the checking account).
+Config.Vault = {
+    lock = true,             -- true: money in the Vault never comes back out
+    -- Only read when lock = false: moving money back to checking is allowed
+    -- once every cooldownHours and costs `penalty` of the amount.
+    release = { cooldownHours = 24, penalty = 0.10, min = 100 },
+    minDeposit = 1,
+}
+
+-- POCKET CASH
+Config.Pocket = {
+    cap = 20000,             -- most cash a player may carry out of an ATM or teller, 0 = no cap
+    -- Lose the cash you carry when you die. The export WipePocketCash(source)
+    -- is always there for your ambulance / death script to call; autoWipe also
+    -- watches for deaths itself (the server confirms the player is really dead).
+    autoWipe = false,
+}
+
+-- CASH OR DIGITAL
+-- Purchases at or over this must be paid from the bank (other scripts ask
+-- through MustPayDigital / CanAffordDigital / RemoveDigitalMoney). Under it,
+-- cash or bank. Cash can only be paid in at an ATM or a teller, never the phone.
+Config.Digital = {
+    threshold = 1000,
 }
 
 -- ██╗      ██████╗  █████╗ ███╗   ██╗███████╗

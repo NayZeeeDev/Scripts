@@ -65,6 +65,13 @@ local REQUIRED = {
         { table = 'nz_bank_transactions', column = 'counterparty_name' },
         feature = 'the phone app\'s Recent list'
     },
+    tiers = {
+        { table = 'nz_bank_tiers',   column = 'tier' },
+        { table = 'nz_bank_tiers',   column = 'released_at' },
+        { table = 'nz_bank_pending', column = 'amount' },
+        { table = 'nz_bank_pending', column = 'from_name' },
+        feature = 'account tiers, the Vault lock and Pending money'
+    },
     overdraft = {
         { table = 'nz_bank_accounts',  column = 'od_since' },
         { table = 'nz_bank_accounts',  column = 'od_fees'  },
@@ -558,11 +565,33 @@ function Bank.credit(accountId, amount, opts)
     -- force: money being handed back (a refund) lands even on a frozen account
     if Bank.flag(acc.frozen) and not (opts and opts.force) then Bank.unlock(accountId) return false, 'frozen' end
 
+    -- Account tiers (sv_tiers.lua): what would take a personal account past its
+    -- tier's cap waits in Pending instead. It is parked before the balance is
+    -- written and un-parked if that write fails, so it is never in both places.
+    local held, heldId = 0, nil
+    if acc.type == 'personal' and Bank.capRoom and not (opts and opts.uncapped) then
+        local fine, room = pcall(Bank.capRoom, acc)
+        if fine and room and room < amount then
+            local over = amount - math.max(room, 0)
+            local parked, id = pcall(Bank.hold, acc.owner, over, opts)
+            if parked and id then held, heldId = over, id end
+        end
+    end
+    if held >= amount then
+        Bank.unlock(accountId)
+        pcall(Bank.heldNotice, acc.owner, held, opts)
+        return true, acc.balance, held
+    end
+    amount = amount - held
+
     local newBal = acc.balance + amount
     local wrote, changed = pcall(MySQL.update.await, 'UPDATE nz_bank_accounts SET balance = ? WHERE id = ?', { newBal, accountId })
     Bank.unlock(accountId)
     -- no row changed: the account went (closed) between the read and the write
-    if not wrote or changed == 0 then return false, 'db_error' end
+    if not wrote or changed == 0 then
+        if heldId then pcall(MySQL.update.await, 'DELETE FROM nz_bank_pending WHERE id = ?', { heldId }) end
+        return false, 'db_error'
+    end
 
     -- The money has moved. Nothing after this may throw back to the caller: a
     -- transfer whose credit "failed" here would never pay the other side.
@@ -573,10 +602,13 @@ function Bank.credit(accountId, amount, opts)
         if newBal >= 0 and acc.balance < 0 and Bank.overdraftSettle then
             Bank.overdraftSettle(accountId)
         end
+        if held > 0 then Bank.heldNotice(acc.owner, held, opts) end
+        -- a fuller Vault may have reached the next tier
+        if acc.type == 'savings' and Bank.tierCheck then Bank.tierCheck(acc.owner, newBal) end
     end)
     if not ok then Console.log('error', 'after a credit to account %s: %s', tostring(accountId), tostring(err)) end
 
-    return true, newBal
+    return true, newBal, held
 end
 
 --- Money this player is owed because it already left somewhere else (a
@@ -634,6 +666,10 @@ function Bank.debit(accountId, amount, opts)
     if not read then Bank.unlock(accountId) return false, 'db_error' end
     if not acc then Bank.unlock(accountId) return false, 'no_account' end
     if Bank.flag(acc.frozen) and not opts.force then Bank.unlock(accountId) return false, 'frozen' end
+    -- the Vault: only its own release (opts.vault) or staff (force) take money out
+    if acc.type == 'savings' and not opts.vault and not opts.force and Bank.vaultOn and Bank.vaultOn() then
+        Bank.unlock(accountId) return false, 'locked'
+    end
 
     -- The authoritative check, inside the lock. Cover above may have
     -- topped the account up from savings, so this is re-made against

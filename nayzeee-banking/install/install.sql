@@ -276,3 +276,25 @@ CREATE TABLE IF NOT EXISTS `nz_bank_audit` (
   PRIMARY KEY (`id`),
   KEY `created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Each player's account tier (Config.Tiers); kept once reached
+CREATE TABLE IF NOT EXISTS `nz_bank_tiers` (
+  `identifier`  VARCHAR(64) NOT NULL,
+  `tier`        INT(11) NOT NULL DEFAULT 1,
+  `reached_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `released_at` INT(11) DEFAULT NULL,
+  PRIMARY KEY (`identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Money that arrived while the checking account was at its tier's cap
+CREATE TABLE IF NOT EXISTS `nz_bank_pending` (
+  `id`         INT(11) NOT NULL AUTO_INCREMENT,
+  `identifier` VARCHAR(64) NOT NULL,
+  `amount`     BIGINT(20) NOT NULL,
+  `category`   VARCHAR(24) NOT NULL DEFAULT 'deposit',
+  `label`      VARCHAR(96) NOT NULL,
+  `from_name`  VARCHAR(64) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `identifier` (`identifier`, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

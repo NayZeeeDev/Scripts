@@ -319,7 +319,51 @@ function renderMoney() {
   const blocks = [];
   const sv = d.savings;
 
-  if (sv && sv.open) {
+  // account tiers: the Vault, the checking cap and money waiting in Pending
+  const t = d.tier;
+  if (t) {
+    const capPct = t.checkingCap > 0 ? Math.min(100, Math.round((primary.balance / t.checkingCap) * 100)) : 0;
+    blocks.push(`
+      <div class="block tier-block">
+        <div class="b-head">
+          <div>
+            <span class="b-title">${esc(t.label)} tier · Vault</span>
+            <b class="b-amount">${money(t.vault)}</b>
+            <span class="b-sub">Checking ${capPct}% of its ${money(t.checkingCap)} cap${t.next ? ` · ${esc(t.next.label)} at ${money(t.next.unlockAt)}` : ''}</span>
+          </div>
+          <div class="b-icon">${I.bag}</div>
+        </div>
+        <div class="meter"><i style="width:${capPct}%"></i></div>
+        <button class="b-btn" data-phone="vault">Lock money in the Vault</button>
+      </div>`);
+    if (t.pendingTotal > 0) {
+      blocks.push(`
+        <div class="block pend-block">
+          <div class="b-head">
+            <div>
+              <span class="b-title">Pending · checking is full</span>
+              <b class="b-amount">${money(t.pendingTotal)}</b>
+              <span class="b-sub">${(t.pending || []).length} payment${(t.pending || []).length === 1 ? '' : 's'} waiting for room</span>
+            </div>
+            <div class="b-icon">${I.clock}</div>
+          </div>
+          <button class="b-btn" data-phone="claim">Claim what fits</button>
+        </div>`);
+    }
+  }
+
+  // cash only goes in at an ATM or a teller: point the way
+  blocks.push(`
+    <div class="block atm-block">
+      <div class="b-head">
+        <div><span class="b-title">Cash deposits</span><b class="b-amount" style="font-size:17px">At any ATM</b>
+          <span class="b-sub">Cash cannot be paid in from the phone</span></div>
+        <div class="b-icon">${I.bank || I.in}</div>
+      </div>
+      <button class="b-btn" data-phone="atm">Set a waypoint to the nearest ATM</button>
+    </div>`);
+
+  if (sv && sv.open && !t) {
     const pct = sv.goal ? Math.min(100, Math.round((sv.balance / sv.goal) * 100)) : 0;
     blocks.push(`
       <div class="block" data-go="accounts">
@@ -1374,6 +1418,40 @@ el('hideBalance').addEventListener('click', () => {
 });
 
 /* ═══════════════ BOOT ═══════════════ */
+/* tiers: claim pending money, lock money in the Vault, find an ATM */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-phone]');
+  if (!b || P.busy) return;
+  e.stopPropagation();
+  const what = b.dataset.phone;
+  if (what === 'claim') {
+    P.busy = true; b.disabled = true;
+    const res = await call('phone:claimPending', {});
+    P.busy = false; b.disabled = false;
+    if (reply(res)) refresh();
+  } else if (what === 'atm') {
+    const res = await call('phone:findAtm', {});
+    if (res && res.ok) toast('Waypoint set', `Nearest ATM${res.street ? ' on ' + res.street : ''}, ${res.distance} m away.`);
+    else toast('ATM finder', (res && res.msg) || 'No ATM found.', true);
+  } else if (what === 'vault') {
+    const t = P.data && P.data.tier;
+    if (!t) return;
+    openModal({
+      title: 'Lock in the Vault',
+      text: `Money in the Vault cannot be spent, withdrawn or lost.${t.lock ? ' It stays there for good.' : ''} Room left: ${money(Math.max(0, t.savingsCap - t.vault))}.`,
+      fields: `<input data-name="amount" type="number" min="1" placeholder="Amount">`,
+      confirm: 'Lock it away',
+      onConfirm: async (v) => {
+        const amount = parseInt(v.amount, 10);
+        if (!amount || amount <= 0) return toast('Not completed', 'Enter an amount above zero.', true);
+        const res = await call('phone:vaultDeposit', { amount });
+        closeModal();
+        if (reply(res)) refresh();
+      }
+    });
+  }
+}, true);
+
 async function refresh() {
   const data = await call('phone:getData', {});
 

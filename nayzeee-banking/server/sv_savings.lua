@@ -14,6 +14,17 @@ local function writeMeta(accountId, meta)
     MySQL.update.await('UPDATE nz_bank_accounts SET meta = ? WHERE id = ?', { json.encode(meta), accountId })
 end
 
+--- Most this player's savings may hold. sv_tiers.lua replaces this with the
+--- tier's Vault cap when account tiers are on.
+function Bank.savingsCap(identifier)
+    return Config.Savings.maxBalance or math.huge
+end
+
+--- Does this player's savings earn interest? Tiers make it a perk.
+function Bank.earnsInterest(identifier)
+    return true
+end
+
 function Bank.trackSavings(accountId, deposited, earned)
     local acc = Bank.getAccountById(accountId)
     local meta = readMeta(acc)
@@ -41,6 +52,8 @@ function Bank.getSavingsState(identifier)
         deposited = meta.deposited or 0,
         earned    = meta.earned or 0,
         rate      = Config.Savings.interestRate,
+        cap       = Bank.savingsCap(identifier),
+        earns     = Bank.earnsInterest(identifier),
         nextIn    = nextIn,
         goal      = meta.goal
     }
@@ -80,6 +93,11 @@ local function openSavings(xPlayer)
     return { ok = true, msg = 'Savings account open.', id = id }
 end
 
+--- Open this player's savings (the Vault) if they have none. ok, res
+function Bank.openSavings(xPlayer)
+    return Bank.serial('savings:' .. tostring(xPlayer.identifier), openSavings, xPlayer)
+end
+
 Bank.callback('nz_bank:openSavings', function(src)
     if not Config.Savings.enabled then return { ok = false, msg = 'Savings accounts are disabled.' } end
 
@@ -98,7 +116,7 @@ Bank.callback('nz_bank:setSavingsGoal', function(src, amount)
     if not acc then return { ok = false, msg = 'Open a savings account first.' } end
 
     amount = Bank.round(amount)
-    if amount < 0 or amount > Config.Savings.maxBalance then
+    if amount < 0 or amount > Bank.savingsCap(xPlayer.identifier) then
         return { ok = false, msg = 'Pick a goal inside the account limit.' }
     end
 
@@ -124,8 +142,8 @@ local function payInterest(acc)
     if os.time() < dueAt then return end
 
     local xPlayer = ESX.GetPlayerFromIdentifier(acc.owner)
-    if not Config.Savings.requireOnline or xPlayer then
-        local cap = Config.Savings.maxBalance or math.huge
+    if (not Config.Savings.requireOnline or xPlayer) and Bank.earnsInterest(acc.owner) then
+        local cap = Bank.savingsCap(acc.owner)
         local interest = Bank.round(math.min(acc.balance, cap) * Config.Savings.interestRate)
         interest = math.min(interest, cap - acc.balance)
 

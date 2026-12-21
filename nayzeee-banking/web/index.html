@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banking</title>
+<link rel="stylesheet" href="kit/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="kit/fa/css/solid.min.css">
+<link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/manager.css">
+<link rel="stylesheet" href="css/skin.css">
 </head>
 <body>
 
@@ -14,8 +18,10 @@
 
   <div class="intro" id="intro">
     <div class="intro-stack">
-      <div class="mark" id="introMark"></div>
+      <span class="cs-icon intro-ico" style="--s:118"><img class="cs-ico" src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('is-missing')"><i class="fa-solid fa-vault"></i></span>
+      <div class="mark hidden" id="introMark"></div>
       <img class="intro-logo hidden" id="introLogo" alt="">
+      <span class="cs-eyebrow teal" id="introEyebrow">Secure session</span>
       <h1 id="introName">BANKING</h1>
       <p id="introSub">Secure Banking</p>
       <div class="track"><i id="introBar"></i></div>
@@ -33,96 +39,69 @@
       </div>
     </div>
     <div class="bar-mid">
-      <span class="dot" id="statusDot"></span>
+      <span class="cs-dot dot" id="statusDot"></span>
       <p id="statusLine">Signed in as <b>—</b></p>
-      <span class="ver" id="version">v1.0.0</span>
+      <span class="ver cs-ver" id="version">v1.0.0</span>
     </div>
-    <div class="wallet">Wallet <b id="walletCash">$0</b></div>
-    <button class="pill-close" id="btnClose">Close</button>
+    <div class="cs-topbar bar-stats">
+      <div class="bs-tier" id="barTier"><i class="fa-solid fa-crown"></i><span>Tier</span><b class="teal" id="tierName">—</b></div>
+      <div><i class="fa-solid fa-money-bill-wave"></i><span>Cash</span><b class="wallet-b" id="walletCash">$0</b></div>
+      <div class="bs-pend hidden" id="barPending"><i class="fa-solid fa-hourglass-half"></i><span>Pending</span><b id="pendingAmt">$0</b></div>
+      <div><i class="fa-solid fa-clock"></i><b id="clock">00:00</b></div>
+    </div>
+    <button class="pill-close cs-close" id="btnClose">Close</button>
   </div>
 
   <div class="body">
     <nav class="side">
       <div class="who">
-        <div class="av" id="avatar">—</div>
+        <div class="cs-avatar who-av" style="--s:46"><span class="cs-icon"><img class="cs-ico" src="kit/icons/male.png" alt="" onerror="this.parentNode.classList.add('is-missing')"><i class="fa-solid fa-user"></i></span></div>
+        <div class="av hidden" id="avatar">—</div>
         <div class="who-txt">
           <b id="playerName">—</b>
           <span id="playerJob">—</span>
+          <em class="who-credit"><span class="cs-dot"></span>Credit <b id="creditBand">—</b></em>
         </div>
       </div>
-      <div class="shift">
-        <span id="clock">00:00</span>
-        <b><span class="dot"></span><span id="creditBand">Normal</span></b>
-      </div>
 
-      <button class="nav on" data-page="dashboard">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        Dashboard
-      </button>
-      <button class="nav" data-page="transactions">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-        Transactions
-      </button>
+      <button class="nav on" data-page="dashboard"><i class="fa-solid fa-gauge-high"></i><span class="nav-t">Dashboard</span></button>
+      <button class="nav" data-page="transactions"><i class="fa-solid fa-receipt"></i><span class="nav-t">Ledger</span></button>
 
       <div class="grp" data-group="accounts">Accounts</div>
-      <button class="nav" data-page="shared">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0M16.5 5.4a3.2 3.2 0 0 1 0 5.9M18 19.5a6.4 6.4 0 0 0-2-4.4"/></svg>
-        Shared <span class="tally" id="tallyShared">0</span>
-      </button>
-      <button class="nav" data-page="cards">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h3"/></svg>
-        Cards <span class="tally" id="tallyCards">0</span>
-      </button>
-      <button class="nav" data-page="society">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v9h14v-9M9 19v-5h6v5"/></svg>
-        Society
-      </button>
-      <button class="nav" data-page="savings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v3a4 4 0 0 1-4 4h-1v2h-3v-2H9a5 5 0 0 1-5-5v-2z"/><path d="M16 10.5v.01"/></svg>
-        Savings
-      </button>
+      <button class="nav" data-page="savings"><i class="fa-solid fa-vault"></i><span class="nav-t"><span id="navVault">Savings</span></span></button>
+      <button class="nav" data-page="pending"><i class="fa-solid fa-hourglass-half"></i><span class="nav-t">Pending</span><span class="tally" id="tallyPending">0</span></button>
+      <button class="nav" data-page="tiers"><i class="fa-solid fa-crown"></i><span class="nav-t">Membership</span></button>
+      <button class="nav" data-page="shared"><i class="fa-solid fa-user-group"></i><span class="nav-t">Shared</span><span class="tally" id="tallyShared">0</span></button>
+      <button class="nav" data-page="cards"><i class="fa-solid fa-credit-card"></i><span class="nav-t">Cards</span><span class="tally" id="tallyCards">0</span></button>
+      <button class="nav" data-page="society"><i class="fa-solid fa-building-columns"></i><span class="nav-t">Society</span></button>
 
       <div class="grp" data-group="credit">Credit</div>
-      <button class="nav" data-page="loans">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2a3 3 0 0 0-5.2 2c0 2.4 5 2 5 4.2a3 3 0 0 1-5.2 1.5M12 6.5v11"/></svg>
-        Loans
-      </button>
-      <button class="nav" data-page="bills">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9.5 8h5M9.5 12h5"/></svg>
-        Bills <span class="tally" id="tallyBills">0</span>
-      </button>
-      <button class="nav" data-page="scheduled">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
-        Scheduled
-      </button>
+      <button class="nav" data-page="loans"><i class="fa-solid fa-hand-holding-dollar"></i><span class="nav-t">Loans</span></button>
+      <button class="nav" data-page="bills"><i class="fa-solid fa-file-invoice-dollar"></i><span class="nav-t">Bills</span><span class="tally" id="tallyBills">0</span></button>
+      <button class="nav" data-page="scheduled"><i class="fa-solid fa-calendar-days"></i><span class="nav-t">Scheduled</span></button>
 
       <div class="grp" data-group="markets">Markets</div>
-      <button class="nav" data-page="invest">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M15 6.5h6v6"/></svg>
-        Investments
-      </button>
+      <button class="nav" data-page="invest"><i class="fa-solid fa-chart-line"></i><span class="nav-t">Investments</span></button>
 
       <div class="grp" data-group="you">You</div>
-      <button class="nav" data-page="statements">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3h13v18h-13z"/><path d="M9 8h6M9 12h6M9 16h3.5"/></svg>
-        Statements
-      </button>
-      <button class="nav" data-page="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3 14a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 21 10a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
-        Settings
-      </button>
+      <button class="nav" data-page="statements"><i class="fa-solid fa-file-lines"></i><span class="nav-t">Statements</span></button>
+      <button class="nav" data-page="settings"><i class="fa-solid fa-gear"></i><span class="nav-t">Settings</span></button>
+
+      <button class="side-atm" data-act="find-atm"><i class="fa-solid fa-location-dot"></i><span><b>Nearest ATM</b><small>Set a GPS waypoint</small></span><i class="fa-solid fa-chevron-right"></i></button>
     </nav>
 
     <main class="main" id="view"></main>
   </div>
 
   <div class="statusbar">
-    <span><span class="key">ESC</span>Close</span>
-    <span><span class="key">D</span>Deposit</span>
-    <span><span class="key">W</span>Withdraw</span>
-    <span><span class="key">T</span>Transfer</span>
+    <div class="cs-hints">
+      <span class="cs-hint"><span class="cs-key key">ESC</span><span>Close</span></span>
+      <span class="cs-hint"><span class="cs-key key">D</span><span>Deposit</span></span>
+      <span class="cs-hint"><span class="cs-key key">W</span><span>Withdraw</span></span>
+      <span class="cs-hint"><span class="cs-key key">T</span><span>Transfer</span></span>
+    </div>
+    <span class="right sb-secure"><i class="fa-solid fa-shield-halved"></i>Encrypted session</span>
   </div>
-
 </div>
 </div>
 
@@ -133,7 +112,7 @@
     <div class="bar-brand">
       <div class="mark"></div>
       <div>
-        <div class="title-txt">Banking Manager</div>
+        <div class="title-txt">Banking <span class="cs-outline">Manager</span></div>
         <div class="sub" id="mgrSub">Staff panel</div>
       </div>
     </div>
@@ -241,6 +220,7 @@
 </div></div>
 
 <script src="js/app.js"></script>
+<script src="js/vault.js"></script>
 <script src="js/manager.js"></script>
 </body>
 </html>
