@@ -78,6 +78,7 @@ CreateThread(function()
     MySQL.query.await([[CREATE TABLE IF NOT EXISTS `cs_drug_log` (
         `id` INT NOT NULL AUTO_INCREMENT, `by` VARCHAR(64) NULL, `action` VARCHAR(255) NOT NULL, `time` INT NOT NULL,
         PRIMARY KEY (`id`), INDEX (`time`)) ENGINE=InnoDB]])
+    MySQL.query.await([[CREATE TABLE IF NOT EXISTS `cs_phone_data` (`sim` VARCHAR(16) NOT NULL, `data` LONGTEXT NOT NULL, PRIMARY KEY (`sim`)) ENGINE=InnoDB]])
     MySQL.query.await([[CREATE TABLE IF NOT EXISTS `cs_drug_bans` (
         `identifier` VARCHAR(64) NOT NULL, `name` VARCHAR(64) NULL, `reason` VARCHAR(160) NULL, `by` VARCHAR(64) NULL, `time` INT NOT NULL DEFAULT 0,
         PRIMARY KEY (`identifier`)) ENGINE=InnoDB]])

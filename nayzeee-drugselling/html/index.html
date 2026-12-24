@@ -36,68 +36,33 @@
         <div class="xp-row"><span class="xp-num" id="xpFrom"></span><div class="xp-cells" id="xpCells"></div><span class="xp-num" id="xpTo"></span></div>
     </section>
 
-    <!-- burner phone -->
+    <!-- burner phone: phone.js is the system, phone-apps.js the apps -->
     <section id="phone" class="hidden">
         <img class="ph-frame" src="img/naysung.webp" alt="">
-        <div class="ph-screen">
-            <div class="ph-status">
+        <div class="ph-screen" id="phScreen">
+            <div class="ph-wall" id="phWall"></div>
+            <div class="ph-status" id="phStatus">
                 <span id="phClock">12:00</span>
-                <span class="ph-icons"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-battery-three-quarters"></i></span>
+                <button class="ph-pill hidden" id="phPill"></button>
+                <span class="ph-icons" id="phIcons"></span>
             </div>
-            <div class="ph-evidence hidden" id="phEvidence">Evidence · read only</div>
-
-            <div class="ph-view" id="phContacts">
-                <div class="ph-head">
-                    <div class="ph-head-row">
-                        <div>
-                            <div class="ph-eyebrow" id="phNumber">Burner</div>
-                            <div class="ph-title">Chats</div>
-                        </div>
-                        <div class="ph-heat" id="phHeat"><span>Heat <b id="phHeatNum">0</b></span><div class="ph-heat-bar"><i id="phHeatFill"></i></div></div>
-                    </div>
-                </div>
-                <div class="ph-list" id="phList"></div>
-                <button class="ph-burn" id="phBurn">Burn SIM</button>
-            </div>
-
-            <div class="ph-view hidden" id="phPage">
-                <div class="ph-head">
-                    <div class="ph-eyebrow" id="phPageEyebrow">Burner</div>
-                    <div class="ph-title" id="phPageTitle"></div>
-                </div>
-                <div class="ph-list" id="phPageBody"></div>
-            </div>
-
-            <div class="ph-sheet hidden" id="phSheet">
-                <div class="ph-sheet-card">
-                    <div class="ph-sheet-title">Burn this SIM?</div>
-                    <div class="ph-sheet-text">The phone is destroyed and every text on it is gone for good. Your next burner gets a new number.</div>
-                    <div class="ph-sheet-btns"><button class="pb" id="phSheetNo">Keep it</button><button class="pb burn" id="phSheetYes">Burn it</button></div>
-                </div>
-            </div>
-
-            <div class="ph-view hidden" id="phThread">
-                <div class="ph-bar">
-                    <button class="ph-back" id="phBack"><i class="fa-solid fa-chevron-left"></i></button>
-                    <div class="ph-avatar sm" id="phThreadAvatar"></div>
-                    <div>
-                        <div class="ph-who-name" id="phThreadName"></div>
-                        <div class="ph-who-num" id="phThreadNum"></div>
-                    </div>
-                </div>
-                <div class="ph-msgs" id="phMsgs"></div>
-                <div class="ph-quick" id="phQuick"></div>
-            </div>
-
-            <nav class="ph-tabs" id="phTabs">
-                <button data-tab="contacts" class="on"><i class="fa-solid fa-message"></i><span>Chats</span></button>
-                <button data-tab="jobs"><i class="fa-solid fa-briefcase"></i><span>Jobs</span></button>
-                <button data-tab="rep"><i class="fa-solid fa-star"></i><span>Rep</span></button>
-                <button data-tab="ledger"><i class="fa-solid fa-receipt"></i><span>Ledger</span></button>
-                <button data-tab="levels" id="phLevelsTab"><i class="fa-solid fa-chart-simple"></i><span>Levels</span></button>
+            <div class="ph-evidence hidden" id="phEvidence"></div>
+            <div class="ph-view" id="phHome"></div>
+            <div class="ph-view hidden" id="phApp"></div>
+            <div class="ph-view ph-lock hidden" id="phLock"></div>
+            <div class="ph-over hidden" id="phRecents"></div>
+            <div class="ph-over ph-calling hidden" id="phCall"></div>
+            <div class="ph-shade hidden" id="phShade"></div>
+            <div class="ph-banner hidden" id="phBanner"></div>
+            <div class="ph-sheet hidden" id="phSheet"></div>
+            <nav class="ph-nav" id="phNav">
+                <button data-p="recents"><i class="fa-solid fa-bars ph-rot"></i></button>
+                <button data-p="home"><i class="ph-ring"></i></button>
+                <button data-p="back"><i class="fa-solid fa-chevron-left"></i></button>
             </nav>
-            <div class="ph-home"><span></span></div>
+            <div class="ph-dim" id="phDim"></div>
         </div>
+        <div class="ph-cam"></div>
     </section>
 
     <!-- /drugpanel -->
@@ -124,9 +89,10 @@
     <section id="toasts"></section>
 
     <script src="app.js"></script>
-    <script src="phone.js"></script>
     <script src="admin-hints.js"></script>
     <script src="map.js"></script>
+    <script src="phone.js"></script>
+    <script src="phone-apps.js"></script>
     <script src="admin.js"></script>
 </body>
 </html>

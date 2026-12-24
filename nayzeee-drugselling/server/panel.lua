@@ -811,6 +811,9 @@ reg('health', function()
     for key, label in pairs({ street = 'Street selling', dealers = 'Dealers buying', launder = 'Money laundering' }) do
         if Config.Access[key] == false then add('warn', label, 'Switched off on the Events & Switches page.') end
     end
+    local hasImage = LoadResourceFile('ox_inventory', ('web/images/%s.png'):format(Config.Burner.item)) ~= nil
+    add(hasImage and 'ok' or 'info', 'Burner phone picture', hasImage and 'In ox_inventory.' or 'Copy install/images/burner_phone.png into ox_inventory/web/images.')
+    if Config.Burner.calls ~= false and not Config.Burner.setCall and GetResourceState('pma-voice') ~= 'started' then add('info', 'Phone calls', 'pma-voice is not running, so players can ring each other but not talk.') end
     local voices = json.decode(LoadResourceFile(GetCurrentResourceName(), 'html/voices/index.json') or '[]') or {}
     add(#voices > 0 and 'ok' or 'info', 'Dealer voices', #voices > 0 and ('%d voice clips.'):format(#voices) or 'None made yet. Dealers talk in text only. See Voices in the README.')
     return out

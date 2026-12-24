@@ -30,6 +30,7 @@ server_scripts {
     'server/core.lua',
     'server/level.lua',
     'server/main.lua',
+    'server/phone.lua',
     'server/dealers.lua',
     'server/street.lua',
     'server/turf.lua',
@@ -47,6 +48,7 @@ files {
     'html/css/*.css',
     'html/app.js',
     'html/phone.js',
+    'html/phone-apps.js',
     'html/admin-hints.js',
     'html/map.js',
     'html/admin.js',      -- mock.js and mock-data.js are for the browser preview only, players never download them

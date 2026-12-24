@@ -169,3 +169,10 @@ CREATE TABLE IF NOT EXISTS `cs_drug_bans` (
     `time` INT NOT NULL DEFAULT 0,
     PRIMARY KEY (`identifier`)
 ) ENGINE=InnoDB;
+
+-- what is saved on a burner SIM: names, blocked numbers, notes, settings, call log
+CREATE TABLE IF NOT EXISTS `cs_phone_data` (
+    `sim` VARCHAR(16) NOT NULL,
+    `data` LONGTEXT NOT NULL,
+    PRIMARY KEY (`sim`)
+) ENGINE=InnoDB;

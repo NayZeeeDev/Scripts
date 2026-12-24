@@ -137,6 +137,9 @@ Config.Burner = {
     -- Every burner gets its own SIM the first time it's used. Texts live on the SIM:
     -- burn it and they're gone; get searched and whoever holds the phone can read it (read-only).
     burnTime    = 4000,
+    calls       = true,               -- players can call each other's burner numbers. Voice needs pma-voice.
+    -- another voice script: a server function that puts a player on a call channel (0 = off the call) and returns true
+    setCall     = nil,                -- function(src, channel) exports['your-voice']:SetCall(src, channel) return true end
 }
 
 --[[ ------------------------------------------------------------------------

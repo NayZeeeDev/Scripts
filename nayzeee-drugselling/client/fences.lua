@@ -436,7 +436,8 @@ end
 ---------------------------------------------------------------------------
 -- burner phone (NaySung)
 ---------------------------------------------------------------------------
-local Phone = { open = false, prop = nil }
+local Phone = { open = false, prop = nil, pins = {}, prefs = {}, torch = false }
+local Call = nil       -- { state, number, label } while a player call is ringing or going
 
 local function phoneProp(on)
     local ped = PlayerPedId()
@@ -471,6 +472,8 @@ local function openPhone(slot)
     local data, err = lib.callback.await('cs_drugselling:phone:open', false, slot)
     if not data then return CS.notify('error', err or 'The phone will not turn on.') end
     Phone.open = true
+    Phone.prefs = data.evidence and Phone.prefs or (data.data and data.data.settings or {})
+    data.torch, data.call = Phone.torch, not data.evidence and Call or nil
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(false)
     SendNUIMessage({ action = 'phone', data = data })
@@ -491,7 +494,10 @@ RegisterNUICallback('phoneThread', function(data, cb)
 end)
 RegisterNUICallback('phoneAction', function(data, cb)
     local ok, extra = lib.callback.await('cs_drugselling:phone:action', false, data.id, data.action)
-    if ok and data.action == 'location' and extra then SetNewWaypoint(extra.x, extra.y) end
+    if ok and data.action == 'location' and extra then
+        SetNewWaypoint(extra.x, extra.y)
+        Phone.pins[data.id] = { x = extra.x, y = extra.y, label = Config.Fences[data.id].label }     -- stays on the Maps app until you leave the server
+    end
     if ok and data.action == 'drop' and type(extra) == 'table' then CS.makeDrop(data.id, extra) end
     cb(ok and 1 or 0)
 end)
@@ -522,10 +528,88 @@ RegisterNUICallback('jobWaypoint', function(data, cb)
     cb(1)
 end)
 
+---------------------------------------------------------------------------
+-- the phone's own apps: one relay with a list of what it may call
+---------------------------------------------------------------------------
+local PhoneFns = { save = 1, send = 1, clear = 1, call = 1, answer = 1, hangup = 1, dial = 1, market = 1 }
+RegisterNUICallback('phoneCall', function(d, cb)
+    if not Phone.open or not PhoneFns[d.fn] then return cb({ ok = false }) end
+    local a = d.args or {}
+    local r1, r2 = lib.callback.await('cs_drugselling:phone:' .. d.fn, false, a[1], a[2])
+    if d.fn == 'save' and a[1] == 'settings' and r1 then Phone.prefs = a[2] end
+    if d.fn == 'call' and r1 then Call = { state = 'outgoing', number = tostring(a[1]) } end
+    if d.fn == 'dial' and r1 and r2 then r2.voice, r2.volume = voiceFor(a[1], r2.line), VO.volume or 0.85 end
+    cb({ ok = r1 ~= false and r1 ~= nil, a = r1, b = r2 })
+end)
+
+RegisterNUICallback('phoneLocation', function(d, cb)
+    local c = GetEntityCoords(PlayerPedId())
+    local ok, msg = lib.callback.await('cs_drugselling:phone:sendLocation', false, d.number, GetStreetNameFromHashKey(GetStreetNameAtCoord(c.x, c.y, c.z)))
+    cb({ ok = ok, b = msg })
+end)
+
+local WEATHER = {}      -- [hash] = label
+for name, label in pairs({ EXTRASUNNY = 'Sunny', CLEAR = 'Clear', NEUTRAL = 'Clear', SMOG = 'Smog', FOGGY = 'Fog', OVERCAST = 'Overcast', CLOUDS = 'Cloudy', CLEARING = 'Clearing', RAIN = 'Rain',
+    THUNDER = 'Storm', SNOW = 'Snow', BLIZZARD = 'Blizzard', SNOWLIGHT = 'Light snow', XMAS = 'Snow', HALLOWEEN = 'Dark' }) do WEATHER[joaat(name) & 0xFFFFFFFF] = label end
+RegisterNUICallback('phoneInfo', function(_, cb)
+    local c = GetEntityCoords(PlayerPedId())
+    cb({ hour = GetClockHours(), minute = GetClockMinutes(), weather = WEATHER[GetPrevWeatherTypeHashName() & 0xFFFFFFFF] or 'Clear', area = GetLabelText(GetNameOfZone(c.x, c.y, c.z)),
+        street = GetStreetNameFromHashKey(GetStreetNameAtCoord(c.x, c.y, c.z)) })
+end)
+
+RegisterNUICallback('phoneMap', function(_, cb)
+    local c = GetEntityCoords(PlayerPedId())
+    local pins = {}
+    for _, p in pairs(Phone.pins) do pins[#pins + 1] = p end
+    cb({ cal = Config.Map, me = { x = c.x, y = c.y, h = GetEntityHeading(PlayerPedId()) }, zones = Config.Street.zoneBlips and GlobalState.csZones or {}, pins = pins })
+end)
+
+RegisterNUICallback('phoneStreet', function(d, cb)
+    if d.act == 'menu' then return cb(CS.streetApp('menu') or {}) end
+    cb(1)
+    if d.act == 'start' or d.act == 'stop' then
+        closePhone()
+        CreateThread(function() CS.streetApp(d.act, d.drug) end)
+    end
+end)
+
+RegisterNUICallback('phoneCopy', function(d, cb) cb(1) lib.setClipboard(tostring(d.text or ''):sub(1, 1200)) end)
+
+-- torch: a light from the player's chest, stays on after the phone goes away
+RegisterNUICallback('phoneTorch', function(d, cb)
+    cb(1)
+    local was = Phone.torch
+    Phone.torch = d.on == true
+    if was or not Phone.torch then return end
+    CreateThread(function()
+        while Phone.torch do
+            local ped = PlayerPedId()
+            if IsEntityDead(ped) then Phone.torch = false break end
+            local from, dir = GetOffsetFromEntityInWorldCoords(ped, 0.15, 0.35, 0.45), GetEntityForwardVector(ped)
+            DrawSpotLight(from.x, from.y, from.z, dir.x, dir.y, dir.z - 0.12, 235, 245, 255, 22.0, 3.5, 0.0, 26.0, 18.0)
+            Wait(0)
+        end
+    end)
+end)
+
+-- player calls
+RegisterNetEvent('cs_drugselling:client:call', function(d)
+    if d.state == 'ended' then Call = nil else Call = { state = d.state, number = d.number, label = d.label or (Call and Call.label), voice = d.voice } end
+    d.quiet = Phone.prefs.dnd or nil
+    SendNUIMessage({ action = 'call', data = d })
+    if d.state == 'incoming' and not d.quiet and Phone.prefs.sound ~= false then
+        CreateThread(function()
+            while Call and Call.state == 'incoming' do PlaySoundFrontend(-1, 'Remote_Ring', 'Phone_SoundSet_Michael', true) Wait(3500) end
+        end)
+    end
+end)
+
 RegisterNetEvent('cs_drugselling:client:text', function(t)
     -- no burner on you, no buzz (the text still waits on your SIM)
     if not Phone.open and exports.ox_inventory:Search('count', Config.Burner.item) < 1 then return end
-    if not t.fromMe then PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true) end
+    local P = Phone.prefs
+    t.quiet = P.dnd or P.air or nil
+    if not t.fromMe and not t.quiet and P.sound ~= false then PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true) end
     SendNUIMessage({ action = 'text', data = t })
 end)
 
@@ -690,6 +774,7 @@ end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= CS.res then return end
+    Phone.torch = false
     if Talk then endTalk() end
     closePhone()
     for id in pairs(Peds) do despawnFence(id) end

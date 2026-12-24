@@ -10,6 +10,7 @@
 },
 ['empty_stash_bag'] = { label = 'Empty Duffel Bag', weight = 500, stack = true },   -- only needed with Config.Bags.requireEmptyBag
 ['dyepack_jammer']  = { label = 'Dye Pack Jammer',  weight = 300, stack = true, description = 'Lets a fence take marked bills.' },
+-- picture: copy install/images/burner_phone.png into ox_inventory/web/images
 ['burner_phone'] = {
     label = 'Burner Phone', weight = 150, stack = false, close = true,
     client = { export = 'nayzeee-drugselling.useBurner' },

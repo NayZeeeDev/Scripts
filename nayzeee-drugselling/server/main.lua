@@ -1008,6 +1008,7 @@ end)
 -- burner phone (texts live on the phone's SIM; someone else's phone opens read-only)
 ---------------------------------------------------------------------------
 local OpenPhones = {}   -- [src] = { sim, evidence, slot }
+CSS.OpenPhones, CSS.trimTexts = OpenPhones, trimTexts
 
 local function contactList(sim, evidence)
     local last = MySQL.query.await([[SELECT t.contact, t.body, t.time, t.from_me,
@@ -1024,6 +1025,14 @@ local function contactList(sim, evidence)
                 place = f.place, last = r and r.body or nil, time = r and r.time or 0, unread = r and tonumber(r.unread) or 0,
                 pickup = f.pickup and f.pickup.enabled or false, mode = f.mode,
                 offline = CSS.Offline[id] ~= nil and CSS.Offline[id] > now() }
+        end
+    end
+    local names = CSS.phoneData(sim).names
+    for contact, r in pairs(byContact) do          -- texts with other players
+        local number = contact:match('^p:(%d+)$')
+        if number then
+            out[#out + 1] = { id = contact, player = true, sim = number, label = names[number] or CSS.simNumber(number), number = CSS.simNumber(number), about = '',
+                last = r.body, time = r.time, unread = tonumber(r.unread) or 0, offline = false }
         end
     end
     table.sort(out, function(a, b) if a.time ~= b.time then return a.time > b.time end return a.label < b.label end)
@@ -1058,6 +1067,7 @@ lib.callback.register('cs_drugselling:phone:open', function(src, slot)
         heat = math.floor(CSS.heat(identifier)), heatMax = Config.Heat.max,
         burnTime = Config.Burner.burnTime,
         levels = true,
+        data = CSS.phoneData(sim), dirty = not evidence and Bridge.GetMoney(src, 'black_money') or nil, calls = Config.Burner.calls ~= false,
     }
 end)
 
@@ -1069,7 +1079,8 @@ end)
 
 lib.callback.register('cs_drugselling:phone:thread', function(src, fenceId)
     local ph = OpenPhones[src]
-    if not ph or not Config.Fences[fenceId] then return { messages = {}, info = {} } end
+    local player = type(fenceId) == 'string' and fenceId:match('^p:%d+$') ~= nil
+    if not ph or not (player or Config.Fences[fenceId]) then return { messages = {}, info = {} } end
     local identifier = Bridge.Identifier(src)
     if not ph.evidence then MySQL.update('UPDATE cs_fence_texts SET seen = 1 WHERE sim = ? AND contact = ? AND seen = 0', { ph.sim, fenceId }) end
     local rows = MySQL.query.await('SELECT from_me, body, time FROM cs_fence_texts WHERE sim = ? AND contact = ? ORDER BY id DESC LIMIT ?',
@@ -1078,7 +1089,7 @@ lib.callback.register('cs_drugselling:phone:thread', function(src, fenceId)
     for i = #rows, 1, -1 do out[#out + 1] = { fromMe = rows[i].from_me == 1 or rows[i].from_me == true, body = rows[i].body, time = rows[i].time } end
     local f = Config.Fences[fenceId]
     local extra = { evidence = ph.evidence }
-    if not ph.evidence then
+    if not ph.evidence and not player then
         local idx, t = CSS.repTier(identifier, fenceId)
         extra.rep, extra.repIndex = t.name, idx
         extra.canDrop = CSS.canDrop and CSS.canDrop(identifier, fenceId) or false
@@ -1133,7 +1144,9 @@ lib.callback.register('cs_drugselling:phone:burn', function(src)
     local s = ph.slot and burnerSlot(src, ph.slot)
     if s and (not s.metadata or s.metadata.sim ~= ph.sim) then return false, 'That phone is gone.' end
     if s and not Bridge.RemoveItem(src, Config.Burner.item, 1, nil, s.slot) then return false, 'Could not burn it.' end
+    CSS.endCall(src, 'hangup')
     CSS.burnSim(Bridge.Identifier(src), ph.sim)
+    CSS.wipePhone(ph.sim)
     OpenPhones[src] = nil
     return true, 'SIM burned. Every text on it is gone.'
 end)

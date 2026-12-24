@@ -73,12 +73,24 @@
     };
 
     const reply = { rates: ['What are you paying right now?', 'Narcotics: Medium · Jewelry: High · Marked Bills: Highest'], location: ['Where you at?', 'Pull up. Dropped you a pin.'], owed: ['We square?', 'We square. Nothing owed.'], drop: ['Got a drop spot?', 'Leave the bag by the bins on Carson Ave. You got 15 min.'], pickup: ['Can your driver come grab some bags?', 'Leave the bags in my garage and text me when they are in.'], ready: ['Bags are in the garage.', 'Shorty is on the way.'] };
+    const PF = {
+        save: () => yes(), clear: () => yes(), hangup: () => yes(), market: () => ({ ok: true, a: D.market }),
+        send(n, body) { const t = Math.floor(Date.now() / 1000); setTimeout(() => send('text', { contact: 'p:' + n, label: '', body, fromMe: true, time: t }), 60); return yes(); },
+        call(n) { setTimeout(() => send('call', { state: 'talking', number: n, voice: true }), 2500); return yes(); },
+        answer() { send('call', { state: 'talking', number: D.simJ, voice: true }); return yes(); },
+        dial: () => yes({ line: "What's up with it? Show me what you got.", owes: false }),
+    };
     window.Mock = {
         async handle(name, d) {
             await load;
             if (!D) { D = window.MOCK_DATA; shift(D, Math.floor(Date.now() / 1000) - D.now); }
             if (name === 'adminCall') return FN[d.fn] ? clone(FN[d.fn](...d.args)) : no();
-            if (name === 'phoneThread') return clone(D.threads[d.id]);
+            if (name === 'phoneThread') return clone(D.threads[d.id] || { messages: [], info: {} });
+            if (name === 'phoneCall') return PF[d.fn] ? clone(PF[d.fn](...(d.args || []))) : no();
+            if (name === 'phoneLocation') { const t = Math.floor(Date.now() / 1000); send('text', { contact: 'p:' + d.number, label: '', body: 'geo:118.0,-1951.0|Grove Street', fromMe: true, time: t }); return { ok: true }; }
+            if (name === 'phoneInfo') return { hour: 22, minute: 14, weather: 'Clear', area: 'Davis', street: 'Grove Street' };
+            if (name === 'phoneMap') return { cal: D.open.meta.map, me: { x: 118, y: -1951, h: 40 }, zones: D.zones.zones, pins: [{ x: -141.7, y: -1693.4, label: 'OG Tre' }] };
+            if (name === 'phoneStreet') return d.act === 'menu' ? clone(D.streetMenu) : 1;
             if (name === 'phoneTab') return clone(d.tab === 'contacts' ? D.phone.contacts : D[d.tab]);
             if (name === 'phoneAction') {
                 const now = Math.floor(Date.now() / 1000), label = dealer(d.id).label;
@@ -95,7 +107,8 @@
     // open any screen from the console, or with index.html#phone, #dialog, #hud or #toasts
     window.Preview = {
         async admin() { await window.Mock.handle('x', {}); send('admin', clone(D.open)); },
-        async phone(evidence) { await window.Mock.handle('x', {}); send('phone', { ...clone(D.phone), heat: 64, evidence: !!evidence }); },
+        async phone(evidence) { await window.Mock.handle('x', {}); send('phone', { ...clone(D.phone), evidence: !!evidence }); },
+        async ring() { await window.Preview.phone(); send('call', { state: 'incoming', number: D.simJ, label: 'Jamal' }); },
         dialog() { send('dialog', { eyebrow: 'Forum Drive Apartments', name: 'OG Tre', text: "What's up with it? Show me what you got.", options: [{ id: 'person', label: 'Sell the bag on my back', money: '$8,420', note: 'hot bills' }, { id: 'trunk', label: "Sell what's in my trunk (3 bags)", money: '$21,960' }, { id: 'launder', label: 'Wash some dirty money', note: '25% cut, back in 5 pieces' }, { id: 'front:1', label: 'Front me 25 Weed', money: '$750', note: 'pay back in 60 min' }, { id: 'rates', label: 'What are you buying?' }, { id: 'leave', label: 'Nothing. Later.' }] }); },
         hud() { send('bag', { units: 13, capacity: 20, value: 8600, full: false, added: [{ qty: 2, label: 'Stolen Watch' }] }); send('xp', { kind: 'street', label: 'Trapstar', level: 3, nextLevel: 4, from: 0.35, to: 0.7, gained: 50, duration: 600000 }); },
         toasts() {

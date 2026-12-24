@@ -14,11 +14,12 @@
 2. In `ox_inventory/data/items.lua`, change `CS-Drugselling.useStashBag` and `CS-Drugselling.useBurner` to `nayzeee-drugselling.useStashBag` and `nayzeee-drugselling.useBurner`. The old names still work, but the new ones are safer.
 3. Copy your own changes from the old `config.lua`, and your `html/voices` folder if you made voice lines.
 
-The database tables (`cs_*`), events and the `cs_drugselling.admin` ace kept their names, so levels, rep, debts, zones, panel settings and permissions carry over. One new table, `cs_drug_bans`, is made on the first start.
+The database tables (`cs_*`), events and the `cs_drugselling.admin` ace kept their names, so levels, rep, debts, zones, panel settings and permissions carry over. Two new tables, `cs_drug_bans` and `cs_phone_data`, are made on the first start.
 
 ## Install
 1. Remove the old `svdden_drugsellingv2` folder and its `ensure` line, then drop in `nayzeee-drugselling`. Trap levels carry over because it uses the same `drug_selling_skills` table.
 2. Paste `install/ox_inventory_items.lua` into `ox_inventory/data/items.lua`. Skip any items you already have.
+   Copy `install/images/burner_phone.png` into `ox_inventory/web/images`. That is the phone's inventory picture.
 3. In `server.cfg`, ensure the dependencies first, then `ensure nayzeee-drugselling`. The tables are created on start, and `sql.sql` is there if you prefer to run it yourself.
 4. Move the fences to your map. Stand where a fence should be and run `/fencecoords` (admins only). It copies a `vec4(...)` for you.
 5. Match `Config.Contraband` to the item names your robbery scripts give out.
@@ -68,15 +69,26 @@ After you edit or add a line, run the tool again. It only makes the missing clip
 
 ## NaySung burner phone
 Use the `burner_phone` item, or `/burner` with the item in your inventory. Each phone gets its own SIM number on first use.
-- **Chats:** every dealer, last message, unread count, and a *dark* tag when a dealer has gone quiet. Quick replies: *Rates?*, *Where you at?* (sets GPS, which replaces the blips), *We square?*, *Got a drop spot?* (Known+), and for Kenji *Send your driver* / *Bags are in*.
-- **Jobs:** dealer orders ("need 20 meth in 30 min, paying 1.4x"). Sell them the item before the timer runs out to get the bonus wired and extra rep. Dealers only send orders once you're **Known** with them.
-- **Rep:** Stranger → Known → Trusted → Plug per dealer. Each tier pays more and shortens the wait between deals. OG Tre launders from Known, Kenji's driver unlocks at Trusted.
-- **Ledger:** the last 40 payouts with a total for today.
-- **Jobs:** also shows what you owe (fronts) and your open dead drop.
-- **Levels:** your street level and stash bag level with their bonuses, today's street money, your dirty money, and your crew's turf (collect the turf money here).
-- **Heat meter:** goes up with every sale and police call, cools off over time.
-- **Burn SIM:** destroys the phone and every text on it. Your next burner gets a new number.
-- **Evidence:** if police seize someone's burner and open it, they see that SIM's texts read-only (blue banner). They can't reply or use the other tabs.
+
+It works like a normal phone: lock screen with notifications, home screen with widgets, a quick panel (click the top bar), recent apps, and home and back buttons. **ESC** or **Backspace** goes back.
+
+| App | What it does |
+|---|---|
+| Messages | Dealers and other players. Dealers have quick replies: *Rates?*, *Where you at?* (sets GPS), *We square?*, *Got a drop spot?* (Known+), and *Send your driver* for Kenji. Players get normal texts and a share-location button |
+| Phone | Keypad, call log and contacts. Call any burner number, or call a dealer. Save, edit and block numbers |
+| Maps | You, the hood zones, your open drop, and every dealer you asked for a location. Tap to set GPS |
+| Wallet | Dirty money, the last 7 days, every payout, and what you owe |
+| Street | What you can sell where you stand, whose turf it is, and start or stop selling |
+| Jobs | Dealer orders, debts and your dead drop with timers |
+| Market | What each dealer pays right now. A dealer shows up once you're Known with him |
+| Rep, Levels | Rep with every dealer, street and stash bag levels, heat, and your crew's turf money |
+| Notes, Clock, Calculator | Notes stay on the SIM. The clock has a stopwatch and a timer |
+| Snake, 2048 | With high scores |
+| Settings | Sound, do not disturb, airplane mode, brightness, size, wallpaper, lock screen, blocked numbers, burn SIM |
+
+- **Voice on player calls** needs `pma-voice`. For another voice script, set `Config.Burner.setCall`. Turn calls off with `Config.Burner.calls = false`.
+- **Burn SIM** destroys the phone with every text, contact and note on it. The next burner gets a new number.
+- **Evidence:** whoever opens someone else's burner can read its texts, contacts, call log and notes. They can't send, call or change anything.
 
 ## Street selling (/selldrug)
 The original street hustle, kept the way it was with three upgrades: you pick what you sell, buyers keep coming, and they come faster as you level up.
@@ -186,4 +198,4 @@ Every dealer uses a base-game GTA ped (no streamed add-on peds), picked for the 
 To change a dealer's ped, set his `model` in config.lua. You can also pick a fixed outfit with `components = { { slot, drawable, texture }, ... }`; without it the ped uses its default look.
 
 ## Preview without the game
-Open `html/index.html` in a browser. It loads sample data from `mock.js`. Add `#phone`, `#dialog`, `#hud` or `#toasts` to the address for the other screens. In game none of this is loaded.
+Open `html/index.html` in a browser. It loads sample data from `mock.js`. Add `#phone`, `#ring`, `#dialog`, `#hud` or `#toasts` to the address for the other screens. In game none of this is loaded.

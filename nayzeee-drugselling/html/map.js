@@ -1,12 +1,12 @@
 // The zone map on the Turf page: pan, zoom, pick a zone, draw or reshape one.
 // It is one element that stays alive while the page around it redraws, so the picture never reloads.
-(() => {
+function createZoneMap() {
     const NS = 'http://www.w3.org/2000/svg';
     const root = document.createElement('div');
     root.className = 'zmap';
     root.innerHTML = '<img src="img/map.webp" alt="" draggable="false"><svg></svg>';
     const img = root.firstChild, svg = root.lastChild;
-    const S = { cal: null, k: 0, x: 0, y: 0, zones: [], sel: null, draw: null, me: null, dealers: [], on: {} };   // k = screen px per picture width
+    const S = { cal: null, k: 0, x: 0, y: 0, zones: [], sel: null, draw: null, me: null, dealers: [], pins: [], on: {} };   // k = screen px per picture width
     const MAXZ = 40;
 
     /* game position -> share of the picture -> screen, and back */
@@ -22,9 +22,9 @@
         S.y = Math.min(h * pad, Math.max(h * (1 - pad) - S.k, S.y));
     }
     function zoomAt(f, cx, cy) { const old = S.k; S.k *= f; const { w, h } = size(), min = Math.max(w, h); S.k = Math.max(min * 0.8, Math.min(min * MAXZ, S.k)); f = S.k / old; S.x = cx - (cx - S.x) * f; S.y = cy - (cy - S.y) * f; paint(); }
-    function focus(points, room = 3.2) {
+    function focus(points, room = 3.2, least = 120) {
         const xs = points.map((p) => p.x), ys = points.map((p) => p.y), { w, h } = size();
-        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(120, (Math.max(...xs) - Math.min(...xs)) * room, (Math.max(...ys) - Math.min(...ys)) * room * (w / h));
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, span = Math.max(least, (Math.max(...xs) - Math.min(...xs)) * room, (Math.max(...ys) - Math.min(...ys)) * room * (w / h));
         S.k = w / (span * S.cal.sx);
         const min = Math.max(w, h); S.k = Math.max(min * 0.8, Math.min(min * MAXZ, S.k));
         S.x = w / 2 - (cx * S.cal.sx + S.cal.ox) * S.k; S.y = h / 2 - (S.cal.oy - cy * S.cal.sy) * S.k;
@@ -65,6 +65,7 @@
             if (p.length > 2) p.forEach((a, i) => { const m = toScreen(a), n = toScreen(p[(i + 1) % p.length]); if (Math.hypot(m.x - n.x, m.y - n.y) > 46 * u) el('circle', { cx: (m.x + n.x) / 2, cy: (m.y + n.y) / 2, r: 4.5 * u, class: 'z-mid', 'data-m': i }); });
             p.forEach((a, i) => { const s = toScreen(a); el('circle', { cx: s.x, cy: s.y, r: 7 * u, class: `z-pt${i === p.length - 1 ? ' last' : ''}`, 'data-p': i }); });
         }
+        S.pins.forEach((d) => { const p = toScreen(d); el('path', { d: 'M0,0 C-3,-7 -9,-10 -9,-17 A9,9 0 1 1 9,-17 C9,-10 3,-7 0,0 Z', transform: `translate(${p.x},${p.y}) scale(${u})`, class: `z-pin ${d.kind || ''}` }); if (d.label) el('text', { x: p.x, y: p.y - 31 * u, class: 'z-dl' }, d.label); });
         if (S.me) { const p = toScreen(S.me); el('circle', { cx: p.x, cy: p.y, r: 13 * u, class: 'z-me0' }); el('path', { d: 'M0,-9 L6,7 L0,3 L-6,7 Z', transform: `translate(${p.x},${p.y}) rotate(${-(S.me.h || 0)}) scale(${u * 1.1})`, class: 'z-me' }); }
         if (S.on.paint) S.on.paint();
     }
@@ -96,7 +97,7 @@
         root.classList.remove('drag');
         if (g.pt !== null) return changed();
         if (g.moved || e.type === 'pointercancel') return;
-        if (S.draw) { if (S.draw.points.length < 40) S.draw.points.push(toGame(g.x, g.y)); changed(); } else if (S.on.pick) S.on.pick(g.z || null);
+        if (S.draw) { if (S.draw.points.length < 40) S.draw.points.push(toGame(g.x, g.y)); changed(); } else if (S.on.pick) S.on.pick(g.z || null, toGame(g.x, g.y));
     };
     root.addEventListener('pointerup', drop);
     root.addEventListener('pointercancel', drop);
@@ -104,8 +105,8 @@
     root.addEventListener('wheel', (e) => { if (e.target.closest('.z-ui')) return; e.preventDefault(); const p = at(e); zoomAt(Math.exp(-Math.sign(e.deltaY) * 0.22), p.x, p.y); }, { passive: false });
     window.addEventListener('resize', paint);
 
-    window.ZoneMap = {
-        S, paint, focus, crossed, area, circle,
+    return {
+        S, root, paint, focus, crossed, area, circle,
         zoom: (f) => zoomAt(f, size().w / 2, size().h / 2),
         mount(box) {
             box.prepend(root);
@@ -113,4 +114,5 @@
             paint();
         },
     };
-})();
+}
+window.ZoneMap = createZoneMap();       // the drug panel's map; the phone makes its own

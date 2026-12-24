@@ -331,6 +331,14 @@ end
 -- staff ended the session from the Boss Panel
 RegisterNetEvent('cs_drugselling:client:stopSelling', function() stop('The block is too hot. You stopped selling.', 'warning') end)
 
+-- the Street app on the burner
+function CS.streetApp(act, drug)
+    if act == 'start' then return start(drug) end
+    if act == 'stop' then return stop('You stopped selling.') end
+    local data, err = lib.callback.await('cs_drugselling:street:menu', false)
+    return { selling = Selling ~= nil, menu = data or nil, err = err }
+end
+
 local function command()
     if Selling then return stop('You stopped selling.') end
     if IsPedInAnyVehicle(PlayerPedId(), false) then return CS.notify('error', 'You cannot sell drugs from a vehicle!') end
