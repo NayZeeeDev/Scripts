@@ -388,6 +388,6 @@ Config.Admin = {
     bypassRestrictions = true,                   -- admins may join restricted channels
 }
 
--- Notifications: 'auto' (ox_lib → framework → GTA feed) | 'ox' | 'esx' | 'qb' | 'gta' | 'custom'
--- For 'custom' edit Bridge.Notify in bridge/client.lua.
-Config.Notify = 'auto'
+-- Notifications: 'nui' (the radio list's own design, top centre) | 'auto' (ox_lib → framework → GTA feed)
+-- | 'ox' | 'esx' | 'qb' | 'gta' | 'custom'. For 'custom' edit Bridge.Notify in bridge/client.lua.
+Config.Notify = 'nui'

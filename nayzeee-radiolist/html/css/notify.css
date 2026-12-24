@@ -1,0 +1,56 @@
+/* ═══════════════════════════════════════════════════════════
+   NAYZEEE RADIO LIST · notifications + on-screen cards
+   One stacked column at the top centre (24u down, or just under
+   the channel bar when the bar sits there). Toasts, panic alerts
+   and join requests share it with a 10u gap: nothing overlaps.
+   ═══════════════════════════════════════════════════════════ */
+.stack{position:fixed;left:50%;top:var(--stack-top,calc(24 * var(--u)));transform:translateX(-50%);z-index:60;
+  display:flex;flex-direction:column;align-items:center;gap:calc(10 * var(--u));pointer-events:none;font-family:var(--font);
+  transition:top 300ms cubic-bezier(.16,1,.3,1)}
+
+/* toast */
+.toast{--t:var(--a);--life:5000ms;position:relative;display:flex;align-items:center;gap:calc(12 * var(--u));width:calc(420 * var(--u));min-height:calc(60 * var(--u));
+  padding:calc(12 * var(--u)) calc(18 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));border-radius:calc(6 * var(--u));overflow:hidden;
+  background:rgba(12,12,15,.97);border:1px solid rgba(255,255,255,.09);box-shadow:0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(0,0,0,.55);
+  pointer-events:auto;animation:toast-in .35s cubic-bezier(.16,1,.3,1) both}
+.toast.out{animation:toast-out .22s ease-in both}
+@keyframes toast-in{from{opacity:0;transform:translateY(calc(-18 * var(--u))) scale(.97)}to{opacity:1;transform:none}}
+@keyframes toast-out{to{opacity:0;transform:translateY(calc(-14 * var(--u))) scale(.98)}}
+.toast.info{--t:var(--a)}
+.toast.success{--t:var(--ok)}
+.toast.warning{--t:var(--warn)}
+.toast.error{--t:var(--bad)}
+.toast .ic,.ncard .ic{flex:none;display:grid;place-items:center;width:calc(36 * var(--u));height:calc(36 * var(--u));border-radius:calc(4 * var(--u));
+  color:rgb(var(--t));background:rgba(var(--t) / .14);box-shadow:inset 0 0 0 1px rgba(var(--t) / .22);font-size:calc(15 * var(--u))}
+.toast .tx{flex:1;min-width:0}
+.toast .t{font-size:calc(14 * var(--u));font-weight:700;color:#F4F6F8;line-height:1.3;overflow-wrap:anywhere}
+.toast .m{margin-top:calc(2 * var(--u));font-size:calc(13 * var(--u));font-weight:400;color:rgba(255,255,255,.62);line-height:1.4;overflow-wrap:anywhere}
+.toast .tx > .m:only-child{margin-top:0;font-weight:500;color:#F4F6F8}
+.toast .m b{color:#F4F6F8;font-weight:600}
+.toast .life{position:absolute;left:0;right:0;bottom:0;height:calc(2 * var(--u));background:rgb(var(--t));opacity:.75;transform-origin:left;
+  animation:toast-life var(--life) linear forwards}
+@keyframes toast-life{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.toast.click{cursor:pointer}
+
+/* on-screen timer card (panic alerts, join requests) */
+.ncard{--t:var(--warn);position:relative;width:calc(420 * var(--u));padding:calc(12 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+  border-radius:calc(6 * var(--u));background:rgba(12,12,15,.97);border:1px solid rgba(255,255,255,.09);box-shadow:0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(0,0,0,.55);
+  pointer-events:auto;animation:toast-in .35s cubic-bezier(.16,1,.3,1) both}
+.ncard.out{animation:toast-out .22s ease-in both}
+.ncard.info{--t:var(--a)}
+.ncard .top{display:flex;align-items:center;gap:calc(12 * var(--u))}
+.ncard .tt{flex:1;min-width:0}
+.ncard .tt small{display:block;font-size:calc(10 * var(--u));font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgb(var(--t))}
+.ncard .tt b{display:block;margin-top:calc(3 * var(--u));font-size:calc(15 * var(--u));font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#F4F6F8;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ncard .cd{font-size:calc(26 * var(--u));font-weight:700;color:#F4F6F8;font-variant-numeric:tabular-nums;line-height:1}
+.ncard .cd small{font-size:calc(11 * var(--u));font-weight:600;color:rgba(255,255,255,.38);margin-left:calc(2 * var(--u))}
+.ncard .bar5{height:calc(5 * var(--u));margin:calc(11 * var(--u)) 0 calc(9 * var(--u));border-radius:calc(3 * var(--u));background:rgba(255,255,255,.07);overflow:hidden}
+.ncard .bar5 i{display:block;height:100%;width:100%;background:rgb(var(--t));transform-origin:left;transition:transform 1s linear}
+.ncard .kv{display:flex;justify-content:space-between;gap:calc(12 * var(--u));padding:calc(5 * var(--u)) 0;border-top:1px solid rgba(255,255,255,.055);font-size:calc(12 * var(--u))}
+.ncard .kv span{color:rgba(255,255,255,.38);font-weight:700;letter-spacing:.16em;text-transform:uppercase;font-size:calc(10 * var(--u))}
+.ncard .kv b{color:#F4F6F8;font-weight:600;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:calc(6 * var(--u))}
+.ncard .kv b i{color:rgb(var(--t));font-size:calc(11 * var(--u))}
+.ncard .kv code{font:600 calc(12 * var(--u))/1 var(--font);color:rgb(var(--t))}
+.ncard.beat .ic{animation:ncard-beat 1s ease-in-out infinite}
+@keyframes ncard-beat{50%{transform:scale(1.08)}}

@@ -3,58 +3,58 @@
    Rows slide to the top while their player talks. In the clear
    skin it is just portraits and names floating on the edge.
    ═══════════════════════════════════════════════════════════ */
-.list{position:absolute;right:22px;top:36%;width:var(--lw,300px);transform:scale(var(--ls,1));transform-origin:top right;opacity:var(--o,1);
+.list{position:absolute;right:calc(22 * var(--u));top:36%;width:var(--lw,calc(300 * var(--u)));transform:scale(var(--ls,1));transform-origin:top right;opacity:var(--o,1);
   transition:opacity 260ms ease,transform 320ms cubic-bezier(.2,.7,.2,1)}
 
 .list.free{right:auto;left:calc(var(--lx) * 100%);top:calc(var(--ly) * 100%);transform-origin:top left}
-.list.out,.hud.is-hidden .list,.hud.is-paused .list{opacity:0;transform:translateX(24px) scale(var(--ls,1))}
+.list.out,.hud.is-hidden .list,.hud.is-paused .list{opacity:0;transform:translateX(calc(24 * var(--u))) scale(var(--ls,1))}
 
-.lc{--cut:16px;padding:1px;background:linear-gradient(160deg,rgba(8,175,162,.45),rgba(255,255,255,.08) 40%);clip-path:var(--nz-shape)}
-.lc-in{--cut:15px;position:relative;overflow:hidden;background:rgba(var(--bg-rgb,9,10,11),calc(.92 * var(--bg-k,1)));clip-path:var(--nz-shape)}
-.lc-in::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,var(--acc),rgba(8,175,162,0))}
+.lc{--cut:calc(16 * var(--u));padding:1px;background:linear-gradient(160deg,rgba(8,175,162,.45),rgba(255,255,255,.08) 40%);clip-path:var(--nz-shape)}
+.lc-in{--cut:calc(15 * var(--u));position:relative;overflow:hidden;background:rgba(var(--bg-rgb,9,10,11),calc(.92 * var(--bg-k,1)));clip-path:var(--nz-shape)}
+.lc-in::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(2 * var(--u));background:linear-gradient(90deg,var(--acc),rgba(8,175,162,0))}
 .hud[data-skin="glass"] .lc,.hud[data-skin="clear"] .lc{background:none;clip-path:none;padding:0}
-.hud[data-skin="glass"] .lc-in{clip-path:none;border-radius:2px;background:linear-gradient(270deg,rgba(var(--bg-rgb,5,6,7),calc(.6 * var(--bg-k,1))),rgba(var(--bg-rgb,5,6,7),calc(.3 * var(--bg-k,1))) 70%,rgba(var(--bg-rgb,5,6,7),calc(.05 * var(--bg-k,1))))}
+.hud[data-skin="glass"] .lc-in{clip-path:none;border-radius:calc(2 * var(--u));background:linear-gradient(270deg,rgba(var(--bg-rgb,5,6,7),calc(.6 * var(--bg-k,1))),rgba(var(--bg-rgb,5,6,7),calc(.3 * var(--bg-k,1))) 70%,rgba(var(--bg-rgb,5,6,7),calc(.05 * var(--bg-k,1))))}
 .hud[data-skin="clear"] .lc-in{clip-path:none;background:none;overflow:visible}
 .hud[data-skin="clear"] .lc-in::before{top:auto;bottom:0;height:1px;background:linear-gradient(270deg,var(--acc),rgba(255,255,255,0))}
 
-.lh{display:flex;align-items:center;gap:10px;padding:12px 12px 10px}
+.lh{display:flex;align-items:center;gap:calc(10 * var(--u));padding:calc(12 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u))}
 .lh .chico{background:linear-gradient(155deg,var(--acc-hi),var(--acc-lo))}
 .lh-t{flex:1;min-width:0}
-.lh-t b{display:block;font:400 19px/1 var(--lcd);letter-spacing:.07em;color:var(--acc-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lh-t small{display:block;margin-top:3px;font-size:9.5px;color:var(--ink-2);font-weight:300;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lh-n{flex:none;font:700 11px/1 var(--mono);color:var(--white);padding:4px 7px;border-radius:5px;background:rgba(0,0,0,.45);border:1px solid var(--line-soft)}
+.lh-t b{display:block;font:800 calc(15 * var(--u))/1 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--acc-hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh-t small{display:block;margin-top:calc(3 * var(--u));font-size:calc(9.5 * var(--u));color:var(--ink-2);font-weight:300;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh-n{flex:none;font:700 calc(11 * var(--u))/1 var(--mono);color:var(--white);padding:calc(4 * var(--u)) calc(7 * var(--u));border-radius:calc(5 * var(--u));background:rgba(0,0,0,.45);border:1px solid var(--line-soft)}
 .lh-n::after{content:' ON';font-weight:500;color:var(--ink-3)}
 
-.rows{position:relative;margin:0 6px;border-top:1px solid var(--line-hair);transition:height 300ms cubic-bezier(.2,.7,.2,1)}
+.rows{position:relative;margin:0 calc(6 * var(--u));border-top:1px solid var(--line-hair);transition:height 300ms cubic-bezier(.2,.7,.2,1)}
 .hud[data-skin="clear"] .rows{border-top:0}
-.row{position:relative;display:flex;align-items:center;gap:9px;height:42px;padding:0 8px 0 4px;border-radius:7px;overflow:visible}
-.rows .row{position:absolute;left:0;right:0;top:4px;transform:translateY(calc(var(--i,0) * var(--step,44px)));
+.row{position:relative;display:flex;align-items:center;gap:calc(9 * var(--u));height:calc(42 * var(--u));padding:0 calc(8 * var(--u)) 0 calc(4 * var(--u));border-radius:calc(7 * var(--u));overflow:visible}
+.rows .row{position:absolute;left:0;right:0;top:calc(4 * var(--u));transform:translateY(calc(var(--i,0) * var(--step,calc(44 * var(--u)))));
   transition:transform 360ms cubic-bezier(.2,.8,.2,1),opacity 220ms ease,background 200ms ease}
 .rows .row.in{animation:row-in 320ms cubic-bezier(.2,.7,.2,1) both}
-@keyframes row-in{from{opacity:0;margin-left:18px}to{opacity:1;margin-left:0}}
+@keyframes row-in{from{opacity:0;margin-left:calc(18 * var(--u))}to{opacity:1;margin-left:0}}
 .rows .row.gone{opacity:0}
-.row::before{content:'';position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--acc-hi);box-shadow:0 0 9px var(--acc);
+.row::before{content:'';position:absolute;left:0;top:calc(9 * var(--u));bottom:calc(9 * var(--u));width:calc(3 * var(--u));border-radius:0 calc(3 * var(--u)) calc(3 * var(--u)) 0;background:var(--acc-hi);box-shadow:0 0 calc(9 * var(--u)) var(--acc);
   transform:scaleY(0);transition:transform 200ms cubic-bezier(.2,.7,.2,1)}
 .row.talk{background:linear-gradient(90deg,rgba(8,175,162,.22),rgba(8,175,162,.05) 78%,rgba(8,175,162,0))}
 .row.talk::before{transform:none}
-.row .pf{--sz:calc(32px * var(--ps,1));--rw:1.5px;margin-left:6px}
-.row .rx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px}
-.row .nm{min-width:0;display:flex;align-items:center;gap:5px}
+.row .pf{--sz:calc(calc(32 * var(--u)) * var(--ps,1));--rw:calc(1.5 * var(--u));margin-left:calc(6 * var(--u))}
+.row .rx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:calc(3 * var(--u))}
+.row .nm{min-width:0;display:flex;align-items:center;gap:calc(5 * var(--u))}
 .row .nm .cs,.row .nm .tag,.row .nm .sid,.row .nm .flag{flex:none}
-.row .sub{display:flex;align-items:center;gap:6px;height:17px;min-width:0}
+.row .sub{display:flex;align-items:center;gap:calc(6 * var(--u));height:calc(17 * var(--u));min-width:0}
 .row .sub:empty,.row .sub .acx:empty{display:none}
 .row .sub .acx:empty + .gun:not(.on){display:none}
-.row .nm b{font-size:12.5px;font-weight:500;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.row .nm b{font-size:calc(12.5 * var(--u));font-weight:500;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .row.talk .nm b{font-weight:600}
-.row.down .nm b{color:#ff8a8e}
-.row .you{flex:none;font:700 8px/1 var(--font);letter-spacing:.12em;color:var(--acc-hi);padding:3px 4px;border-radius:3px;background:var(--teal-wash);border:1px solid var(--teal-edge)}
-.row .eq{flex:none;display:flex;align-items:flex-end;gap:2px;height:12px;width:13px;opacity:.18}
-.row .eq i{width:3px;animation-play-state:paused;transform:scaleY(.3)}
+.row.down .nm b{color:rgb(var(--warn))}
+.row .you{flex:none;font:700 calc(8 * var(--u))/1 var(--font);letter-spacing:.12em;color:var(--acc-hi);padding:calc(3 * var(--u)) calc(4 * var(--u));border-radius:calc(3 * var(--u));background:var(--teal-wash);border:1px solid var(--teal-edge)}
+.row .eq{flex:none;display:flex;align-items:flex-end;gap:calc(2 * var(--u));height:calc(12 * var(--u));width:calc(13 * var(--u));opacity:.18}
+.row .eq i{width:calc(3 * var(--u));animation-play-state:paused;transform:scaleY(.3)}
 .row.talk .eq{opacity:1}
 .row.talk .eq i{animation-play-state:running}
 .hud:not(.show-ids) .row .sid,.hud:not(.show-cs) .cs,.hud:not(.show-jobs) .tag{display:none}
 
-.lf{display:flex;align-items:center;gap:8px;height:28px;margin-top:4px;padding:0 12px;border-top:1px solid var(--line-hair);background:rgba(0,0,0,.2)}
+.lf{display:flex;align-items:center;gap:calc(8 * var(--u));height:calc(28 * var(--u));margin-top:calc(4 * var(--u));padding:0 calc(12 * var(--u));border-top:1px solid var(--line-hair);background:rgba(0,0,0,.2)}
 .hud[data-skin="clear"] .lf,.hud[data-skin="glass"] .lf{background:none;border-top:0}
-.lf .more{font:600 10px var(--mono);color:var(--ink-2);padding:2px 6px;border-radius:4px;background:rgba(0,0,0,.45);border:1px solid var(--line-soft)}
+.lf .more{font:600 calc(10 * var(--u)) var(--mono);color:var(--ink-2);padding:calc(2 * var(--u)) calc(6 * var(--u));border-radius:calc(4 * var(--u));background:rgba(0,0,0,.45);border:1px solid var(--line-soft)}
 .lf .more:empty{display:none}

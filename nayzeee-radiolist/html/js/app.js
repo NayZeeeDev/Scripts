@@ -8,90 +8,69 @@
 'use strict';
 (() => {
 
-const IN_GAME = typeof window.GetParentResourceName === 'function';
-const RES = IN_GAME ? window.GetParentResourceName() : 'nayzeee-radiolist';
+// in game the NUI page has window.invokeNative; in a browser mock.js stands in for Lua
+const IN_GAME = typeof window.invokeNative === 'function';
+const RES = typeof window.GetParentResourceName === 'function' ? window.GetParentResourceName() : 'nayzeee-radiolist';
+const U = (n) => `calc(${n} * var(--u))`;
+const FI = (name, cls) => `<i class="fa-solid fa-${name}${cls ? ' ' + cls : ''}"></i>`;
 const $ = (s, r = document) => r.querySelector(s);
 const now = () => performance.now();
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 function post(name, data) {
-  if (!IN_GAME) return Promise.resolve(Demo.post(name, data));
   return fetch(`https://${RES}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(data || {}) })
     .then((r) => r.json()).catch(() => null);
 }
 
 // ── icons ─────────────────────────────────────────────────────────
-const SV = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"${extra}>${d}</svg>`;
 const ICON = {
-  ant: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="2"/><path d="M12 12v9M9 21h6M8.3 6.3a5.2 5.2 0 0 0 0 7.4M15.7 6.3a5.2 5.2 0 0 1 0 7.4M5.5 3.5a9.2 9.2 0 0 0 0 13M18.5 3.5a9.2 9.2 0 0 1 0 13"/></svg>',
-  lock: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v8l-2 2H5z"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></svg>',
-  eye: SV('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  move: SV('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
-  ref: SV('<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>'),
-  padlock: SV('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-  arrow: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z"/></svg>',
-  alert: SV('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>'),
-  pin: SV('<path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/>'),
-  mute: SV('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/>'),
-  hide: SV('<path d="M2 12s3.6-7 10-7c2.1 0 3.9.7 5.4 1.7M22 12s-3.6 7-10 7c-2.1 0-3.9-.7-5.4-1.7M3 3l18 18"/>'),
-  kick: SV('<path d="M15 3h4v18h-4M10 17l5-5-5-5M15 12H3"/>'),
-  tag: SV('<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+  ant: FI('tower-broadcast', 'ic'), lock: FI('lock', 'ic'), eye: FI('eye'), move: FI('up-down-left-right'), ref: FI('rotate'),
+  padlock: FI('lock'), arrow: FI('arrow-up'), alert: FI('triangle-exclamation'), pin: FI('location-dot'),
+  mute: FI('volume-xmark'), hide: FI('eye-slash'), kick: FI('right-from-bracket'), tag: FI('tag'),
 };
 
 // boss tag icons
 const TAGI = {
-  star: SV('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
-  shield: SV('<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'),
-  dog: SV('<path d="M5 8l2-4 2 3h6l2-3 2 4v5a7 7 0 0 1-14 0z"/><circle cx="9.5" cy="12" r=".8"/><circle cx="14.5" cy="12" r=".8"/><path d="M11 16h2"/>'),
-  heli: SV('<path d="M3 5h18M12 5v3"/><path d="M6 11a6 4 0 0 1 12 0v3H9a3 3 0 0 1-3-3z"/><path d="M8 18h10"/>'),
-  cross: SV('<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>'),
-  fire: SV('<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-4 5-4 7-1-1-2-2-2-4-2 2-3 5-3 9 0 4 3 7 7 7z"/>'),
-  car: SV('<path d="M3 16v-4l2-5h14l2 5v4z"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>'),
-  moto: SV('<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16l4-6h5l4 6M14 6h3l-2.5 4"/>'),
-  boat: SV('<path d="M3 15h18l-3 5H6zM12 3v12M12 4l6 8h-6"/>'),
-  eye: SV('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  bolt: SV('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-  crown: SV('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
-  wrench: SV('<path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8z" transform="rotate(0)"/><path d="M3 21l7-7"/>'),
-  badge: SV('<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>'),
+  star: FI('star'), shield: FI('shield-halved'), dog: FI('dog'), heli: FI('helicopter'), cross: FI('kit-medical'), fire: FI('fire'),
+  car: FI('car'), moto: FI('motorcycle'), boat: FI('ship'), eye: FI('eye'), bolt: FI('bolt'), crown: FI('crown'), wrench: FI('wrench'), badge: FI('id-badge'),
 };
 
 // activities: code → [label, group, svg]
 const ACT = {
-  idle: ['STANDING', 'movement', SV('<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M12 14l-2.5 7M12 14l2.5 7M8.5 10h7"/>')],
-  walk: ['WALKING', 'movement', SV('<circle cx="13" cy="4.5" r="2"/><path d="M12.5 7.5l-1.5 6 3 3v4.5M11 13.5l-3 7.5M12 9l3.5 2.5M12 9l-3.5 2"/>')],
-  run: ['RUNNING', 'movement', SV('<circle cx="15" cy="4.5" r="2"/><path d="M14 8l-3 5 3.5 2.5-1 5.5M11 13l-4 1.5-2 4M13.5 8.5l3.5 3 3-1M14 8l-4.5.5-2.5 3"/>')],
-  sprint: ['SPRINTING', 'movement', SV('<circle cx="16" cy="4.5" r="2"/><path d="M15 8l-3 5 3.5 2.5-1 5.5M12 13l-4 1.5-2 4M14.5 8.5l3.5 3 3-1M15 8l-4.5.5-2.5 3M1.5 9h4M1 13h3.5"/>')],
-  sneak: ['SNEAKING', 'movement', SV('<circle cx="10" cy="6" r="2"/><path d="M11 8.5l3 3.5 4 1M13 12l-2 4h4l1 5M11 8.5l-3 4-1 7"/>')],
-  chill: ['CHILLING', 'movement', SV('<path d="M6 4v9h10v7M6 13v7M16 13h2M6 9h8"/>')],
-  afk: ['AFK', 'movement', SV('<path d="M4 6h6l-6 7h6M14 12h5l-5 6h5"/>')],
-  swim: ['SWIMMING', 'movement', SV('<circle cx="16" cy="7" r="2"/><path d="M3 12l5-3 4 3 3-1.5M2 17c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/>')],
-  dive: ['DIVING', 'movement', SV('<path d="M2 6c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="14" cy="16" r="2"/><circle cx="10" cy="19.5" r="1"/>')],
-  climb: ['CLIMBING', 'movement', SV('<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10"/>')],
-  fall: ['FALLING', 'movement', SV('<path d="M12 3v14M7 12l5 5 5-5M6 21h12"/>')],
-  parachute: ['PARACHUTING', 'movement', SV('<path d="M3 11a9 7 0 0 1 18 0M3 11l9 7 9-7M8 11l4 7 4-7"/><circle cx="12" cy="20" r="1.5"/>')],
-  skydive: ['SKYDIVING', 'movement', SV('<circle cx="12" cy="8" r="2"/><path d="M4 7l4 3h8l4-3M10 10l-2 8M14 10l2 8"/>')],
-  ragdoll: ['KNOCKED DOWN', 'movement', SV('<path d="M12 3l1.8 5.2L19 9l-4 3.6 1.2 5.4L12 15.3 7.8 18l1.2-5.4L5 9l5.2-.8z"/>')],
-  down: ['DOWN', 'status', SV('<path d="M2 12h5l2-5 3 10 2-5h8"/>')],
-  cuffed: ['CUFFED', 'status', SV('<circle cx="7.5" cy="14" r="4"/><circle cx="16.5" cy="14" r="4"/><path d="M10 9.5l1-3h2l1 3"/>')],
-  aim: ['AIMING', 'combat', SV('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>')],
-  reload: ['RELOADING', 'combat', SV('<path d="M9 3h6l-1 18h-4z"/><path d="M10 8h4M10 12h4"/>')],
-  melee: ['FIGHTING', 'combat', SV('<path d="M5 10h14v6a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z"/><path d="M9 10V6M12 10V5M15 10V6"/>')],
-  cover: ['IN COVER', 'combat', SV('<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>')],
-  phone: ['ON PHONE', 'needs', SV('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>')],
-  eat: ['EATING', 'needs', SV('<path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14.5h18M4 18h16l-1 2.5H5z"/>')],
-  drink: ['DRINKING', 'needs', SV('<path d="M6 8h12l-1.5 13h-9z"/><path d="M12 8l2-5h3"/>')],
-  smoke: ['SMOKING', 'needs', SV('<path d="M2 15h15v3H2zM19 15v3M21 15v3"/><path d="M17 11c0-2 2-2 2-4M20 11c0-2 2-2 2-4"/>')],
-  car: ['DRIVING', 'vehicles', SV('<path d="M3 16v-4l2-5h14l2 5v4z"/><path d="M3 12h18"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>')],
-  emerg: ['RESPONDING', 'vehicles', SV('<path d="M3 17v-4l2-4h14l2 4v4z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/><path d="M10 9V6h4v3M12 2.5v1.5M7.5 4l1 1M16.5 4l-1 1"/>')],
-  truck: ['TRUCKING', 'vehicles', SV('<path d="M2 6h11v10H2zM13 9h5l3 4v3h-8"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>')],
-  moto: ['RIDING', 'vehicles', SV('<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16l4-6h5l4 6M14 6h3l-2.5 4M9 10l2 3h3"/>')],
-  cycle: ['CYCLING', 'vehicles', SV('<circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16L9 9h6l3.5 7M9 9l3 7 3-7M8 6h3M15 9l-1-3h2"/>')],
-  boat: ['BOATING', 'vehicles', SV('<path d="M3 15h18l-3 5H6zM12 3v12M12 4l6 8h-6"/>')],
-  heli: ['FLYING', 'vehicles', SV('<path d="M3 5h18M12 5v3"/><path d="M6 11a6 4 0 0 1 12 0v3H9a3 3 0 0 1-3-3z"/><path d="M18 12h4M8 18h10M10 14v4M15 14v4"/>')],
-  plane: ['FLYING', 'vehicles', SV('<path d="M21 13l-8-4V4a1 1 0 0 0-2 0v5l-8 4v2l8-2v5l-2 1.5V21l3-1 3 1v-1.5L13 18v-5l8 2z"/>')],
-  train: ['ON TRAIN', 'vehicles', SV('<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14M7 16l-1 4M17 16l1 4"/>')],
+  idle: ['STANDING', 'movement', FI('person')],
+  walk: ['WALKING', 'movement', FI('person-walking')],
+  run: ['RUNNING', 'movement', FI('person-running')],
+  sprint: ['SPRINTING', 'movement', FI('person-running')],
+  sneak: ['SNEAKING', 'movement', FI('user-ninja')],
+  chill: ['CHILLING', 'movement', FI('couch')],
+  afk: ['AFK', 'movement', FI('moon')],
+  swim: ['SWIMMING', 'movement', FI('person-swimming')],
+  dive: ['DIVING', 'movement', FI('water')],
+  climb: ['CLIMBING', 'movement', FI('stairs')],
+  fall: ['FALLING', 'movement', FI('person-falling')],
+  parachute: ['PARACHUTING', 'movement', FI('parachute-box')],
+  skydive: ['SKYDIVING', 'movement', FI('person-falling-burst')],
+  ragdoll: ['KNOCKED DOWN', 'movement', FI('person-falling-burst')],
+  down: ['DOWN', 'status', FI('heart-pulse')],
+  cuffed: ['CUFFED', 'status', FI('handcuffs')],
+  aim: ['AIMING', 'combat', FI('crosshairs')],
+  reload: ['RELOADING', 'combat', FI('rotate')],
+  melee: ['FIGHTING', 'combat', FI('hand-fist')],
+  cover: ['IN COVER', 'combat', FI('shield-halved')],
+  phone: ['ON PHONE', 'needs', FI('mobile-screen')],
+  eat: ['EATING', 'needs', FI('burger')],
+  drink: ['DRINKING', 'needs', FI('mug-hot')],
+  smoke: ['SMOKING', 'needs', FI('smoking')],
+  car: ['DRIVING', 'vehicles', FI('car')],
+  emerg: ['RESPONDING', 'vehicles', FI('car-on')],
+  truck: ['TRUCKING', 'vehicles', FI('truck')],
+  moto: ['RIDING', 'vehicles', FI('motorcycle')],
+  cycle: ['CYCLING', 'vehicles', FI('bicycle')],
+  boat: ['BOATING', 'vehicles', FI('ship')],
+  heli: ['FLYING', 'vehicles', FI('helicopter')],
+  plane: ['FLYING', 'vehicles', FI('plane')],
+  train: ['ON TRAIN', 'vehicles', FI('train')],
 };
 
 // weapon silhouettes (original NAYZEEE art, muzzle on the right) and muzzle height
@@ -158,7 +137,7 @@ const ROWSTEP = { roster: 44, overlay: 42, compact: 28, cards: 56 };
 
 const hud = $('#hud'), bar = $('#bar'), list = $('#list');
 const lead = $('#lead'), leadAv = $('#lead-av'), leadAct = $('#lead-act'), nameEl = $('#bar-name'), metaEl = $('#bar-meta');
-const strip = $('#bar-strip'), rowsEl = $('#list-rows'), xr = $('#bar-xr'), feed = $('#feed');
+const strip = $('#bar-strip'), rowsEl = $('#list-rows'), xr = $('#bar-xr');
 
 // ── helpers ───────────────────────────────────────────────────────
 function rgba(hex, a) {
@@ -481,7 +460,6 @@ function wipe() {
   rows.forEach((r) => r.remove());
   rows.clear();
   if (overTile) { overTile.remove(); overTile = null; }
-  feed.innerHTML = '';
   xr.hidden = true;
   S.expanded = false;
 }
@@ -573,7 +551,7 @@ function drawStrip(v) {
     overTile = null;
   }
   const [size, step] = tileDims();
-  strip.style.width = Math.max(size, n * step - (step - size)) + 'px';
+  strip.style.width = U(Math.max(size, n * step - (step - size)));
 }
 
 // ── bar: lead speaker ─────────────────────────────────────────────
@@ -811,25 +789,62 @@ function drawList(v) {
     setTimeout(() => r.remove(), 240);
   });
   const step = rowStep();
-  rows.forEach((r) => { r.style.setProperty('--step', step + 'px'); r.style.height = (step - (S.set.listStyle === 'cards' ? 6 : 2)) + 'px'; });
-  rowsEl.style.height = (shown.length * step + 6) + 'px';
+  rows.forEach((r) => { r.style.setProperty('--step', U(step)); r.style.height = U(step - (S.set.listStyle === 'cards' ? 6 : 2)); });
+  rowsEl.style.height = U(shown.length * step + 6);
   const hiddenN = [...v.members.keys()].filter((id) => S.hiddenIds.has(id)).length;
   const extra = total(v) - shown.length - hiddenN;
   $('#list-more').textContent = extra > 0 ? `+${extra} more` : '';
   $('#list-hidden').textContent = hiddenN ? `${hiddenN} hidden` : '';
 }
 
-// ── feed ──────────────────────────────────────────────────────────
-function addFeed(html, kind) {
-  if (!S.set.feed || S.set.layout === 'list') return;
-  const line = document.createElement('div');
-  line.className = 'fl ' + (kind || '');
-  line.innerHTML = '<i></i>' + html;
-  feed.prepend(line);
-  while (feed.children.length > 4) feed.lastChild.remove();
-  setTimeout(() => { line.classList.add('out'); setTimeout(() => line.remove(), 300); }, 3200);
+// ── notifications + on-screen cards: one stacked column, top centre ──
+const stackEl = $('#stack');
+const NT = { info: 'info', success: 'check', warning: 'exclamation', error: 'xmark' };
+const NT_ALIAS = { inform: 'info', primary: 'info', ok: 'success', warn: 'warning', danger: 'error' };
+
+function placeStack() {
+  const u = Math.min(innerWidth / 1920, innerHeight / 1080);
+  let top = null;
+  if (!S.panel) {
+    const r = bar.getBoundingClientRect();
+    const shown = !bar.classList.contains('out') && !hud.classList.contains('is-hidden') && !hud.classList.contains('is-paused') && !hud.classList.contains('is-idle');
+    // the bar sits at the top centre: start the column just under it
+    if (shown && r.height > 0 && r.top < innerHeight * 0.4 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < r.width / 2 + 210 * u) top = r.bottom + 10 * u;
+  }
+  stackEl.style.setProperty('--stack-top', top == null ? U(24) : top + 'px');
 }
-const feedName = (n) => `<b>${esc(String(typeof n === 'object' ? shownName(n) : n).toUpperCase())}</b>`;
+window.addEventListener('resize', placeStack);
+if (window.ResizeObserver) new ResizeObserver(placeStack).observe(bar);
+
+function trimStack() {
+  const list = stackEl.querySelectorAll('.toast:not(.out)');
+  for (let i = 0; i < list.length - 5; i += 1) list[i].dispatchEvent(new Event('kill'));
+}
+
+// notify({ type: info|success|warning|error, title?, msg | html, icon?, life (ms), sticky? })
+function notify(o) {
+  const type = NT[o.type] ? o.type : (NT_ALIAS[o.type] || 'info');
+  const life = o.sticky ? 0 : Math.max(800, Number(o.life) || 5000);
+  const el = document.createElement('div');
+  el.className = `toast ${type} click`;
+  if (life) el.style.setProperty('--life', life + 'ms');
+  el.innerHTML = `<span class="ic">${FI(o.icon || NT[type])}</span><div class="tx">${o.title ? `<div class="t">${esc(o.title)}</div>` : ''}<div class="m">${o.html || esc(o.msg || '')}</div></div>${life ? '<span class="life"></span>' : ''}`;
+  const kill = () => { if (el._gone) return; el._gone = true; el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+  el.addEventListener('kill', kill);
+  el.onclick = kill;
+  if (life) setTimeout(kill, life);
+  stackEl.appendChild(el);
+  trimStack();
+  placeStack();
+  return el;
+}
+
+// list events (join, leave, down, ping, shots) honour the player's feed setting
+function feedToast(icon, html, type, life) {
+  if (!S.set.feed) return;
+  notify({ type: type || 'info', icon, html, life: life || 3500 });
+}
+const feedName = (n) => `<b>${esc(String(typeof n === 'object' ? shownName(n) : n))}</b>`;
 
 // ── shots ─────────────────────────────────────────────────────────
 const shotFeedAt = new Map();
@@ -863,9 +878,7 @@ function onShot(v, id, d) {
     if (r) fireGun(r._gun, shot, burst);
     if (S.set.shotFeed && now() - (shotFeedAt.get(id) || 0) > 4000) {
       shotFeedAt.set(id, now());
-      const url = weaponUrl(shot.w);
-      const pic = url ? `<span class="wpi"><img alt="" src="${esc(url)}"></span>` : `<span class="wpi">${gunSvg(shot.cls)}</span>`;
-      addFeed(`${feedName(m)} FIRING ${pic} ${esc(shot.label.toUpperCase())}`, 'shot');
+      feedToast('crosshairs', `${feedName(m)} is firing a ${esc(shot.label)}`, 'warning');
     }
   }
 }
@@ -897,6 +910,7 @@ function applyHud() {
   list.classList.toggle('out', !v || L === 'bar');
   clearTimeout(idleTimer);
   if (S.set.autoHide && !anyTalk && !idle) idleTimer = setTimeout(applyHud, Math.max(50, S.showUntil - now() + 20));
+  placeStack();
 }
 
 function applySettings() {
@@ -914,18 +928,18 @@ function applySettings() {
   hud.dataset.motion = s.motion || 'full';
   const hs = hud.style;
   const [tsz, tstep] = tileDims();
-  hs.setProperty('--tsz', tsz + 'px');
-  hs.setProperty('--tstep', tstep + 'px');
+  hs.setProperty('--tsz', U(tsz));
+  hs.setProperty('--tstep', U(tstep));
   hs.setProperty('--ps', s.portraitScale || 1);
   hs.setProperty('--fs', s.fontScale || 1);
-  hs.setProperty('--lw', (s.listWidth || 300) + 'px');
+  hs.setProperty('--lw', U(s.listWidth || 300));
   hs.setProperty('--ring-custom', s.ringCustom || '#23d18b');
   hs.setProperty('--bg-k', s.bgOpacity == null ? 1 : s.bgOpacity);
   const bg = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(s.bgColor || '');
   if (bg) hs.setProperty('--bg-rgb', `${parseInt(bg[1], 16)},${parseInt(bg[2], 16)},${parseInt(bg[3], 16)}`); else hs.removeProperty('--bg-rgb');
   if (s.textColor) { hs.setProperty('--white', s.textColor); hs.setProperty('--ink', s.textColor); } else { hs.removeProperty('--white'); hs.removeProperty('--ink'); }
   const k = s.shadow == null ? 1 : s.shadow;
-  hs.setProperty('--ts', k > 0 ? `0 1px 2px rgba(0,0,0,${Math.min(1, 0.95 * k)}),0 0 10px rgba(0,0,0,${Math.min(1, 0.55 * k)})` : 'none');
+  hs.setProperty('--ts', k > 0 ? `0 1px ${U(2)} rgba(0,0,0,${Math.min(1, 0.95 * k)}),0 0 ${U(10)} rgba(0,0,0,${Math.min(1, 0.55 * k)})` : 'none');
   ['Header', 'Freq', 'Timer', 'Hint', 'Meta', 'Count'].forEach((n) => hud.classList.toggle('no-' + n.toLowerCase(), s['show' + n] === false));
   metaEl._sig = '';
   bar.style.setProperty('--s', s.scale);
@@ -954,6 +968,14 @@ function render() {
 }
 
 // ── messages from Lua ─────────────────────────────────────────────
+// the Channel tab lists members: redraw it when the roster changes (not on talk events)
+let chanTabTimer = null;
+function refreshChannelTab() {
+  if (!S.panel || S.tab !== 'channel') return;
+  clearTimeout(chanTabTimer);
+  chanTabTimer = setTimeout(() => { if (S.panel && S.tab === 'channel' && !document.activeElement.matches('input,textarea,select')) drawPanel(); }, 120);
+}
+
 function setTalk(v, id, on) {
   if (on) {
     if (!v.talk.has(id)) v.talk.set(id, now());
@@ -971,11 +993,11 @@ function setTalk(v, id, on) {
   }
 }
 
-// ── panic banners ─────────────────────────────────────────────────
-const panicsEl = $('#panics');
+// ── panic alerts: timer cards in the stack ─────────────────────────
 let panicTimer = null;
 function alarm() {
-  if ((S.set.alertVolume == null ? 0.6 : S.set.alertVolume) <= 0) return;
+  const vol = S.set.alertVolume == null ? 0.6 : S.set.alertVolume;
+  if (vol <= 0) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const t0 = actx.currentTime;
@@ -985,7 +1007,7 @@ function alarm() {
       o.frequency.value = i % 2 ? 660 : 980;
       const t = t0 + i * 0.22;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12 * (S.set.alertVolume == null ? 0.6 : S.set.alertVolume), t + 0.02);
+      g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.02);
       g.gain.linearRampToValueAtTime(0, t + 0.2);
       o.connect(g).connect(actx.destination);
       o.start(t);
@@ -994,28 +1016,38 @@ function alarm() {
   } catch (e) { /* audio blocked */ }
 }
 
+function cardHtml(o) {
+  return `<div class="top"><span class="ic">${FI(o.icon)}</span><div class="tt"><small>${esc(o.kicker)}</small><b>${esc(o.title)}</b></div>
+    <span class="cd">${o.left}<small>s</small></span></div><div class="bar5"><i style="transform:scaleX(${Math.max(0, Math.min(1, o.frac))})"></i></div>
+    ${o.rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${v}</b></div>`).join('')}`;
+}
+
+function removeCard(el) {
+  if (!el || el._gone) return;
+  el._gone = true;
+  el.classList.add('out');
+  setTimeout(() => { el.remove(); placeStack(); }, 220);
+}
+
 function drawPanics() {
-  const keep = new Set();
   S.panics.forEach((p, id) => {
-    keep.add(String(id));
-    let el = panicsEl.querySelector(`[data-id="${id}"]`);
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'pnc' + (p.me ? ' mine' : '');
-      el.dataset.id = id;
-      panicsEl.appendChild(el);
+    if (!p.el || !p.el.isConnected) {
+      p.el = document.createElement('div');
+      p.el.className = 'ncard beat';
+      stackEl.appendChild(p.el);
     }
     const left = Math.max(0, Math.ceil((p.until - now()) / 1000));
-    const meta = [p.cs ? `<span class="cs">${esc(p.cs)}</span>` : '', p.tag ? `<span>${esc(p.tag)}</span>` : '', p.label ? `<span>${esc(p.label)}</span>` : '',
-      !p.me ? distOf(p) : ''].join('');
-    const html = `<span class="pi">${ICON.alert}</span><div class="pt"><small>${p.me ? 'YOUR PANIC IS ACTIVE · PRESS AGAIN TO CANCEL' : 'PANIC BUTTON'}</small><b>${esc(p.name)}</b><div class="pm">${meta}</div></div><span class="pc">${left}</span>`;
-    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+    const rows = p.me ? [['Status', 'Your channel and responders can see you'], ['Cancel', 'Press your panic key again']]
+      : [['Callsign', esc(p.cs || '—')], ['Channel', esc(p.label || '—')], ['Distance', distOf(p) || '—']];
+    const html = cardHtml({ icon: 'triangle-exclamation', kicker: p.me ? 'Your panic is active' : 'Panic button', title: p.name, left, frac: left / (p.ttl0 || 60), rows });
+    if (p.el._h !== html) { p.el._h = html; p.el.innerHTML = html; }
   });
-  panicsEl.querySelectorAll('.pnc').forEach((el) => {
-    if (keep.has(el.dataset.id) || el.classList.contains('out')) return;
-    el.classList.add('out');
-    setTimeout(() => el.remove(), 300);
+  stackEl.querySelectorAll('.ncard.beat').forEach((el) => {
+    let keep = false;
+    S.panics.forEach((p) => { if (p.el === el) keep = true; });
+    if (!keep) removeCard(el);
   });
+  placeStack();
   clearInterval(panicTimer);
   if (S.panics.size) {
     panicTimer = setInterval(() => {
@@ -1026,15 +1058,30 @@ function drawPanics() {
   }
 }
 
-// ── join requests (owner) ─────────────────────────────────────────
-const reqsEl = $('#reqs');
+// ── join requests (owner): timer cards in the stack ────────────────
 let reqTimer = null;
 function drawReqs() {
   const t = now();
-  S.reqs.forEach((r, id) => { if (t >= r.until) S.reqs.delete(id); });
   const cmd = (S.commands && S.commands.accept) || 'radioaccept';
-  reqsEl.innerHTML = [...S.reqs.entries()].map(([id, r]) =>
-    `<div class="rq">${ICON.padlock.replace('<svg', '<svg width="12" height="12"')}<b>${esc(String(r.name).toUpperCase())}</b> wants in <code>/${esc(cmd)} ${id}</code><span class="t">${Math.ceil((r.until - t) / 1000)}s</span></div>`).join('');
+  const deny = (S.commands && S.commands.deny) || 'radiodeny';
+  S.reqs.forEach((r, id) => {
+    if (t >= r.until) { removeCard(r.el); S.reqs.delete(id); return; }
+    if (!r.el || !r.el.isConnected) {
+      r.el = document.createElement('div');
+      r.el.className = 'ncard info req';
+      stackEl.appendChild(r.el);
+    }
+    const left = Math.ceil((r.until - t) / 1000);
+    const html = cardHtml({ icon: 'user-lock', kicker: 'Join request', title: r.name, left, frac: left / (r.ttl0 || 60),
+      rows: [['Let them in', `<code>/${esc(cmd)} ${id}</code>`], ['Turn them away', `<code>/${esc(deny)} ${id}</code>`]] });
+    if (r.el._h !== html) { r.el._h = html; r.el.innerHTML = html; }
+  });
+  stackEl.querySelectorAll('.ncard.req').forEach((el) => {
+    let keep = false;
+    S.reqs.forEach((r) => { if (r.el === el) keep = true; });
+    if (!keep) removeCard(el);
+  });
+  placeStack();
   clearTimeout(reqTimer);
   if (S.reqs.size) reqTimer = setTimeout(drawReqs, 1000);
   if (S.panel && typeof drawNav === 'function') drawNav();
@@ -1049,7 +1096,7 @@ function setAct(v, id, code, label, passenger, spd, sir) {
   m.actp = !!passenger;
   m.spd = spd == null || spd === false ? null : spd;
   m.sir = sir || null;
-  if (v === cur() && code === 'down' && was !== 'down' && S.set.showActivity) addFeed(`${feedName(m)} IS DOWN`, 'down');
+  if (v === cur() && code === 'down' && was !== 'down' && S.set.showActivity) feedToast('heart-pulse', `${feedName(m)} is down`, 'warning', 5000);
 }
 
 const H = {
@@ -1097,9 +1144,10 @@ const H = {
     viewsFor(d.key).forEach((v) => {
       const fresh = !v.members.has(Number(d.m.id));
       addMember(v, d.m);
-      if (fresh && v === cur() && d.m.id !== S.me) { addFeed(`${feedName(d.m)} JOINED`); blip([660, 990]); poke(3500); }
+      if (fresh && v === cur() && d.m.id !== S.me) { feedToast('user-plus', `${feedName(d.m)} joined the channel`); blip([660, 990]); poke(3500); }
     });
     render();
+    refreshChannelTab();
   },
   del(d) {
     const id = Number(d.id);
@@ -1108,15 +1156,17 @@ const H = {
       v.members.delete(id);
       v.order.delete(id);
       v.talk.delete(id);
-      if (m && v === cur()) { addFeed(`${feedName(m)} LEFT`, 'left'); blip([740, 440]); poke(3500); }
+      if (m && v === cur()) { feedToast('user-minus', `${feedName(m)} left the channel`); blip([740, 440]); poke(3500); }
     });
     S.avatars.delete(id);
     S.shots.delete(id);
     render();
+    refreshChannelTab();
   },
   upd(d) {
     viewsFor(d.key).forEach((v) => { if (v.members.has(Number(d.m.id))) addMember(v, d.m); });
     render();
+    refreshChannelTab();
   },
   count(d) {
     viewsFor(d.key).forEach((v) => { v.count = Number(d.n) || 0; });
@@ -1165,7 +1215,7 @@ const H = {
     const v = cur();
     const m = v && v.members.get(Number(d.id));
     if (!m) return;
-    addFeed(`${feedName(m)} PINGED ${distOf({ d: d.d, a: d.a })}`, 'ping');
+    feedToast('location-crosshairs', `${feedName(m)} pinged a spot ${distOf({ d: d.d, a: d.a })}`);
     blip([880, 1320, 880]);
     const t = tiles.get(m.id);
     if (t) { retrigger(t._pf, 'ping'); setTimeout(() => t._pf.classList.remove('ping'), 2100); }
@@ -1175,10 +1225,9 @@ const H = {
     const id = Number(d.id);
     if (d.off) S.panics.delete(id);
     else {
-      const fresh = !S.panics.has(id);
-      S.panics.set(id, { ...d, until: now() + (Number(d.ttl) || 60) * 1000 });
-      if (fresh && !d.update && !d.me) alarm();
-      if (fresh && !d.update) addFeed(`${feedName(d.name)} PANIC`, 'down');
+      const prev = S.panics.get(id);
+      S.panics.set(id, { ...d, until: now() + (Number(d.ttl) || 60) * 1000, el: prev && prev.el, ttl0: prev ? prev.ttl0 : (Number(d.ttl) || 60) });
+      if (!prev && !d.update && !d.me) alarm();
     }
     drawPanics();
     render();
@@ -1186,7 +1235,8 @@ const H = {
   },
   req(d) {
     if (!d.r) return;
-    S.reqs.set(Number(d.r.id), { name: d.r.name, until: now() + (Number(d.r.ttl) || 60) * 1000 });
+    const old = S.reqs.get(Number(d.r.id));
+    S.reqs.set(Number(d.r.id), { name: d.r.name, until: now() + (Number(d.r.ttl) || 60) * 1000, ttl0: Number(d.r.ttl) || 60, el: old && old.el });
     drawReqs();
     blip([520, 780]);
     poke(6000);
@@ -1194,8 +1244,10 @@ const H = {
   chaninfo(d) {
     S.chan = d.d || null;
     if (S.chan && S.chan.requests) {
+      const keep = new Map(S.reqs);
       S.reqs.clear();
-      arr(S.chan.requests).forEach((r) => S.reqs.set(Number(r.id), { name: r.name, until: now() + (Number(r.left) || 0) * 1000 }));
+      arr(S.chan.requests).forEach((r) => { const o = keep.get(Number(r.id)); S.reqs.set(Number(r.id), { name: r.name, until: now() + (Number(r.left) || 0) * 1000, ttl0: o ? o.ttl0 : (Number(r.left) || 60), el: o && o.el }); });
+      keep.forEach((o, id) => { if (!S.reqs.has(id)) removeCard(o.el); });
       drawReqs();
     }
     if (S.panel && S.tab === 'channel') drawChannel();
@@ -1215,6 +1267,7 @@ const H = {
     applyHud();
   },
   expand() { toggleExpand(); },
+  notify(d) { notify({ type: d.type, title: d.title, msg: d.msg, life: d.life, icon: d.icon }); },
   panel(d) {
     S.panel = true;
     S.tab = OLDTAB[d.tab] || d.tab || 'general';
@@ -1245,17 +1298,47 @@ function startPreview() {
   if (S.preview) return;
   S.preview = true;
   const v = newView('preview', { label: 'Preview', short: 'RADIO', color: '#08afa2', freq: '1.00 MHz', count: 5 }, false);
-  Demo.people.slice(0, 5).forEach((p, i) => addMember(v, { ...p, id: i === 0 ? (S.me || 1) : p.id }));
+  Preview.people.forEach((p, i) => addMember(v, { ...p, id: i === 0 ? (S.me || 1) : p.id }));
   S.views.set('p:preview', v);
-  Demo.loop(v, 'preview', true);
+  Preview.loop(v);
   render();
 }
 function stopPreview() {
   if (!S.preview) return;
   S.preview = false;
   S.views.delete('p:preview');
-  Demo.stop();
+  Preview.stop();
 }
+
+// sample members for the in-game preview (settings open while not on a channel)
+const Preview = {
+  people: [
+    { id: 1, name: 'You', act: 'walk' },
+    { id: 7, name: 'Alex Rivera', cs: 'A-12', tag: 'LSPD', color: '#3b82f6', act: 'car', actx: 'Police Cruiser', btag: 'K9', bicon: 'dog', bcolor: '#3b82f6' },
+    { id: 12, name: 'Jordan Hale', tag: 'EMS', color: '#e5a50a', act: 'run' },
+    { id: 31, name: 'Sam Okafor', act: 'heli', actx: 'Maverick', actp: true },
+    { id: 4, name: 'Riley Chen', act: 'phone' },
+  ],
+  acts: ['walk', 'run', 'car', 'moto', 'boat', 'heli', 'drink', 'phone', 'idle', 'swim'],
+  guns: [['WEAPON_CARBINERIFLE', 'Carbine Rifle', 'rifle'], ['WEAPON_PISTOL', 'Pistol', 'pistol']],
+  timer: null,
+  stop() { clearTimeout(this.timer); this.timer = null; },
+  loop(v) {
+    this.stop();
+    const tick = () => {
+      const ids = [...v.members.keys()];
+      const pick = () => ids[(Math.random() * ids.length) | 0];
+      const r = Math.random();
+      if (r < 0.4 && v.talk.size < 3) setTalk(v, pick(), true);
+      else if (r < 0.7 && v.talk.size) setTalk(v, [...v.talk.keys()][(Math.random() * v.talk.size) | 0], false);
+      else if (r < 0.82) { const g = this.guns[(Math.random() * this.guns.length) | 0]; onShot(v, pick(), { w: g[0], label: g[1], class: g[2], n: 2 }); }
+      else setAct(v, pick(), this.acts[(Math.random() * this.acts.length) | 0]);
+      render();
+      this.timer = setTimeout(tick, 800 + Math.random() * 1200);
+    };
+    this.timer = setTimeout(tick, 600);
+  },
+};
 
 // ═══════════════════════════════════════════════════════════════════
 // Settings window: NAYZEEE UI design system. Sidebar of tabs, header
@@ -1269,30 +1352,12 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 let dirty = false;
 let profiles = {};
 
-const IC = (d, fill) => `<svg class="ic" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${d}</svg>`;
 const NI = {
-  sliders: IC('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
-  palette: IC('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
-  drop: IC('<path d="M12 3s7 7.6 7 12a7 7 0 0 1-14 0c0-4.4 7-12 7-12z"/>'),
-  move: IC('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),
-  list: IC('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/>'),
-  bolt: IC('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
-  sound: IC('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
-  user: IC('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
-  radio: IC('<circle cx="12" cy="10" r="1.6"/><path d="M12 12v9M8.6 6.6a4.8 4.8 0 0 0 0 6.8M15.4 6.6a4.8 4.8 0 0 1 0 6.8M5.8 3.8a8.8 8.8 0 0 0 0 12.4M18.2 3.8a8.8 8.8 0 0 1 0 12.4"/>'),
-  eye: IC('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  check: IC('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-  reset: IC('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>'),
-  lock: IC('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-  tag: IC('<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
-  hide: IC('<path d="M2 12s3.6-7 10-7c2.1 0 3.9.7 5.4 1.7M22 12s-3.6 7-10 7c-2.1 0-3.9-.7-5.4-1.7M3 3l18 18"/>'),
-  mute: IC('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/>'),
-  kick: IC('<path d="M15 3h4v18h-4M10 17l5-5-5-5M15 12H3"/>'),
-  people: IC('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/>'),
-  chart: IC('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
-  ref: IC('<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>'),
-  warn: IC('<path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>'),
-  play: IC('<path d="M7 4l13 8-13 8z"/>', true),
+  sliders: FI('sliders'), palette: FI('palette'), drop: FI('droplet'), move: FI('up-down-left-right'), list: FI('list'),
+  bolt: FI('bolt'), sound: FI('volume-high'), user: FI('user'), radio: FI('tower-broadcast'), eye: FI('eye'), check: FI('check'),
+  reset: FI('rotate-left'), lock: FI('lock'), tag: FI('tag'), hide: FI('eye-slash'), mute: FI('volume-xmark'), kick: FI('right-from-bracket'),
+  people: FI('users'), chart: FI('chart-simple'), ref: FI('rotate'), warn: FI('triangle-exclamation'), play: FI('play'), save: FI('floppy-disk'),
+  search: FI('magnifying-glass'), layers: FI('layer-group'), user_lock: FI('user-lock'), mic: FI('microphone'),
 };
 
 const TABS = [
@@ -1322,7 +1387,12 @@ const POS_BAR = [['tl', 'Top left', { x: 0.2, y: 0.02 }], ['tc', 'Top centre', n
 const POS_LIST = [['l', 'Left edge', { x: 0.012, y: 0.34 }], ['r', 'Right edge', null], ['tr', 'Top right', { x: 0.8, y: 0.06 }], ['br', 'Bottom right', { x: 0.8, y: 0.6 }]];
 
 // ── state helpers ──
-function markDirty(on = true) { dirty = on; $('#st-dirty').hidden = !on; }
+function markDirty(on = true) {
+  dirty = on;
+  const st = $('#st-state');
+  st.textContent = on ? 'Unsaved changes' : 'All changes saved';
+  st.classList.toggle('dirty', on);
+}
 function save() {
   return post('save', S.set).then(() => { S.snap = clone(S.set); markDirty(false); toast('Changes saved'); });
 }
@@ -1331,16 +1401,7 @@ function setOpt(k, v) {
   applySettings();
   markDirty();
 }
-function toast(text) {
-  const win = panel.querySelector('.st-win');
-  const old = win.querySelector('.st-toast');
-  if (old) old.remove();
-  const t = document.createElement('div');
-  t.className = 'st-toast';
-  t.innerHTML = NI.check + esc(text);
-  win.appendChild(t);
-  setTimeout(() => t.remove(), 1800);
-}
+function toast(text) { notify({ type: 'success', msg: text, life: 2500 }); }
 function resetPositions() {
   S.set.barPos = null;
   S.set.listPos = null;
@@ -1354,10 +1415,10 @@ const opt = (title, desc, ctrl, cls) => `<div class="opt${cls ? ' ' + cls : ''}"
 const optCol = (title, desc, ctrl, cls) => `<div class="opt col${cls ? ' ' + cls : ''}"><div class="opt-t"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</div>${ctrl}</div>`;
 const sec = (title, inner, note) => `<section class="sec"><h4>${title}${note ? `<small>${note}</small>` : ''}</h4>${inner}</section>`;
 const tg = (k) => `<button class="tg ${S.set[k] ? 'on' : ''}" data-tg="${k}"><i></i></button>`;
-const segc = (k, opts) => `<div class="segc">${opts.map(([v, l]) => `<button data-segc="${k}" data-v="${v}" class="${S.set[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+const segc = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-segc="${k}" data-v="${v}" class="${S.set[k] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 const pct = (v) => Math.round(v * 100) + '%';
 const rng = (k, mn, mx, st, f) => `<div class="rng"><input type="range" data-rng="${k}" data-f="${f}" min="${mn}" max="${mx}" step="${st}" value="${S.set[k]}"><span>${FMT[f](S.set[k])}</span></div>`;
-const FMT = { pct, px: (v) => v + 'px', n: (v) => String(v), s: (v) => v + 's' };
+const FMT = { pct, px: (v) => v + ' px', n: (v) => String(v), s: (v) => v + 's' };
 const swatches = (k, auto) => {
   const v = (S.set[k] || '').toLowerCase();
   return `<div class="swatches">${auto ? `<button class="swatch auto ${!v ? 'on' : ''}" data-sw="${k}" data-v="">Auto</button>` : ''}
@@ -1370,7 +1431,7 @@ const chipT = (list) => `<div class="chips">${list.map(([k, l, i]) => `<button c
 
 // ── live previews ──
 const ringHex = () => (S.set.ringColor === 'green' ? '#23d18b' : S.set.ringColor === 'custom' ? (S.set.ringCustom || '#23d18b') : (S.set.accentColor || '#08afa2'));
-const B = (l, t, w, h, teal, extra) => `<span class="blk${teal ? ' t' : ''}" style="left:${l}px;top:${t}px;width:${w}px;height:${h}px;${extra || ''}"></span>`;
+const B = (l, t, w, h, teal, extra) => `<span class="blk${teal ? ' t' : ''}" style="left:${U(l)};top:${U(t)};width:${U(w)};height:${U(h)};${extra || ''}"></span>`;
 function pvLayout(v) {
   const bar = v !== 'list' ? B(48, 14, 70, 9, true) + B(58, 26, 50, 3, false, 'opacity:.6') : '';
   const list = v !== 'bar' ? B(128, 30, 30, 4, true) + B(128, 38, 30, 4) + B(128, 46, 26, 4) + B(128, 54, 28, 4) : '';
@@ -1378,16 +1439,16 @@ function pvLayout(v) {
 }
 function pvBar(v) {
   const d = (n, t) => Array.from({ length: n }, (_, i) => `<span class="dot${i < t ? ' t' : ''}"></span>`).join('');
-  if (v === 'slim') return `<div class="row1" style="left:12px;top:36px"><span class="dot t"></span><span class="ln" style="width:30px"></span><span class="ln s" style="width:22px"></span>${d(4, 1)}</div>`;
-  if (v === 'dock') return `<div class="row1" style="left:22px;top:28px;gap:9px">${['t', '', '', ''].map((t) => `<span style="display:flex;flex-direction:column;align-items:center;gap:4px"><span class="dot ${t}" style="width:16px;height:16px"></span><span class="ln s" style="width:14px"></span></span>`).join('')}</div>`;
-  return `<div class="row1" style="left:10px;top:22px"><span class="dot t" style="width:26px;height:26px"></span><span style="display:flex;flex-direction:column;gap:4px"><span class="ln" style="width:44px;background:var(--t)"></span><span class="ln" style="width:56px;height:5px"></span><span class="ln s" style="width:36px"></span></span></div><div class="row1" style="right:10px;top:30px">${d(4, 2)}</div>`;
+  if (v === 'slim') return `<div class="row1" style="left:${U(12)};top:${U(36)}"><span class="dot t"></span><span class="ln" style="width:${U(30)}"></span><span class="ln s" style="width:${U(22)}"></span>${d(4, 1)}</div>`;
+  if (v === 'dock') return `<div class="row1" style="left:${U(22)};top:${U(28)};gap:${U(9)}">${['t', '', '', ''].map((t) => `<span style="display:flex;flex-direction:column;align-items:center;gap:${U(4)}"><span class="dot ${t}" style="width:${U(16)};height:${U(16)}"></span><span class="ln s" style="width:${U(14)}"></span></span>`).join('')}</div>`;
+  return `<div class="row1" style="left:${U(10)};top:${U(22)}"><span class="dot t" style="width:${U(26)};height:${U(26)}"></span><span style="display:flex;flex-direction:column;gap:${U(4)}"><span class="ln" style="width:${U(44)};background:var(--t)"></span><span class="ln" style="width:${U(56)};height:${U(5)}"></span><span class="ln s" style="width:${U(36)}"></span></span></div><div class="row1" style="right:${U(10)};top:${U(30)}">${d(4, 2)}</div>`;
 }
 function pvList(v) {
   const rows = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-  if (v === 'overlay') return rows(3, (i) => `<div class="row1" style="left:30px;top:${16 + i * 20}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:13px;height:13px"></span><span style="height:11px;width:${48 - i * 8}px;border-radius:3px;background:rgba(0,0,0,.55)"></span></div>`);
-  if (v === 'compact') return rows(5, (i) => `<div class="row1" style="left:26px;top:${14 + i * 12}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:7px;height:7px"></span><span class="ln" style="width:${50 - i * 5}px"></span><span class="ln s" style="width:10px"></span></div>`);
-  if (v === 'cards') return rows(3, (i) => `<div class="row1" style="left:20px;right:20px;top:${12 + i * 22}px;height:18px;padding:0 5px;border-radius:4px;background:rgba(8,9,10,.6);border-left:2px solid ${i === 0 ? 'var(--t)' : 'rgba(255,255,255,.3)'}"><span class="dot${i === 0 ? ' t' : ''}" style="width:9px;height:9px"></span><span class="ln" style="width:38px"></span></div>`);
-  return rows(3, (i) => `<div class="row1" style="left:24px;top:${14 + i * 21}px"><span class="dot${i === 0 ? ' t' : ''}" style="width:13px;height:13px"></span><span style="display:flex;flex-direction:column;gap:3px"><span class="ln" style="width:${52 - i * 6}px"></span><span class="ln s" style="width:28px;background:var(--t)"></span></span></div>`);
+  if (v === 'overlay') return rows(3, (i) => `<div class="row1" style="left:${U(30)};top:${U(16 + i * 20)}"><span class="dot${i === 0 ? ' t' : ''}" style="width:${U(13)};height:${U(13)}"></span><span style="height:${U(11)};width:${U(48 - i * 8)};border-radius:${U(3)};background:rgba(0,0,0,.55)"></span></div>`);
+  if (v === 'compact') return rows(5, (i) => `<div class="row1" style="left:${U(26)};top:${U(14 + i * 12)}"><span class="dot${i === 0 ? ' t' : ''}" style="width:${U(7)};height:${U(7)}"></span><span class="ln" style="width:${U(50 - i * 5)}"></span><span class="ln s" style="width:${U(10)}"></span></div>`);
+  if (v === 'cards') return rows(3, (i) => `<div class="row1" style="left:${U(20)};right:${U(20)};top:${U(12 + i * 22)};height:${U(18)};padding:0 ${U(5)};border-radius:${U(4)};background:rgba(8,9,10,.6);border-left:${U(2)} solid ${i === 0 ? 'var(--t)' : 'rgba(255,255,255,.3)'}"><span class="dot${i === 0 ? ' t' : ''}" style="width:${U(9)};height:${U(9)}"></span><span class="ln" style="width:${U(38)}"></span></div>`);
+  return rows(3, (i) => `<div class="row1" style="left:${U(24)};top:${U(14 + i * 21)}"><span class="dot${i === 0 ? ' t' : ''}" style="width:${U(13)};height:${U(13)}"></span><span style="display:flex;flex-direction:column;gap:${U(3)}"><span class="ln" style="width:${U(52 - i * 6)}"></span><span class="ln s" style="width:${U(28)};background:var(--t)"></span></span></div>`);
 }
 const pvSkin = (v) => `<div class="mbar ${v}"><span class="pp"></span><span class="tx"><i></i><i></i></span></div>`;
 const pvShape = (clip) => `<div class="face" style="--clip:${clip}"><i></i></div>`;
@@ -1395,11 +1456,14 @@ const pvTalk = (v) => `<div class="talk"><span class="ptk"><i></i></span>${v ===
 
 // ── navigation ──
 function drawNav() {
+  const visible = TABS.filter((t) => t[0] !== 'admin' || S.isAdmin);
+  const groupOf = [];
+  let g = null;
+  visible.forEach((t) => { if (t[4]) g = t[4]; groupOf.push(g); });
   let h = '';
-  TABS.forEach(([id, label, icon, , group]) => {
-    if (id === 'admin' && !S.isAdmin) return;
-    if (group) h += `<div class="grp">${group}</div>`;
-    const badge = id === 'channel' && S.reqs.size ? `<em>${S.reqs.size}</em>` : '';
+  visible.forEach(([id, label, icon, , group], i) => {
+    if (group) h += `<div class="grp">${group}<em>${groupOf.filter((x) => x === group).length}</em></div>`;
+    const badge = id === 'channel' && S.reqs.size ? `<span class="cnt">${S.reqs.size}</span>` : '';
     h += `<button class="nav ${S.tab === id ? 'on' : ''}" data-nav="${id}">${NI[icon]}<span>${label}</span>${badge}</button>`;
   });
   stNav.innerHTML = h;
@@ -1420,17 +1484,14 @@ function drawPanel() {
   if (S.tab === 'admin' && !S.isAdmin) S.tab = 'general';
   const t = TABS.find((x) => x[0] === S.tab) || TABS[0];
   $('#st-title').textContent = t[1];
-  $('#st-desc').textContent = t[3];
-  $('#st-edit').innerHTML = NI.move + 'Edit layout';
-  $('#st-save').innerHTML = NI.check + 'Save changes';
   drawNav();
   const scroll = stBody.scrollTop;
   if (!S.allow && t[0] !== 'channel' && t[0] !== 'admin') {
-    stBody.innerHTML = `<div class="empty" style="margin-top:20px">${NI.lock}<b>Settings are locked</b><span>The server owner turned player settings off.</span></div>`;
+    stBody.innerHTML = `<div class="empty">${NI.lock}<span>Player settings are turned off on this server.</span></div>`;
     return;
   }
   const fn = { general: tabGeneral, style: tabStyle, colours: tabColours, size: tabSize, roster: tabRoster, activity: tabActivity, sound: tabSound, profiles: tabProfiles, channel: drawChannelBody, admin: drawAdminBody }[t[0]];
-  stBody.innerHTML = fn();
+  stBody.innerHTML = `<p class="desc" style="margin-top:${U(20)}">${esc(t[3])}</p>` + fn();
   stBody.scrollTop = scroll;
   bindControls();
   if (t[0] === 'channel') bindChannel();
@@ -1451,8 +1512,8 @@ function tabGeneral() {
       + opt('Recent transmissions', 'Show the last speakers in the dropdown and the Channel tab', tg('history'))
       + opt('Join / leave feed', 'Lines under the bar when people join, leave, go down or ping', tg('feed')))
     + sec('Keys',
-      opt('Hide or show the list', 'Hold the key', `<kbd>${esc(S.key || 'unbound')}</kbd>`)
-      + opt('Expand the full roster', 'Tap the key', `<kbd>${esc(S.key || 'unbound')}</kbd>`)
+      opt('Hide or show the list', 'Hold the key', `<span class="kb">${esc(S.key || 'unbound')}</span>`)
+      + opt('Expand the full roster', 'Tap the key', `<span class="kb">${esc(S.key || 'unbound')}</span>`)
       + opt('Rebind', 'Settings → Key Bindings → FiveM → Radio list', ''));
 }
 
@@ -1495,9 +1556,9 @@ function tabSize() {
     + sec('Position',
       optCol('Bar', 'Quick spots', `<div class="chips">${POS_BAR.map(([k, l]) => `<button class="chip" data-pb="${k}">${l}</button>`).join('')}</div>`)
       + optCol('List', 'Quick spots', `<div class="chips">${POS_LIST.map(([k, l]) => `<button class="chip" data-pl="${k}">${l}</button>`).join('')}</div>`)
-      + opt('Drag it yourself', 'Move both, scroll to resize each one', `<button class="btn-line" data-act="move">${NI.move}Edit layout</button>`)
+      + opt('Drag it yourself', 'Move both, scroll to resize each one', `<button class="btn" data-act="move">${NI.move}Edit layout</button>`)
       + opt('Snap to guides', 'Snap to the screen centre and edges while dragging', tg('snap'))
-      + opt('Reset positions', 'Back to the default spots', `<button class="btn-line" data-act="resetpos">${NI.reset}Reset</button>`));
+      + opt('Reset positions', 'Back to the default spots', `<button class="btn" data-act="resetpos">${NI.reset}Reset</button>`));
 }
 
 function tabRoster() {
@@ -1508,7 +1569,7 @@ function tabRoster() {
     + opt('Your own row', '', segc('selfMode', [['first', 'First'], ['order', 'In order'], ['hide', 'Hidden']])))
     + sec('On each member', chipT([['showServerId', 'Server ID', 'list'], ['showCallsign', 'Callsign', 'radio'], ['showJob', 'Job tag', 'people'], ['showTags', 'Boss tag', 'tag'], ['showDistance', 'Distance', 'move']]))
     + sec('On the bar', chipT([['showHeader', 'Channel header'], ['showFreq', 'Frequency'], ['showTimer', 'Talk timer'], ['showHint', 'Key hint'], ['showMeta', 'Info line'], ['showCount', 'Member count']]))
-    + sec('Hidden players', opt(`${hidden} hidden on this channel`, 'Hide or mute people from the Channel tab', `<button class="btn-line" data-act="tochannel">${NI.people}Open Channel</button>`));
+    + sec('Hidden players', opt(`${hidden} hidden on this channel`, 'Hide or mute people from the Channel tab', `<button class="btn" data-act="tochannel">${NI.people}Open Channel</button>`));
 }
 
 function tabActivity() {
@@ -1527,21 +1588,21 @@ function tabSound() {
     + sec('Sounds',
       opt('Join / leave blips', '', tg('sounds'))
       + opt('Blip sound', '', segc('soundPack', [['soft', 'Soft'], ['radio', 'Radio'], ['hacker', 'Hacker'], ['off', 'Off']]))
-      + optCol('Blip volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('volume', 0, 1, 0.05, 'pct')}<button class="btn-line sm" data-act="testblip">${NI.play}Test</button></div>`)
-      + optCol('Panic and ping volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('alertVolume', 0, 1, 0.05, 'pct')}<button class="btn-line sm" data-act="testalarm">${NI.play}Test</button></div>`));
+      + optCol('Blip volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('volume', 0, 1, 0.05, 'pct')}<button class="btn sm" data-act="testblip">${NI.play}Test</button></div>`)
+      + optCol('Panic and ping volume', '', `<div class="acts" style="flex-wrap:nowrap">${rng('alertVolume', 0, 1, 0.05, 'pct')}<button class="btn sm" data-act="testalarm">${NI.play}Test</button></div>`));
 }
 
 function tabProfiles() {
   return sec('Saved looks', [1, 2, 3].map((n) => {
     const p = profiles[String(n)];
     return `<div class="lrow"><span class="av">${n}</span><div class="rt"><b>${p ? esc(p.name) : 'Empty slot'}</b><span>${p ? 'Saved look' : 'Save your current look here'}</span></div>
-      <input class="input" data-pname="${n}" maxlength="20" placeholder="Name" value="${p ? esc(p.name) : ''}" style="width:130px">
-      <button class="btn-line sm" data-psave="${n}">Save</button>${p ? `<button class="btn-teal sm" data-pload="${n}">Load</button><button class="btn-red sm" data-pdel="${n}">Delete</button>` : ''}</div>`;
+      <input class="input" data-pname="${n}" maxlength="20" placeholder="Name" value="${p ? esc(p.name) : ''}" style="width:${U(130)}">
+      <button class="btn sm" data-psave="${n}">Save</button>${p ? `<button class="btn pri sm" data-pload="${n}">Load</button><button class="btn danger sm" data-pdel="${n}">Delete</button>` : ''}</div>`;
   }).join(''))
     + sec('Share a look', `<p class="desc">Export your look as a code friends can import. Positions stay yours.</p>
-      <div class="acts"><button class="btn-line" id="c-export">Export code</button><button class="btn-teal" id="c-import">Import code</button></div>
-      <textarea class="input" id="c-code" rows="3" placeholder="Paste a look code here, then Import" spellcheck="false" style="margin-top:10px"></textarea>`)
-    + sec('Reset', opt('Reset everything', 'All settings back to the server defaults', `<button class="btn-red" data-act="resetall">${NI.reset}Reset to default</button>`));
+      <div class="acts"><button class="btn" id="c-export">Export code</button><button class="btn pri" id="c-import">Import code</button></div>
+      <textarea class="input" id="c-code" rows="3" placeholder="Paste a look code here, then Import" spellcheck="false" style="margin-top:${U(10)}"></textarea>`)
+    + sec('Reset', opt('Reset everything', 'All settings back to the server defaults', `<button class="btn danger" data-act="resetall">${NI.reset}Reset to default</button>`));
 }
 
 // ── wiring for every settings control ──
@@ -1599,8 +1660,8 @@ function bindProfiles() {
 // ── confirm modal ──
 function confirmBox(title, text, okLabel, onOk, danger, extra) {
   stModal.hidden = false;
-  stModal.innerHTML = `<div class="box"><div class="mb"><span class="warn">${NI.warn}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></div>
-    <div class="mf">${extra ? `<button class="btn-line" data-m="extra">${esc(extra[0])}</button>` : ''}<button class="btn-line" data-m="no">Keep editing</button><button class="${danger ? 'btn-red' : 'btn-teal'}" data-m="ok">${esc(okLabel)}</button></div></div>`;
+  stModal.innerHTML = `<div class="box"><div class="mb"><span class="mi${danger ? ' bad' : ''}">${danger ? FI('trash-can') : NI.warn}</span><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div></div>
+    <div class="mf">${extra ? `<button class="btn danger" data-m="extra">${esc(extra[0])}</button>` : ''}<button class="btn" data-m="no">Keep editing</button><button class="${danger ? 'btn danger' : 'btn pri'}" data-m="ok">${esc(okLabel)}</button></div></div>`;
   const close = () => { stModal.hidden = true; stModal.innerHTML = ''; };
   stModal.querySelector('[data-m="no"]').onclick = close;
   stModal.querySelector('[data-m="ok"]').onclick = () => { close(); onOk(); };
@@ -1619,7 +1680,7 @@ function avHtml(m) {
 
 function drawChannelBody() {
   const v = cur();
-  if (!v || v.key === 'preview' || v.watch) return `<div class="empty" style="margin-top:20px">${NI.radio}<b>You are not on a radio channel</b><span>Tune your radio to a channel and its members, lock and traffic show up here.</span></div>`;
+  if (!v || v.key === 'preview' || v.watch) return `<div class="empty">${NI.radio}<span>You are not on a radio channel</span></div>`;
   const c = S.chan && S.chan.key === v.key ? S.chan : null;
   const owner = c && c.isOwner;
   const lock = (c && c.lock) || v.meta.lock || false;
@@ -1630,16 +1691,16 @@ function drawChannelBody() {
   const hist = (S.history.get(v.key) || []).slice(-10).reverse();
 
   return `<div class="stats">
-      <div class="stat"><span class="stile">${NI.radio}</span><div><span>${esc(v.meta.label)}</span><b>${esc(v.meta.freq || v.key)}</b></div></div>
-      <div class="stat"><span class="stile">${NI.people}</span><div><span>On channel</span><b>${total(v)}</b></div></div>
-      <div class="stat"><span class="stile">${NI.lock}</span><div><span>Owner · ${esc((c && c.ownerName) || '—')}</span><b>${lock === 'password' ? 'Password' : lock ? 'Locked' : 'Open'}</b></div></div>
+      <div class="stat"><span>${esc(v.meta.label)}</span><b>${esc(v.meta.freq || v.key)}</b></div>
+      <div class="stat"><span>On channel</span><b>${total(v)}</b></div>
+      <div class="stat"><span>Owner · ${esc((c && c.ownerName) || '—')}</span><b>${lock === 'password' ? 'Password' : lock ? 'Locked' : 'Open'}</b></div>
     </div>`
-    + (canLock ? sec('Lock', opt('Who can join', 'Approve sends you a request each time someone tunes in', `<div class="segc">${[['off', 'Open'], ['approve', 'Approve joins'], ['password', 'Password']].map(([m, l]) => `<button data-lock="${m}" class="${(lock || 'off') === m ? 'on' : ''}">${l}</button>`).join('')}</div>`)
-      + opt('Password', 'Players join with /radiopass', `<div class="acts"><input class="input" id="ch-pw" type="password" maxlength="24" placeholder="New password" style="width:150px"><button class="btn-teal sm" data-lock="password">Set</button></div>`)) : '')
+    + (canLock ? sec('Lock', opt('Who can join', 'Approve sends you a request each time someone tunes in', `<div class="seg">${[['off', 'Open'], ['approve', 'Approve joins'], ['password', 'Password']].map(([m, l]) => `<button data-lock="${m}" class="${(lock || 'off') === m ? 'on' : ''}">${l}</button>`).join('')}</div>`)
+      + opt('Password', 'Players join with /radiopass', `<div class="acts"><input class="input" id="ch-pw" type="password" maxlength="24" placeholder="New password" style="width:${U(150)}"><button class="btn pri sm" data-lock="password">Set</button></div>`)) : '')
     + (owner && reqs.length ? sec('Join requests', reqs.map(([id, r]) => `<div class="lrow req"><span class="av">${esc(initials(r.name))}</span><div class="rt"><b>${esc(r.name)}</b><span>#${id} · expires in ${Math.max(0, Math.ceil((r.until - now()) / 1000))}s</span></div>
-        <button class="btn-teal sm" data-acc="${id}">Accept</button><button class="btn-red sm" data-den="${id}">Deny</button></div>`).join('')) : '')
+        <button class="btn pri sm" data-acc="${id}">Accept</button><button class="btn danger sm" data-den="${id}">Deny</button></div>`).join('')) : '')
     + sec('Members', members.map((m) => memberRow(m, owner, lock, viewer)).join(''), `${members.length}`)
-    + (S.set.history ? sec('Recent transmissions', hist.length ? `<table class="tbl"><tr><th>Speaker</th><th class="n">Length</th><th class="n">When</th></tr>${hist.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="n">${clock(t.dur)}</td><td class="n">${ago(now() - t.at)} ago</td></tr>`).join('')}</table>` : `<div class="empty">${NI.sound}<b>Quiet so far</b><span>Transmissions show up here as people talk.</span></div>`) : '');
+    + (S.set.history ? sec('Recent transmissions', hist.length ? `<table class="tbl"><tr><th>Speaker</th><th class="n">Length</th><th class="n">When</th></tr>${hist.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="n">${clock(t.dur)}</td><td class="n">${ago(now() - t.at)} ago</td></tr>`).join('')}</table>` : `<div class="empty">${NI.sound}<span>Quiet so far</span></div>`) : '');
 }
 
 function memberRow(m, owner, lock, viewer) {
@@ -1647,18 +1708,18 @@ function memberRow(m, owner, lock, viewer) {
   const canTag = S.features.tags && (viewer.admin || (viewer.tagger && m.job && m.job === viewer.job));
   const presets = arr(viewer.presets);
   const sub = [m.cs, '#' + m.id, m.act && m.act !== 'idle' ? actLabel(m) : null].filter(Boolean).join(' · ');
-  let h = `<div class="lrow">${avHtml(m)}<div class="rt"><b>${esc(m.name)}${me ? ' <span class="tagp live">You</span>' : ''}${m.btag ? ` <span class="tagp amber">${esc(m.btag)}</span>` : ''}</b><span>${esc(sub)}</span></div>
+  let h = `<div class="lrow">${avHtml(m)}<div class="rt"><b>${esc(m.name)}${me ? ' <span class="badge">You</span>' : ''}${m.btag ? ` <span class="badge warn">${esc(m.btag)}</span>` : ''}</b><span>${esc(sub)}</span></div>
     <div class="acts">
-      ${canTag ? `<button class="ibtn" title="Tag" data-tagopen="${m.id}">${NI.tag}</button>` : ''}
-      ${!me ? `<button class="ibtn amber ${S.hiddenIds.has(m.id) ? 'on' : ''}" title="Hide from my list" data-hide="${m.id}">${NI.hide}</button>` : ''}
-      ${!me && (viewer.source || 'pma') === 'pma' ? `<button class="ibtn ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${NI.mute}</button>` : ''}
-      ${!me && owner && (lock || viewer.admin) ? `<button class="ibtn" title="Remove from channel" data-kick="${m.id}">${NI.kick}</button>` : ''}
+      ${canTag ? `<button class="btn icon sm" title="Tag" data-tagopen="${m.id}">${NI.tag}</button>` : ''}
+      ${!me ? `<button class="btn icon sm warn ${S.hiddenIds.has(m.id) ? 'on' : ''}" title="Hide from my list" data-hide="${m.id}">${NI.hide}</button>` : ''}
+      ${!me && (viewer.source || 'pma') === 'pma' ? `<button class="btn icon sm ${S.muted.has(m.id) ? 'on' : ''}" title="Mute on my radio" data-mute="${m.id}">${NI.mute}</button>` : ''}
+      ${!me && owner && (lock || viewer.admin) ? `<button class="btn icon sm danger" title="Remove from channel" data-kick="${m.id}">${NI.kick}</button>` : ''}
     </div></div>`;
   if (S.tagOpen === m.id && canTag) {
-    h += `<div class="tagbox">${presets.map((p) => `<button class="chip" data-preset="${esc(p[0])}" data-icon="${esc(p[1])}">${TAGI[p[1]] ? TAGI[p[1]].replace('<svg', '<svg class="ic"') : ''}${esc(p[0])}</button>`).join('')}
-      <input class="input" id="tag-text" maxlength="12" placeholder="Custom tag" value="${esc(m.btag || '')}" style="width:120px">
+    h += `<div class="tagbox">${presets.map((p) => `<button class="chip" data-preset="${esc(p[0])}" data-icon="${esc(p[1])}">${TAGI[p[1]] || ''}${esc(p[0])}</button>`).join('')}
+      <input class="input" id="tag-text" maxlength="12" placeholder="Custom tag" value="${esc(m.btag || '')}" style="width:${U(120)}">
       <select id="tag-icon">${Object.keys(TAGI).map((k) => `<option value="${k}" ${m.bicon === k ? 'selected' : ''}>${k}</option>`).join('')}</select>
-      <button class="btn-teal sm" id="tag-save">Save</button>${m.btag ? '<button class="btn-red sm" id="tag-clear">Clear</button>' : ''}</div>`;
+      <button class="btn pri sm" id="tag-save">Save</button>${m.btag ? '<button class="btn danger sm" id="tag-clear">Clear</button>' : ''}</div>`;
   }
   return h;
 }
@@ -1693,15 +1754,15 @@ function drawAdminBody() {
   const max = Math.max(1, ...top.map((p) => p.talk));
   const fmt = (sec2) => sec2 >= 3600 ? `${Math.floor(sec2 / 3600)}h ${Math.floor(sec2 % 3600 / 60)}m` : `${Math.floor(sec2 / 60)}m ${sec2 % 60}s`;
   return `<div class="stats">
-      <div class="stat"><span class="stile">${NI.radio}</span><div><span>Live channels</span><b>${chans.length}</b></div></div>
-      <div class="stat"><span class="stile">${NI.people}</span><div><span>On the radio</span><b>${players}</b></div></div>
-      <div class="stat"><span class="stile">${NI.eye}</span><div><span>Monitoring</span><b>${S.watching ? esc(S.watching) : '—'}</b></div></div>
+      <div class="stat"><span>Live channels</span><b>${chans.length}</b></div>
+      <div class="stat"><span>On the radio</span><b>${players}</b></div>
+      <div class="stat"><span>Monitoring</span><b>${S.watching ? esc(S.watching) : '—'}</b></div>
     </div>`
-    + sec('Channels', `<div class="acts" style="margin-bottom:10px;flex-wrap:nowrap"><input class="input" id="adm-q" placeholder="Search channel, player, ID or callsign" value="${esc(S.admFilter)}" style="flex:1"><button class="btn-line" data-adm="refresh">${NI.ref}Refresh</button></div>
-      ${chans.filter(match).map(chanCard).join('') || `<div class="empty">${NI.radio}<b>Nobody is on the radio</b><span>Live channels show up here.</span></div>`}`)
+    + sec('Channels', `<div class="acts" style="margin-bottom:${U(10)};flex-wrap:nowrap"><input class="input" id="adm-q" placeholder="Search channel, player, ID or callsign" value="${esc(S.admFilter)}" style="flex:1"><button class="btn" data-adm="refresh">${NI.ref}Refresh</button></div>
+      ${chans.filter(match).map(chanCard).join('') || `<div class="empty">${NI.radio}<span>Nobody is on the radio</span></div>`}`)
     + (top.length ? sec('Talk time · this session', `<table class="tbl"><tr><th>Player</th><th style="width:34%"></th><th class="n">Talk</th><th class="n">TX</th></tr>
       ${top.slice(0, 10).map((p) => `<tr class="${p.online ? '' : 'offl'}"><td><b>${esc(p.name)}</b>${p.id ? ` · #${p.id}` : ''}</td><td><div class="meter" style="width:${Math.round(p.talk / max * 100)}%"></div></td><td class="n">${fmt(p.talk)}</td><td class="n">${p.tx}</td></tr>`).join('')}</table>
-      ${arr(st.channels).length ? `<table class="tbl" style="margin-top:14px"><tr><th>Channel</th><th class="n">Talk</th><th class="n">TX</th></tr>${arr(st.channels).slice(0, 6).map((c) => `<tr><td><b>${esc(c.label)}</b> · ${esc(c.key)}</td><td class="n">${fmt(c.talk)}</td><td class="n">${c.tx}</td></tr>`).join('')}</table>` : ''}`) : '');
+      ${arr(st.channels).length ? `<table class="tbl" style="margin-top:${U(14)}"><tr><th>Channel</th><th class="n">Talk</th><th class="n">TX</th></tr>${arr(st.channels).slice(0, 6).map((c) => `<tr><td><b>${esc(c.label)}</b> · ${esc(c.key)}</td><td class="n">${fmt(c.talk)}</td><td class="n">${c.tx}</td></tr>`).join('')}</table>` : ''}`) : '');
 }
 
 function chanCard(c) {
@@ -1709,11 +1770,11 @@ function chanCard(c) {
   const watched = S.watching === c.key;
   return `<div class="chc${watched ? ' watched' : ''}" data-key="${esc(c.key)}" style="--cc:${esc(c.color || '#08afa2')}">
     <div class="chc-h"><div class="t"><b>${esc(c.label)}</b><small>${esc(c.freq)} · ${esc(header(c))}${c.hidden ? ' · roster hidden' : ''}${c.custom ? ' · renamed' : ''}</small></div>
-      <span class="tagp ${c.count ? 'live' : 'off'}">${c.count} on</span>
-      <button class="btn-line sm ${watched ? 'on' : ''}" data-watch="${esc(c.key)}">${NI.eye}${watched ? 'Stop' : 'Monitor'}</button></div>
+      <span class="badge ${c.count ? '' : 'mute'}">${c.count} on</span>
+      <button class="btn sm ${watched ? 'on' : ''}" data-watch="${esc(c.key)}">${NI.eye}${watched ? 'Stop' : 'Monitor'}</button></div>
     ${open ? `<div class="chc-b">${arr(c.members).map((m) => `<div class="lrow"><span class="av">${esc(initials(m.name))}</span><div class="rt"><b>${esc(m.name)}</b><span>${[m.cs, '#' + m.id].filter(Boolean).join(' · ')}</span></div>
-        <div class="acts"><input class="input" type="number" min="0.01" step="0.01" placeholder="Channel" style="width:90px"><button class="btn-line sm" data-move="${m.id}">Move</button><button class="btn-red sm" data-kickadm="${m.id}">Kick</button></div></div>`).join('')}
-      <div class="acts" style="margin-top:8px;flex-wrap:nowrap"><input class="input" maxlength="24" placeholder="Rename channel" value="${c.custom ? esc(c.label) : ''}" style="flex:1"><button class="btn-teal sm" data-rename="${esc(c.key)}">Rename</button>${c.custom ? `<button class="btn-line sm" data-unname="${esc(c.key)}">Reset</button>` : ''}</div></div>` : ''}
+        <div class="acts"><input class="input" type="number" min="0.01" step="0.01" placeholder="Channel" style="width:${U(90)}"><button class="btn sm" data-move="${m.id}">Move</button><button class="btn danger sm" data-kickadm="${m.id}">Kick</button></div></div>`).join('')}
+      <div class="acts" style="margin-top:${U(8)};flex-wrap:nowrap"><input class="input" maxlength="24" placeholder="Rename channel" value="${c.custom ? esc(c.label) : ''}" style="flex:1"><button class="btn pri sm" data-rename="${esc(c.key)}">Rename</button>${c.custom ? `<button class="btn sm" data-unname="${esc(c.key)}">Reset</button>` : ''}</div></div>` : ''}
   </div>`;
 }
 
@@ -1861,148 +1922,25 @@ $('#st-close').onclick = () => closePanel();
 $('#st-save').onclick = () => save();
 $('#st-edit').onclick = () => startMove();
 window.addEventListener('keydown', (e) => {
+  if (S.panel && !S.moving && stModal.hidden && (e.ctrlKey || e.metaKey)) {
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); save(); return; }
+    if (k === 'e') { e.preventDefault(); startMove(); return; }
+  }
   if (e.key !== 'Escape') return;
   if (!stModal.hidden) { stModal.hidden = true; stModal.innerHTML = ''; return; }
   if (S.moving) endMove();
   else if (S.panel) closePanel();
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// Demo: runs in a browser (no FiveM) and as the in-game preview
-// ═══════════════════════════════════════════════════════════════════
-function fakePfp(seed, animated) {
-  const h1 = (seed * 67) % 360, h2 = (h1 + 50) % 360;
-  const spin = animated ? `<animateTransform attributeName="gradientTransform" type="rotate" from="0 .5 .5" to="360 .5 .5" dur="3s" repeatCount="indefinite"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${spin}<stop offset="0" stop-color="hsl(${h1},70%,55%)"/><stop offset="1" stop-color="hsl(${h2},75%,30%)"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="32" cy="25" r="11" fill="rgba(255,255,255,.85)"/><path d="M12 64c2-14 10-21 20-21s18 7 20 21z" fill="rgba(255,255,255,.85)"/></svg>`;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+// Browser preview: no game here, so mock.js plays Lua (sample data for
+// every NUI callback and message). In game this never loads.
+if (IN_GAME) {
+  post('ready');
+} else {
+  const m = document.createElement('script');
+  m.src = 'js/mock.js';
+  document.body.appendChild(m);
 }
-
-const Demo = {
-  people: [
-    { id: 12, name: 'Horatio Carlin', tag: 'DEDSEC', color: '#08afa2', act: 'car', actx: 'Sultan', spd: 85, job: 'police' },
-    { id: 7, name: 'Wrench', cs: 'W-01', tag: 'DEDSEC', color: '#08afa2', act: 'run', btag: 'K9', bicon: 'dog', bcolor: '#3b82f6', job: 'police' },
-    { id: 31, name: 'Sitara Dhawan', tag: 'DEDSEC', color: '#08afa2', act: 'heli', actx: 'Maverick', actp: true, btag: 'AIR-1', bicon: 'heli', bcolor: '#3b82f6', job: 'police' },
-    { id: 4, name: 'Josh Sauchak', act: 'phone' },
-    { id: 22, name: 'Marcus Holloway', cs: 'RTN-1', act: 'walk' },
-    { id: 45, name: 'Ray Kenney', tag: 'LSPD', color: '#3b82f6', act: 'emerg', actx: 'Police Cruiser', spd: 110, sir: 3, btag: 'SUPERVISOR', bicon: 'star', bcolor: '#3b82f6', job: 'police' },
-    { id: 51, name: 'Amy Walsh', cs: '2-L-04', tag: 'EMS', color: '#e5484d', act: 'drink' },
-  ],
-  guns: [['WEAPON_CARBINERIFLE', 'Carbine Rifle', 'rifle'], ['WEAPON_PISTOL', 'Pistol', 'pistol'], ['WEAPON_SMG', 'SMG', 'smg'], ['WEAPON_PUMPSHOTGUN', 'Pump Shotgun', 'shotgun'], ['WEAPON_HEAVYSNIPER', 'Heavy Sniper', 'sniper'], ['WEAPON_GRENADE', 'Grenade', 'throw']],
-  acts: ['walk', 'run', 'sprint', 'swim', 'car', 'moto', 'boat', 'heli', 'plane', 'eat', 'drink', 'phone', 'aim', 'idle', 'cycle', 'dive', 'parachute'],
-  timer: null,
-  init() {
-    this.people.forEach((p, i) => {
-      if (i % 3 !== 2) { p.dav = fakePfp(p.id, false); if (i % 2 === 0) p.dava = fakePfp(p.id, true); }
-    });
-  },
-  stop() { clearTimeout(this.timer); this.timer = null; },
-  loop(v, key, quiet) {
-    this.stop();
-    const tick = () => {
-      const ids = [...v.members.keys()];
-      if (!ids.length) return;
-      const r = Math.random();
-      const pick = () => ids[(Math.random() * ids.length) | 0];
-      if (r < 0.35 && v.talk.size < 3) setTalk(v, pick(), true);
-      else if (r < 0.6 && v.talk.size) setTalk(v, [...v.talk.keys()][(Math.random() * v.talk.size) | 0], false);
-      else if (r < 0.8) { const g = this.guns[(Math.random() * this.guns.length) | 0]; H.shot({ key, id: pick(), w: g[0], label: g[1], class: g[2], n: 1 + ((Math.random() * 4) | 0) }); }
-      else { const a = this.acts[(Math.random() * this.acts.length) | 0]; setAct(v, pick(), a, ({ car: 'Sultan', moto: 'Bati 801', boat: 'Speeder', heli: 'Maverick', plane: 'Luxor', cycle: 'BMX' })[a]); }
-      if (!quiet) poke();
-      render();
-      this.timer = setTimeout(tick, 700 + Math.random() * 1200);
-    };
-    this.timer = setTimeout(tick, 600);
-  },
-  post(name, data) {
-    if (name === 'save') return S.set;
-    if (name === 'profiles') return Demo.prof || {};
-    if (name === 'profile') { Demo.prof = Demo.prof || {}; if (data.op === 'save') Demo.prof[String(data.slot)] = { name: data.name, s: { ...S.set } }; if (data.op === 'delete') delete Demo.prof[String(data.slot)]; if (data.op === 'load' && Demo.prof[String(data.slot)]) { S.set = { ...DEF, ...Demo.prof[String(data.slot)].s }; applySettings(); } return Demo.prof; }
-    if (name === 'import') { try { S.set = { ...DEF, ...JSON.parse(data.code) }; applySettings(); return { ok: true }; } catch (e) { return { ok: false }; } }
-    if (name === 'reset') return { ...DEF };
-    if (name === 'chan' && data.op === 'info') setTimeout(() => H.chaninfo({ d: { key: '77.7', isOwner: true, lock: S.views.get('o:77.7') && S.views.get('o:77.7').meta.lock, lockable: true, ownerName: 'Marcus Holloway', requests: [...S.reqs.entries()].map(([id, r]) => ({ id, name: r.name, left: Math.ceil((r.until - now()) / 1000) })) } }), 50);
-    if (name === 'chan' && data.op === 'lock') { const v = S.views.get('o:77.7'); if (v) { v.meta.lock = data.mode === 'off' ? null : data.mode; render(); Demo.post('chan', { op: 'info' }); } }
-    if (name === 'tag') { const v = cur(); const m = v && v.members.get(Number(data.id)); if (m) { m.btag = data.text ? String(data.text).toUpperCase() : null; m.bicon = data.icon || 'badge'; m.bcolor = '#3b82f6'; render(); drawChannel(); } }
-    if (name === 'admin' && data.op === 'watch') H.admin({ admin: S.admin, watching: data.key || false });
-    if (name === 'admin' && data.op === 'refresh') H.admin({ admin: Demo.adminList(), watching: S.watching });
-    return 1;
-  },
-  adminList() {
-    return [
-      { key: '1', ch: 1, freq: '1.00 MHz', label: 'LSPD Dispatch', short: 'LSPD', color: '#3b82f6', count: 3, members: [this.people[5], { id: 9, name: 'Lena Cruz', cs: '1-A-12' }, { id: 18, name: 'Tom Price', cs: '1-A-15' }] },
-      { key: '3', ch: 3, freq: '3.00 MHz', label: 'EMS Dispatch', short: 'EMS', color: '#e5484d', count: 1, members: [this.people[6]] },
-      { key: '77.7', ch: 77.7, freq: '77.70 MHz', label: 'DedSec', short: 'DEDSEC', color: '#08afa2', custom: true, count: 5, members: this.people.slice(0, 5) },
-    ];
-  },
-  boot() {
-    document.documentElement.classList.add('browser');
-    document.body.style.background = 'radial-gradient(1200px 600px at 60% 30%,#3c5d86,#16263f 60%,#0a111d)';
-    const qs = new URLSearchParams(location.search);
-    S.me = 22;
-    S.key = 'HOME';
-    S.features = { distance: true, ping: true, panic: true, locks: true, tags: true };
-    S.commands = { accept: 'radioaccept' };
-    S.viewer = { job: 'police', tagger: true, admin: true, presets: [['K9', 'dog'], ['AIR-1', 'heli'], ['SUPERVISOR', 'star'], ['SWAT', 'shield']] };
-    S.stats = { players: [{ id: 7, name: 'Wrench', talk: 742, tx: 61, online: true }, { id: 12, name: 'Horatio Carlin', talk: 515, tx: 40, online: true }, { id: 31, name: 'Sitara Dhawan', talk: 300, tx: 22, online: true }, { id: false, name: 'Lena Cruz', talk: 120, tx: 9, online: false }],
-      channels: [{ key: '1', label: 'LSPD Dispatch', talk: 1820, tx: 140 }, { key: '77.7', label: 'DedSec', talk: 1557, tx: 123 }] };
-    ['layout', 'shape', 'skin', 'avatarShape', 'avatarSource'].forEach((k) => { if (qs.get(k)) S.set[k] = qs.get(k); });
-    applySettings();
-    const data = { label: 'DedSec', short: 'DEDSEC', color: '#08afa2', freq: '77.70 MHz', count: 5, members: this.people.slice(0, 5).map((p) => ({ ...p })) };
-    H.sync({ key: '77.7', d: data, me: 22 });
-    const v = cur();
-    H.dist({ list: [[12, 320, 40], [7, 85, 300], [31, 1450, 180], [4, 42, 95]] });
-    [[7, 'Wrench', 9000], [31, 'Sitara Dhawan', 4000], [12, 'Horatio Carlin', 12000]].forEach(([id, name, dur], i) => {
-      const l = S.history.get('77.7') || []; l.push({ id, name, at: now() - (i + 1) * 15000, dur }); S.history.set('77.7', l);
-    });
-    ['barStyle', 'listStyle', 'talkStyle', 'ringColor'].forEach((k) => { if (qs.get(k)) S.set[k] = qs.get(k); });
-    applySettings();
-    if (qs.get('panic')) H.panic({ id: 45, name: 'Ray Kenney', cs: '1-ADAM-12', tag: 'LSPD', label: 'LSPD Dispatch', d: 640, a: 35, ttl: 60 });
-    if (qs.get('req')) H.req({ key: '77.7', r: { id: 51, name: 'Amy Walsh', ttl: 60 } });
-    if (qs.get('locked')) { v.meta.lock = 'approve'; render(); }
-    if (qs.get('talk')) {
-      qs.get('talk').split(',').forEach((id, i) => { setTalk(v, Number(id), true); v.talk.set(Number(id), now() - 4000 + i * 900); });
-      render();
-      if (qs.get('shoot')) {
-        const [id, gi] = qs.get('shoot').split(':').map(Number);
-        const g = this.guns[gi || 0];
-        H.shot({ key: '77.7', id, w: g[0], label: g[1], class: g[2], n: 3 });
-        clearTimeout(S.shots.get(id).timer);
-      }
-    } else {
-      this.loop(v, '77.7');
-    }
-    const ctl = $('#demo');
-    ctl.hidden = !!qs.get('clean');
-    const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = label; b.onclick = fn; ctl.appendChild(b); };
-    ctl.innerHTML = '<b>BROWSER DEMO</b>';
-    let next = 0;
-    btn('Join', () => { const pool = this.people.slice(5); const p = pool[next++ % pool.length]; if (!cur().members.has(p.id)) H.add({ key: '77.7', m: { ...p } }); });
-    btn('Leave', () => { const c = cur(); const ids = [...c.members.keys()].filter((i) => i !== S.me); if (ids.length) H.del({ key: '77.7', id: ids[ids.length - 1] }); });
-    btn('You talk', () => { const c = cur(); H.talk({ key: '77.7', id: S.me, on: !c.talk.has(S.me) }); });
-    btn('You shoot', () => { const g = this.guns[0]; H.shot({ key: '77.7', id: S.me, w: g[0], label: g[1], class: g[2], n: 3 }); });
-    btn('Down', () => H.act({ key: '77.7', id: 7, code: 'down' }));
-    btn('Panic', () => H.panic(S.panics.has(45) ? { id: 45, off: true } : { id: 45, name: 'Ray Kenney', cs: '1-ADAM-12', tag: 'LSPD', label: 'LSPD Dispatch', d: 640, a: 35, ttl: 60 }));
-    btn('Ping', () => H.ping({ key: '77.7', id: 7, d: 210, a: 60 }));
-    btn('Request', () => H.req({ key: '77.7', r: { id: 51, name: 'Amy Walsh', ttl: 60 } }));
-    btn('Bar design', () => { const o = ['full', 'slim', 'dock']; S.set.barStyle = o[(o.indexOf(S.set.barStyle) + 1) % 3]; applySettings(); });
-    btn('List design', () => { const o = ['roster', 'overlay', 'compact', 'cards']; S.set.listStyle = o[(o.indexOf(S.set.listStyle) + 1) % 4]; applySettings(); });
-    btn('Stop demo', () => this.stop());
-    btn('Tap key', () => toggleExpand());
-    btn('Layout', () => { const o = ['bar', 'list', 'both']; S.set.layout = o[(o.indexOf(S.set.layout) + 1) % 3]; applySettings(); });
-    btn('Skin', () => { const o = ['clear', 'glass', 'solid']; S.set.skin = o[(o.indexOf(S.set.skin) + 1) % 3]; applySettings(); });
-    btn('Shape', () => { const o = AVSHAPES.map((a) => a[0]); S.set.avatarShape = o[(o.indexOf(S.set.avatarShape) + 1) % o.length]; applySettings(); });
-    btn('Settings', () => H.panel({ tab: 'display' }));
-    btn('Edit HUD', () => H.panel({ tab: 'display', edit: true }));
-    btn('Monitor', () => H.panel({ tab: 'admin', admin: this.adminList(), watching: false }));
-    if (qs.get('panel')) {
-      const tab = ({ admin: 'admin', channel: 'channel', custom: 'custom' })[qs.get('panel')] || 'display';
-      H.panel({ tab, admin: this.adminList(), watching: false, edit: qs.get('panel') === 'edit' });
-      if (tab === 'channel') Demo.post('chan', { op: 'info' });
-    }
-  },
-};
-Demo.init();
-
-if (IN_GAME) post('ready');
-else Demo.boot();
 
 })();

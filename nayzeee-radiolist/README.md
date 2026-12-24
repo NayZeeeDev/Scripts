@@ -9,7 +9,7 @@
 
 # NAYZEEE Radio List
 
-**Version 1.4.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
+**Version 1.5.0** · **Free** · Support: [discord.gg/nayzeeedev](https://discord.gg/nayzeeedev)
 
 See who is on your radio channel and who is talking. The channel bar sits at the top middle of
 the screen: the speaker's portrait on the left, a pixel channel header, the speaker's name with a
@@ -17,6 +17,14 @@ signal-noise trail, and a row of portraits on the right. Whoever keys up slides 
 the row. When several people talk at once they all slide over, in the order they started.
 
 ![NAYZEEE Radio List](preview.jpg)
+
+**New in 1.5:** the whole UI follows the NAYZEEE UI template:
+- **Scaling:** one scaling unit, so it is pixel-identical at 1080p and scales cleanly to 720p and 4K.
+- **Type and icons:** Lexend everywhere, Font Awesome 6 solid icons bundled locally.
+- **Colour:** teal as the one accent; red only for Close and destructive actions.
+- **Settings window:** pause-menu style, with a sidebar, a key-hint bar and Ctrl+S / Ctrl+E shortcuts.
+- **Notifications:** one design for every notification, in a single stack with panic alerts and join requests.
+- **Preview:** a browser preview through `html/js/mock.js`.
 
 **New in 1.4:** a rebuilt **settings window** in the NAYZEEE UI design system: sidebar tabs,
 option rows with descriptions, style cards with **live previews**, pill segmented controls, round
@@ -90,6 +98,18 @@ transmits. (`Config.RadioSource = 'auto'` picks nayzeee-radio by itself when it 
 - Your list settings, hidden players and positions are saved on your PC anyway, so the list comes
   back exactly as you left it.
 
+### Notifications
+- One design for every message the list shows: server messages (name set, channel locked, no
+  permission...), join / leave / down / ping / shots, and the settings window.
+  - Types: info (teal), success (green), warning (amber), error (red).
+  - Each has a timer bar that runs for exactly as long as it stays on screen. Click to dismiss.
+- **One stacked column** at the top centre. When the channel bar sits there, the column starts just
+  under it, so nothing ever overlaps.
+- **Panic alerts and join requests** are on-screen cards in the same column, with a big
+  countdown, a progress bar and the details.
+- `Config.Notify = 'nui'` (default) uses it. Set `'auto'`, `'ox'`, `'qb'`, `'esx'` or `'gta'` to send
+  messages to another system instead.
+
 ### The settings window (`/radiolist`)
 - Tabs:
   - **Settings:** General, Style, Colours & Text, Size & Position, Roster, Activity, Sound & Motion, Profiles.
@@ -99,8 +119,13 @@ transmits. (`Config.RadioSource = 'auto'` picks nayzeee-radio by itself when it 
 - Changes show on the HUD as you click. **Save changes** keeps them; **Close** with unsaved changes
   asks Save / Discard / Keep editing. **Edit layout** drops you into drag-and-resize.
 - The Channel tab shows a red badge with pending join requests.
-- Built on the NAYZEEE UI design system. Inter and Unbounded ship with the resource, so no CDN is
-  needed in game.
+- **Header:** the page title, the version chip and the red Close pill.
+- **Sidebar:** group labels with counts, the save state, Save changes and Edit layout.
+- **Key-hint bar** at the bottom: `Esc` close, `Ctrl S` save, `Ctrl E` edit layout.
+- Lexend and Font Awesome ship with the resource; nothing loads from a CDN.
+- **Browser preview:** open `html/index.html` in any browser. `mock.js` answers every NUI callback with
+  sample data. Options: `?panel=general|style|colours|size|roster|activity|sound|profiles|channel|admin`,
+  `?toasts=1`, `?panic=1`, `?req=1`.
 
 ### Customize (each player, `/radiolist`)
 | | Options |
@@ -476,4 +501,4 @@ A ground-up rewrite of [x-radiolist](https://github.com/XProject/x-radiolist) by
 (Mahan Moulaei), which built on JLRP-RadioList. Released under the same **GPL-3.0** licence
 (see `LICENSE`). Free to use, change and share; keep it open and keep the credits.
 
-Fonts: Lexend, VT323, JetBrains Mono, Inter and Unbounded under the SIL Open Font Licence (`html/fonts/OFL-*.txt`).
+Fonts: Lexend (UI), VT323 and JetBrains Mono (optional player fonts) under the SIL Open Font Licence (`html/fonts/OFL-*.txt`). Icons: Font Awesome Free 6.5.2 (`html/vendor/fa/LICENSE.txt`).

@@ -3,19 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NAYZEEE Radio List</title>
+<title>Radio List</title>
 <!--
-  NAYZEEE RADIO LIST · NUI
+  RADIO LIST · NUI
   HUD (never takes focus): the channel bar (top middle) and the side list.
   Panel (takes focus): settings and the admin monitor.
   Open this file in a browser for a live demo: index.html?panel=1&layout=both
 -->
+<link rel="stylesheet" href="vendor/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="vendor/fa/css/solid.min.css">
 <link rel="stylesheet" href="css/core.css">
 <link rel="stylesheet" href="css/bar.css">
 <link rel="stylesheet" href="css/list.css">
 <link rel="stylesheet" href="css/fx.css">
 <link rel="stylesheet" href="css/designs.css">
 <link rel="stylesheet" href="css/panel.css">
+<link rel="stylesheet" href="css/notify.css">
 </head>
 <body>
 
@@ -34,7 +37,7 @@
 
         <div class="body">
           <div class="head">
-            <i class="chico xs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="1.6"/><path d="M12 12v9M8.6 6.6a4.8 4.8 0 0 0 0 6.8M15.4 6.6a4.8 4.8 0 0 1 0 6.8M5.8 3.8a8.8 8.8 0 0 0 0 12.4M18.2 3.8a8.8 8.8 0 0 1 0 12.4"/></svg></i>
+            <i class="chico xs"><i class="fa-solid fa-tower-broadcast"></i></i>
             <span class="chan" id="bar-chan">CH4NNEL</span>
             <span class="freq" id="bar-freq"></span>
             <span class="mon" id="bar-mon" hidden>MONITOR</span>
@@ -56,12 +59,9 @@
     </div>
 
     <div class="xr" id="bar-xr" hidden></div>
-    <div class="reqs" id="reqs"></div>
-    <div class="feed" id="feed"></div>
   </section>
 
-  <!-- panic alerts (independent of the layout) -->
-  <div class="panics" id="panics"></div>
+
 
   <!-- ── side list ───────────────────────────────────────────── -->
   <section id="list" class="list out">
@@ -69,7 +69,7 @@
     <div class="lc">
       <div class="lc-in">
         <div class="lh">
-          <i class="chico sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="1.6"/><path d="M12 12v9M8.6 6.6a4.8 4.8 0 0 0 0 6.8M15.4 6.6a4.8 4.8 0 0 1 0 6.8M5.8 3.8a8.8 8.8 0 0 0 0 12.4M18.2 3.8a8.8 8.8 0 0 1 0 12.4"/></svg></i>
+          <i class="chico sm"><i class="fa-solid fa-tower-broadcast"></i></i>
           <div class="lh-t">
             <b id="list-chan">CH4NNEL</b>
             <small id="list-label"></small>
@@ -88,37 +88,45 @@
   <!-- edit mode -->
   <i class="guide v" id="guide-v"></i>
   <i class="guide h" id="guide-h"></i>
-  <div class="mover" id="mover" hidden>
-    <div class="mover-card">
-      <span><b>Drag</b> to move · <b>scroll</b> to resize · <b>Esc</b> when done</span>
-      <button class="btn sm" id="mover-snap">Snap: on</button>
-      <button class="btn sm" id="mover-reset">Reset</button>
-      <button class="btn pri" id="mover-done">Done</button>
-    </div>
+  <div class="keybar" id="mover" hidden>
+    <span class="h"><span class="kbs"><span class="kb">Drag</span></span>Move</span>
+    <span class="h"><span class="kbs"><span class="kb">Scroll</span></span>Resize</span>
+    <span class="sep"></span>
+    <button class="btn sm" id="mover-snap">Snap: on</button>
+    <button class="btn sm" id="mover-reset"><i class="fa-solid fa-rotate-left"></i>Reset</button>
+    <span class="sep"></span>
+    <span class="h"><span class="kbs"><span class="kb pri">Esc</span></span>Done</span>
+    <button class="btn sm pri" id="mover-done"><i class="fa-solid fa-check"></i>Done</button>
   </div>
 </div>
+
+<!-- ── notifications + on-screen cards: one stacked column, top centre ── -->
+<div class="stack" id="stack"></div>
 
 <!-- ── settings window (takes focus) ────────────────────────────── -->
 <div id="panel" class="st-scrim" hidden>
   <div class="st-win">
+    <header class="st-hd">
+      <span class="mark"></span>
+      <h1 id="st-title"></h1>
+      <span class="ver">v1.5.0</span>
+      <button class="close" id="st-close">Close</button>
+    </header>
     <aside class="st-side">
-      <div class="brand"><span class="brand-i"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="1.6"/><path d="M12 12v9M8.6 6.6a4.8 4.8 0 0 0 0 6.8M15.4 6.6a4.8 4.8 0 0 1 0 6.8M5.8 3.8a8.8 8.8 0 0 0 0 12.4M18.2 3.8a8.8 8.8 0 0 1 0 12.4"/></svg></span><div><b>RADIO LIST</b><small>Customize your radio list</small></div></div>
       <nav class="st-nav" id="st-nav"></nav>
-      <div class="side-foot"><kbd>ESC</kbd>Close<span class="ver">v1.4.0</span></div>
+      <div class="side-act">
+        <span class="state" id="st-state">All changes saved</span>
+        <button class="btn pri" id="st-save"><i class="fa-solid fa-floppy-disk"></i>Save changes</button>
+        <button class="btn" id="st-edit"><i class="fa-solid fa-up-down-left-right"></i>Edit layout</button>
+      </div>
     </aside>
-    <div class="st-main">
-      <header class="st-hd">
-        <div><h3 id="st-title"></h3><small id="st-desc"></small></div>
-        <div class="st-act">
-          <span class="dirty" id="st-dirty" hidden>Unsaved</span>
-          <button class="btn-line" id="st-edit"></button>
-          <button class="btn-teal" id="st-save"></button>
-          <button class="pill-close" id="st-close">Close</button>
-        </div>
-      </header>
-      <div class="st-body" id="st-body"></div>
-    </div>
+    <div class="st-body" id="st-body"></div>
     <div class="st-modal" id="st-modal" hidden></div>
+  </div>
+  <div class="keybar" id="st-keys">
+    <span class="h"><span class="kbs"><span class="kb">Esc</span></span>Close</span>
+    <span class="h"><span class="kbs"><span class="kb pri">Ctrl</span><span class="kb pri">S</span></span>Save</span>
+    <span class="h"><span class="kbs"><span class="kb">Ctrl</span><span class="kb">E</span></span>Edit layout</span>
   </div>
 </div>
 
