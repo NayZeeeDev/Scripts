@@ -165,7 +165,12 @@ const Shell = {
             e.preventDefault();
             const u = U(), sx = e.clientX, sy = e.clientY, r0 = { ...w.r }, dw = this.desk.clientWidth / u, dh = this.desk.clientHeight / u;
             const move = ev => { fn((ev.clientX - sx) / u, (ev.clientY - sy) / u, r0, dw, dh); this.place(w); };
-            const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); el.classList.remove('drag'); this.save(); };
+            const up = () => {
+                removeEventListener('pointermove', move); removeEventListener('pointerup', up); el.classList.remove('drag');
+                // dropped past the edge: shrink to fit, so the resize corner stays in reach
+                w.r.w = Math.max(640, Math.min(w.r.w, dw - w.r.x)); w.r.h = Math.max(380, Math.min(w.r.h, dh - w.r.y));
+                this.place(w); this.save();
+            };
             el.classList.add('drag');
             addEventListener('pointermove', move); addEventListener('pointerup', up);
         };

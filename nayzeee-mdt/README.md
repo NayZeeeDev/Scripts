@@ -1,4 +1,4 @@
-# nayzeee-mdt 3.1.0
+# nayzeee-mdt 3.1.1
 
 Police MDT, EMS MDT and in-vehicle CAD in one resource. ESX, QBCore and Qbox.
 
