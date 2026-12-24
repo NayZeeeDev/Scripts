@@ -15,11 +15,13 @@ const HARD = {
     siren: ['siren', 'SIREN', 'volume-high'], horn: ['horn', 'HORN', 'bullhorn', 1], manual: ['manual', 'MANUAL', 'hand', 1], aux: ['aux', 'AUX', 'layer-group'], takedown: ['takedown', 'TAKE DOWN', 'lightbulb'], lock: ['lock', 'LOCK', 'lock'],
     advisorL: ['advisor', 'ADVISOR', 'arrow-left', 0, 1], advisorC: ['advisor', 'ADVISOR', 'arrows-left-right', 0, 3], advisorR: ['advisor', 'ADVISOR', 'arrow-right', 0, 2], alleyL: ['alleyL', 'ALLEY', 'angles-left'], alleyR: ['alleyR', 'ALLEY', 'angles-right'], spotlight: ['spotlight', 'SPOT', 'crosshairs'], rumbler: ['rumbler', 'RUMBLE', 'wave-square']
 };
-const hard = ([act, label, icon, hold, arg]) => `<button class="hb" data-act="${act}" ${hold ? 'data-hold' : ''} ${arg ? `data-arg="${arg}"` : ''}><u class="led"></u><span class="cap"><span class="face"><i class="fa-solid fa-${icon}"></i><b>${label}</b></span></span></button>`;
+// a button of the picture: the same piece of the image again, so it can go down on its own
+const at = p => `left:${p.x}%;top:${p.y}%`;
+const piece = (img, p, cls) => `<span class="${cls}" style="background-image:url('img/${App.esc(img)}');background-size:${1e4 / p.w}% ${1e4 / p.h}%;background-position:${p.x / (100 - p.w) * 100}% ${p.y / (100 - p.h) * 100}%"></span>`;
+const hard = ([act, label, icon, hold, arg], p, f) => `<button class="hb ${f.drawn ? 'drawn' : 'cut'}" data-act="${act}" ${hold ? 'data-hold' : ''} ${arg ? `data-arg="${arg}"` : ''} title="${label}">${f.drawn ? `<span class="cap"><span class="face"><i class="fa-solid fa-${icon}"></i><b>${label}</b></span></span>` : `<span class="cap">${piece(f.image, p, 'img')}${f.night ? piece(f.night, p, 'nite') : ''}</span>`}</button>`;
 const REAL = {
     screen: () => '<div class="lcd2"><span class="big"></span><div class="wave">' + '<i></i>'.repeat(22) + '</div><span class="sig l"><i class="fa-solid fa-caret-left"></i></span><b class="sp"></b><span class="un"></span><span class="sig r"><i class="fa-solid fa-caret-right"></i></span></div>',
-    stageLed: () => '<div class="sleds"><u class="led"></u><u class="led"></u><u class="led"></u></div>',
-    switch: d => `<div class="track">${[0, 1, 2, 3].map(n => `<button data-act="stage" data-arg="${n}" title="${n ? 'Stage ' + n : 'Off'}"></button>`).join('')}<div class="lever">${d.frame.lever ? `<img src="img/${App.esc(d.frame.lever)}" alt="">` : '<em></em>'}</div></div>`
+    switch: d => `<div class="track" style="--lw:${d.frame.lever?.width || 24}%;--ls:${d.frame.lever?.step || 24.67}%">${[0, 1, 2, 3].map(n => `<button data-act="stage" data-arg="${n}" title="${n ? 'Stage ' + n : 'Off'}"></button>`).join('')}<div class="lever">${d.frame.lever ? `<img src="img/${App.esc(d.frame.lever.image)}" alt="">` : '<em></em>'}</div></div>`
 };
 
 const Panel = {
@@ -27,12 +29,12 @@ const Panel = {
     show(d) {
         this.d = d;
         const f = d.frame, el = this.el;
-        const real = this.real = d.style === 'real', make = k => real ? REAL[k] ? REAL[k](d) : HARD[k] && !(k === 'rumbler' && !d.rumbler) ? hard(HARD[k]) : '' : PARTS[k]?.(d) || '';
+        const real = this.real = d.style === 'real', make = (k, p) => real ? REAL[k] ? REAL[k](d) : HARD[k] && !(k === 'rumbler' && !d.rumbler) ? hard(HARD[k], p, f) : '' : PARTS[k]?.(d) || '';
         this.l = null;
         el.className = `${real ? 'real' : ''} ${f.image ? 'pic' : 'own'} ${f.glow ? 'glow' : ''}`;
         el.style.setProperty('--led', f.led || '#ff2b1f');
         el.innerHTML = `<div class="tools"><span class="grab"><i class="fa-solid fa-up-down-left-right"></i>Drag to move, scroll to resize</span><button class="btn" data-open="settings"><i class="fa-solid fa-sliders"></i>Settings</button><button class="close-btn" data-open="close">Close</button></div>
-            <div class="box" style="aspect-ratio:${f.ratio}">${f.image ? `<img class="frame" src="img/${App.esc(f.image)}" alt="">` : ''}${Object.entries(f.parts).filter(([k, p]) => p && (real ? REAL[k] || HARD[k] : PARTS[k])).map(([k, p]) => `<div class="part p-${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%">${make(k)}</div>`).join('')}<div class="grid"></div></div>`;
+            <div class="box" style="aspect-ratio:${f.ratio}">${f.image ? `<img class="frame" src="img/${App.esc(f.image)}" alt="">` : ''}${Object.entries(f.parts).filter(([k, p]) => p && (real ? REAL[k] || HARD[k] : PARTS[k])).map(([k, p]) => `<div class="part p-${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%">${make(k, p)}</div>`).join('')}${real ? Object.entries(f.parts).filter(([k, p]) => HARD[k] && p?.led).map(([k, p]) => `<u class="led" data-act="${HARD[k][0]}" ${HARD[k][4] ? `data-arg="${HARD[k][4]}"` : ''} style="${at(p.led)}"></u>`).join('') + Object.values(f.parts.leds || {}).map(q => `<u class="led st" style="${at(q)}"></u>`).join('') : ''}<div class="grid"></div></div>`;
         this.prefs(d.prefs); this.state(d.state);
     },
     hide() { this.el.classList.add('hidden'); this.el.textContent = ''; this.d = null; },
@@ -60,7 +62,7 @@ const Panel = {
             const from = this.l ?? s.l, steps = Math.abs(s.l - from), time = steps ? 110 + steps * 75 : 0;
             track.style.setProperty('--n', s.l); track.style.setProperty('--t', time + 'ms');
             const up = s.l > from, L = track.querySelector('.lever'); L.classList.remove('up', 'down'); if (steps) { void L.offsetWidth; L.classList.add(up ? 'up' : 'down'); }
-            el.querySelectorAll('.sleds .led').forEach((x, i) => { const at = steps ? time * Math.max(0, up ? i + 1 - from : from - i - 1) / steps * .85 : 0; clearTimeout(x.t); x.t = setTimeout(() => x.classList.toggle('on', i < s.l), at); });
+            el.querySelectorAll('.led.st').forEach((x, i) => { const at = steps ? time * Math.max(0, up ? i + 1 - from : from - i - 1) / steps * .85 : 0; clearTimeout(x.t); x.t = setTimeout(() => x.classList.toggle('on', i < s.l), at); });
             if (steps) Sound.slide(steps, time, up);
         }
         this.l = s.l;

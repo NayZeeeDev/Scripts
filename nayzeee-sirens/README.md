@@ -42,7 +42,7 @@ While you use a controller, GTA's own functions on these keys are off, including
 
 `config/frame.lua` has two styles: `real` (hardware panel with the sliding switch) and `flat` (a button for every tone).
 
-To use your own picture, put it in `web/img` and set `image` and `ratio` under `real`. Draw it with every light off and without the lever: lights, lever and button presses are added on top. If your picture already has the buttons drawn on it, set `glow = true`. Each part is one line with x, y, width and height.
+To use another picture, put it in `web/img` and set `image` and `ratio` under `real`. Draw it with every light off, an empty screen and no lever, those are added on top. Each part is one line with x, y, width and height, and `led` is where its light sits. The lever is its own picture.
 
 ## Siren packs
 

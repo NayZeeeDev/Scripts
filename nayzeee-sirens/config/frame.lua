@@ -3,27 +3,28 @@
 Config.Frame = {
     style = 'real',                 -- 'real' = hardware panel with the sliding switch, 'flat' = NAYZEEE style with a button per tone
 
-    -- Your own picture: put it in web/img, set image and ratio (width / height of the picture), then move the parts onto it.
-    -- Draw it with every light off and without the lever, those are added on top and move.
+    -- Another picture: put it in web/img, set image and ratio (width / height), then move the parts onto it.
+    -- Draw it with every light off, an empty screen and no lever. Lights, text and lever are added on top and move.
     real = {
         image = 'sentry.webp',
-        ratio = 2.703,
-        width = 520,                -- on a 1080p screen
-        led   = '#ff2b1f',          -- colour of the small lights
-        glow  = false,              -- true = the picture already has buttons drawn on it, only light them up
-        lever = false,              -- own picture for the lever, e.g. 'lever.png'. false = drawn
+        ratio = 2.747,
+        width = 560,                      -- on a 1080p screen
+        led   = '#ff2015',                -- colour of the lights
+        night = 'sentry-night.webp',      -- icons only, same size as the image, fades in when the headlights are on. false = none
+        lever = { image = 'lever.webp', width = 28.5, step = 23.83 },     -- width and distance between two stops, in % of the switch
+        drawn = false,                    -- true = the picture has no buttons, draw them
         parts = {
-            screen   = { x = 31.6, y = 11.2, w = 62.3, h = 15.6 },
-            stageLed = { x = 5.0,  y = 38.5, w = 22.0, h = 9.0 },      -- the three lights over the switch
-            switch   = { x = 5.4,  y = 54.0, w = 21.2, h = 28.4 },
-            siren    = { x = 31.2, y = 34.0, w = 14.6, h = 27.0 },     -- each button has its own light on top
-            horn     = { x = 47.4, y = 34.0, w = 14.6, h = 27.0 },
-            manual   = { x = 63.6, y = 34.0, w = 14.6, h = 27.0 },
-            aux      = { x = 79.8, y = 34.0, w = 14.6, h = 27.0 },
-            takedown = { x = 31.2, y = 64.0, w = 14.6, h = 27.0 },
-            advisorL = { x = 47.4, y = 64.0, w = 14.6, h = 27.0 },
-            advisorR = { x = 63.6, y = 64.0, w = 14.6, h = 27.0 },
-            lock     = { x = 79.8, y = 64.0, w = 14.6, h = 27.0 }
+            screen   = { x = 32.90, y = 11.80, w = 60.10, h = 13.70 },
+            switch   = { x = 5.92,  y = 52.73, w = 21.85, h = 29.45 },
+            leds     = { { x = 13.12, y = 41.94 }, { x = 19.04, y = 41.94 }, { x = 24.86, y = 41.94 } },      -- stage 1, 2, 3
+            siren    = { x = 31.65, y = 39.13, w = 14.80, h = 20.90, led = { x = 38.80, y = 34.78 } },
+            horn     = { x = 47.78, y = 39.13, w = 14.55, h = 20.90, led = { x = 54.67, y = 34.78 } },
+            manual   = { x = 63.60, y = 39.13, w = 14.75, h = 20.90, led = { x = 70.70, y = 34.78 } },
+            aux      = { x = 79.48, y = 39.13, w = 14.70, h = 20.90, led = { x = 86.78, y = 34.78 } },
+            takedown = { x = 31.65, y = 69.57, w = 14.80, h = 21.18, led = { x = 39.00, y = 65.22 } },
+            advisorL = { x = 47.78, y = 69.57, w = 14.55, h = 21.18, led = { x = 54.82, y = 65.22 } },
+            advisorR = { x = 63.60, y = 69.57, w = 14.75, h = 21.18, led = { x = 70.90, y = 65.22 } },
+            lock     = { x = 79.48, y = 69.57, w = 14.70, h = 21.18, led = { x = 86.88, y = 65.22 } }
             -- also possible: advisorC, alleyL, alleyR, spotlight, rumbler
         }
     },
