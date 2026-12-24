@@ -29,7 +29,7 @@
 .ob-in{
   position:absolute;left:19%;right:17%;top:16%;bottom:14%;
   display:flex;flex-direction:column;min-width:0;
-  background:rgba(8,8,10,.9);border:1px solid var(--line-soft);border-radius:var(--r-win);
+  background:transparent;border-radius:var(--r-win); /* the bag's lining shows through */
   clip-path:inset(0 round var(--r-win));overflow:hidden;
 }
 
@@ -37,6 +37,7 @@
 
 .ob-top{display:flex;align-items:center;gap:calc(8 * var(--u));padding:calc(14 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u));flex:none}
 .ob-total{flex:1;min-width:0;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:calc(6 * var(--u));row-gap:calc(4 * var(--u))}
+.ob-total{text-shadow:0 1px calc(6 * var(--u)) rgba(0,0,0,.9)}
 .ob-total .lbl{font-size:calc(12.5 * var(--u));font-weight:600;color:var(--text-2)}
 .ob-total > b{font-size:calc(13.5 * var(--u));font-weight:800;color:var(--text)}
 .ob-total > b em{font-style:normal}
