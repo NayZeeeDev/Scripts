@@ -1,9 +1,10 @@
 /* ═══════════════════════════════════════════════════════════
-   NAYZEEE Television — NUI (media panel · remote · admin · HUD)
+   NUI — media panel · remote · admin · HUD · notifications
    ═══════════════════════════════════════════════════════════ */
 'use strict';
 
-const IN_GAME = typeof window.GetParentResourceName === 'function';
+// in game FiveM provides invokeNative; in a normal browser mock.js answers every callback instead
+const IN_GAME = typeof window.invokeNative === 'function' || typeof window.GetParentResourceName === 'function';
 const RES = IN_GAME ? window.GetParentResourceName() : 'nayzeee-television';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +18,7 @@ const fmt = (t) => {
 const initials = (n) => String(n || '?').trim().split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
 async function post(name, data) {
-  if (!IN_GAME) return DEMO.post(name, data || {});
+  if (!IN_GAME) return window.NZMock ? window.NZMock.post(name, data || {}) : null;
   try {
     const r = await fetch(`https://${RES}/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(data || {}) });
     const t = await r.text();
@@ -25,69 +26,34 @@ async function post(name, data) {
   } catch (e) { return null; }
 }
 
+function applyBrand(b) {
+  if (!b) return;
+  window.__brand = b;
+  let a = b.accent;
+  if (typeof a !== 'string') return;
+  a = a.trim();
+  if (/^#?[0-9a-f]{6}$/i.test(a)) { const h = a.replace('#', ''); a = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(' '); }
+  else a = a.replace(/,/g, ' ').replace(/\s+/g, ' ');
+  if (/^\d{1,3} \d{1,3} \d{1,3}$/.test(a)) document.documentElement.style.setProperty('--a', a);
+}
+
 let clockOffset = 0;
 const setClock = (now) => { if (typeof now === 'number') clockOffset = now - Date.now(); };
 const serverNow = () => Date.now() + clockOffset;
 const mediaPos = (m) => (m ? (m.paused ? (m.pausedAt || 0) : Math.max(0, (serverNow() - m.startedAt) / 1000)) : 0);
 
-/* ─────────────── icons ─────────────── */
+/* ─────────────── icons (Font Awesome 6 solid, bundled) ─────────────── */
+const fa = (n, cls) => `<i class="fa-solid fa-${n}${cls ? ' ' + cls : ''}"></i>`;
 const I = {
-  tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m8 2.5 4 3.5 4-3.5M8 21h8"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
-  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l10-7zM16.5 5h2.5v14h-2.5z"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 5v14L9 12zM5 5h2.5v14H5z"/></svg>',
-  stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
-  loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg>',
-  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
-  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
-  power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
-  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>',
-  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
-  left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>',
-  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>',
-  playpause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M4 6v12l8-6z"/><path d="M15 6v12M19 6v12" stroke-linecap="round"/></svg>',
-  menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
-  source: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
-  kbd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>',
-  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
-  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>',
-  queue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="m15 14 5 3-5 3z" fill="currentColor"/></svg>',
-  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/></svg>',
-  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
-  starF: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>',
-  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-  display: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6M12 17v4M7 13l3-3 2 2 4-4"/></svg>',
-  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
-  unlock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
-  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>',
-  chain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="8" width="9" height="8" rx="4"/><rect x="12.5" y="8" width="9" height="8" rx="4"/></svg>',
-  remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="9" r="2.2"/><path d="M10 15h.01M14 15h.01M12 18h.01"/></svg>',
-  hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.6a6 6 0 0 1-4.6-2.2L2.6 15a1.6 1.6 0 0 1 2.3-2.2L8 15"/></svg>',
-  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>',
-  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
-  move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>',
-  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
-  wall: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3" y="5" width="18" height="11" rx="1"/><path d="M3 20h18M7 16v4M17 16v4"/></svg>',
-  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
-  ruler: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="m3 17 14-14 4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg>',
-  box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>',
-  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
-  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>',
-  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
-  yt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
-  tw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg>',
-  kk: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2.5 5 13.5h6l-1.5 8 8.5-11h-6z"/></svg>',
-  music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
-  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.7"/><path d="m4 18 5.5-5.5 4 4L16 14l4.5 4.5"/></svg>',
+  tv: fa('tv'), play: fa('play'), pause: fa('pause'), next: fa('forward-step'), prev: fa('backward-step'), stop: fa('stop'), loop: fa('repeat'),
+  vol: fa('volume-high'), mute: fa('volume-xmark'), power: fa('power-off'), plus: fa('plus'), minus: fa('minus'), x: fa('xmark'), check: fa('check'),
+  up: fa('chevron-up'), down: fa('chevron-down'), left: fa('chevron-left'), right: fa('chevron-right'), back: fa('arrow-rotate-left'), home: fa('house'),
+  playpause: fa('play'), menu: fa('gear'), source: fa('right-to-bracket'), kbd: fa('keyboard'), info: fa('circle-info'), search: fa('magnifying-glass'),
+  link: fa('link'), queue: fa('list-ul'), history: fa('clock-rotate-left'), star: fa('star'), starF: fa('star', 'fav'), grid: fa('table-cells-large'),
+  display: fa('display'), lock: fa('lock'), unlock: fa('lock-open'), users: fa('users'), chain: fa('link'), remote: fa('mobile-screen-button'), hand: fa('hand'),
+  trash: fa('trash'), pin: fa('location-dot'), move: fa('up-down-left-right'), edit: fa('pen'), wall: fa('chalkboard'), target: fa('crosshairs'),
+  ruler: fa('ruler-combined'), box: fa('cube'), alert: fa('triangle-exclamation'), refresh: fa('rotate'), eye: fa('eye'), film: fa('film'),
+  yt: fa('play'), tw: fa('tower-broadcast'), kk: fa('bolt'), music: fa('music'), image: fa('image'), arrows: fa('arrows-up-down-left-right'),
 };
 const KIND = {
   youtube: { label: 'YouTube', icon: 'yt' }, twitch: { label: 'Twitch', icon: 'tw' }, kick: { label: 'Kick', icon: 'kk' },
@@ -100,9 +66,11 @@ const BRANDS = window.BRANDS || {};
 /* transparent platform logo (brand colour by default) */
 function logo(kind, brand, size, color) {
   const b = brand && BRANDS[brand] ? brand : BRANDS[kind] ? kind : null;
-  if (!b) return I[(KIND[kind] || KIND.video).icon].replace('<svg ', `<svg width="${size || 16}" height="${size || 16}" `);
+  const sz = size || 16;
+  if (!b) return I[(KIND[kind] || KIND.video).icon].replace('"></i>', `" style="font-size:calc(${Math.round(sz * 0.8)} * var(--u))"></i>`);
   const c = color || (['tiktok', 'dailymotion'].includes(b) ? '#fff' : BRANDS[b].color);
-  return window.brandSvg(b, size || 16, c);
+  // sized in --u so logos scale with the rest of the UI
+  return window.brandSvg(b, sz, c).replace(/width="([\d.]+)" height="([\d.]+)"/, 'style="width:calc($1 * var(--u));height:calc($2 * var(--u))"');
 }
 const klabel = (kind, brand) => (brand && BRANDS[brand] ? BRANDS[brand].name : (KIND[kind] || KIND.video).label);
 /* every platform the TVs can play, shown as a logo strip */
@@ -153,35 +121,46 @@ function tick(freq = 1900, dur = 0.025, vol = 0.05) {
   } catch (e) {}
 }
 
-/* ═══════════════ TOASTS ═══════════════ */
-function toast(text, kind = 'info', title) {
+/* ═══════════════ NOTIFICATIONS ═══════════════ */
+const TOAST_KIND = { info: 'info', inform: 'info', primary: 'info', success: 'success', warning: 'warning', warn: 'warning', error: 'error' };
+const TOAST_ICON = { info: 'info', success: 'check', warning: 'exclamation', error: 'xmark' };
+// duration: ms on screen (default 4200); 0 / false = stays until clicked
+function toast(text, kind, title, duration) {
   const box = $('#toasts');
+  const k = TOAST_KIND[kind] || 'info';
+  const life = duration === 0 || duration === false ? 0 : (+duration > 0 ? +duration : 4200);
   const el = document.createElement('div');
-  const err = kind === 'error';
-  el.className = 'toast' + (err ? ' error' : '');
-  el.innerHTML = `<div class="ti">${err ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>' : I.check}</div>
-    <div><b>${esc(title || (err ? 'Television' : 'Television'))}</b><p>${esc(text)}</p></div>`;
+  el.className = 'toast ' + k;
+  if (life) el.style.setProperty('--life', life + 'ms');
+  el.innerHTML = `<span class="ic"><i class="fa-solid fa-${TOAST_ICON[k]}"></i></span><div class="tx">${title ? `<div class="t">${esc(title)}</div>` : ''}<div class="m">${esc(text)}</div></div>${life ? '<span class="life"></span>' : ''}`;
+  const kill = () => { if (el.dataset.out) return; el.dataset.out = '1'; el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+  el.addEventListener('click', kill);
   box.appendChild(el);
-  while (box.children.length > 4) box.firstChild.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 4200);
+  while (box.children.length > 6) box.firstChild.remove();
+  if (life) setTimeout(kill, life);
+  return el;
 }
 
-/* ═══════════════ PROMPT & PLACEMENT ═══════════════ */
+/* key caps — the first key is the main action (teal) */
+// key may be a string or an array for combos (['Shift', 'Enter']); 'ARROWS' draws the arrow-keys icon
+const keys = (list) => (list || []).map((k, i) => `<span>${[].concat(k.key).map((c) => `<span class="key${i === 0 ? ' main' : ''}">${c === 'ARROWS' ? I.arrows : esc(c)}</span>`).join('')}${esc(k.label)}</span>`).join('');
+
+/* ═══════════════ PROMPT & PLACEMENT (on-screen cards, same column as notifications) ═══════════════ */
 function renderPrompt(d) {
   const el = $('#prompt');
   if (!d || !d.show) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="prompt"><div class="mark"></div><div class="pr-txt"><b>${esc(d.title)}</b><span>${esc(d.sub || '')}</span></div>
-    <div class="pr-keys">${(d.keys || []).map((k) => `<span><span class="key">${esc(k.key)}</span>${esc(k.label)}</span>`).join('')}</div></div>`;
+  const still = el.innerHTML ? ' still' : '';
+  el.innerHTML = `<div class="ocard${still}"><span class="ic">${I.tv}</span><div class="tx"><div class="t">${esc(d.title)}</div>${d.sub ? `<div class="m">${esc(d.sub)}</div>` : ''}
+    ${(d.keys || []).length ? `<div class="okeys">${keys(d.keys)}</div>` : ''}</div></div>`;
 }
 
 function renderPlacement(d) {
   const el = $('#placement');
   if (!d || !d.show) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="place">
-    <div class="place-card"><div class="mark"></div><div><b>${esc(d.title)}</b><span>${esc(d.sub || '')}</span></div>
-      <span class="place-state tag ${d.valid ? 'live' : 'hot'}">${d.valid ? 'Valid spot' : 'Find a surface'}</span>
-      ${d.snap === undefined ? '' : `<span class="tag ${d.snap ? 'live' : 'off'}">Wall snap ${d.snap ? 'on' : 'off'}</span>`}</div>
-    <div class="place-keys">${(d.keys || []).map((k) => `<span><span class="key">${esc(k.key)}</span>${esc(k.label)}</span>`).join('')}</div></div>`;
+  const still = !!el.innerHTML;
+  el.innerHTML = `<div class="ocard ${d.valid ? 'ok-state' : 'warn-state'}${still ? ' still' : ''}"><span class="ic">${I.move}</span><div class="tx"><div class="t">${esc(d.title)}</div>${d.sub ? `<div class="m">${esc(d.sub)}</div>` : ''}
+      <div class="chips"><span class="tag ${d.valid ? 'ok' : 'hot'}">${d.valid ? 'Valid spot' : 'Find a surface'}</span>${d.snap === undefined ? '' : `<span class="tag ${d.snap ? 'live' : 'off'}">Wall snap ${d.snap ? 'on' : 'off'}</span>`}</div></div></div>
+    ${(d.keys || []).length ? `<div class="keybar${still ? '' : ' in'}">${keys(d.keys)}</div>` : ''}`;
 }
 
 /* ═══════════════ MODAL ═══════════════ */
@@ -206,7 +185,7 @@ const P = { open: false, d: null, tv: null, view: 'now', url: '', results: [], s
 
 function openPanel(msg) {
   setClock(msg.now);
-  P.open = true; P.d = msg.data; P.tv = msg.data.tv; P.brand = msg.brand || {};
+  P.open = true; P.d = msg.data; P.tv = msg.data.tv; P.brand = msg.brand || {}; P.entering = true;
   P.view = P.tv.media ? 'now' : 'browse';
   P.perms = msg.data.perms ? JSON.parse(JSON.stringify(msg.data.perms)) : null;
   P.linkSel = new Set((msg.data.linkable || []).filter((l) => l.linked).map((l) => l.id));
@@ -224,6 +203,8 @@ const ctl = (action, data) => post('control', { id: P.tv.id, action, data });
 function navBtn(id, icon, label, tally) {
   return `<button class="nav ${P.view === id ? 'on' : ''}" data-act="view" data-v="${id}">${I[icon]}${esc(label)}${tally != null ? `<span class="tally">${tally}</span>` : ''}</button>`;
 }
+const grp = (label, n) => `<div class="grp">${esc(label)}<span class="cnt">${n}</span></div>`;
+const PANEL_TITLES = { now: 'Now Playing', browse: 'Browse', queue: 'Up Next', history: 'History', favorites: 'Favorites', display: 'Display', access: 'Access', links: 'Links' };
 
 function renderPanel() {
   if (!P.open) return;
@@ -231,44 +212,40 @@ function renderPanel() {
   const role = d.isAdmin ? 'Admin' : d.isOwner ? 'Owner' : d.canManage ? 'Manager' : 'Guest';
   const linked = d.linkable ? d.linkable.filter((l) => l.linked).length : 0;
   const focus = saveFocus();
-  $('#panel').innerHTML = `<div class="win-wrap"><div class="frame"><div class="shell">
-    <div class="bar">
-      <div class="bar-brand"><div class="mark"></div><div class="bar-name"><div class="title-txt">${esc(P.brand.product || 'Television')}</div><div class="sub">${esc(t.label)}</div></div></div>
-      <div class="bar-mid"><span class="dot ${t.power ? '' : 'off'}"></span>
-        <p>${t.power ? 'Connected to' : 'Standby —'} <b>${esc(t.label)}</b>${t.group ? ` · <b>${linked + 1}</b> linked screens` : ''}${t.locked ? ' · locked' : ''}</p>
-        <span class="ver">v${esc(P.brand.version || '1.0.0')}</span></div>
-      <div class="bar-act">
-        <button class="icon-btn pwr ${t.power ? 'on' : 'off'}" data-act="power" title="Power">${I.power}</button>
-        <button class="icon-btn" data-act="openRemote" title="Remote">${I.remote}</button>
-        <button class="pill-close" data-act="close">Close</button>
-      </div>
-    </div>
+  const m = t.media;
+  const state = t.power ? (m ? (m.live ? 'Live' : m.paused ? 'Paused' : 'Playing') : 'Home screen') : 'Standby';
+  const watch = [navBtn('browse', 'search', 'Browse'), navBtn('queue', 'queue', 'Up Next', (t.queue || []).length),
+    navBtn('history', 'history', 'History', (t.history || []).length || null), navBtn('favorites', 'star', 'Favorites', (d.favorites || []).length || null)];
+  const screen = [navBtn('display', 'display', 'Display')].concat(d.canManage ? [navBtn('access', 'users', 'Access'), navBtn('links', 'chain', 'Links', t.group ? linked + 1 : null)] : []);
+  const enter = P.entering; P.entering = false;
+  $('#panel').innerHTML = `<div class="win-wrap"><div class="win${enter ? ' entering' : ''}">
+    <header class="hd"><span class="mark"></span><h1 class="hd-t">${esc(PANEL_TITLES[P.view] || '')}</h1>
+      <div class="hd-r"><span class="ver">v${esc(P.brand.version || '1.0.0')}</span><button class="pill-close" data-act="close">Close</button></div></header>
     <div class="body">
       <nav class="side">
-        <div class="who"><div class="av">${esc(initials(d.me))}</div><div class="who-txt"><b>${esc(d.me)}</b><span>${role} · ${esc(t.label)}</span></div></div>
-        <div class="shift"><span>${t.media ? esc(t.media.title || (KIND[t.media.kind] || {}).label || 'Playing') : 'Nothing playing'}</span>
-          <b class="${t.power ? '' : 'off'}"><span class="dot ${t.power ? '' : 'off'}"></span>${t.power ? (t.media ? (t.media.live ? 'Live' : t.media.paused ? 'Paused' : 'On air') : 'On') : 'Off'}</b></div>
+        <div class="who"><div class="av">${esc(initials(d.me))}</div><div class="who-txt"><b>${esc(d.me)}</b><span>${role}</span></div></div>
+        <div class="sinfo">
+          <div><span>Screen</span><em>${esc(t.label)}</em></div>
+          <div><span>Status</span><em><span class="dot ${t.power ? '' : 'off'}"></span>${state}</em></div>
+          <div><span>Volume</span><em>${t.muted ? 'Muted' : Math.round((t.volume || 0) * 100) + '%'}</em></div>
+          ${t.loop ? '<div><span>Repeat</span><em>On</em></div>' : ''}
+          ${t.group ? `<div><span>Linked</span><em>${linked + 1} screens</em></div>` : ''}
+          ${t.locked ? '<div><span>Access</span><em><span class="dot warn"></span>Locked</em></div>' : ''}
+        </div>
+        <div style="height:calc(10 * var(--u))"></div>
         ${navBtn('now', 'play', 'Now Playing')}
-        <div class="grp">Watch</div>
-        ${navBtn('browse', 'search', 'Browse')}
-        ${navBtn('queue', 'queue', 'Up Next', (t.queue || []).length)}
-        ${navBtn('history', 'history', 'History', (t.history || []).length || null)}
-        ${navBtn('favorites', 'star', 'Favorites', (d.favorites || []).length || null)}
-        <div class="grp">Screen</div>
-        ${navBtn('display', 'display', 'Display')}
-        ${d.canManage ? navBtn('access', 'users', 'Access') + navBtn('links', 'chain', 'Links', t.group ? linked + 1 : null) : ''}
+        ${grp('Watch', watch.length)}${watch.join('')}
+        ${grp('Screen', screen.length)}${screen.join('')}
         <div class="side-foot">
+          <button class="btn-line btn-sm w100" data-act="power">${I.power}${t.power ? 'Turn off' : 'Turn on'}</button>
           <button class="btn-line btn-sm w100" data-act="openRemote">${I.remote}Use remote</button>
           ${d.canManage && !t.permanent ? `<button class="btn-red btn-sm w100" data-act="pickup">${I.hand}Pick up screen</button>` : ''}
         </div>
       </nav>
       <main class="main" id="pmain">${panelView()}</main>
     </div>
-    <div class="statusbar">
-      <span><span class="key">ESC</span>Close</span><span><span class="key">↵</span>Play link</span><span><span class="key">⇧↵</span>Add to queue</span>
-      <div class="sb-right">${t.loop ? '<span class="tag live">Repeat</span>' : ''}<span>Volume <b>${t.muted ? 'muted' : Math.round((t.volume || 0) * 100) + '%'}</b></span></div>
-    </div>
-  </div></div></div>`;
+  </div>
+  <div class="keybar${enter ? ' in' : ''}">${keys([{ key: 'Enter', label: 'Play link' }, { key: ['Shift', 'Enter'], label: 'Add to queue' }, { key: 'Esc', label: 'Close' }])}</div></div>`;
   restoreFocus(focus);
 }
 
@@ -296,7 +273,7 @@ function urlBar(id = 'purl') {
 
 function mcard(it, opts = {}) {
   return `<div class="mcard"><div class="mc-art" ${it.thumb ? `style="background-image:url('${esc(it.thumb)}')"` : ''}>${it.thumb ? `<span class="mc-logo">${logo(it.kind, it.brand, 13)}</span>` : logo(it.kind, it.brand, 28)}
-      ${it.live ? '<span class="chip red">● Live</span>' : ''}${opts.num ? `<span class="mc-num">${opts.num}</span>` : ''}
+      ${it.live ? '<span class="chip live"><span class="ldot"></span>Live</span>' : ''}${opts.num ? `<span class="mc-num">${opts.num}</span>` : ''}
       <div class="mc-act"><button data-act="queueItem" data-url="${esc(it.url)}" data-title="${esc(it.title || '')}" title="Add to queue">${I.queue}</button>
         <button data-act="playItem" data-url="${esc(it.url)}" data-title="${esc(it.title || '')}" title="Play now">${I.play}</button></div></div>
     <div class="mc-t"><b>${esc(it.title || it.url)}</b><span>${esc(it.sub || klabel(it.kind, it.brand))}</span></div></div>`;
@@ -314,15 +291,15 @@ function panelView() {
 
   if (v === 'now') {
     if (!m) {
-      return `<div class="head"><div><h1>Now Playing</h1><p>${t.power ? 'The screen is on the home screen.' : 'The screen is in standby — playing something turns it on.'}</p></div></div>
+      return `<div class="head"><div><p>${t.power ? 'The screen is on the home screen.' : 'The screen is in standby — playing something turns it on.'}</p></div></div>
         <div class="empty">${I.tv}<b>Nothing is playing</b><span>Paste a link below, browse your history, or use the remote to pick something on the TV.</span></div>${urlBar()}`;
     }
     const k = { label: klabel(m.kind, m.brand) };
     const dur = m.duration || 0;
-    return `<div class="head"><div><h1>Now Playing</h1><p>Synced for everyone in range of <b style="color:var(--white);font-weight:500">${esc(t.label)}</b>.</p></div>
+    return `<div class="head"><div><p>Synced for everyone in range of <b>${esc(t.label)}</b>.</p></div>
         <div class="head-act"><button class="btn-ghost" data-act="fav" data-url="${esc(m.url)}" data-title="${esc(m.title || '')}" data-thumb="${esc(m.thumb || '')}" data-kind="${esc(m.kind)}">${isFav(m.url) ? I.starF : I.star}${isFav(m.url) ? 'Saved' : 'Favorite'}</button></div></div>
-      <div class="np" style="--np-bg:url('${esc(m.thumb || '')}')">
-        <div class="np-art" ${m.thumb ? `style="background-image:url('${esc(m.thumb)}')"` : ''}>${m.thumb ? '' : logo(m.kind, m.brand, 40)}${m.live ? '<span class="chip red live-b">● Live</span>' : ''}</div>
+      <div class="np">
+        <div class="np-art" ${m.thumb ? `style="background-image:url('${esc(m.thumb)}')"` : ''}>${m.thumb ? '' : logo(m.kind, m.brand, 40)}${m.live ? '<span class="chip live live-b"><span class="ldot"></span>Live</span>' : ''}</div>
         <div class="np-info">
           <div class="np-top"><span class="chip brand-chip">${logo(m.kind, m.brand, 12)}${esc(k.label)}</span>${m.paused ? '' : '<span class="eq"><i></i><i></i><i></i><i></i></span>'}${m.paused ? '<span class="chip grey">Paused</span>' : ''}<span class="by">${m.by ? 'Started by ' + esc(m.by) : ''}${m.items ? ` · ${m.index}/${m.items.length} in playlist` : ''}</span></div>
           <h3>${esc(m.title || k.label)}</h3>
@@ -351,23 +328,23 @@ function panelView() {
   if (v === 'browse') {
     const chans = d.channels || [], lib = d.library || [];
     if (d.plex && !P.plexLoaded) loadPlex();
-    return `<div class="head"><div><h1>Browse</h1><p>YouTube, TikTok, Twitch, Kick, Vimeo, SoundCloud, Streamable, Medal, Instagram, Dailymotion, Reddit, Rumble, live-TV channels${P.d.plex ? ', your Plex library' : ''}, direct video, HLS, audio, images and server media.</p></div></div>
+    return `<div class="head"><div><p>YouTube, TikTok, Twitch, Kick, Vimeo, SoundCloud, Streamable, Medal, Instagram, Dailymotion, Reddit, Rumble, live-TV channels${P.d.plex ? ', your Plex library' : ''}, direct video, HLS, audio, images and server media.</p></div></div>
       ${urlBar()}
       ${P.searching ? '<div class="note">Searching YouTube…</div>' : ''}
-      ${P.results.length ? `<section><div class="grp" style="margin:0 0 10px">Results for “${esc(P.q)}”</div><div class="mgrid">${P.results.map((r) => mcard({ ...r, sub: r.channel })).join('')}</div></section>` : ''}
-      ${d.plex ? `<section><div class="grp" style="margin:0 0 10px">${logo('plex', 'plex', 14)}&nbsp;Plex — recently added</div>${P.plex && P.plex.length ? `<div class="mgrid">${P.plex.map((r) => mcardPlex(r)).join('')}</div>` : `<div class="mgrid">${'<div class="mcard skel-card"><div class="mc-art sk"></div><div class="mc-t"><div class="sk" style="height:9px;width:70%"></div><div class="sk" style="height:7px;width:40%;margin-top:6px"></div></div></div>'.repeat(4)}</div>`}</section>` : ''}
-      ${['movie', 'music'].map((k) => { const c = (d.collections || []).filter((x) => x.kind === k); return c.length ? `<section><div class="grp" style="margin:0 0 10px">${k === 'movie' ? 'Cinema' : 'Music'}</div><div class="mgrid">${c.map((x) => mcard({ url: x.url, title: x.title, sub: (x.category || '') + (x.subtitle ? ' · ' + x.subtitle : ''), thumb: x.thumb, kind: detect(x.url) ? detect(x.url).kind : (k === 'music' ? 'audio' : 'video') })).join('')}</div></section>` : ''; }).join('')}
-      ${chans.length ? `<section><div class="grp" style="margin:0 0 10px">Channels</div><div class="mgrid">${chans.slice(0, 60).map((c, i) => mcard({ url: c.url, title: c.name, kind: detect(c.url) ? detect(c.url).kind : 'hls', brand: c.brand, live: true, sub: (c.group ? c.group + ' · ' : '') + 'CH ' + (c.number || i + 1), thumb: c.thumb }, { num: c.number || i + 1 })).join('')}</div></section>` : ''}
-      ${lib.length ? `<section><div class="grp" style="margin:0 0 10px">Server library</div><div class="mgrid">${lib.map((f) => mcard({ url: 'local:' + f.file, title: f.title || f.file, sub: f.subtitle || 'Server media', thumb: f.thumb, kind: detect('https://x/' + f.file) ? detect('https://x/' + f.file).kind : 'video' })).join('')}</div></section>` : ''}
+      ${P.results.length ? `<section><div class="sec">Results for “${esc(P.q)}”</div><div class="mgrid">${P.results.map((r) => mcard({ ...r, sub: r.channel })).join('')}</div></section>` : ''}
+      ${d.plex ? `<section><div class="sec">${logo('plex', 'plex', 14)}&nbsp;Plex — recently added</div>${P.plex && P.plex.length ? `<div class="mgrid">${P.plex.map((r) => mcardPlex(r)).join('')}</div>` : `<div class="mgrid">${'<div class="mcard skel-card"><div class="mc-art sk"></div><div class="mc-t"><div class="sk" style="height:calc(9 * var(--u));width:70%"></div><div class="sk" style="height:calc(7 * var(--u));width:40%;margin-top:calc(6 * var(--u))"></div></div></div>'.repeat(4)}</div>`}</section>` : ''}
+      ${['movie', 'music'].map((k) => { const c = (d.collections || []).filter((x) => x.kind === k); return c.length ? `<section><div class="sec">${k === 'movie' ? 'Cinema' : 'Music'}</div><div class="mgrid">${c.map((x) => mcard({ url: x.url, title: x.title, sub: (x.category || '') + (x.subtitle ? ' · ' + x.subtitle : ''), thumb: x.thumb, kind: detect(x.url) ? detect(x.url).kind : (k === 'music' ? 'audio' : 'video') })).join('')}</div></section>` : ''; }).join('')}
+      ${chans.length ? `<section><div class="sec">Channels</div><div class="mgrid">${chans.slice(0, 60).map((c, i) => mcard({ url: c.url, title: c.name, kind: detect(c.url) ? detect(c.url).kind : 'hls', brand: c.brand, live: true, sub: (c.group ? c.group + ' · ' : '') + 'CH ' + (c.number || i + 1), thumb: c.thumb }, { num: c.number || i + 1 })).join('')}</div></section>` : ''}
+      ${lib.length ? `<section><div class="sec">Server library</div><div class="mgrid">${lib.map((f) => mcard({ url: 'local:' + f.file, title: f.title || f.file, sub: f.subtitle || 'Server media', thumb: f.thumb, kind: detect('https://x/' + f.file) ? detect('https://x/' + f.file).kind : 'video' })).join('')}</div></section>` : ''}
       ${!chans.length && !lib.length && !P.results.length ? `<div class="empty">${I.search}<b>Paste any link to start</b><span>Tip: YouTube playlists play in order and keep everyone on the same video.</span></div>` : ''}`;
   }
 
   if (v === 'queue') {
     const q = t.queue || [];
-    return `<div class="head"><div><h1>Up Next</h1><p>Plays automatically when the current video ends${t.loop ? ' — repeat is on' : ''}.</p></div>
+    return `<div class="head"><div><p>Plays automatically when the current video ends${t.loop ? ' — repeat is on' : ''}.</p></div>
         <div class="head-act">${q.length ? `<button class="btn-red btn-sm" data-act="ctl" data-a="qClear">${I.trash}Clear queue</button>` : ''}</div></div>
       ${urlBar()}
-      ${q.length ? `<div class="p-body" style="padding:0">${q.map((e, i) => rowItem(e, i + 1,
+      ${q.length ? `<div class="p-body flat">${q.map((e, i) => rowItem(e, i + 1,
         `<button class="icon-btn" data-act="qMove" data-n="${i + 1}" data-dir="-1" title="Move up" ${i === 0 ? 'disabled' : ''}>${I.up}</button>
          <button class="icon-btn" data-act="qMove" data-n="${i + 1}" data-dir="1" title="Move down" ${i === q.length - 1 ? 'disabled' : ''}>${I.down}</button>
          <button class="icon-btn" data-act="ctl" data-a="qPlay" data-n="${i + 1}" title="Play now">${I.play}</button>
@@ -377,9 +354,9 @@ function panelView() {
 
   if (v === 'history') {
     const h = t.history || [];
-    return `<div class="head"><div><h1>History</h1><p>What this screen played recently.</p></div>
+    return `<div class="head"><div><p>What this screen played recently.</p></div>
         <div class="head-act">${h.length && d.canManage ? `<button class="btn-line btn-sm" data-act="ctl" data-a="histClear">${I.trash}Clear</button>` : ''}</div></div>
-      ${h.length ? `<div class="p-body" style="padding:0">${h.map((e) => rowItem(e, null,
+      ${h.length ? `<div class="p-body flat">${h.map((e) => rowItem(e, null,
         `<button class="icon-btn ${isFav(e.url) ? 'on' : ''}" data-act="fav" data-url="${esc(e.url)}" data-title="${esc(e.title || '')}" data-thumb="${esc(e.thumb || '')}" data-kind="${esc(e.kind || '')}" title="Favorite">${isFav(e.url) ? I.starF : I.star}</button>
          <button class="icon-btn" data-act="queueItem" data-url="${esc(e.url)}" data-title="${esc(e.title || '')}" title="Queue">${I.queue}</button>
          <button class="icon-btn" data-act="playItem" data-url="${esc(e.url)}" data-title="${esc(e.title || '')}" data-start="${e.pos || ''}" title="${e.pos ? 'Resume at ' + fmt(e.pos) : 'Play'}">${I.play}</button>`)).join('')}</div>`
@@ -388,9 +365,9 @@ function panelView() {
 
   if (v === 'favorites') {
     const f = d.favorites || [];
-    return `<div class="head"><div><h1>Favorites</h1><p>Your personal saved links — available on every screen.</p></div></div>
+    return `<div class="head"><div><p>Your personal saved links — available on every screen.</p></div></div>
       ${f.length ? `<div class="mgrid">${f.map((e) => mcard(e)).join('')}</div>
-        <div class="p-body" style="padding:0">${f.map((e) => rowItem(e, null, `<button class="icon-btn danger" data-act="unfav" data-url="${esc(e.url)}" title="Remove">${I.x}</button>`)).join('')}</div>`
+        <div class="p-body flat">${f.map((e) => rowItem(e, null, `<button class="icon-btn danger" data-act="unfav" data-url="${esc(e.url)}" title="Remove">${I.x}</button>`)).join('')}</div>`
         : `<div class="empty">${I.star}<b>No favorites yet</b><span>Tap the star on anything playing or in history to save it.</span></div>`}`;
   }
 
@@ -398,11 +375,11 @@ function panelView() {
     const s = t.settings || {};
     const seg = (key, opts) => `<div class="segc">${opts.map(([val, lab]) => `<button class="${(s[key] || opts[0][0]) === val ? 'on' : ''}" data-act="setting" data-k="${key}" data-val="${val}">${lab}</button>`).join('')}</div>`;
     const sw = (key, on, act = 'settingBool') => `<button class="sw ${on ? 'on' : ''}" data-act="${act}" data-k="${key}" data-val="${on ? 0 : 1}"><i></i></button>`;
-    return `<div class="head"><div><h1>Display</h1><p>Picture and behaviour of this screen. Changes apply for everyone watching.</p></div></div>
+    return `<div class="head"><div><p>Picture and behaviour of this screen. Changes apply for everyone watching.</p></div></div>
       <section class="panel"><div class="p-pad">
         <div class="opt"><div class="opt-t"><b>Power</b><small>${t.power ? 'The screen is on' : 'The screen is in standby'}</small></div>${sw('power', t.power, 'power')}</div>
         <div class="opt"><div class="opt-t"><b>Volume</b><small>Base volume — sound still fades with distance and walls</small></div>
-          <div class="rng" style="max-width:260px"><input type="range" min="0" max="100" value="${Math.round((t.volume || 0) * 100)}" data-input="volume"><span>${Math.round((t.volume || 0) * 100)}%</span></div></div>
+          <div class="rng" style="max-width:calc(260 * var(--u))"><input type="range" min="0" max="100" value="${Math.round((t.volume || 0) * 100)}" data-input="volume"><span>${Math.round((t.volume || 0) * 100)}%</span></div></div>
         <div class="opt"><div class="opt-t"><b>Picture mode</b><small>Colour and contrast</small></div>${seg('picture', (d.pictures || ['standard']).map((k) => [k, k.charAt(0).toUpperCase() + k.slice(1)]))}</div>
         <div class="opt"><div class="opt-t"><b>Sleep timer</b><small>${t.sleepAt ? 'Turns off in ' + Math.max(1, Math.ceil((t.sleepAt - serverNow()) / 60000)) + ' min' : 'Turn this screen off after a while'}</small></div>
           <div class="segc">${(d.sleepOptions || [0]).map((m) => `<button class="${(t.sleepAt ? 0 : -1) === -1 && m === 0 ? 'on' : ''}" data-act="sleep" data-m="${m}">${m ? m + 'm' : 'Off'}</button>`).join('')}</div></div>
@@ -411,7 +388,7 @@ function panelView() {
         <div class="opt"><div class="opt-t"><b>Ambient mode</b><small>Clock screensaver when nothing is playing</small></div>${sw('ambient', s.ambient !== false)}</div>
         <div class="opt"><div class="opt-t"><b>On-screen info</b><small>Title bar on the TV when playback changes</small></div>${sw('osd', s.osd !== false)}</div>
         ${d.canManage ? `<div class="opt"><div class="opt-t"><b>Screen name</b><small>Shown on the TV, remote and phone app</small></div>
-          <div style="display:flex;gap:8px"><input class="inp" id="rename" value="${esc(t.label)}" style="width:200px"><button class="btn-line btn-sm" data-act="rename">Save</button></div></div>` : ''}
+          <div style="display:flex;gap:calc(8 * var(--u))"><input class="inp" id="rename" value="${esc(t.label)}" style="width:calc(200 * var(--u))"><button class="btn-line btn-sm" data-act="rename">Save</button></div></div>` : ''}
         ${d.canManage && t.kind !== 'wall' ? `<div class="opt"><div class="opt-t"><b>Remote</b><small>${t.remote ? 'Move where the remote lives' : 'Place a physical remote near this screen'}</small></div>
           <button class="btn-line btn-sm" data-act="remotePlace">${I.pin}${t.remote ? 'Move remote' : 'Place remote'}</button></div>` : ''}
       </div></section>`;
@@ -420,7 +397,7 @@ function panelView() {
   if (v === 'access' && d.canManage) {
     const p = P.perms || { public: false, jobs: {}, gangs: {} };
     const chips = (obj, kind) => Object.keys(obj || {}).map((k) => `<span class="pchip">${esc(k)} <em>${obj[k]}+</em><button data-act="permDel" data-kind="${kind}" data-name="${esc(k)}">${I.x}</button></span>`).join('') || '<span class="note">None</span>';
-    return `<div class="head"><div><h1>Access</h1><p>Who can use the remote, the media panel and the phone app on this screen.</p></div>
+    return `<div class="head"><div><p>Who can use the remote, the media panel and the phone app on this screen.</p></div>
         <div class="head-act"><button class="btn-teal btn-sm" data-act="permSave">${I.check}Save access</button></div></div>
       <section class="panel"><div class="p-pad">
         <div class="opt"><div class="opt-t"><b>Public</b><small>Anyone nearby can control it</small></div><button class="sw ${p.public ? 'on' : ''}" data-act="permPublic"><i></i></button></div>
@@ -428,24 +405,24 @@ function panelView() {
       </div></section>
       <div class="grid2">
         <section class="panel"><div class="p-head"><div><h2>Jobs</h2><p>Job name and minimum grade</p></div></div><div class="p-pad">
-          <div class="chips-in" style="margin-bottom:12px">${chips(p.jobs, 'jobs')}</div>
-          <div style="display:flex;gap:8px"><input class="inp" id="jobName" placeholder="police"><input class="inp" id="jobGrade" placeholder="0" style="width:64px"><button class="btn-line btn-sm" data-act="permAdd" data-kind="jobs">${I.plus}Add</button></div></div></section>
+          <div class="chips-in" style="margin-bottom:calc(12 * var(--u))">${chips(p.jobs, 'jobs')}</div>
+          <div style="display:flex;gap:calc(8 * var(--u))"><input class="inp" id="jobName" placeholder="police"><input class="inp" id="jobGrade" placeholder="0" style="width:calc(64 * var(--u))"><button class="btn-line btn-sm" data-act="permAdd" data-kind="jobs">${I.plus}Add</button></div></div></section>
         <section class="panel"><div class="p-head"><div><h2>Gangs</h2><p>Gang name and minimum grade</p></div></div><div class="p-pad">
-          <div class="chips-in" style="margin-bottom:12px">${chips(p.gangs, 'gangs')}</div>
-          <div style="display:flex;gap:8px"><input class="inp" id="gangName" placeholder="ballas"><input class="inp" id="gangGrade" placeholder="0" style="width:64px"><button class="btn-line btn-sm" data-act="permAdd" data-kind="gangs">${I.plus}Add</button></div></div></section>
+          <div class="chips-in" style="margin-bottom:calc(12 * var(--u))">${chips(p.gangs, 'gangs')}</div>
+          <div style="display:flex;gap:calc(8 * var(--u))"><input class="inp" id="gangName" placeholder="ballas"><input class="inp" id="gangGrade" placeholder="0" style="width:calc(64 * var(--u))"><button class="btn-line btn-sm" data-act="permAdd" data-kind="gangs">${I.plus}Add</button></div></div></section>
       </div>
       <section class="panel"><div class="p-pad">
-        ${d.isAdmin ? `<div class="opt"><div class="opt-t"><b>ACE permission</b><small>Players with this ace can always control it</small></div><input class="inp" id="permAce" value="${esc(p.ace || '')}" placeholder="nayzeee-television.cinema" style="width:220px"></div>` : ''}
+        ${d.isAdmin ? `<div class="opt"><div class="opt-t"><b>ACE permission</b><small>Players with this ace can always control it</small></div><input class="inp" id="permAce" value="${esc(p.ace || '')}" placeholder="nayzeee-television.cinema" style="width:calc(220 * var(--u))"></div>` : ''}
         ${(p.allowed || []).length ? `<div class="opt"><div class="opt-t"><b>Allowed players</b><small>Can always control this screen</small></div>
           <div class="chips-in" style="justify-content:flex-end;max-width:60%">${p.allowed.map((a) => `<span class="pchip">${esc(a.name)}<button data-act="disallow" data-key="${esc(a.key)}">${I.x}</button></span>`).join('')}</div></div>` : ''}
         <div class="opt"><div class="opt-t"><b>Allow a player</b><small>Give one person access by server ID</small></div>
-          <div style="display:flex;gap:8px"><input class="inp" id="allowId" placeholder="ID" style="width:80px"><button class="btn-line btn-sm" data-act="allow">${I.plus}Allow</button></div></div>
+          <div style="display:flex;gap:calc(8 * var(--u))"><input class="inp" id="allowId" placeholder="ID" style="width:calc(80 * var(--u))"><button class="btn-line btn-sm" data-act="allow">${I.plus}Allow</button></div></div>
       </div></section>`;
   }
 
   if (v === 'links' && d.canManage) {
     const list = d.linkable || [];
-    return `<div class="head"><div><h1>Links</h1><p>Mirror this screen to others — bars, clubs and casinos show the exact same moment. Only the loudest screen plays sound, so there is no echo.</p></div>
+    return `<div class="head"><div><p>Mirror this screen to others — bars, clubs and casinos show the exact same moment. Only the loudest screen plays sound, so there is no echo.</p></div>
         <div class="head-act">${t.group ? `<button class="btn-line btn-sm" data-act="unlink">${I.x}Unlink this screen</button>` : ''}<button class="btn-teal btn-sm" data-act="link">${I.chain}Link selected</button></div></div>
       ${list.length ? `<div class="checks">${list.map((l) => `<button class="check ${P.linkSel.has(l.id) ? 'on' : ''}" data-act="linkSel" data-id="${esc(l.id)}"><i>${P.linkSel.has(l.id) ? I.check : ''}</i>${esc(l.label)}<small>${l.linked ? 'linked' : l.group ? 'in another group' : ''}</small></button>`).join('')}</div>`
         : `<div class="empty">${I.chain}<b>No screens nearby</b><span>Screens you own within 60m show up here.</span></div>`}`;
@@ -578,6 +555,7 @@ function openRemote(msg) {
   setClock(msg.now);
   R.open = true; R.tv = msg.tv; R.physical = !!msg.physical; R.channels = msg.channels || []; R.kbd = null;
   R.entering = true; // slide in once when opened, not on every update
+  applyBrand(msg.brand);
   renderRemote();
   progressLoop();
 }
@@ -595,50 +573,45 @@ function rk(act, icon, cls = 'round', label = '', title = '') {
 function renderRemote() {
   if (!R.open) return;
   const t = R.tv, m = t.media;
-  const k = m ? (KIND[m.kind] || KIND.video) : null;
-  $('#remote').innerHTML = `<div class="remote-wrap ${R.entering ? 'entering' : ''}">
-    <div class="rm-side">
-      ${R.kbd ? `<div class="rm-card kbd-card"><div class="kh"><div class="tile" style="width:28px;height:28px">${I.kbd}</div><div><b>Type on the TV</b><span>${esc(R.kbd.hint || 'Search or paste a link')}</span></div></div>
-        <textarea id="kbdText" spellcheck="false" placeholder="${esc(R.kbd.hint || '')}">${esc(R.kbd.value || '')}</textarea>
-        <div class="kf"><button class="btn-line btn-sm" data-rk="kbdCancel">Cancel</button><button class="btn-teal btn-sm" data-rk="kbdSend">${I.check}Send to TV</button></div></div>` : ''}
-      <div class="rm-card">
-        <div class="rm-pair"><div class="mark"></div><div class="txt"><b>${esc(t.label)}</b><span><span class="dot ${t.power ? '' : 'off'}" style="display:inline-block;margin-right:6px;vertical-align:middle"></span>${t.power ? 'Paired' : 'Standby'} · ${R.physical ? 'Remote in hand' : 'Virtual remote'}</span></div></div>
-        ${m ? `<div class="rm-np"><div class="th" ${m.thumb ? `style="background-image:url('${esc(m.thumb)}')"` : ''}></div><div class="np-t"><b>${esc(m.title || k.label)}</b><span id="rmPos">${m.live ? '● Live' : ''}</span></div></div>` : ''}
-      </div>
-      <div class="rm-card"><div class="rm-keys">
-        <span><span class="key">← ↑ → ↓</span>Navigate</span><span><span class="key">↵</span>OK</span>
-        <span><span class="key">⌫</span>Back</span><span><span class="key">H</span>Home</span>
-        <span><span class="key">+ −</span>Volume</span><span><span class="key">Space</span>Play / pause</span>
-        <span><span class="key">PgUp/Dn</span>Channel</span><span><span class="key">K</span>Type a CH number</span>
-      </div></div>
-      <div class="rm-actions">
-        <button class="btn-line btn-sm" data-rk="panel">${I.grid}Media panel</button>
-        ${R.physical ? `<button class="btn-line btn-sm" data-rk="putDown">${I.hand}Put down</button>` : ''}
-        <button class="pill-close" data-rk="close">Close</button>
-      </div>
-    </div>
-
+  const k = m ? { label: klabel(m.kind, m.brand) } : null;
+  const enter = R.entering;
+  $('#remote').innerHTML = `<div class="remote-wrap ${enter ? 'entering' : ''}">
     <div class="remote">
       <div class="rm-top">${rk('ctl:power', I.power, 'small power', '', 'Power')}<span class="rm-led" id="rmLed"></span>${rk('kbd', I.kbd, 'small', '', 'Keyboard')}</div>
-      <div class="rm-row">${rk('key:settings', I.menu, 'small', 'Menu')}${rk('key:sources', I.source, 'small', 'Source')}${rk('key:info', I.info, 'small', 'Info')}</div>
+      <div class="rm-row lab">${rk('key:settings', I.menu, 'small', 'Menu')}${rk('key:sources', I.source, 'small', 'Source')}${rk('key:info', I.info, 'small', 'Info')}</div>
       <div class="dpad">
         <button class="dp up" data-rk="key:up">${I.up}</button><button class="dp down" data-rk="key:down">${I.down}</button>
         <button class="dp left" data-rk="key:left">${I.left}</button><button class="dp right" data-rk="key:right">${I.right}</button>
         <button class="dp-ok" data-rk="key:ok">OK</button>
       </div>
-      <div class="rm-row">${rk('key:back', I.back, 'round', 'Back')}${rk('key:home', I.home, 'round', 'Home')}${rk('ctl:toggle', I.playpause, 'round', 'Play')}</div>
+      <div class="rm-row lab">${rk('key:back', I.back, 'round', 'Back')}${rk('key:home', I.home, 'round', 'Home')}${rk('ctl:toggle', m && !m.paused ? I.pause : I.play, 'round', 'Play')}</div>
       <div class="rockers">
         <div><div class="rocker"><button data-rk="ctl:volStep:1">${I.plus}</button><i></i><button data-rk="ctl:volStep:-1">${I.minus}</button></div><div class="rocker-l">VOL</div></div>
         <div class="mid-keys">${rk('ctl:mute', t.muted ? I.mute : I.vol, 'small', '', 'Mute')}${rk('ctl:stop', I.stop, 'small', '', 'Stop')}</div>
         <div><div class="rocker"><button data-rk="ctl:channel:1">${I.up}</button><i></i><button data-rk="ctl:channel:-1">${I.down}</button></div><div class="rocker-l">CH</div></div>
       </div>
       <div class="apps-keys">
-        ${['youtube', 'tiktok', 'twitch', 'kick', 'soundcloud', 'vimeo'].map((b) => `<button class="rk app brand" data-rk="key:app:${b}" title="${esc(BRANDS[b] ? BRANDS[b].name : b)}">${logo(b, b, 15)}<span>${esc(BRANDS[b] ? BRANDS[b].name : b)}</span></button>`).join('')}
+        ${['youtube', 'tiktok', 'twitch', 'kick', 'soundcloud', 'vimeo'].map((b) => `<button class="rk app brand" data-rk="key:app:${b}" title="${esc(BRANDS[b] ? BRANDS[b].name : b)}">${logo(b, b, 14)}<span>${esc(BRANDS[b] ? BRANDS[b].name : b)}</span></button>`).join('')}
       </div>
-      <div class="rm-row" style="margin-top:2px">${rk('key:search', I.search, 'small', 'Search')}${rk('key:app:pluto', logo('pluto', 'pluto', 17), 'small', 'Live TV')}${rk('key:app:library', I.grid, 'small', 'Library')}</div>
-      <div class="rm-brand"><b>${esc((window.__brand && window.__brand.name) || 'NAYZEEE')}</b></div>
+      <div class="rm-row lab">${rk('key:search', I.search, 'small', 'Search')}${rk('key:app:pluto', logo('pluto', 'pluto', 16), 'small', 'Live TV')}${rk('key:app:library', I.grid, 'small', 'Library')}</div>
     </div>
-  </div>`;
+    <div class="rm-side">
+      ${R.kbd ? `<div class="rm-card kbd-card"><div class="kh"><div class="tile">${I.kbd}</div><div><b>Type on the TV</b><span>${esc(R.kbd.hint || 'Search or paste a link')}</span></div></div>
+        <textarea id="kbdText" spellcheck="false" placeholder="${esc(R.kbd.hint || '')}">${esc(R.kbd.value || '')}</textarea>
+        <div class="kf"><button class="btn-line btn-sm" data-rk="kbdCancel">Cancel</button><button class="btn-teal btn-sm" data-rk="kbdSend">${I.check}Send to TV</button></div></div>` : ''}
+      <div class="rm-card">
+        <div class="rm-pair"><div class="tile">${I.tv}</div><div class="txt"><b>${esc(t.label)}</b><span><span class="dot ${t.power ? '' : 'off'}"></span>${t.power ? 'Paired' : 'Standby'} · ${R.physical ? 'In hand' : 'Virtual'}</span></div></div>
+        ${m ? `<div class="rm-np"><div class="th" ${m.thumb ? `style="background-image:url('${esc(m.thumb)}')"` : ''}>${m.thumb ? '' : logo(m.kind, m.brand, 16)}</div><div class="np-t"><b>${esc(m.title || k.label)}</b><span id="rmPos">${m.live ? 'LIVE' : ''}</span></div></div>` : ''}
+      </div>
+      <div class="rm-card rm-actions">
+        <button class="btn-line btn-sm" data-rk="panel">${I.grid}Media panel</button>
+        ${R.physical ? `<button class="btn-line btn-sm" data-rk="putDown">${I.hand}Put down</button>` : ''}
+        <button class="pill-close" data-rk="close">Close</button>
+      </div>
+    </div>
+  </div>
+  <div class="keybar${enter ? ' in' : ''}">${keys([{ key: 'ARROWS', label: 'Navigate' }, { key: 'Enter', label: 'OK' }, { key: 'Bksp', label: 'Back' }, { key: 'H', label: 'Home' },
+    { key: ['+', '−'], label: 'Volume' }, { key: 'Space', label: 'Play / pause' }, { key: ['PgUp', 'PgDn'], label: 'Channel' }, { key: 'K', label: 'Keyboard' }, { key: 'Esc', label: 'Close' }])}</div>`;
   if (R.kbd) { const ta = $('#kbdText'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
   R.entering = false;
   fitRemote();
@@ -648,7 +621,7 @@ function renderRemote() {
 function fitRemote() {
   const wrap = document.querySelector('.remote-wrap'), rm = document.querySelector('.remote');
   if (!wrap || !rm) return;
-  const s = Math.min(1, (window.innerHeight * 0.94) / rm.offsetHeight);
+  const s = Math.min(1, (window.innerHeight * 0.9) / rm.offsetHeight);
   wrap.style.setProperty('--s', s.toFixed(3));
 }
 window.addEventListener('resize', fitRemote);
@@ -701,7 +674,8 @@ function openAdmin(msg) {
   A.open = true; A.d = msg.data; A.props = msg.props || A.props; A.cats = msg.categories || A.cats; A.me = msg.me;
   if (msg.tab) A.tab = msg.tab;
   A.brand = msg.brand || {};
-  A.logs = null;
+  applyBrand(msg.brand);
+  A.logs = null; A.entering = true;
   if (msg.calibrate) setTimeout(() => AdminActs.calStart(null, null, msg.calibrate), 50);
   renderAdmin();
 }
@@ -719,42 +693,46 @@ const adm = async (op, data) => { const r = await post('admin', { op, data }); a
 function aNav(id, icon, label, tally) {
   return `<button class="nav ${A.tab === id ? 'on' : ''}" data-aact="tab" data-v="${id}">${I[icon]}${esc(label)}${tally != null ? `<span class="tally">${tally}</span>` : ''}</button>`;
 }
+const ADMIN_TITLES = { dashboard: 'Dashboard', screens: 'All Screens', create: 'Create', groups: 'Link Groups', calibrator: 'Calibrator', library: 'Prop Library', logs: 'Logs' };
 
 function renderAdmin() {
   if (!A.open) return;
   const st = A.d.stats || {};
   const focus = saveFocus();
   const docked = A.tab === 'calibrator' && A.cal;
-  $('#admin').innerHTML = `<div class="win-wrap ${docked ? 'docked' : ''}"><div class="frame admin-frame ${docked ? 'dock' : ''}"><div class="shell">
-    <div class="bar">
-      <div class="bar-brand"><div class="mark"></div><div class="bar-name"><div class="title-txt">Screen Manager</div><div class="sub">${esc((A.brand && A.brand.name) || 'NAYZEEE')} Television · Admin</div></div></div>
-      <div class="bar-mid"><span class="dot"></span><p>Live — <b>${st.total || 0}</b> screens · <b>${st.playing || 0}</b> playing · <b>${st.viewers || 0}</b> watching</p><span class="ver">${esc(A.d.storage || '')}</span></div>
-      <div class="bar-act"><button class="icon-btn" data-aact="refresh" title="Refresh">${I.refresh}</button><button class="pill-close" data-aact="close">Close</button></div>
-    </div>
+  const enter = A.entering; A.entering = false;
+  const screens = [aNav('screens', 'tv', 'All screens', st.total || 0), aNav('create', 'plus', 'Create'), aNav('groups', 'chain', 'Link groups', st.groups || null)];
+  const tools = [aNav('calibrator', 'ruler', 'Calibrator'), aNav('library', 'box', 'Prop library', A.props.length), aNav('logs', 'history', 'Logs')];
+  $('#admin').innerHTML = `<div class="win-wrap ${docked ? 'docked' : ''}"><div class="win${docked ? ' dock' : ''}${enter && !docked ? ' entering' : ''}">
+    <header class="hd"><span class="mark"></span><h1 class="hd-t">${esc(ADMIN_TITLES[A.tab] || '')}</h1>
+      <div class="hd-r"><span class="ver">v${esc((A.brand && A.brand.version) || '1.0.0')}</span><button class="pill-close" data-aact="close">Close</button></div></header>
     <div class="body">
       <nav class="side">
-        <div class="who"><div class="av">${esc(initials(A.me))}</div><div class="who-txt"><b>${esc(A.me || 'Admin')}</b><span>Administrator · ${esc(A.d.framework || '')}</span></div></div>
+        <div class="who"><div class="av">${esc(initials(A.me))}</div><div class="who-txt"><b>${esc(A.me || 'Admin')}</b><span>Administrator</span></div></div>
+        <div class="sinfo">
+          <div><span>Screens</span><em>${st.total || 0}</em></div>
+          <div><span>Playing</span><em><span class="dot ${st.playing ? '' : 'off'}"></span>${st.playing || 0}</em></div>
+          <div><span>Watching</span><em>${st.viewers || 0}</em></div>
+        </div>
+        <div style="height:calc(10 * var(--u))"></div>
         ${aNav('dashboard', 'grid', 'Dashboard')}
-        <div class="grp">Screens</div>
-        ${aNav('screens', 'tv', 'All screens', st.total || 0)}
-        ${aNav('create', 'plus', 'Create')}
-        ${aNav('groups', 'chain', 'Link groups', st.groups || null)}
-        <div class="grp">Tools</div>
-        ${aNav('calibrator', 'ruler', 'Calibrator')}
-        ${aNav('library', 'box', 'Prop library', A.props.length)}
-        ${aNav('logs', 'history', 'Logs')}
+        ${grp('Screens', screens.length)}${screens.join('')}
+        ${grp('Tools', tools.length)}${tools.join('')}
+        <div class="side-foot">
+          <p class="side-note"><b>${A.props.filter((p) => p.available).length}</b> of ${A.props.length} props available<br>Storage <b>${esc(A.d.storage || '')}</b> · <b>${esc(A.d.framework || '')}</b></p>
+          <button class="btn-line btn-sm w100" data-aact="refresh">${I.refresh}Refresh</button>
+        </div>
       </nav>
       <main class="main">${adminView()}</main>
     </div>
-    <div class="statusbar"><span><span class="key">ESC</span>Close</span><span><b>${A.props.filter((p) => p.available).length}</b> of ${A.props.length} props available</span>
-      <div class="sb-right"><span>Storage <b>${esc(A.d.storage || '')}</b></span></div></div>
-  </div></div></div>`;
+  </div>
+  ${docked ? '' : `<div class="keybar${enter ? ' in' : ''}">${keys([{ key: 'Esc', label: A.edit ? 'Close editor' : 'Close' }])}</div>`}</div>`;
   restoreFocus(focus);
 }
 
 function statusTag(s) {
   if (!s.power) return '<span class="tag off">Standby</span>';
-  if (s.playing) return s.live ? '<span class="tag hot">● Live</span>' : s.paused ? '<span class="tag off">Paused</span>' : '<span class="tag live">Playing</span>';
+  if (s.playing) return s.live ? '<span class="tag live"><span class="ldot"></span>Live</span>' : s.paused ? '<span class="tag off">Paused</span>' : '<span class="tag ok">Playing</span>';
   return '<span class="tag off">Home</span>';
 }
 
@@ -763,7 +741,7 @@ function adminView() {
 
   if (A.tab === 'dashboard') {
     const playing = list.filter((s) => s.playing && s.power);
-    return `<div class="head"><div><h1>Dashboard</h1><p>Every screen in the city — player TVs, cinema screens, venue walls and linked groups.</p></div>
+    return `<div class="head"><div><p>Every screen in the city — player TVs, cinema screens, venue walls and linked groups.</p></div>
         <div class="head-act"><button class="btn-red btn-sm" data-aact="stopAll">${I.stop}Stop all playback</button></div></div>
       <div class="stats">
         <div class="stat"><div class="tile">${I.tv}</div><div class="stat-txt"><span>Screens</span><b>${st.total || 0}</b></div></div>
@@ -796,14 +774,14 @@ function adminView() {
       if (A.filter === 'locked' && !s.locked) return false;
       return !q || [s.label, s.model, s.owner, s.playing, s.id].some((v) => v && String(v).toLowerCase().includes(q));
     });
-    return `<div class="head"><div><h1>All screens</h1><p>Search, teleport, lock, stop, move or delete any screen.</p></div></div>
+    return `<div class="head"><div><p>Search, teleport, lock, stop, move or delete any screen.</p></div></div>
       <div class="toolbar"><div class="search field">${I.search}<input id="aq" data-ainput="q" placeholder="Search by name, model, owner or what is playing" value="${esc(A.q)}"></div>
         <div class="fchips">${[['all', 'All'], ['playing', 'Playing'], ['permanent', 'Permanent'], ['player', 'Player'], ['locked', 'Locked']].map(([k, l]) => `<button class="fchip ${A.filter === k ? 'on' : ''}" data-aact="filter" data-v="${k}">${l}</button>`).join('')}</div></div>
       ${A.edit ? editForm(list.find((s) => s.id === A.edit)) : ''}
-      <section class="panel"><div class="p-pad" style="padding:6px 6px 2px">${rows.length ? `<table class="tbl"><thead><tr><th>Screen</th><th>Owner</th><th>Status</th><th>Watching</th><th></th></tr></thead><tbody>
-        ${rows.map((s) => `<tr><td><b>${esc(s.label)}</b><small>${esc(s.kind === 'wall' ? 'Wall screen' : s.model)} · ${esc(s.id)}${s.group ? ' · linked' : ''}</small></td>
+      <section class="panel"><div class="tblwrap">${rows.length ? `<table class="tbl"><thead><tr><th>Screen</th><th>Owner</th><th>Status</th><th>Watching</th><th></th></tr></thead><tbody>
+        ${rows.map((s) => `<tr class="${A.edit === s.id ? 'sel' : ''}"><td><b>${esc(s.label)}</b><small>${esc(s.kind === 'wall' ? 'Wall screen' : s.model)} · ${esc(s.id)}${s.group ? ' · linked' : ''}</small></td>
           <td>${esc(s.owner || '—')}<small>${s.permanent ? 'Permanent' : 'Player placed'}</small></td>
-          <td>${statusTag(s)}${s.playing ? `<small style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.playing)}</small>` : ''}</td>
+          <td>${statusTag(s)}${s.playing ? `<small style="max-width:calc(200 * var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.playing)}</small>` : ''}</td>
           <td>${s.watchers}</td>
           <td><div class="acts">
             <button class="icon-btn" data-aact="tp" data-id="${s.id}" title="Teleport">${I.pin}</button>
@@ -814,7 +792,7 @@ function adminView() {
             ${s.kind !== 'existing' ? `<button class="icon-btn" data-aact="move" data-id="${s.id}" title="Move">${I.move}</button>` : ''}
             <button class="icon-btn" data-aact="edit" data-id="${s.id}" title="Edit">${I.edit}</button>
             <button class="icon-btn danger" data-aact="del" data-id="${s.id}" title="Delete">${I.trash}</button></div></td></tr>`).join('')}</tbody></table>`
-        : `<div class="empty" style="margin:10px">${I.search}<b>No screens match</b><span>Try another search or filter.</span></div>`}</div></section>`;
+        : `<div class="empty" style="margin:calc(10 * var(--u))">${I.search}<b>No screens match</b><span>Try another search or filter.</span></div>`}</div></section>`;
   }
 
   if (A.tab === 'create') {
@@ -822,14 +800,14 @@ function adminView() {
     const props = A.props.filter((p) => (A.cat === 'all' || p.cat === A.cat) && (!pq || p.label.toLowerCase().includes(pq) || p.model.includes(pq)));
     const f = A.form;
     const sel = A.props.find((p) => p.model === A.sel);
-    return `<div class="head"><div><h1>Create a screen</h1><p>Place any of ${A.props.length} supported props, draw a custom screen on any wall or billboard, or take over a prop that already exists in an MLO.</p></div></div>
+    return `<div class="head"><div><p>Place any of ${A.props.length} supported props, draw a custom screen on any wall or billboard, or take over a prop that already exists in an MLO.</p></div></div>
       <div class="split">
-        <section class="panel"><div class="p-head"><div><h2>Prop</h2><p>${sel ? esc(sel.label) + ' · ' + esc(sel.model) : 'Pick a model to place'}</p></div></div><div class="p-pad" style="display:flex;flex-direction:column;gap:10px">
+        <section class="panel"><div class="p-head"><div><h2>Prop</h2><p>${sel ? esc(sel.label) + ' · ' + esc(sel.model) : 'Pick a model to place'}</p></div></div><div class="vstack">
           <div class="search field">${I.search}<input id="apq" data-ainput="pq" placeholder="Search props" value="${esc(A.pq)}"></div>
           <div class="fchips"><button class="fchip ${A.cat === 'all' ? 'on' : ''}" data-aact="cat" data-v="all">All</button>${A.cats.map((c) => `<button class="fchip ${A.cat === c.id ? 'on' : ''}" data-aact="cat" data-v="${c.id}">${esc(c.label)}</button>`).join('')}</div>
           <div class="pgrid">${props.map((p) => `<button class="pcard ${A.sel === p.model ? 'on' : ''} ${p.available ? '' : 'na'}" data-aact="pick" data-v="${esc(p.model)}"><span class="pc-ic">${I.tv}</span><b>${esc(p.label)}</b><span>${esc(p.model)}</span></button>`).join('')}</div>
         </div></section>
-        <section class="panel"><div class="p-head"><div><h2>Settings</h2><p>Applied to the new screen</p></div></div><div class="p-pad" style="display:flex;flex-direction:column;gap:12px">
+        <section class="panel"><div class="p-head"><div><h2>Settings</h2><p>Applied to the new screen</p></div></div><div class="vstack">
           <div class="field"><label>Name</label><input id="fLabel" data-form="label" placeholder="${esc(sel ? sel.label : 'Vinewood Cinema')}" value="${esc(f.label)}"></div>
           <div class="grid2"><div class="field"><label>Audio range (m)</label><input id="fRange" data-form="range" placeholder="${sel ? sel.range : 'auto'}" value="${esc(f.range)}"></div>
             <div class="field"><label>Wall width (m)</label><input id="fWidth" data-form="width" value="${esc(f.width)}"></div></div>
@@ -840,7 +818,7 @@ function adminView() {
           <div class="opt"><div class="opt-t"><b>Place a remote</b><small>Physical remote with a marker</small></div><button class="sw ${f.remote ? 'on' : ''}" data-aact="fsw" data-k="remote"><i></i></button></div>
           <div class="opt"><div class="opt-t"><b>Always on</b><small>Players can't switch it off (cinemas, drive-ins, venue walls)</small></div><button class="sw ${f.alwaysOn ? 'on' : ''}" data-aact="fsw" data-k="alwaysOn"><i></i></button></div>
           <div class="opt"><div class="opt-t"><b>Car radio audio</b><small>Players in a vehicle hear it at full volume anywhere in range</small></div><button class="sw ${f.carRadio ? 'on' : ''}" data-aact="fsw" data-k="carRadio"><i></i></button></div>
-          <button class="btn-teal" data-aact="place" data-v="prop" ${sel ? '' : 'disabled style="opacity:.5"'}>${I.tv}Place prop</button>
+          <button class="btn-teal" data-aact="place" data-v="prop" ${sel ? '' : 'disabled'}>${I.tv}Place prop</button>
           <div class="grid2"><button class="btn-line" data-aact="place" data-v="wall">${I.wall}Wall screen</button><button class="btn-line" data-aact="place" data-v="existing">${I.target}Existing prop</button></div>
         </div></section>
       </div>`;
@@ -850,7 +828,7 @@ function adminView() {
     const groups = {};
     list.forEach((s) => { if (s.group) (groups[s.group] = groups[s.group] || []).push(s); });
     const keys = Object.keys(groups);
-    return `<div class="head"><div><h1>Link groups</h1><p>Linked screens mirror one feed — perfect for bars, clubs, casinos and stadiums. Only the loudest screen near each player plays sound.</p></div>
+    return `<div class="head"><div><p>Linked screens mirror one feed — perfect for bars, clubs, casinos and stadiums. Only the loudest screen near each player plays sound.</p></div>
         <div class="head-act"><button class="btn-teal btn-sm" data-aact="group">${I.chain}Link ${A.groupSel.size || ''} selected</button></div></div>
       ${keys.length ? keys.map((g) => `<section class="panel"><div class="p-head"><div><h2>${esc(groups[g][0].label)} + ${groups[g].length - 1}</h2><p>${groups[g].length} screens · ${groups[g][0].playing ? esc(groups[g][0].playing) : 'idle'}</p></div>
         <button class="btn-ghost" data-aact="ungroup" data-v="${esc(g)}">${I.x}Unlink all</button></div>
@@ -862,9 +840,9 @@ function adminView() {
 
   if (A.tab === 'calibrator') {
     if (!A.cal) {
-      return `<div class="head"><div><h1>Calibrator</h1><p>Fine-tune where the picture sits on a prop. Saved per model, shared with every player instantly, no restart.</p></div></div>
+      return `<div class="head"><div><p>Fine-tune where the picture sits on a prop. Saved per model, shared with every player instantly, no restart.</p></div></div>
         <div class="empty">${I.ruler}<b>Stand in front of a prop screen</b><span>Then start the calibrator — a teal outline shows the picture edges and a red line shows which way it faces.</span>
-          <button class="btn-teal" data-aact="calStart" style="margin-top:6px">${I.target}Calibrate nearest screen</button></div>
+          <button class="btn-teal" data-aact="calStart" style="margin-top:calc(6 * var(--u))">${I.target}Calibrate nearest screen</button></div>
         <section class="panel"><div class="p-head"><div><h2>Calibrated models</h2><p>Overrides saved to data/calibration.json</p></div></div><div class="p-body">
           ${Object.keys(d.calibration || {}).map((m) => `<div class="row"><div class="th">${I.ruler}</div><div class="row-txt"><b>${esc(m)}</b><span>${(() => { const c = d.calibration[m]; return `${(+c.w).toFixed(2)} × ${(+c.h).toFixed(2)} m · faces ${c.face}`; })()}</span></div>
             <button class="icon-btn danger" data-aact="calResetModel" data-v="${esc(m)}" title="Reset">${I.trash}</button></div>`).join('') || '<div class="note">No models calibrated yet — everything uses auto-fit.</div>'}
@@ -873,7 +851,7 @@ function adminView() {
     const c = A.cal, s = c.screen;
     const row = (k, label, min, max, step) => `<div class="cal-row"><label>${label}</label><div class="rng"><input type="range" min="${min}" max="${max}" step="${step}" value="${s[k]}" data-cal="${k}"></div>
       <input type="number" step="${step}" value="${(+s[k]).toFixed(3)}" data-caln="${k}"></div>`;
-    return `<div class="head"><div><h1>Calibrator</h1><p>${esc(c.label)} · <b style="color:var(--white);font-weight:500">${esc(c.model)}</b></p></div></div>
+    return `<div class="head"><div><p>${esc(c.label)} · <b>${esc(c.model)}</b></p></div></div>
       <section class="panel"><div class="p-pad">
         ${row('x', 'Offset X', -3, 3, 0.002)}${row('y', 'Offset Y', -3, 3, 0.002)}${row('z', 'Offset Z', -2, 6, 0.002)}
         ${row('w', 'Width', 0.05, 30, 0.002)}${row('h', 'Height', 0.05, 20, 0.002)}${row('tilt', 'Tilt °', -60, 60, 0.5)}
@@ -888,26 +866,26 @@ function adminView() {
 
   if (A.tab === 'logs') {
     if (!A.logs) { A.logs = []; post('admin', { op: 'logs' }).then((r) => { A.logs = (r && r.res) || []; if (A.open && A.tab === 'logs') renderAdmin(); }); }
-    const tagFor = { media: 'live', place: 'off', admin: 'live', danger: 'hot' };
-    return `<div class="head"><div><h1>Logs</h1><p>Placements, admin actions and what was played. Add a Discord webhook in config_server.lua to keep them.</p></div>
+    const tagFor = { media: 'live', place: 'off', admin: 'info', danger: 'hot' };
+    return `<div class="head"><div><p>Placements, admin actions and what was played. Add a Discord webhook in config_server.lua to keep them.</p></div>
         <div class="head-act"><button class="btn-ghost" data-aact="logsRefresh">${I.refresh}Refresh</button></div></div>
-      <section class="panel"><div class="p-pad" style="padding:6px 6px 2px">${A.logs.length ? `<table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Screen</th></tr></thead><tbody>
+      <section class="panel"><div class="tblwrap">${A.logs.length ? `<table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Screen</th></tr></thead><tbody>
         ${A.logs.map((l) => `<tr><td>${new Date(l.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td>${esc(l.who)}</td>
-          <td><span class="tag ${tagFor[l.kind] || 'off'}">${esc(l.kind)}</span> <b>${esc(l.title)}</b>${l.text ? `<small style="max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.text)}</small>` : ''}</td>
-          <td>${esc(l.tv || '—')}</td></tr>`).join('')}</tbody></table>` : `<div class="empty" style="margin:10px">${I.history}<b>Nothing logged yet</b><span>Placements, admin actions and media changes show up here.</span></div>`}</div></section>`;
+          <td><span class="tag ${tagFor[l.kind] || 'off'}">${esc(l.kind)}</span> <b>${esc(l.title)}</b>${l.text ? `<small style="max-width:calc(360 * var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.text)}</small>` : ''}</td>
+          <td>${esc(l.tv || '—')}</td></tr>`).join('')}</tbody></table>` : `<div class="empty" style="margin:calc(10 * var(--u))">${I.history}<b>Nothing logged yet</b><span>Placements, admin actions and media changes show up here.</span></div>`}</div></section>`;
   }
 
   if (A.tab === 'library') {
     const avail = A.props.filter((p) => p.available).length;
     const pq = A.pq.toLowerCase();
     const props = A.props.filter((p) => (A.cat === 'all' || p.cat === A.cat) && (!pq || p.label.toLowerCase().includes(pq) || p.model.includes(pq)));
-    return `<div class="head"><div><h1>Prop library</h1><p><b style="color:var(--teal);font-weight:600">${avail}</b> of ${A.props.length} models are in your game build. Missing ones are hidden from players automatically. Add your own streamed props in <b style="color:var(--white);font-weight:500">data/props.lua</b>.</p></div></div>
+    return `<div class="head"><div><p><b class="fav">${avail}</b> of ${A.props.length} models are in your game build. Missing ones are hidden from players automatically. Add your own streamed props in <b>data/props.lua</b>.</p></div></div>
       <div class="toolbar"><div class="search field">${I.search}<input id="apq2" data-ainput="pq" placeholder="Search props" value="${esc(A.pq)}"></div></div>
       <div class="fchips"><button class="fchip ${A.cat === 'all' ? 'on' : ''}" data-aact="cat" data-v="all">All</button>${A.cats.map((c) => `<button class="fchip ${A.cat === c.id ? 'on' : ''}" data-aact="cat" data-v="${c.id}">${esc(c.label)}</button>`).join('')}</div>
-      <section class="panel"><div class="p-pad" style="padding:6px 6px 2px"><table class="tbl"><thead><tr><th>Prop</th><th>Category</th><th>Audio range</th><th>Calibration</th><th>Status</th></tr></thead><tbody>
+      <section class="panel"><div class="tblwrap"><table class="tbl"><thead><tr><th>Prop</th><th>Category</th><th>Audio range</th><th>Calibration</th><th>Status</th></tr></thead><tbody>
         ${props.map((p) => `<tr><td><b>${esc(p.label)}</b><small>${esc(p.model)}</small></td><td>${esc((A.cats.find((c) => c.id === p.cat) || {}).label || p.cat)}</td><td>${p.range} m</td>
           <td>${(A.d.calibration || {})[p.model] ? '<span class="tag live">Saved</span>' : '<span class="tag off">Auto</span>'}</td>
-          <td>${p.available ? '<span class="tag live">Available</span>' : '<span class="tag hot">Not in build</span>'}</td></tr>`).join('')}</tbody></table></div></section>`;
+          <td>${p.available ? '<span class="tag ok">Available</span>' : '<span class="tag hot">Not in build</span>'}</td></tr>`).join('')}</tbody></table></div></section>`;
   }
   return '';
 }
@@ -918,7 +896,7 @@ function editForm(s) {
   const jobs = Object.entries(p.jobs || {}).map(([k, v]) => `${k}:${v}`).join(', ');
   const gangs = Object.entries(p.gangs || {}).map(([k, v]) => `${k}:${v}`).join(', ');
   return `<section class="panel"><div class="p-head"><div><h2>Edit ${esc(s.label)}</h2><p>${esc(s.id)}</p></div><button class="btn-ghost" data-aact="editClose">${I.x}Close</button></div>
-    <div class="p-pad" style="display:flex;flex-direction:column;gap:12px">
+    <div class="vstack">
       <div class="grid3"><div class="field"><label>Name</label><input id="eLabel" value="${esc(s.label)}"></div>
         <div class="field"><label>Audio range (m)</label><input id="eRange" value="${s.range}"></div>
         <div class="field"><label>ACE</label><input id="eAce" value="${esc(p.ace || '')}" placeholder="optional"></div></div>
@@ -932,7 +910,7 @@ function editForm(s) {
       <div class="grid2">
         <div class="opt"><div class="opt-t"><b>Always on</b><small>Players can't switch it off</small></div><button class="sw ${s.alwaysOn ? 'on' : ''}" id="eAlways" data-aact="esw"><i></i></button></div>
         <div class="opt"><div class="opt-t"><b>Car radio audio</b><small>Full volume in vehicles within range</small></div><button class="sw ${s.carRadio ? 'on' : ''}" id="eRadio" data-aact="esw"><i></i></button></div></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn-line" data-aact="editClose">Cancel</button><button class="btn-teal" data-aact="editSave" data-id="${s.id}">${I.check}Save</button></div>
+      <div style="display:flex;justify-content:flex-end;gap:calc(8 * var(--u))"><button class="btn-line" data-aact="editClose">Cancel</button><button class="btn-teal" data-aact="editSave" data-id="${s.id}">${I.check}Save</button></div>
     </div></section>`;
 }
 
@@ -1015,15 +993,15 @@ function renderSettings() {
   const el = $('#settings');
   if (!PS.open) { el.innerHTML = ''; return; }
   const v = Math.round(PS.volume * 100);
-  el.innerHTML = `<div class="modal-wrap"><div class="modal" style="width:min(400px,92vw)">
-    <div class="modal-b"><div class="warn teal">${I.vol}</div><div style="flex:1;min-width:0"><h4>My TV settings</h4><p>Only changes what you hear. Everyone else is unaffected.</p></div></div>
-    <div style="padding:0 18px 12px">
+  const fresh = !el.innerHTML;
+  el.innerHTML = `<div class="modal-wrap"${fresh ? '' : ' style="animation:none"'}><div class="modal"${fresh ? '' : ' style="animation:none"'}>
+    <div class="modal-hd"><span class="mark"></span><h4>My TV settings</h4><button class="pill-close" data-ps="close">Close</button></div>
+    <div class="modal-x"><p class="note" style="padding:calc(14 * var(--u)) 0 calc(4 * var(--u))">Only changes what you hear. Everyone else is unaffected.</p>
       <div class="opt"><div class="opt-t"><b>My volume</b><small>Every TV you hear, scaled</small></div>
-        <div class="rng" style="max-width:190px"><input type="range" min="0" max="100" value="${v}" data-input="personal"><span>${v}%</span></div></div>
-      <div class="opt"><div class="opt-t"><b>Streamer mode</b><small>Mutes every TV for you — keeps your stream free of copyrighted audio</small></div>
+        <div class="rng" style="max-width:calc(190 * var(--u))"><input type="range" min="0" max="100" value="${v}" data-input="personal"><span>${v}%</span></div></div>
+      <div class="opt"><div class="opt-t"><b>Streamer mode</b><small>Mutes every TV for you, so your stream stays free of copyrighted audio</small></div>
         <button class="sw ${PS.streamer ? 'on' : ''}" data-ps="streamer"><i></i></button></div>
-    </div>
-    <div class="modal-f"><button class="btn-teal" data-ps="close">${I.check}Done</button></div></div></div>`;
+    </div></div></div>`;
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#settings [data-ps]');
@@ -1135,11 +1113,11 @@ window.addEventListener('message', (e) => {
   const d = e.data;
   if (!d || !d.type) return;
   switch (d.type) {
-    case 'toast': toast(d.text, d.kind, d.title); break;
+    case 'toast': toast(d.text, d.kind, d.title, d.duration); break;
     case 'prompt': renderPrompt(d); break;
     case 'placement': renderPlacement(d); break;
     case 'panel':
-      if (d.brand) window.__brand = d.brand;
+      applyBrand(d.brand);
       d.show ? openPanel(d) : closePanel(false);
       break;
     case 'panelPatch':
@@ -1152,7 +1130,6 @@ window.addEventListener('message', (e) => {
       }
       break;
     case 'remote':
-      if (d.brand) window.__brand = d.brand;
       d.show ? openRemote(d) : closeRemote(false);
       break;
     case 'remotePatch':
@@ -1175,65 +1152,3 @@ window.addEventListener('message', (e) => {
       break;
   }
 });
-
-/* ═══════════════ BROWSER PREVIEW (outside FiveM) ═══════════════ */
-const DEMO = {
-  post: async (name, data) => {
-    if (name === 'control') {
-      const t = P.open ? P.tv : R.tv;
-      if (data.action === 'toggle' && t.media) { t.media.paused = !t.media.paused; }
-      if (data.action === 'volume') t.volume = data.data;
-      if (data.action === 'volStep') t.volume = clamp(t.volume + (data.data > 0 ? 0.05 : -0.05), 0, 1);
-      if (data.action === 'mute') t.muted = !t.muted;
-      if (data.action === 'loop') t.loop = !t.loop;
-      if (data.action === 'power') t.power = !t.power;
-      P.open ? renderPanel() : renderRemote();
-      return { ok: true };
-    }
-    if (name === 'calibStart') return { id: 'a', label: 'Living Room TV', model: 'prop_tv_flat_01', screen: { x: 0, y: -0.06, z: 1.02, w: 1.22, h: 0.686, face: '-y' }, auto: { x: 0, y: -0.05, z: 1, w: 1.2, h: 0.675, face: '-y' }, saved: false };
-    return { ok: true, list: P.d ? P.d.favorites : [] };
-  },
-};
-
-if (!IN_GAME) {
-  document.body.classList.add('demo');
-  const q = new URLSearchParams(location.search);
-  const now = Date.now();
-  const tv = {
-    id: 'a1b2c3d4', label: 'Living Room TV', power: true, volume: 0.62, muted: false, loop: false, group: 'g1', locked: false, style: 'flat', model: 'prop_tv_flat_01', kind: 'prop', permanent: false, remote: true,
-    settings: { picture: 'standard', fit: 'contain', ambient: true, osd: true },
-    media: { key: 'k', kind: 'youtube', url: 'https://youtu.be/x', title: 'Midnight Drive — 3 Hour Synthwave Mix for Late Night Cruising', by: 'Maya Reyes', startedAt: now - 1394000, duration: 10800, paused: false },
-    queue: [{ url: 'https://twitch.tv/x', title: 'Late Night Racing League — Finals', kind: 'twitch', by: 'Theo Kane' }, { url: 'https://x/a.mp4', title: 'Vinewood Premiere Trailer', kind: 'video', by: 'John Doe' }],
-    history: [{ url: 'https://youtu.be/x', title: 'Midnight Drive — 3 Hour Synthwave Mix', kind: 'youtube', by: 'Maya Reyes', pos: 1394, dur: 10800 }, { url: 'https://www.tiktok.com/@x/video/1', title: 'Pier sunset drift compilation', kind: 'tiktok', by: 'Theo Kane' },
-      { url: 'https://soundcloud.com/a/b', title: 'Vinewood Nights (Live Set)', kind: 'soundcloud', by: 'Sam Brooks', pos: 600, dur: 3600 }, { url: 'https://kick.com/x', title: 'city_radio', kind: 'kick', by: 'Sam Brooks' }],
-  };
-  const data = { tv, canManage: true, isOwner: true, isAdmin: false, me: 'John Doe', search: true, favorites: [{ url: 'https://youtu.be/x', title: 'Midnight Drive — 3 Hour Synthwave Mix', kind: 'youtube' }],
-    library: [{ file: 'intro.mp4', title: 'City Intro' }], channels: [{ number: 1, name: 'City News', url: 'https://www.twitch.tv/citynews' }, { number: 2, name: 'Lo-fi Radio', url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk' }],
-    pictures: ['game', 'movie', 'night', 'standard', 'vivid'], sleepOptions: [0, 15, 30, 60, 90],
-    collections: [{ kind: 'movie', category: 'Animation', title: 'Big Buck Bunny', url: 'https://x/BigBuckBunny.mp4' }, { kind: 'movie', category: 'Sci-Fi', title: 'Tears of Steel', url: 'https://x/TearsOfSteel.mp4' }, { kind: 'music', category: 'Chill', title: 'Lofi Radio', url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk' }],
-    perms: { public: false, jobs: { police: 0 }, gangs: {} }, linkable: [{ id: 'b', label: 'Bar Screen Left', linked: true }, { id: 'c', label: 'Bar Screen Right', linked: false }] };
-  const brand = { name: 'NAYZEEE', product: 'Television', version: '1.0.0' };
-  window.__brand = brand;
-  const view = q.get('view') || 'panel';
-  if (view === 'panel') { openPanel({ data, now, brand }); if (q.get('v')) { P.view = q.get('v'); renderPanel(); } }
-  if (view === 'remote') { openRemote({ tv, now, physical: true, brand }); if (q.get('kbd')) { R.kbd = { value: 'lofi beats', hint: 'Search YouTube or paste a link' }; renderRemote(); } renderPrompt({ show: false }); }
-  if (view === 'hud') {
-    renderPrompt({ show: true, title: 'Living Room TV', sub: 'Playing · Midnight Drive — Synthwave Mix', keys: [{ key: 'E', label: 'Media panel' }, { key: 'G', label: 'Use remote' }, { key: 'H', label: 'Pick up' }] });
-    renderPlacement({ show: true, title: 'Place screen', sub: 'Flat Screen TV', valid: true, snap: true, keys: [{ key: 'E', label: 'Place' }, { key: '⇅', label: 'Scroll · rotate' }, { key: 'PgUp', label: 'Raise' }, { key: 'PgDn', label: 'Lower' }, { key: 'Alt', label: 'Wall snap' }, { key: '⌫', label: 'Cancel' }] });
-    toast('Flat Screen TV placed.', 'success'); toast('You are not allowed to control this screen.', 'error');
-  }
-  if (view === 'admin') {
-    const screens = [
-      { id: 'a1b2c3d4', label: 'Living Room TV', model: 'prop_tv_flat_01', kind: 'prop', owner: 'John Doe', permanent: false, power: true, playing: 'Midnight Drive — Synthwave Mix', source: 'youtube', watchers: 3, range: 20, group: null, perms: { public: false, jobs: {}, gangs: {} } },
-      { id: 'cin00001', label: 'Vinewood Cinema', model: 'v_ilev_cin_screen', kind: 'existing', owner: 'Server', permanent: true, power: true, playing: 'Friday Night Premiere', live: false, watchers: 14, range: 100, perms: { public: true, jobs: {}, gangs: {} } },
-      { id: 'bar00001', label: 'Bahama Bar — Left', model: 'prop_tv_flat_michael', kind: 'prop', owner: 'Server', permanent: true, power: true, playing: 'Late Night Racing League', live: true, watchers: 6, range: 26, group: 'g1', perms: { public: true, jobs: {}, gangs: {} } },
-      { id: 'bar00002', label: 'Bahama Bar — Right', model: 'prop_tv_flat_michael', kind: 'prop', owner: 'Server', permanent: true, power: true, playing: 'Late Night Racing League', live: true, watchers: 4, range: 26, group: 'g1', perms: { public: true, jobs: {}, gangs: {} } },
-      { id: 'mrpd0001', label: 'MRPD Briefing Wall', kind: 'wall', owner: 'Server', permanent: true, power: false, watchers: 0, range: 30, locked: true, perms: { public: false, jobs: { police: 0 }, gangs: {} } },
-    ];
-    const props = [['prop_tv_flat_01', 'Flat Screen TV', 'flat', 20], ['prop_tv_flat_michael', 'Large Flat TV', 'flat', 26], ['prop_tv_03', 'Classic CRT TV', 'crt', 16], ['v_ilev_cin_screen', 'Cinema Screen', 'cinema', 100], ['prop_laptop_01a', 'Laptop', 'laptop', 8], ['ch_prop_arcade_street_01a', 'Cabinet — Street', 'arcade', 9], ['xm_prop_x17_tv_scrn_01', 'Facility Panel 01', 'facility', 35], ['prop_monitor_w_large', 'Wide Monitor', 'monitor', 12], ['xs_prop_arena_bigscreen_01', 'Arena Big Screen', 'cinema', 140]]
-      .map(([model, label, cat, range], i) => ({ model, label, cat, range, available: i !== 8 }));
-    openAdmin({ data: { screens, stats: { total: 5, playing: 4, viewers: 27, groups: 1, permanent: 4, players: 48 }, storage: 'oxmysql', framework: 'qbx', calibration: { prop_tv_flat_michael: { w: 1.9, h: 1.07, face: '-y' } } },
-      props, categories: [{ id: 'flat', label: 'Flat Screens' }, { id: 'crt', label: 'Retro CRT' }, { id: 'cinema', label: 'Cinema & Walls' }, { id: 'laptop', label: 'Laptops' }, { id: 'arcade', label: 'Arcade & Casino' }], now, brand, me: 'Admin Nay', tab: q.get('tab') || 'dashboard' });
-    if (q.get('tab') === 'calibrator') AdminActs.calStart();
-  }
-}

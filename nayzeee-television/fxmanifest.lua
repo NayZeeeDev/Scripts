@@ -49,6 +49,9 @@ files {
     'html/brand/*',
     'html/phone/*',
     'html/media/*',
+    'html/vendor/fonts/*',
+    'html/vendor/fa/css/*',
+    'html/vendor/fa/webfonts/*',
 }
 
 dependencies {

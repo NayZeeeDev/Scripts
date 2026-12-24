@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NAYZEEE Television</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
+<title>Television</title>
+<link rel="stylesheet" href="../vendor/fonts/lexend.css">
+<link rel="stylesheet" href="../vendor/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="../vendor/fa/css/solid.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="toasts" id="toasts"></div>
-  <div id="prompt"></div>
-  <div id="placement"></div>
+  <!-- one top-centre column: on-screen cards first, notifications under them -->
+  <div class="stack">
+    <div id="prompt"></div>
+    <div id="placement"></div>
+    <div id="toasts"></div>
+  </div>
   <div id="panel"></div>
   <div id="remote"></div>
   <div id="admin"></div>
@@ -20,5 +23,9 @@
   <div id="modal"></div>
   <script src="../brand/logos.js"></script>
   <script src="app.js"></script>
+  <script>
+    // browser preview only: FiveM provides invokeNative, so in game mock.js is never loaded
+    if (typeof window.invokeNative !== 'function') { var s = document.createElement('script'); s.src = 'mock.js'; document.body.appendChild(s); }
+  </script>
 </body>
 </html>

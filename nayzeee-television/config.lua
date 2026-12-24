@@ -49,6 +49,7 @@ Config.Brand = {
     product = 'Television',
     os      = 'NAYZEEE OS',
     version = '1.0.0',
+    accent  = '8 175 162',     -- UI accent as an RGB triplet (teal #08afa2). '#08afa2' also works.
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════

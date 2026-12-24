@@ -150,6 +150,14 @@ exports.nayzeee-television:StopScreen(id)
 - **Logs** — what's kept for `/tvadmin` > Logs. Put the Discord webhook in `config_server.lua`.
 - **Text** — every message players see.
 
+## UI
+
+- Everything scales from one unit (`--u`, 1920×1080 = 1), so the panel, remote, admin and notifications look the same at any resolution.
+- Lexend and Font Awesome 6 (solid) are bundled in `html/vendor/`. No CDNs, nothing loads from the internet.
+- Accent colour: `Config.Brand.accent` takes an RGB triplet (`'8 175 162'`) or a hex (`'#08afa2'`).
+- Notifications and on-screen cards (the TV prompt, placement) share one column at the top centre. Key hints sit in a pill at the bottom centre.
+- **Browser preview:** open `html/ui/index.html` in a browser and `mock.js` loads sample data for every callback. Pages: `?view=panel` (`&v=browse|queue|history|favorites|display|access|links`), `?view=remote`, `?view=admin` (`&tab=screens|create|groups|calibrator|library|logs`), `?view=hud`, `?view=toasts`, `?view=settings`, `?view=modal`. In game, `mock.js` is never loaded.
+
 ## Good to know
 
 - **Prop calibration.** Pictures are auto-fitted from each model's bounding box, and on most flat TVs that is close. Some props (laptops, arcade cabinets, AV units with shelves) need a quick pass with the Calibrator, and that's a one-time job per model. If a model's picture is on the back, switch *Facing* to `+y`.
