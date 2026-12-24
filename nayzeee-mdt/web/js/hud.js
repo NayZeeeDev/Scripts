@@ -16,10 +16,21 @@ const Alerts = {
 };
 
 const Alpr = {
+    rect: null,
+    // on top of the siren controller, with room for the buttons that appear above it. Below it when there is no space
+    place() {
+        const el = $('#alpr'), r = this.rect, s = el.style;
+        s.right = s.bottom = s.top = '';
+        if (!r || !el.classList.contains('siren') || el.classList.contains('hidden')) return;
+        const u = U(), gap = 48 * u;
+        s.right = Math.max(8 * u, Math.min(innerWidth - el.offsetWidth - 8 * u, innerWidth - r.right)) + 'px';
+        if (r.top - gap - el.offsetHeight > 8 * u) s.bottom = innerHeight - r.top + gap + 'px';
+        else { s.bottom = 'auto'; s.top = r.bottom + 14 * u + 'px'; }
+    },
     locked: false,
     draw(d) {
         const el = $('#alpr');
-        if (!d) { el.classList.add('hidden'); el.textContent = ''; this.locked = false; return; }
+        if (!d) { el.classList.add('hidden'); el.textContent = ''; this.locked = false; this.shape = null; return; }
         el.classList.toggle('hidden', !!d.hidden);
         if (!el.firstChild) { el.className = d.position; el.innerHTML = `<div class="data"></div><div class="mini"><img class="mapimg" src="img/map-tactical.webp" alt=""><i class="fa-solid fa-location-arrow"></i><span class="lock"></span></div><div class="why hidden"></div>`; }
         const read = (l, r) => `<div class="read"><div><span class="lab">${l}</span><b>${r ? r.speed : '--'}</b></div><span class="plate ${r ? r.hit ? 'hit' : '' : 'none'}">${esc(r?.plate || '')}</span></div>`;
@@ -28,12 +39,15 @@ const Alpr = {
         if (m) $('.mapimg', el).style.cssText = `width:${size}px;height:${size}px;max-width:none;left:0;top:0;transform:translate(${box.clientWidth / 2 - (d.x * m.sx + m.ox) * size}px,${box.clientHeight / 2 - (m.oy - d.y * m.sy) * size}px)`;
         $('.mini i', el).style.transform = `translate(-50%,-50%) rotate(${-45 - d.heading}deg)`;
         const hit = d.front?.hit || d.rear?.hit, why = $('.why', el);
-        why.classList.toggle('hidden', !hit); why.textContent = hit || '';
+        const shape = d.hidden + '|' + !!hit; why.classList.toggle('hidden', !hit); why.textContent = hit || '';
+        if (shape !== this.shape) { this.shape = shape; this.place(); }
     },
     // position maths of the shipped map, used until the MDT was opened once
     map: { sx: .02072 / 256, ox: 117.3 / 256, sy: .0206 / 256, oy: 172.8 / 256 },
     lock(on) { const l = $('#alpr .lock'); if (l) l.innerHTML = on ? chip('Locked', 'amber') : ''; }
 };
+
+window.Dock = r => { Alpr.rect = r; Alpr.place(); };        // called by the siren controller
 
 /* The game picture, straight from the renderer. This texture setup is what makes the game fill it. */
 class GameView {

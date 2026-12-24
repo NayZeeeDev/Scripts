@@ -37,14 +37,21 @@ const Panel = {
             <div class="box" style="aspect-ratio:${f.ratio}">${f.image ? `<img class="frame" src="img/${App.esc(f.image)}" alt="">` : ''}${Object.entries(f.parts).filter(([k, p]) => p && (real ? REAL[k] || HARD[k] : PARTS[k])).map(([k, p]) => `<div class="part p-${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%">${make(k, p)}</div>`).join('')}${real ? Object.entries(f.parts).filter(([k, p]) => HARD[k] && p?.led).map(([k, p]) => `<u class="led" data-act="${HARD[k][0]}" ${HARD[k][4] ? `data-arg="${HARD[k][4]}"` : ''} style="${at(p.led)}"></u>`).join('') + Object.values(f.parts.leds || {}).map(q => `<u class="led st" style="${at(q)}"></u>`).join('') : ''}<div class="grid"></div></div>`;
         this.prefs(d.prefs); this.state(d.state);
     },
-    hide() { this.el.classList.add('hidden'); this.el.textContent = ''; this.d = null; },
+    // tells the MDT where the panel is, the plate reader sits on top of it
+    dock() {
+        if (!GAME || !parent.Dock) return;
+        const e = this.el, shown = this.d && !e.classList.contains('hidden');
+        parent.Dock(shown ? { left: e.offsetLeft, top: e.offsetTop, right: e.offsetLeft + e.offsetWidth, bottom: e.offsetTop + e.offsetHeight } : null);
+    },
+    hide() { this.el.classList.add('hidden'); this.el.textContent = ''; this.d = null; this.dock(); },
     prefs(p) {
         if (!this.d) return;
         const el = this.el, w = this.d.frame.width * p.scale;
         el.style.width = `calc(${w} * var(--u))`; el.style.setProperty('--k', p.scale); el.style.opacity = p.opacity;
         el.classList.toggle('hidden', !p.hud && !App.mouse); el.classList.toggle('compact', !!p.compact && !this.real && !this.d.frame.image);
-        const pos = p.pos || { x: .79, y: .972 };        // share of the screen, of the panel's bottom right corner
-        el.style.right = (1 - pos.x) * 100 + 'vw'; el.style.bottom = (1 - pos.y) * 100 + 'vh';
+        const pos = p.pos || { x: .984, y: .69 }        // center right, room for the plate reader above;
+        el.style.right = (1 - pos.x) * 100 + 'vw'; el.style.bottom = (1 - pos.y) * 100 + 'vh';        // share of the screen, of the bottom right corner
+        this.dock();
     },
     state(s) {
         if (!this.d) return;
@@ -81,6 +88,7 @@ const Panel = {
     up() { if (this.held) { App.post('act', { name: this.held, arg: false }); this.held = null; } },
     wire() {
         const el = this.el;
+        addEventListener('resize', () => this.dock());
         el.addEventListener('pointerdown', e => {
             if (!App.mouse || e.button) return;
             const o = e.target.closest('[data-open]'), b = e.target.closest('[data-act]');

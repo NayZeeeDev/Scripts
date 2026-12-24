@@ -237,7 +237,7 @@ Config.ALPR = {
     relog     = 45,                -- seconds before the same plate is logged again
     keepDays  = 14,                -- plate log
     makeCall  = true,              -- a BOLO hit also creates a dispatch call
-    position  = 'right',           -- 'right' | 'left' bottom corner
+    position  = 'siren',           -- 'siren' = on top of the siren controller, 'right' | 'left' = bottom corner
     limits = {                     -- speed limits by street, in SpeedUnit
         default = 40,
         ['Los Santos Freeway'] = 80, ['Del Perro Fwy'] = 80, ['Olympic Fwy'] = 80, ['La Puerta Fwy'] = 70,
