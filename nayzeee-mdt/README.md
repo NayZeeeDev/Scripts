@@ -1,6 +1,6 @@
 # nayzeee-mdt 1.0.0
 
-Police MDT, EMS MDT and in-vehicle CAD in one resource. ESX, QBCore and Qbox.
+Police MDT, EMS MDT, in-vehicle CAD and siren controller in one resource. ESX, QBCore and Qbox.
 
 ## Install
 
@@ -43,6 +43,10 @@ Players can rebind the keys in GTA settings > Key Bindings > FiveM.
 - **Radio**: `nayzeee-radio` or `pma-voice`. Channels are in `Config.Radio`.
 
 The adapters are in `bridge/services.lua`.
+
+## Siren controller
+
+Opens by itself in the front seats of an emergency vehicle. Q lights, left ALT siren, E horn, O to use it with the mouse. Everything else: `sirens/README.md`. Remove `lvc` before you use it, or set `Config.Sirens = false`.
 
 ## CCTV
 

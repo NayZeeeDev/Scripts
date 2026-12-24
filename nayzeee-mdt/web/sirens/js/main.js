@@ -1,9 +1,11 @@
+// runs in a frame inside the MDT page
+const GAME = (() => { try { return !!(window.invokeNative || (parent !== window && parent.invokeNative)); } catch { return false; } })();
 const App = {
     prefs: {}, locked: {}, mouse: false, win: document.getElementById('win'),
     esc: v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     async post(name, data) {
-        if (!window.invokeNative) return window.Mock?.post(name, data);
-        try { return await (await fetch('https://nayzeee-sirens/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) })).json(); } catch { return null; }
+        if (!GAME) return window.Mock?.post(name, data);
+        try { return await (await fetch('https://nayzeee-mdt/nzs_' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data ?? {}) })).json(); } catch { return null; }
     },
     window(title, body, foot, wide) {
         const w = this.win; w.className = wide ? 'wide' : '';
@@ -18,6 +20,7 @@ const App = {
         r.setProperty('--a', c.join(' ')); r.setProperty('--al', c.map(x => Math.round(x + (255 - x) * .3)).join(' '));
     },
     toast(kind, message, ms = 4500) {
+        if (GAME && parent.toast) return parent.toast(kind, null, message);        // one stack for every notification
         const el = document.createElement('div'); el.className = 'toast ' + kind; el.style.setProperty('--life', ms + 'ms');
         el.innerHTML = `<span class="ic"><i class="fa-solid fa-${{ success: 'check', warning: 'exclamation', error: 'xmark' }[kind] || 'info'}"></i></span><div class="m">${this.esc(message)}</div><span class="life"></span>`;
         document.getElementById('stack').appendChild(el);
@@ -35,4 +38,4 @@ const On = {
 addEventListener('message', e => { const m = e.data; if (m && On[m.type]) On[m.type](m.data); });
 addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Backspace' && !/INPUT|SELECT/.test(e.target.tagName)) { if (App.win.classList.contains('hidden') || !App.mouse) App.close(); else App.shut(); } });
 Panel.wire();
-if (!window.invokeNative) { const s = document.createElement('script'); s.src = 'js/mock.js'; document.body.appendChild(s); }
+if (!GAME) { const s = document.createElement('script'); s.src = 'js/mock.js'; document.body.appendChild(s); }

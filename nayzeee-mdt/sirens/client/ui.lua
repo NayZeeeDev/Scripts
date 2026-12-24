@@ -1,7 +1,8 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Panel, settings and the in-game vehicle editor.
 UI = {}
 local shown, mouse, lastSpeed = false, false, -1
-local function msg(type, data) SendNUIMessage({ type = type, data = data }) end
+local function msg(type, data) SendNUIMessage({ nzs = true, type = type, data = data }) end
 
 local function tones(ids)
     local out = {}
@@ -46,15 +47,15 @@ function UI.Mouse(on)
     msg('mouse', on)
 end
 
-RegisterNUICallback('act', function(d, cb) cb(Ctl.Run(d.name, d.arg)) end)
-RegisterNUICallback('close', function(_, cb) cb(true) UI.Mouse(false) end)
-RegisterNUICallback('pref', function(d, cb)
+RegisterNUICallback('nzs_act', function(d, cb) cb(Ctl.Run(d.name, d.arg)) end)
+RegisterNUICallback('nzs_close', function(_, cb) cb(true) UI.Mouse(false) end)
+RegisterNUICallback('nzs_pref', function(d, cb)
     SavePref(d.k, d.v)
     cb(Prefs)
 end)
 
 RegisterCommand('sirenframe', function() if Ctl.veh then msg('grid') end end, false)
-RegisterCommand('sirenreset', function() DeleteResourceKvp('prefs') LoadPrefs() if Ctl.veh then UI.Show() end end, false)
+RegisterCommand('sirenreset', function() DeleteResourceKvp('siren_prefs') LoadPrefs() if Ctl.veh then UI.Show() end end, false)
 
 -- ═══════════════════════════════════════════════════════════
 --  VEHICLE EDITOR
@@ -75,13 +76,13 @@ RegisterCommand('sirensetup', function()
     msg('setup', { model = model, name = GetLabelText(GetDisplayNameFromVehicleModel(GetEntityModel(veh))), extras = list, tones = tones(ids), setup = setup, saved = Fleet.setups[model] ~= nil, accent = Config.Accent })
 end, false)
 
-RegisterNUICallback('extra', function(d, cb)             -- try an extra on the car to see which light it is
+RegisterNUICallback('nzs_extra', function(d, cb)             -- try an extra on the car to see which light it is
     local veh = GetVehiclePedIsIn(PlayerPedId(), false)
     if IsSetupAdmin() and veh ~= 0 then SetExtras(veh, { tonumber(d.id) }, d.on == true) end
     cb(true)
 end)
 local preview
-RegisterNUICallback('listen', function(d, cb)
+RegisterNUICallback('nzs_listen', function(d, cb)
     if preview then StopSound(preview) ReleaseSoundId(preview) preview = nil end
     local t = d.id and Config.Tones[d.id]
     local veh = GetVehiclePedIsIn(PlayerPedId(), false)
@@ -93,7 +94,7 @@ RegisterNUICallback('listen', function(d, cb)
     end
     cb(true)
 end)
-RegisterNUICallback('savesetup', function(d, cb)
+RegisterNUICallback('nzs_savesetup', function(d, cb)
     TriggerServerEvent('nzs:setup', d.model, d.setup or false)
     cb(true)
 end)

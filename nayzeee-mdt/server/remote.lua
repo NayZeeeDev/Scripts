@@ -60,7 +60,7 @@ end
 local function file(path)
     if cache[path] then return cache[path] end
     -- only plain names inside web/: no "..", no hidden files, no sample data
-    if path:find('%.%.') or not path:match('^[%w%-_/%.]+$') or path == 'js/mock.js' then return nil end
+    if path:find('%.%.') or not path:match('^[%w%-_/%.]+$') or path:find('mock%.js$') or path:find('^sirens/') then return nil end
     local ext = path:match('%.(%w+)$')
     if not TYPES[ext] then return nil end
     local f = io.open(ROOT .. path, 'rb')

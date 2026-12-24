@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Every tone the controller can play. `short` is shown on the panel button.
 -- Own sounds from a siren pack work too: sound = the name, ref = the sound set (0 = none), bank = script audio bank to load (optional).
 Config.Tones = {

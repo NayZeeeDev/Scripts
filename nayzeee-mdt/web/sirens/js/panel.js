@@ -43,7 +43,7 @@ const Panel = {
         const el = this.el, w = this.d.frame.width * p.scale;
         el.style.width = `calc(${w} * var(--u))`; el.style.setProperty('--k', p.scale); el.style.opacity = p.opacity;
         el.classList.toggle('hidden', !p.hud && !App.mouse); el.classList.toggle('compact', !!p.compact && !this.real && !this.d.frame.image);
-        const pos = p.pos || { x: .985, y: .965 };        // share of the screen, of the panel's bottom right corner
+        const pos = p.pos || { x: .79, y: .972 };        // share of the screen, of the panel's bottom right corner
         el.style.right = (1 - pos.x) * 100 + 'vw'; el.style.bottom = (1 - pos.y) * 100 + 'vh';
     },
     state(s) {

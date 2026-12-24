@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- The control panel on screen. Every part has a place on a 100 x 100 grid: x, y, w, h. A part set to false is not shown.
 -- Type /sirenframe in a car to see the grid.
 Config.Frame = {

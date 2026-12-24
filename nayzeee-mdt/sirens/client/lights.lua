@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Floodlights, searchlight and the drawn arrow board. The drawing loop only exists while one of them is on nearby.
 Lights = { list = {} }
 local list, running = Lights.list, false

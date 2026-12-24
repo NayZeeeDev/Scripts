@@ -4,14 +4,20 @@ lua54 'yes'
 
 name 'nayzeee-mdt'
 author 'NAYZEEE Development'
-description 'Police MDT, EMS MDT and in-vehicle CAD'
+description 'Police MDT, EMS MDT, in-vehicle CAD and siren controller'
 version '1.0.0'
 
 shared_scripts {
     'config/config.lua',
     'config/police.lua',
     'config/ems.lua',
-    'shared/util.lua'
+    'shared/util.lua',
+    'sirens/shared/env.lua',
+    'sirens/config/config.lua',
+    'sirens/config/tones.lua',
+    'sirens/config/vehicles.lua',
+    'sirens/config/frame.lua',
+    'sirens/shared/state.lua'
 }
 
 client_scripts {
@@ -21,7 +27,13 @@ client_scripts {
     'client/cctv.lua',
     'client/photo.lua',
     'client/alpr.lua',
-    'client/cad.lua'
+    'client/cad.lua',
+    'sirens/client/fleet.lua',
+    'sirens/client/lights.lua',
+    'sirens/client/control.lua',
+    'sirens/client/auto.lua',
+    'sirens/client/keys.lua',
+    'sirens/client/ui.lua'
 }
 
 server_scripts {
@@ -41,7 +53,8 @@ server_scripts {
     'server/ems.lua',
     'server/hospital.lua',
     'server/chat.lua',
-    'server/remote.lua'
+    'server/remote.lua',
+    'sirens/server/main.lua'
 }
 
 ui_page 'web/index.html'
@@ -51,7 +64,11 @@ files {
     'web/css/*.css',
     'web/js/*.js',
     'web/fonts/*.woff2',
-    'web/img/*.webp'
+    'web/img/*.webp',
+    'web/sirens/index.html',
+    'web/sirens/css/*.css',
+    'web/sirens/js/*.js',
+    'web/sirens/img/*'
 }
 
 dependency 'oxmysql'

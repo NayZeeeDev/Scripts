@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Turns the state stored on a vehicle into sound and light. Runs when a state changes, not every frame.
 Fleet = { active = {}, setups = {} }
 local active, me = Fleet.active, GetPlayerServerId(PlayerId())

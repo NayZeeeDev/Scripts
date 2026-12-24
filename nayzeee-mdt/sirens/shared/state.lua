@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 RES = GetCurrentResourceName()
 
 function Has(list, v)

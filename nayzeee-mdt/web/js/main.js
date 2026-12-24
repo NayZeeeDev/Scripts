@@ -51,7 +51,7 @@ function accent(hex) {
 }
 
 function openUI(d) {
-    S.me = d.me; S.perms = d.perms; S.cfg = d.cfg; S.service = d.service; S.dept = d.dept; S.vehicle = d.vehicle; S.open = true;
+    S.me = d.me; S.perms = d.perms; S.cfg = d.cfg; S.service = d.service; S.dept = d.dept; S.vehicle = d.vehicle; S.open = true; document.body.classList.add('busy');
     S.calls = []; S.units = [];
     GMap.style = Prefs.get('map', S.cfg.map.default);
     accent(S.cfg.accent);
@@ -59,7 +59,7 @@ function openUI(d) {
 }
 function closeUI() {
     if (!S.open) return;
-    S.open = false;
+    S.open = false; document.body.classList.remove('busy');
     $$('.veil, .viewer').forEach(v => v.close ? v.close() : v.remove());
     if (!$('#cad').classList.contains('hidden')) Cad.hide(); else Shell.hide();
 }
@@ -104,7 +104,23 @@ const Msg = {
     feed: d => Feed.set(d), feedtags: d => Feed.tags(d), feedscan: d => Feed.scan(d), feedshot: d => Feed.shot(d),
     camera: d => Camera.set(d), camerazoom: d => Camera.zoom(d), shutter: () => Camera.shoot()
 };
-addEventListener('message', e => { const m = e.data; if (m && Msg[m.type]) Msg[m.type](m.data); });
+// The siren panel lives in its own frame. It lets the mouse through unless the player is using it.
+const SirenUI = {
+    el: null, ready: false, queue: [],
+    start() {
+        const f = this.el = document.createElement('iframe');
+        f.id = 'sirens'; f.src = 'sirens/index.html'; f.title = 'Siren controller';
+        f.onload = () => { this.ready = true; this.queue.forEach(m => this.send(m)); this.queue = []; };
+        document.body.prepend(f);
+    },
+    send(m) {
+        if (!this.el) this.start();
+        if (!this.ready) return this.queue.push(m);
+        if (m.type === 'mouse' || m.type === 'setup') { const on = m.type === 'setup' || !!m.data; this.el.classList.toggle('use', on); on ? this.el.contentWindow.focus() : window.focus(); }
+        this.el.contentWindow.postMessage({ type: m.type, data: m.data }, '*');
+    }
+};
+addEventListener('message', e => { const m = e.data; if (m && m.nzs) return SirenUI.send(m); if (m && Msg[m.type]) Msg[m.type](m.data); });
 
 addEventListener('wheel', e => { const s = e.target.closest?.('.strip'); if (s && !e.deltaX) s.scrollLeft += e.deltaY; }, { passive: true });
 

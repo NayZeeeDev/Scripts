@@ -1,8 +1,8 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 Config = {}
 
-Config.Debug     = false
-Config.Accent    = '#08afa2'
-Config.SpeedUnit = 'mph'            -- 'mph' | 'kmh'
+Config.Accent    = _G.Config.Accent.police      -- same colour and speed unit as the MDT
+Config.SpeedUnit = _G.Config.SpeedUnit
 
 -- ═══════════════════════════════════════════════════════════
 --  WHO AND WHAT

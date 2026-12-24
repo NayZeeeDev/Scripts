@@ -33,6 +33,7 @@ img { display: block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------------- tablet ---------------- */
+#tablet, #cad { z-index: 20; }
 #tablet { position: fixed; inset: 0; display: grid; place-items: center; }
 .device { position: relative; width: calc(1640 * var(--u)); height: calc(960 * var(--u)); padding: calc(26 * var(--u)); border-radius: calc(34 * var(--u)); background: linear-gradient(145deg, #2a2c31, #131417 30%, #0c0d0f 70%, #1c1d21);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), inset 0 0 0 calc(4 * var(--u)) #08090a, 0 calc(30 * var(--u)) calc(80 * var(--u)) rgba(0, 0, 0, .65); animation: pop .3s var(--ease); }

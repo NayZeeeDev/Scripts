@@ -6,6 +6,7 @@ Config.Accent    = {               -- accent colour per tool (hex)
     police = '#08afa2',
     ems    = '#e2483d'             -- '#08afa2' gives EMS the same teal as police
 }
+Config.Sirens    = true            -- siren and light controller in emergency vehicles, settings in sirens/config. false = off
 Config.Currency  = '$'
 Config.SpeedUnit = 'mph'           -- 'mph' | 'kmh'
 

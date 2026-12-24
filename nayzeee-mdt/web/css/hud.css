@@ -1,3 +1,5 @@
+#sirens { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; border: 0; pointer-events: none; color-scheme: normal; background: transparent; } body.busy #sirens { visibility: hidden; } #sirens.use { z-index: 80; pointer-events: auto; }
+
 /* ---------------- notifications and on-screen cards ---------------- */
 #stack { position: fixed; z-index: 10000; top: calc(24 * var(--u)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--u)); pointer-events: none; }
 .toast { --t: 8 175 162; position: relative; display: flex; align-items: center; gap: calc(13 * var(--u)); width: calc(420 * var(--u)); min-height: calc(60 * var(--u)); padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u)); border-radius: calc(6 * var(--u)); border: 1px solid var(--line); background: rgba(12, 12, 15, .97); box-shadow: 0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(0, 0, 0, .55); overflow: hidden; animation: tin .35s var(--ease); }

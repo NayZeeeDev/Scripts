@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Everything the controller does by itself. Four checks a second, only while you are in the car.
 Auto = {}
 local running, cycleAt, remindAt, engineOff, jamAt = false, 0, 0, nil, 0

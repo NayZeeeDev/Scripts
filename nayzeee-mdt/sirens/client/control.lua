@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- The controller of the car you sit in. Changes happen on your screen at once and go to the server as one small update.
 Ctl = { veh = nil, st = nil, setup = nil, driver = false, locked = false, stage = 2 }
 Prefs = {}
@@ -8,7 +9,7 @@ local queued, holdHorn, holdManual, hornAt, denied = false, false, false, 0, {}
 --  PREFERENCES
 -- ═══════════════════════════════════════════════════════════
 function LoadPrefs()
-    local ok, saved = pcall(json.decode, GetResourceKvpString('prefs') or '{}')
+    local ok, saved = pcall(json.decode, GetResourceKvpString('siren_prefs') or '{}')
     saved = ok and type(saved) == 'table' and saved or {}
     for k, v in pairs(Config.Defaults) do
         if saved[k] ~= nil and type(saved[k]) == type(v) and not Config.Locked[k] then Prefs[k] = saved[k] else Prefs[k] = v end
@@ -20,7 +21,7 @@ function SavePref(k, v)
     if k == 'pos' then Prefs.pos = type(v) == 'table' and { x = tonumber(v.x) or 0, y = tonumber(v.y) or 0 } or nil
     elseif Config.Defaults[k] ~= nil and type(v) == type(Config.Defaults[k]) and not Config.Locked[k] then Prefs[k] = v
     else return end
-    SetResourceKvp('prefs', json.encode(Prefs))
+    SetResourceKvp('siren_prefs', json.encode(Prefs))
 end
 
 -- ═══════════════════════════════════════════════════════════
@@ -284,6 +285,6 @@ function Ctl.Run(name, arg)
     return true
 end
 
-exports('GetState', function() return Ctl.st end)
-exports('Run', function(name, arg) return Ctl.Run(name, arg) end)
-exports('IsLocked', function() return Ctl.locked end)
+exports('GetSirenState', function() return Ctl.st end)
+exports('RunSiren', function(name, arg) return Ctl.Run(name, arg) end)
+exports('IsSirenLocked', function() return Ctl.locked end)

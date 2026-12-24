@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- What each model has. Easier in game: sit in the car and type /sirensetup. Setups made there win over this file.
 --
 --   tones    siren tones in button order, the first one starts        horn / manual / aux   single tones

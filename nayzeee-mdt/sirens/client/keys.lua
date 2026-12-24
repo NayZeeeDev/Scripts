@@ -1,3 +1,4 @@
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
 -- Key presses come from FiveM key mappings, so nothing polls the keyboard.
 Keys = {}
 local running = false
@@ -65,5 +66,5 @@ end, false)
 RegisterCommand('-nzs_hazards', function() held = false end, false)
 RegisterKeyMapping('+nzs_hazards', 'Siren: hazard lights (hold)', 'keyboard', Config.Keys.hazards or '')
 
-RegisterCommand('nzs_panel', function() if Ctl.veh and not IsPauseMenuActive() then UI.Mouse(true) end end, false)
+RegisterCommand('nzs_panel', function() if free() then UI.Mouse(true) end end, false)
 RegisterKeyMapping('nzs_panel', 'Siren: use the panel with the mouse', 'keyboard', Config.Keys.panel or '')

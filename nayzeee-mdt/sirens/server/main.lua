@@ -1,6 +1,6 @@
-if RES ~= 'nayzeee-sirens' then print('^1[nayzeee-sirens] The folder must be named nayzeee-sirens (it is "' .. RES .. '"). Exports will not work.^7') end
-for _, other in ipairs({ 'lvc', 'lux_vehcontrol' }) do
-    if GetResourceState(other) == 'started' then print('^3[nayzeee-sirens] ' .. other .. ' is running too. Two siren scripts fight over the same keys and sounds, stop one of them.^7') end
+local _ENV = Sirens if not ON then return end      -- own space, see sirens/shared/env.lua
+for _, other in ipairs({ 'lvc', 'lux_vehcontrol', 'nayzeee-sirens' }) do
+    if GetResourceState(other) == 'started' then print('^3[nayzeee-mdt] ' .. other .. ' is running too. Two siren scripts fight over the same keys and sounds, stop one of them.^7') end
 end
 
 -- ═══════════════════════════════════════════════════════════
@@ -36,7 +36,7 @@ end
 local function store(ent, s, by)
     s.by = by
     Entity(ent).state:set('nzs', s, true)
-    TriggerEvent('nayzeee-sirens:changed', NetworkGetNetworkIdFromEntity(ent), s, by)
+    TriggerEvent('nayzeee-mdt:sirenChanged', NetworkGetNetworkIdFromEntity(ent), s, by)
 end
 
 RegisterNetEvent('nzs:set', function(net, state)
@@ -80,7 +80,7 @@ AddEventHandler('entityRemoved', function(ent) holders[ent] = nil end)
 -- ═══════════════════════════════════════════════════════════
 local setups = {}
 do
-    local ok, raw = pcall(json.decode, LoadResourceFile(RES, 'data/vehicles.json') or '{}')
+    local ok, raw = pcall(json.decode, LoadResourceFile(RES, 'sirens/data/vehicles.json') or '{}')
     for model, v in pairs(ok and type(raw) == 'table' and raw or {}) do setups[tostring(model):lower()] = CleanVehicle(v) end
 end
 
@@ -96,20 +96,20 @@ RegisterNetEvent('nzs:setup', function(model, v)
     model = type(model) == 'string' and model:lower() or ''
     if not model:match('^[%w_%-]+$') or #model > 32 then return end
     setups[model] = v and CleanVehicle(v) or nil
-    SaveResourceFile(RES, 'data/vehicles.json', json.encode(setups), -1)
+    SaveResourceFile(RES, 'sirens/data/vehicles.json', json.encode(setups), -1)
     TriggerClientEvent('nzs:setups', -1, setups)
-    print(('[nayzeee-sirens] %s %s the setup of %s'):format(GetPlayerName(src), v and 'saved' or 'removed', model))
+    print(('[nayzeee-mdt] %s %s the setup of %s'):format(GetPlayerName(src), v and 'saved' or 'removed', model))
 end)
 
 -- ═══════════════════════════════════════════════════════════
 --  EXPORTS
 -- ═══════════════════════════════════════════════════════════
--- GetState(netId) -> table | nil      SetState(netId, { l = 3, s = 'wail' }) -> bool, only the given fields change
-exports('GetState', function(net)
+-- GetSirenState(netId) -> table | nil      SetSirenState(netId, { l = 3, s = 'wail' }) -> bool, only the given fields change
+exports('GetSirenState', function(net)
     local ent = NetworkGetEntityFromNetworkId(tonumber(net) or 0)
     return ent ~= 0 and DoesEntityExist(ent) and Entity(ent).state.nzs or nil
 end)
-exports('SetState', function(net, patch)
+exports('SetSirenState', function(net, patch)
     local ent = NetworkGetEntityFromNetworkId(tonumber(net) or 0)
     if ent == 0 or not DoesEntityExist(ent) or type(patch) ~= 'table' then return false end
     local s = {}
