@@ -17,25 +17,54 @@ const Alerts = {
 
 const Alpr = {
     rect: null,
-    // on top of the siren controller, with room for the buttons that appear above it. Below it when there is no space
+    // where the player put it, saved on their computer: { x, y } = bottom right corner as a share of the screen, scale
+    own() { return Prefs.get('alpr', {}); },
+    save(o) { Prefs.set('alpr', { ...this.own(), ...o }); this.place(); },
+    reset() { Prefs.set('alpr', {}); this.place(); },
+    // no own spot: on top of the siren controller, with room for the buttons that appear above it. Below it when there is no space
     place() {
-        const el = $('#alpr'), r = this.rect, s = el.style;
-        s.right = s.bottom = s.top = '';
-        if (!r || !el.classList.contains('siren') || el.classList.contains('hidden')) return;
-        const u = U(), gap = 48 * u;
-        s.right = Math.max(8 * u, Math.min(innerWidth - el.offsetWidth - 8 * u, innerWidth - r.right)) + 'px';
-        if (r.top - gap - el.offsetHeight > 8 * u) s.bottom = innerHeight - r.top + gap + 'px';
+        const el = $('#alpr'), r = this.rect, s = el.style, o = this.own(), u = U();
+        s.right = s.bottom = s.top = s.left = '';
+        s.setProperty('--u', `calc(min(calc(100vw / 1920), calc(100vh / 1080)) * ${o.scale || 1})`);
+        if (el.classList.contains('hidden') || !el.firstChild) return;
+        const w = el.offsetWidth, h = el.offsetHeight, fit = (v, max) => Math.max(0, Math.min(max, v));
+        if (o.x !== undefined) {
+            s.left = 'auto'; s.right = fit(innerWidth * (1 - o.x), innerWidth - w) + 'px'; s.bottom = fit(innerHeight * (1 - o.y), innerHeight - h) + 'px';
+            return;
+        }
+        if (!r || !el.classList.contains('siren')) return;
+        const gap = 48 * u;
+        s.right = Math.max(8 * u, Math.min(innerWidth - w - 8 * u, innerWidth - r.right)) + 'px';
+        if (r.top - gap - h > 8 * u) s.bottom = innerHeight - r.top + gap + 'px';
         else { s.bottom = 'auto'; s.top = r.bottom + 14 * u + 'px'; }
     },
-    locked: false,
+    hit(x, y) { const el = $('#alpr'); if (el.classList.contains('hidden')) return false; const b = el.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; },
+    // the siren frame lies over the whole screen while the mouse is out, so it calls these too
+    grab(x, y) { const b = $('#alpr').getBoundingClientRect(); this.held = { x: b.right - x, y: b.bottom - y, sx: x, sy: y, moved: false }; },
+    drag(x, y) {
+        const g = this.held; if (!g || (!g.moved && Math.hypot(x - g.sx, y - g.sy) < 4)) return;
+        g.moved = true; const el = $('#alpr');
+        this.save({ x: Math.max(el.offsetWidth, Math.min(innerWidth, x + g.x)) / innerWidth, y: Math.max(el.offsetHeight, Math.min(innerHeight, y + g.y)) / innerHeight });
+    },
+    drop() { this.held = null; },
+    size(up) { this.save({ scale: Math.round(Math.max(.6, Math.min(1.8, (this.own().scale || 1) + (up ? .05 : -.05))) * 100) / 100 }); },
+    // /alprmove: works without the siren controller and with the reader off
+    edit(on) {
+        const el = $('#alpr');
+        if (on && !el.firstChild) { this.sample = true; this.draw({ ...on, speed: 42, limit: 40, x: 420, y: -985, heading: 40, front: { plate: '46LNT702', speed: 38 }, rear: { plate: '08QJH641', speed: 41 } }); }
+        this.editing = !!on; el.classList.toggle('edit', !!on);
+        if (!on && this.sample) { this.sample = false; this.draw(false); }
+        if (on) mainHint([['DRAG', 'Move'], ['WHEEL', 'Resize'], ['DOUBLE CLICK', 'Default spot'], ['ESC', 'Done']], 3); else hints(false);
+    },
     draw(d) {
         const el = $('#alpr');
+
         if (!d) { el.classList.add('hidden'); el.textContent = ''; this.locked = false; this.shape = null; return; }
         el.classList.toggle('hidden', !!d.hidden);
         if (!el.firstChild) { el.className = d.position; el.innerHTML = `<div class="data"></div><div class="mini"><img class="mapimg" src="img/map-tactical.webp" alt=""><i class="fa-solid fa-location-arrow"></i><span class="lock"></span></div><div class="why hidden"></div>`; }
         const read = (l, r) => `<div class="read"><div><span class="lab">${l}</span><b>${r ? r.speed : '--'}</b></div><span class="plate ${r ? r.hit ? 'hit' : '' : 'none'}">${esc(r?.plate || '')}</span></div>`;
         $('.data', el).innerHTML = `<div class="sp"><div><span class="lab">Patrol</span><b class="${d.speed > d.limit ? 'over' : ''}">${d.speed}</b></div><div><span class="lab">Limit ${esc(d.unit)}</span><b>${d.limit}</b></div></div>${read('Front', d.front)}${read('Rear', d.rear)}`;
-        const m = S.cfg.map || Alpr.map, size = 3600 * U(), box = $('.mini', el);
+        const m = S.cfg.map || Alpr.map, size = 3600 * U() * (this.own().scale || 1), box = $('.mini', el);
         if (m) $('.mapimg', el).style.cssText = `width:${size}px;height:${size}px;max-width:none;left:0;top:0;transform:translate(${box.clientWidth / 2 - (d.x * m.sx + m.ox) * size}px,${box.clientHeight / 2 - (m.oy - d.y * m.sy) * size}px)`;
         $('.mini i', el).style.transform = `translate(-50%,-50%) rotate(${-45 - d.heading}deg)`;
         const hit = d.front?.hit || d.rear?.hit, why = $('.why', el);
@@ -47,6 +76,14 @@ const Alpr = {
     lock(on) { const l = $('#alpr .lock'); if (l) l.innerHTML = on ? chip('Locked', 'amber') : ''; }
 };
 
+addEventListener('resize', () => Alpr.place());
+addEventListener('pointerdown', e => { if (Alpr.editing && Alpr.hit(e.clientX, e.clientY)) Alpr.grab(e.clientX, e.clientY); });
+addEventListener('pointermove', e => Alpr.drag(e.clientX, e.clientY));
+addEventListener('pointerup', () => Alpr.drop());
+addEventListener('dblclick', e => { if (Alpr.editing && Alpr.hit(e.clientX, e.clientY)) Alpr.reset(); });
+addEventListener('wheel', e => { if (Alpr.editing && Alpr.hit(e.clientX, e.clientY)) Alpr.size(e.deltaY < 0); }, { passive: true });
+addEventListener('keydown', e => { if (Alpr.editing && e.key === 'Escape') native('alprmoved'); });
+window.Alpr = Alpr;        // the siren controller reaches it from its own frame
 window.Dock = r => { Alpr.rect = r; Alpr.place(); };        // called by the siren controller
 
 /* The game picture, straight from the renderer. This texture setup is what makes the game fill it. */

@@ -15,6 +15,7 @@ end
 
 local A = Config.ALPR
 local on, locked = false, false
+local moving = false
 local sent = {}          -- [plate] = game time of the last report
 
 local function speedOf(veh) return math.floor(GetEntitySpeed(veh) * (Config.SpeedUnit == 'kmh' and 3.6 or 2.236936) + 0.5) end
@@ -103,6 +104,23 @@ RegisterCommand(A.command, function()
     if not ok then Toast('warning', 'ALPR', why) end
 end, false)
 if A.key then RegisterKeyMapping(A.command, 'MDT: patrol plate reader', 'keyboard', A.key) end
+
+-- place the reader with the mouse. With the siren controller open (O) it can be dragged too
+RegisterCommand('alprmove', function()
+    if moving or MDT.open or IsNuiFocused() then return end
+    moving = true
+    SetNuiFocus(true, true)
+    UI('alpredit', { unit = Config.SpeedUnit, position = A.position })
+end, false)
+RegisterNUICallback('alprmoved', function(_, cb)
+    cb(true)
+    if not moving then return end
+    moving = false
+    SetNuiFocus(false, false)
+    UI('alpredit', false)
+end)
+AddEventHandler('onResourceStop', function(res) if res == RES and moving then SetNuiFocus(false, false) end end)
+CreateThread(function() TriggerEvent('chat:addSuggestion', '/alprmove', 'Move or resize the plate reader') end)
 
 RegisterCommand('nzm_alprlock', function()
     if not on then return end

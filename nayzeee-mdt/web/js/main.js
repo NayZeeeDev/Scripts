@@ -100,7 +100,7 @@ const Msg = {
     chatping: m => toast('info', m.author, m.kind === 'photo' ? 'Sent a photo' : m.kind === 'location' ? 'Shared a location' : m.body),
     hints: d => hints(d),
     alert: d => Alerts.show(d), alertdone: id => Alerts.done(id),
-    alpr: d => Alpr.draw(d), alprlock: d => Alpr.lock(d),
+    alpr: d => Alpr.draw(d), alprlock: d => Alpr.lock(d), alpredit: d => Alpr.edit(d),
     feed: d => Feed.set(d), feedtags: d => Feed.tags(d), feedscan: d => Feed.scan(d), feedshot: d => Feed.shot(d),
     camera: d => Camera.set(d), camerazoom: d => Camera.zoom(d), shutter: () => Camera.shoot()
 };

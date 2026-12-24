@@ -25,6 +25,7 @@ Had the older ESX-only nayzeee-mdt? This replaces it. Remove the old folder. The
 | CAD, front seat of a patrol car | `/cad` or F7, then F1 to F6 for the pages |
 | Respond to the newest alert | Y |
 | Patrol plate reader | `/alpr` or the ALPR page in the CAD |
+| Move the plate reader | `/alprmove`, or O in a patrol car: drag to move, scroll to resize, double click for the default spot |
 | Panic | `/panic`, or the button in the MDT and CAD |
 | Civilian calls | `/911pd message`, `/911ems message` |
 

@@ -86,7 +86,18 @@ const Panel = {
         if (!on) this.up();
     },
     up() { if (this.held) { App.post('act', { name: this.held, arg: false }); this.held = null; } },
+    // the plate reader belongs to the MDT page under this frame: pass the mouse on while it is over it
+    reader() {
+        const R = () => App.mouse && App.win.classList.contains('hidden') && GAME && parent.Alpr, over = e => !this.el.contains(e.target) && R() && R().hit(e.clientX, e.clientY);
+        let on = false;
+        addEventListener('pointerdown', e => { if (!e.button && over(e)) { on = true; R().grab(e.clientX, e.clientY); } });
+        addEventListener('pointermove', e => { document.documentElement.style.cursor = on || over(e) ? 'grab' : ''; if (on) parent.Alpr.drag(e.clientX, e.clientY); });
+        addEventListener('pointerup', () => { if (on) { on = false; parent.Alpr.drop(); } });
+        addEventListener('dblclick', e => { if (over(e)) R().reset(); });
+        addEventListener('wheel', e => { if (over(e)) R().size(e.deltaY < 0); }, { passive: true });
+    },
     wire() {
+        this.reader();
         const el = this.el;
         addEventListener('resize', () => this.dock());
         el.addEventListener('pointerdown', e => {

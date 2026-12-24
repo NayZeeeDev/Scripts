@@ -22,7 +22,7 @@ For the in-game vehicle editor: `add_ace group.admin nayzeee.sirens allow`
 | K | Takedown lights |
 | - and = | Turn signals |
 | Hold Backspace | Hazards |
-| O | Mouse on the panel: click buttons, move, resize, settings |
+| O | Mouse on the panel: click buttons, move, resize, settings. The plate reader can be moved the same way |
 
 No default key, set them in GTA settings > Key Bindings > FiveM (all start with "Siren"): alley lights, searchlight, scene mode, rumbler, loudspeaker, controller lock.
 
