@@ -15,7 +15,7 @@ Config.Server = {
     fines = 'auto',
     -- Where paid fines go: 'auto' | 'nayzeee-banking' | 'qb-banking' | 'Renewed-Banking' | 'okokBanking' | 'qb-management' | 'esx_addonaccount' | 'none'
     society = 'auto',
-    -- Jail: 'auto' | 'xt-prison' | 'rcore_prison' | 'pickle_prisons' | 'qb-prison' | 'esx_jail' | 'custom' | 'none'
+    -- Jail: 'auto' | 'nayzeee-police' | 'xt-prison' | 'rcore_prison' | 'pickle_prisons' | 'qb-prison' | 'esx_jail' | 'custom' | 'none'
     jail = 'auto',
     customJail = function(target, months, officer, reason)
         -- exports['my_jail']:Jail(target, months)

@@ -40,7 +40,7 @@ local function addCall(c)
 end
 
 local function units(list)
-    if not D.unitBlips or not MDT.service then return end
+    if not D.unitBlips or not MDT.service or Linked() then return end
     local seen = {}
     for _, u in ipairs(list) do
         if u.src ~= me then
@@ -70,7 +70,7 @@ end
 RegisterNetEvent('nzm:live', function(event, payload)
     if event == 'pos' then units(payload)
     elseif event == 'call:new' then
-        if MDT.service then
+        if MDT.service and not Linked() then
             addCall(payload)
             beep(payload.priority)
             lastAlert = { id = payload.id, at = GetGameTimer() }
@@ -101,7 +101,7 @@ RegisterNetEvent('nzm:status', function(status, call)
     for id, b in pairs(callBlips) do
         if b.mine and (not call or call.id ~= id) then SetBlipRoute(b.blip, false) removeCall(id) end
     end
-    if call then
+    if call and not Linked() then
         if not callBlips[call.id] then addCall(call) end
         local b = callBlips[call.id]
         b.mine = true

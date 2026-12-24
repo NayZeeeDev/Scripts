@@ -83,6 +83,19 @@ Scripts that send `cd_dispatch:AddNotification` work as they are. nayzeee-garage
 
 EMS calls: see `install/nayzeee-ambulance.md`.
 
+## With nayzeee-police
+
+Start both and they link by themselves. There is nothing to set.
+
+- Calls, units and statuses are the same on both sides, and notes written in the MDT land in the call timeline. nayzeee-police shows the alert card and the map blips to its officers, the MDT keeps the board. EMS is unchanged.
+- Officers go on duty at their station. The MDT follows.
+- Warrants, BOLOs, stolen vehicles and tags show on nayzeee-police plate checks and its fingerprint scanner.
+- Jail sentences use the nayzeee-police prison. Paid fines go to the department account, unpaid ones wait at its front desk.
+- Mugshots, lab evidence and docked bodycam clips land in the MDT.
+- F6 is the nayzeee-police radial menu, so the MDT opens with F5 by default.
+
+The job names in `Config.Departments` must match the jobs of your nayzeee-police departments.
+
 ## Look
 
 Police is teal, EMS is red. Change either in `Config.Accent`; every card, button and glow follows that colour. `Config.Accent.ems = '#08afa2'` makes both teal.

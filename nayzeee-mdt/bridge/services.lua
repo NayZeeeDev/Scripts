@@ -28,6 +28,8 @@ local SOCIETY = {
 }
 
 function Services.Society(job, amount, why)
+    -- nayzeee-police keeps the department account its boss menu shows
+    if Config.Server.society == 'auto' and Started('nayzeee-police') and try('department account', function() return exports['nayzeee-police']:AddBudget(job, amount, why) end) == true then return end
     local name = pick(Config.Server.society, { 'nayzeee-banking', 'Renewed-Banking', 'okokBanking', 'qb-banking', 'qb-management', 'esx_addonaccount' }, Started)
     if SOCIETY[name] then try('society ' .. name, function() return SOCIETY[name](job, amount, why) end) end
 end
@@ -56,6 +58,8 @@ function Services.Charge(o)   -- { target = identifier, officer = src, job, amou
             Services.Society(o.job, o.amount, o.reason)
             return 'paid'
         end
+        -- with nayzeee-police the unpaid fine waits at the front desk
+        if Started('nayzeee-police') then try('front desk fine', function() return exports['nayzeee-police']:AddFine(o.target, o.job, o.amount, o.reason, o.officer) end) end
         return 'unpaid'
     end
     return 'recorded'
@@ -65,6 +69,7 @@ end
 --  JAIL   true when the player was really sent
 -- ═══════════════════════════════════════════════════════════
 local JAIL = {
+    ['nayzeee-police'] = function(src, months, officer, why) return exports['nayzeee-police']:Jail(src, months, why, officer) end,
     ['xt-prison'] = function(src, months) return exports['xt-prison']:JailPlayer(src, months) end,
     ['rcore_prison'] = function(src, months, officer, why) return exports['rcore_prison']:Jail(src, months, why, officer) end,
     ['pickle_prisons'] = function(src, months) return exports['pickle_prisons']:JailPlayer(src, months) end,
@@ -78,7 +83,7 @@ local JAIL = {
 }
 
 function Services.JailName()
-    return pick(Config.Server.jail, { 'xt-prison', 'rcore_prison', 'pickle_prisons', 'qb-prison', 'esx_jail' }, Started)
+    return pick(Config.Server.jail, { 'nayzeee-police', 'xt-prison', 'rcore_prison', 'pickle_prisons', 'qb-prison', 'esx_jail' }, Started)
 end
 
 function Services.Jail(src, months, officer, reason)

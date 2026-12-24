@@ -345,7 +345,7 @@ for event, on in pairs(Config.Dispatch.listen or {}) do
     if on then
         RegisterNetEvent(event, function(o)
             local src = tonumber(source)
-            if type(o) ~= 'table' or not DB.ready then return end
+            if type(o) ~= 'table' or not DB.ready or Started('nayzeee-police') then return end   -- it hears the same event and sends the call here
             if src and src > 0 and Cooldown(('ext:%s:%s'):format(src, math.floor(os.time() / 20) % 3), 20) then return end
             fromExternal(o, 'external')
         end)

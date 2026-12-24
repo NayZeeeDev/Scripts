@@ -28,6 +28,7 @@ client_scripts {
     'client/photo.lua',
     'client/alpr.lua',
     'client/cad.lua',
+    'client/link.lua',
     'sirens/client/fleet.lua',
     'sirens/client/lights.lua',
     'sirens/client/control.lua',
@@ -54,6 +55,7 @@ server_scripts {
     'server/hospital.lua',
     'server/chat.lua',
     'server/remote.lua',
+    'server/link.lua',
     'sirens/server/main.lua'
 }
 

@@ -119,7 +119,8 @@ RegisterCommand(Config.Open.command, function() if MDT.open then Close() else Op
 if Config.Open.key then
     RegisterCommand('+nzm_open', function() if not MDT.open then Open('tablet') end end, false)
     RegisterCommand('-nzm_open', function() end, false)
-    RegisterKeyMapping('+nzm_open', 'Open the MDT', 'keyboard', Config.Open.key)
+    -- F6 is the radial menu in nayzeee-police
+    RegisterKeyMapping('+nzm_open', 'Open the MDT', 'keyboard', Config.Open.key == 'F6' and GetResourceState('nayzeee-police') ~= 'missing' and 'F5' or Config.Open.key)
 end
 
 -- ═══════════════════════════════════════════════════════════
