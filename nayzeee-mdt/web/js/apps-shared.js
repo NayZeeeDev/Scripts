@@ -225,14 +225,14 @@ app('settings', {
         const c = w.s.code;
         draw(w, `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
             ${panel('Your profile', `<div style="padding:calc(16*var(--u))" class="stackv"><div class="row">${avatar(S.me.photo, S.me.name)}<span class="grow"><b>${esc(S.me.name)}</b><br><span class="sec small">${esc(S.me.grade)}</span></span>${can('staff.view') ? btn('me', 'Edit', 'pen', 'sm') : ''}</div>
-                <div><span class="lab">Map</span>${seg('map', S.cfg.map.styles.map(s => [s.id, s.label]), Prefs.get('map', S.cfg.map.default))}</div><div>${btn('reset', 'Reset window layout', 'arrow-rotate-left', 'sm')}</div></div>`)}
+                <div><span class="lab">Map</span>${seg('map', S.cfg.map.styles.map(s => [s.id, s.label]), Prefs.get('map', S.cfg.map.default))}</div><div>${btn('reset', 'Reset desktop', 'arrow-rotate-left', 'sm')}</div></div>`)}
             ${S.cfg.remote && !Env.remote ? panel('Browser access', `<div style="padding:calc(16*var(--u))" class="stackv"><p class="sec" style="line-height:1.6">Use this MDT in a normal browser, on a second screen or your phone, while you stay in the city.</p>
                 ${c ? `<div><span class="lab">Open this address</span><p class="prose teal">${esc(c.url || 'http://your-server-ip:30120/' + RES + '/')}</p></div><div><span class="lab">One-time code, ${c.minutes} minutes</span><b class="num" style="font-size:calc(30*var(--u));letter-spacing:.1em">${esc(c.code)}</b></div>` : ''}
                 <div class="row">${btn('code', c ? 'New code' : 'Get a code', 'key', 'primary')}${btn('revoke', 'Sign out browsers', 'right-from-bracket', 'danger')}</div></div>`) : ''}</div>`);
     },
     on: {
         map(w, v) { Prefs.set('map', v); GMap.style = v; w.app.load(w); },
-        reset() { const l = [...Shell.wins]; l.forEach(x => Shell.close(x)); Shell.open('home'); },
+        reset() { Prefs.set('pins-' + S.service, undefined); const l = [...Shell.wins]; l.forEach(x => Shell.close(x)); Shell.open('home'); },
         me() { editStaff(S.me); },
         async code(w) { const r = await api('remote:code'); if (r) { w.s.code = r; w.app.load(w); } },
         async revoke(w) { if (await api('remote:revoke')) { w.s.code = null; w.app.load(w); toast('success', null, 'Every browser is signed out.'); } }

@@ -1,4 +1,4 @@
-# nayzeee-mdt 3.0.0
+# nayzeee-mdt 3.1.0
 
 Police MDT, EMS MDT and in-vehicle CAD in one resource. ESX, QBCore and Qbox.
 
@@ -80,7 +80,11 @@ EMS calls: see `install/nayzeee-ambulance.md`.
 
 ## Look
 
-Teal by default for both services. `Config.Accent.ems = '#e5484d'` gives EMS a red theme. The map opens in the dark Tactical style; players switch to the colour Atlas with the layers button, or set `Config.Map.default = 'atlas'`.
+Police is teal, EMS is red. Change either in `Config.Accent`; every card, button and glow follows that colour. `Config.Accent.ems = '#08afa2'` makes both teal.
+
+The desktop shows up to nine app icons on the right. Every player picks their own: open the app grid (top left) and click the pin on an app. Open windows sit in the taskbar, and the screen button next to it hides or restores all of them.
+
+The map opens in the dark Tactical style; players switch to the colour Atlas with the layers button, or set `Config.Map.default = 'atlas'`.
 
 Preview without a server: open `web/index.html` in a browser. Add `?ems`, `?cad` or `?hud` to the address.
 

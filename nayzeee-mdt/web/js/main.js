@@ -44,7 +44,10 @@ const Remote = {
 
 function accent(hex) {
     const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
-    if (m) document.documentElement.style.setProperty('--a', m.slice(1).map(x => parseInt(x, 16)).join(' '));
+    if (!m) return;
+    const c = m.slice(1).map(x => parseInt(x, 16)), up = c.map(x => Math.round(x + (255 - x) * .28));
+    document.documentElement.style.setProperty('--a', c.join(' '));
+    document.documentElement.style.setProperty('--al', up.join(' '));       // lighter shade: text and the top of raised buttons
 }
 
 function openUI(d) {

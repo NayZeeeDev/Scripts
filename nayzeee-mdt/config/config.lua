@@ -4,7 +4,7 @@ Config.Debug     = false
 Config.Framework = 'auto'          -- 'auto' | 'esx' | 'qbcore' | 'qbox'
 Config.Accent    = {               -- accent colour per tool (hex)
     police = '#08afa2',
-    ems    = '#08afa2'             -- e.g. '#e5484d' for the classic red EMS look
+    ems    = '#e2483d'             -- '#08afa2' gives EMS the same teal as police
 }
 Config.Currency  = '$'
 Config.SpeedUnit = 'mph'           -- 'mph' | 'kmh'
