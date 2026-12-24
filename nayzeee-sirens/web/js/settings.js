@@ -8,7 +8,7 @@ const Settings = {
     ],
     show() {
         const p = App.prefs, lock = App.locked || {};
-        App.window('Siren settings', `<div class="cols">${this.list.map(([g, l]) => `<section><h3>${g}</h3>${l.map(([k, label, min, max, step]) => min === undefined
+        App.window('Siren settings', `<div class="cols">${this.list.map(([g, l]) => `<section><h3>${g}</h3>${l.filter(x => !(Panel.real && x[0] === 'compact')).map(([k, label, min, max, step]) => min === undefined
             ? `<label class="line"><span>${label}${lock[k] ? '<small>Set by the server</small>' : ''}</span><span class="sw"><input type="checkbox" data-k="${k}" ${p[k] ? 'checked' : ''} ${lock[k] ? 'disabled' : ''}><i></i></span></label>`
             : `<label class="line"><span>${label}</span><span class="rng"><input type="range" min="${min}" max="${max}" step="${step}" value="${p[k]}" data-k="${k}" ${lock[k] ? 'disabled' : ''}><b>${this.fmt(k, p[k])}</b></span></label>`).join('')}${g === 'Sound' ? `<div class="line"><span>Button sound</span></div><div class="seg">${['soft', 'heavy', 'digital', 'classic', 'off'].map(c => `<button data-c="${c}" class="${p.clicks === c ? 'on' : ''}">${c[0].toUpperCase() + c.slice(1)}</button>`).join('')}</div>` : ''}</section>`).join('')}</div>
             <p class="note">Keys: GTA settings, Key Bindings, FiveM, everything that starts with "Siren".</p>`, `<button class="btn" data-reset>Move panel back</button>`);

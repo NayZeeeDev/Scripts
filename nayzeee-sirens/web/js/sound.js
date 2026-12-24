@@ -14,7 +14,16 @@ const Sound = {
         o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
         o.connect(g).connect(c.destination); o.start(t); o.stop(t + len);
     },
+    // the lever: a click at every stop, a harder one at the end
+    slide(steps, time, up) {
+        const p = App.prefs, v = (p.volume ?? .5) * .8;
+        if (p.clicks === 'off' || v <= 0) return;
+        try { this.ctx = this.ctx || new AudioContext(); this.ctx.resume(); } catch { return; }
+        this.hit(3200, time / 1000 * .8, v * .10);
+        for (let i = 1; i <= steps; i++) { const at = time / 1000 * i / steps * .85, end = i === steps; this.hit(up ? 1150 : 900, .024, v * (end ? 1 : .55), at); this.hit(330, .045, v * (end ? .95 : .4), at + .006); }
+    },
     play(kind) {
+        if (Panel.real && (kind === 'on' || kind === 'off')) return;          // the lever makes its own sound
         const p = App.prefs, scheme = p.clicks || 'soft', v = (p.volume ?? .5) * .8;
         if (scheme === 'off' || v <= 0) return;
         try { this.ctx = this.ctx || new AudioContext(); this.ctx.resume(); } catch { return; }

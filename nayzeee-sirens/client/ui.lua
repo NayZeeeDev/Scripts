@@ -21,7 +21,7 @@ end
 function UI.Show()
     shown, lastSpeed = true, -1
     msg('show', {
-        frame = Config.Frame, accent = Config.Accent, unit = Config.SpeedUnit, prefs = Prefs, locked = Config.Locked, tones = tones(Ctl.setup.tones),
+        frame = Config.Frame[Config.Frame.style] or Config.Frame.flat, style = Config.Frame.style, accent = Config.Accent, unit = Config.SpeedUnit, prefs = Prefs, locked = Config.Locked, tones = tones(Ctl.setup.tones),
         advisor = Ctl.setup.advisor ~= false, rumbler = Config.Rumbler.enabled, state = state(), keys = Config.Keys
     })
 end

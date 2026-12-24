@@ -1,4 +1,4 @@
-// Preview in a normal browser. In game this file is never loaded. Keys: Q J ALT R E 1-6 arrows K O. Add ?setup or ?settings to the address.
+// Preview in a normal browser. In game this file is never loaded. Keys: Q J ALT R E 1-6 arrows K O. Add ?flat, ?setup or ?settings to the address.
 window.Mock = {
     prefs: { hornInterrupt: true, parkKill: true, remember: false, autoCycle: false, autoCycleTime: 7, hornTap: true, intersection: false, antiClash: true, signalCancel: true, clicks: 'soft', volume: .5, reminder: true, hud: true, scale: 1.5, opacity: 1, compact: false, pos: { x: .72, y: .7 } },
     st: { l: 2, s: 'wail', a: false, h: false, t: 1, d: true, al: false, ar: false, i: 2, r: false, p: false, locked: false, pa: false },
@@ -15,12 +15,13 @@ window.Mock = {
         else if (n === 'siren') { if (!s.l) return On.click('deny'); s.s = s.s ? false : 'wail'; } else if (n === 'tone') { if (!s.l) return On.click('deny'); const t = this.tones[a - 1]?.id; s.s = s.s === t ? false : t; }
         else if (n === 'aux') { if (!s.l) return On.click('deny'); s.a = s.a ? false : 'power'; } else if (n === 'horn') s.h = a ? 'horn' : false; else if (n === 'manual') { if (a && s.s) { const i = this.tones.findIndex(t => t.id === s.s); s.s = this.tones[(i + 1) % this.tones.length].id; } else s.h = a ? 'yelp' : false; }
         else if (n === 'advisor') s.t = s.t === a ? 0 : a; else if (n === 'signal') s.i = s.i === a ? 0 : a; else { const k = { takedown: 'd', alleyL: 'al', alleyR: 'ar', spotlight: 'p', rumbler: 'r', lock: 'locked' }[n]; s[k] = !s[k]; }
-        this.push(n === 'horn' ? null : 'up');
+        this.push(n === 'horn' ? null : n === 'stage' || n === 'lights' ? 'on' : 'up');
     },
+    real: { screen: [31.6, 11.2, 62.3, 15.6], stageLed: [5, 38.5, 22, 9], switch: [5.4, 54, 21.2, 28.4], siren: [31.2, 34, 14.6, 27], horn: [47.4, 34, 14.6, 27], manual: [63.6, 34, 14.6, 27], aux: [79.8, 34, 14.6, 27], takedown: [31.2, 64, 14.6, 27], advisorL: [47.4, 64, 14.6, 27], advisorR: [63.6, 64, 14.6, 27], lock: [79.8, 64, 14.6, 27] },
     start() {
-        const q = new URLSearchParams(location.search), parts = {}; for (const k in this.parts) { const [x, y, w, h] = this.parts[k]; parts[k] = { x, y, w, h }; }
+        const q = new URLSearchParams(location.search), parts = {}, real = !q.has('flat'), src = real ? this.real : this.parts; for (const k in src) { const [x, y, w, h] = src[k]; parts[k] = { x, y, w, h }; }
         document.body.classList.add('preview');
-        On.show({ frame: { image: false, ratio: 3.1, width: 560, parts }, accent: '#08afa2', unit: 'mph', prefs: this.prefs, locked: {}, tones: this.tones, advisor: true, rumbler: true, state: {} });
+        On.show({ style: real ? 'real' : 'flat', frame: real ? { image: 'sentry.webp', ratio: 2.703, width: 520, led: '#ff2b1f', parts } : { image: false, ratio: 3.1, width: 560, parts }, accent: '#08afa2', unit: 'mph', prefs: this.prefs, locked: {}, tones: this.tones, advisor: true, rumbler: true, state: {} });
         this.push(); On.speed({ v: 64, night: q.has('night') }); On.mouse(!q.has('hud'));
         if (q.has('settings')) Settings.show();
         if (q.has('setup')) On.setup({ model: 'police3', name: 'Police Cruiser', saved: true, accent: '#08afa2', extras: [1, 2, 3, 4, 5, 7, 8, 9, 11].map(id => ({ id, on: id < 4 })), tones: [...this.tones, { id: 'horn', label: 'Air horn', short: 'HORN' }, { id: 'wail3', label: 'Wail 3' }, { id: 'yelp3', label: 'Yelp 3' }, { id: 'firehorn', label: 'Fire horn' }], setup: { tones: ['wail', 'yelp', 'priority', 'wail2'], horn: 'horn', manual: 'yelp', aux: 'power', fast: 'yelp', stages: { 1: { on: [1] }, 2: { on: [1, 2] }, 3: { on: [1, 2, 3] } }, advisor: { left: [7], center: [8], right: [9] }, takedown: [11] } });

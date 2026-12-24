@@ -10,14 +10,29 @@ const PARTS = {
 };
 const key = (act, label, icon, hold) => `<button class="key ico" data-act="${act}" ${hold ? 'data-hold' : ''}><i class="fa-solid fa-${icon}"></i><b>${label}</b></button>`;
 
+// the hardware style: buttons that go down, a light on each one, and a lever that slides
+const HARD = {
+    siren: ['siren', 'SIREN', 'volume-high'], horn: ['horn', 'HORN', 'bullhorn', 1], manual: ['manual', 'MANUAL', 'hand', 1], aux: ['aux', 'AUX', 'layer-group'], takedown: ['takedown', 'TAKE DOWN', 'lightbulb'], lock: ['lock', 'LOCK', 'lock'],
+    advisorL: ['advisor', 'ADVISOR', 'arrow-left', 0, 1], advisorC: ['advisor', 'ADVISOR', 'arrows-left-right', 0, 3], advisorR: ['advisor', 'ADVISOR', 'arrow-right', 0, 2], alleyL: ['alleyL', 'ALLEY', 'angles-left'], alleyR: ['alleyR', 'ALLEY', 'angles-right'], spotlight: ['spotlight', 'SPOT', 'crosshairs'], rumbler: ['rumbler', 'RUMBLE', 'wave-square']
+};
+const hard = ([act, label, icon, hold, arg]) => `<button class="hb" data-act="${act}" ${hold ? 'data-hold' : ''} ${arg ? `data-arg="${arg}"` : ''}><u class="led"></u><span class="cap"><span class="face"><i class="fa-solid fa-${icon}"></i><b>${label}</b></span></span></button>`;
+const REAL = {
+    screen: () => '<div class="lcd2"><span class="big"></span><div class="wave">' + '<i></i>'.repeat(22) + '</div><span class="sig l"><i class="fa-solid fa-caret-left"></i></span><b class="sp"></b><span class="un"></span><span class="sig r"><i class="fa-solid fa-caret-right"></i></span></div>',
+    stageLed: () => '<div class="sleds"><u class="led"></u><u class="led"></u><u class="led"></u></div>',
+    switch: d => `<div class="track">${[0, 1, 2, 3].map(n => `<button data-act="stage" data-arg="${n}" title="${n ? 'Stage ' + n : 'Off'}"></button>`).join('')}<div class="lever">${d.frame.lever ? `<img src="img/${App.esc(d.frame.lever)}" alt="">` : '<em></em>'}</div></div>`
+};
+
 const Panel = {
     el: document.getElementById('panel'),
     show(d) {
         this.d = d;
         const f = d.frame, el = this.el;
-        el.className = `${f.image ? 'pic' : 'own'} ${f.glow ? 'glow' : ''}`;
+        const real = this.real = d.style === 'real', make = k => real ? REAL[k] ? REAL[k](d) : HARD[k] && !(k === 'rumbler' && !d.rumbler) ? hard(HARD[k]) : '' : PARTS[k]?.(d) || '';
+        this.l = null;
+        el.className = `${real ? 'real' : ''} ${f.image ? 'pic' : 'own'} ${f.glow ? 'glow' : ''}`;
+        el.style.setProperty('--led', f.led || '#ff2b1f');
         el.innerHTML = `<div class="tools"><span class="grab"><i class="fa-solid fa-up-down-left-right"></i>Drag to move, scroll to resize</span><button class="btn" data-open="settings"><i class="fa-solid fa-sliders"></i>Settings</button><button class="close-btn" data-open="close">Close</button></div>
-            <div class="box" style="aspect-ratio:${f.ratio}">${f.image ? `<img class="frame" src="img/${App.esc(f.image)}" alt="">` : ''}${Object.entries(f.parts).filter(([k, p]) => p && PARTS[k]).map(([k, p]) => `<div class="part p-${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%">${PARTS[k](d)}</div>`).join('')}<div class="grid"></div></div>`;
+            <div class="box" style="aspect-ratio:${f.ratio}">${f.image ? `<img class="frame" src="img/${App.esc(f.image)}" alt="">` : ''}${Object.entries(f.parts).filter(([k, p]) => p && (real ? REAL[k] || HARD[k] : PARTS[k])).map(([k, p]) => `<div class="part p-${k}" style="left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%">${make(k)}</div>`).join('')}<div class="grid"></div></div>`;
         this.prefs(d.prefs); this.state(d.state);
     },
     hide() { this.el.classList.add('hidden'); this.el.textContent = ''; this.d = null; },
@@ -25,7 +40,7 @@ const Panel = {
         if (!this.d) return;
         const el = this.el, w = this.d.frame.width * p.scale;
         el.style.width = `calc(${w} * var(--u))`; el.style.setProperty('--k', p.scale); el.style.opacity = p.opacity;
-        el.classList.toggle('hidden', !p.hud && !App.mouse); el.classList.toggle('compact', !!p.compact && !this.d.frame.image);
+        el.classList.toggle('hidden', !p.hud && !App.mouse); el.classList.toggle('compact', !!p.compact && !this.real && !this.d.frame.image);
         const pos = p.pos || { x: .985, y: .965 };        // share of the screen, of the panel's bottom right corner
         el.style.right = (1 - pos.x) * 100 + 'vw'; el.style.bottom = (1 - pos.y) * 100 + 'vh';
     },
@@ -39,9 +54,19 @@ const Panel = {
         el.querySelectorAll('[data-act=stage]').forEach(b => b.classList.toggle('on', +b.dataset.arg === s.l));
         const sl = $('.slide'); if (sl) sl.style.setProperty('--n', s.l);
         const big = $('.big'); if (big) big.textContent = s.locked ? 'Locked' : s.pa ? 'Loudspeaker' : s.label || (s.l ? 'Lights on' : 'Standby');
+        const track = $('.track');
+        if (track && this.l !== s.l) {
+            // the lights come on one after the other while the lever passes them
+            const from = this.l ?? s.l, steps = Math.abs(s.l - from), time = steps ? 110 + steps * 75 : 0;
+            track.style.setProperty('--n', s.l); track.style.setProperty('--t', time + 'ms');
+            const up = s.l > from, L = track.querySelector('.lever'); L.classList.remove('up', 'down'); if (steps) { void L.offsetWidth; L.classList.add(up ? 'up' : 'down'); }
+            el.querySelectorAll('.sleds .led').forEach((x, i) => { const at = steps ? time * Math.max(0, up ? i + 1 - from : from - i - 1) / steps * .85 : 0; clearTimeout(x.t); x.t = setTimeout(() => x.classList.toggle('on', i < s.l), at); });
+            if (steps) Sound.slide(steps, time, up);
+        }
+        this.l = s.l;
         const c = $('.code'); if (c) c.textContent = s.l ? 'STAGE ' + s.l : 'OFF';
         on('.sig.l', s.i === 1 || s.i === 3); on('.sig.r', s.i === 2 || s.i === 3);
-        const lcd = $('.lcd'); if (lcd) { lcd.classList.toggle('loud', !!(s.s || s.a || s.h)); lcd.classList.toggle('lit', s.l > 0); }
+        const lcd = $('.lcd, .lcd2'); if (lcd) { lcd.classList.toggle('loud', !!(s.s || s.a || s.h)); lcd.classList.toggle('lit', s.l > 0); }
         const adv = $('.adv'); if (adv) adv.dataset.t = s.t;
         el.classList.toggle('live', s.l > 0); el.classList.toggle('locked', s.locked);
     },
