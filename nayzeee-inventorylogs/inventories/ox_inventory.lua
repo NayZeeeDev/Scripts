@@ -32,6 +32,18 @@ local function vehicleColumns()
     return vehicleCols
 end
 
+--- Does ox_inventory use ox_target? Same rule as ox_inventory's init.lua: the convar, and only
+--- while ox_target is running. Shops then use their `targets` list and ignore `locations`.
+local function usesTarget()
+    local info = GetResourceState(RES) == 'started' and (function()
+        local ok, i = pcall(function() return exports[RES]:nzInfo() end)
+        return ok and type(i) == 'table' and i or nil
+    end)()
+    if info and info.target ~= nil then return info.target == true end
+    local v = GetConvar('inventory:target', 'false')
+    return (v == 'true' or v == '1') and GetResourceState('ox_target') == 'started'
+end
+
 local function rows(query, params, fn)
     local list = MySQL.query.await(query, params or {}) or {}
     for i, r in ipairs(list) do
@@ -121,6 +133,7 @@ Inventories.Register('ox_inventory', {
     detect = function() return GetResourceState(RES) ~= 'missing' end,
     imagepath = function() return GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images') end,
     uniqueKeys = { 'serial' },
+    target = usesTarget,
     accountItems = function()
         if NZ.Framework == 'esx' then return { money = true, black_money = true } end
     end,
@@ -295,7 +308,7 @@ Inventories.Register('ox_inventory', {
             for _, j in ipairs(police or {}) do p[j] = 0 end
             env.shared = {
                 resource = RES, framework = GetConvar('inventory:framework', 'esx'), police = p,
-                target = GetConvar('inventory:target', 'false') == 'true',
+                target = usesTarget(),
                 playerslots = GetConvarInt('inventory:slots', 50), playerweight = GetConvarInt('inventory:weight', 30000),
             }
         end,

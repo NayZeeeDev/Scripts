@@ -81,12 +81,22 @@ RegisterNUICallback('capture', function(d, cb)
     lib.showTextUI(withHeading and '[E] Place point  [Scroll] Rotate  [Backspace] Cancel' or '[E] Place point  [Backspace] Cancel', {
         position = 'top-center', icon = 'location-crosshairs',
     })
+    -- the raycast waits a frame for its answer, so it runs in its own thread; drawing and keys run
+    -- every frame below (doing both in one loop drew the marker every other frame: it blinked)
+    local aim
+    CreateThread(function()
+        while capturing do
+            local hit, _, pos = lib.raycast.cam(1 | 16, 4, 40.0)
+            aim = hit and pos or nil
+            Wait(0)
+        end
+    end)
     CreateThread(function()
         local result
         while capturing do
             for i = 1, #BLOCK do DisableControlAction(0, BLOCK[i], true) end
-            local hit, _, pos = lib.raycast.cam(1 | 16, 4, 40.0)
-            if hit and pos then
+            local pos = aim
+            if pos then
                 DrawMarker(28, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.22, 0.22, 0.22, 8, 175, 162, 170, false, false, 2, false, nil, nil, false)
                 DrawMarker(25, pos.x, pos.y, pos.z + 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 0.9, 0.9, 8, 175, 162, 120, false, false, 2, false, nil, nil, false)
                 if withHeading then

@@ -64,7 +64,7 @@ function markDirty() { const st = ed(curFile); if (!st.dirty) { st.dirty = true;
 const TEMPLATES = {
   item: () => ({ label: '', weight: 100 }),
   weapon: c => c === 'Weapons' ? { label: '', weight: 1000, durability: 0.1, ammoname: '' } : { label: '', weight: 100 },
-  shop: () => ({ name: 'New shop', inventory: [], locations: [] }),
+  shop: () => shopUsesTarget() ? { name: 'New shop', inventory: [], targets: [] } : { name: 'New shop', inventory: [], locations: [] },
   stash: () => ({ name: '', label: '', slots: 50, weight: 100000, coords: { __vec3: [0, 0, 0] } }),
   crafting: () => ({ name: '', items: [], points: [] }),
   qbitem: () => ({ label: '', weight: 100, type: 'item', unique: false, useable: false, shouldClose: true }),
@@ -207,8 +207,7 @@ const FORMS = {
         <div class="fgrid c3 span">${fNum('blip.id', 'Blip sprite', { step: 1, ph: 'none' })}${fNum('blip.colour', 'Blip colour', { step: 1 })}${fNum('blip.scale', 'Blip scale', { step: 0.1 })}</div>
         ${fGroups('groups', 'Only these jobs')}</div>`) +
       sect(`Stock (${inv.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${inv.length ? `<div class="rowline muted" style="grid-template-columns:34px 1.6fr .8fr .7fr .9fr .9fr .6fr 22px;font-size:10px"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Currency</span><span>License</span><span>Grade</span><span></span></div>` : ''}${rows || '<span class="muted">No items for sale yet.</span>'}</div>`, btn('Add item', 'edRowAdd', 'xs', { v: 'inventory', icon: 'fas fa-plus' })) +
-      sect(`Locations (${locs.length})`, 'fas fa-location-dot', `<div class="stack" style="gap:8px">${locs.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`locations.${i}`, `Location ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `locations|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}
-        ${d.targets ? customNote('This shop also has ox_target zones (targets). Edit those in the Lua code tab.') : ''}${d.model ? customNote('This shop uses ped models for targeting. Edit them in the Lua code tab.') : ''}</div>`, btn('Capture location', 'edRowAdd', 'xs', { v: 'locations', icon: 'fas fa-crosshairs' }));
+      shopPlaces(d, locs);
   },
   stash() {
     const d = ed(curFile).draft;
@@ -290,6 +289,76 @@ const FORMS = {
     return sect(`Products (${list.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${list.length ? `<div class="rowline muted" style="grid-template-columns:34px 1.6fr .8fr .8fr 1.3fr 22px;font-size:10px"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Jobs</span><span></span></div>` : ''}${rows || '<span class="muted">Nothing for sale yet.</span>'}</div>`, btn('Add item', 'qbpAdd', 'xs', { icon: 'fas fa-plus' })) +
       customNote('Every shop that sells this list updates when you save. qb-shops restarts to load the change.');
   },
+};
+
+/* ═══ shop places: marker locations vs third-eye spots ═══════════════════
+   ox_inventory builds shops from `targets` when it runs with ox_target (third-eye) and from
+   `locations` (marker + E) when it doesn't. Only one list is ever used, so the form leads with the
+   one this server uses and says so about the other. */
+function shopUsesTarget() {
+  const b = S.boot.bridge;
+  if (b && typeof b.target === 'boolean') return b.target;
+  return !!(S.boot.inventory && S.boot.inventory.target);
+}
+function targetRow(t, i) {
+  if (!t) return '';
+  const isPed = t.ped !== undefined && t.ped !== null;
+  const h = typeof t.maxZ === 'number' && typeof t.minZ === 'number' ? Math.round(Math.abs(t.maxZ - t.minZ) * 100) / 100 : '';
+  const kind = `<div class="field"><label>Type</label><select class="inp sel" data-ch="edTgtKind" data-i="${i}"><option value="box" ${isPed ? '' : 'selected'}>Counter box</option><option value="ped" ${isPed ? 'selected' : ''}>Shopkeeper</option></select></div>`;
+  const extra = isPed
+    ? (typeof t.ped === 'string' ? fText(`targets.${i}.ped`, 'Ped model', { ph: 'mp_m_shopkeep_01' }) : `<div class="field"><label>Ped model</label><div class="hint">Set in the Lua code tab</div></div>`)
+    : `<div class="field"><label>Box height<small>metres</small></label><input class="inp" type="number" step="0.1" data-in="edTgtHeight" data-i="${i}" value="${esc(h)}" placeholder="1.0"></div>`;
+  const size = isPed ? fText(`targets.${i}.scenario`, 'Idle animation', { ph: 'WORLD_HUMAN_STAND_IMPATIENT', span: true })
+    : `${fNum(`targets.${i}.length`, 'Box length', { hint: 'metres', step: 0.1, ph: '0.8' })}${fNum(`targets.${i}.width`, 'Box width', { hint: 'metres', step: 0.1, ph: '0.8' })}`;
+  return `<div class="card"><div class="card-b"><div class="rowline" style="grid-template-columns:1fr auto;align-items:start">
+    <div class="fgrid">${fVec(`targets.${i}.loc`, `Spot ${i + 1}`)}
+      <div class="fgrid c4 span">${kind}${fNum(`targets.${i}.heading`, 'Facing', { hint: 'degrees', step: 1, ph: '0' })}${fNum(`targets.${i}.distance`, 'Reach', { hint: 'metres', step: 0.1, ph: '2.0' })}${extra}</div>
+      <div class="fgrid span">${size}</div></div>
+    ${btn('', 'edRowDel', 'xs btn-ghost', { v: `targets|${i}`, icon: 'fas fa-xmark', title: 'Remove this spot' })}</div></div></div>`;
+}
+function shopPlaces(d, locs) {
+  const tgt = shopUsesTarget();
+  const tgts = Array.isArray(d.targets) ? d.targets : [];
+  const markerList = `<div class="stack" style="gap:8px">${locs.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`locations.${i}`, `Location ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `locations|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}</div>`;
+  const spotList = `<div class="stack" style="gap:8px">${tgts.map(targetRow).join('') || '<span class="muted">No third-eye spots.</span>'}</div>`;
+  const model = d.model ? customNote('This shop also opens from ped models (model). Edit those in the Lua code tab.') : '';
+  if (tgt) {
+    const none = !tgts.filter(Boolean).length && !d.model;
+    const convert = none && locs.length ? `<div class="row-btns" style="margin-bottom:10px">${btn(`Turn the ${locs.length} marker location${locs.length === 1 ? '' : 's'} into third-eye spots`, 'edLocsToTargets', 'sm btn-teal', { icon: 'fas fa-wand-magic-sparkles' })}</div>` : '';
+    return sect(`Third-eye spots (${tgts.filter(Boolean).length})`, 'fas fa-eye',
+        `${none ? note('<b>Players can\'t open this shop yet.</b> This server opens shops with the third-eye (ox_target), so ox_inventory only uses third-eye spots. Capture one where the counter or shopkeeper is.', 'amber', 'fas fa-triangle-exclamation') + '<div style="height:10px"></div>' : ''}${convert}${spotList}${model}`,
+        btn('Capture spot', 'edRowAdd', 'xs', { v: 'targets', icon: 'fas fa-crosshairs', title: 'Aim at the counter, scroll to turn, press E' })) +
+      (locs.length ? sect(`Marker locations (${locs.length})`, 'fas fa-location-dot', `${customNote('Only used when ox_target is off. With the third-eye on, ox_inventory ignores these.')}${markerList}`) : '');
+  }
+  return sect(`Locations (${locs.length})`, 'fas fa-location-dot', `${markerList}${model}`, btn('Capture location', 'edRowAdd', 'xs', { v: 'locations', icon: 'fas fa-crosshairs' })) +
+    (tgts.length ? sect(`Third-eye spots (${tgts.filter(Boolean).length})`, 'fas fa-eye', `${customNote('Only used when ox_target is on. This server uses marker locations.')}${spotList}`) : '');
+}
+const newTarget = (x, y, z, w) => ({ loc: { __vec3: [x, y, z] }, heading: Math.round(w || 0), length: 0.8, width: 0.8, minZ: z, maxZ: Math.round((z + 1) * 100) / 100, distance: 2.0 });
+CH.edTgtKind = (v, el) => {
+  const st = ed(curFile); const t = getPath(st.draft, `targets.${el.dataset.i}`); if (!t) return;
+  const z = t.loc && t.loc.__vec3 ? +t.loc.__vec3[2] : 0;
+  if (v === 'ped') {
+    ['length', 'width', 'minZ', 'maxZ'].forEach(k => delete t[k]);
+    t.ped = t.ped || 'mp_m_shopkeep_01'; t.scenario = t.scenario || 'WORLD_HUMAN_STAND_IMPATIENT';
+  } else {
+    delete t.ped; delete t.scenario;
+    t.length = t.length || 0.8; t.width = t.width || 0.8; t.minZ = z; t.maxZ = Math.round((z + 1) * 100) / 100;
+  }
+  markDirty(); rerender();
+};
+IN.edTgtHeight = (v, el) => {
+  const t = getPath(ed(curFile).draft, `targets.${el.dataset.i}`); if (!t) return;
+  const z = t.loc && t.loc.__vec3 ? +t.loc.__vec3[2] : 0;
+  const hgt = Math.max(0.1, Number(v) || 1);
+  t.minZ = z; t.maxZ = Math.round((z + hgt) * 100) / 100;
+  markDirty();
+};
+A.edLocsToTargets = () => {
+  const st = ed(curFile); const locs = (getPath(st.draft, 'locations') || []).filter(Boolean);
+  const list = locs.map(l => { const a = (l && (l.__vec3 || l.__vec4)) || [0, 0, 0]; return newTarget(+a[0], +a[1], +a[2], a[3]); });
+  setPath(st.draft, 'targets', list);
+  markDirty(); rerender();
+  toast(`Added ${list.length} third-eye spot${list.length === 1 ? '' : 's'}. Check where they face, then Save.`, 'info');
 };
 
 /* ═══ weapon-out use ═════════════════════════════════════════════════════ */
@@ -553,9 +622,16 @@ async function capturePoint(heading) {
 }
 A.edHere = async v => {
   const [p, kind] = v.split('|');
-  const c = await capturePoint(kind === '__vec4');
+  const spot = p.match(/^targets\.(\d+)\.loc$/); // a shop's third-eye spot also faces a way
+  const c = await capturePoint(kind === '__vec4' || !!spot);
   if (!c) return;
-  setPath(ed(curFile).draft, p, kind === '__vec4' ? { __vec4: [c.x, c.y, c.z, c.w] } : { __vec3: [c.x, c.y, c.z] });
+  const st = ed(curFile);
+  setPath(st.draft, p, kind === '__vec4' ? { __vec4: [c.x, c.y, c.z, c.w] } : { __vec3: [c.x, c.y, c.z] });
+  if (spot) {
+    const t = getPath(st.draft, `targets.${spot[1]}`);
+    t.heading = Math.round(c.w || 0);
+    if (typeof t.minZ === 'number' && typeof t.maxZ === 'number') { const h = Math.abs(t.maxZ - t.minZ) || 1; t.minZ = c.z; t.maxZ = Math.round((c.z + h) * 100) / 100; }
+  }
   markDirty(); rerender();
 };
 IN.edGrp = (v, el) => readGroups(el.dataset.p);
@@ -566,7 +642,11 @@ A.edRowAdd = async p => {
   const list = (getPath(st.draft, p) || []).filter(x => x != null);
   if (p === 'inventory') list.push({ name: '', price: 0 });
   else if (p === 'items') list.push({ name: '', ingredients: {}, duration: 5000, count: 1 });
-  else {
+  else if (p === 'targets') {
+    const c = await capturePoint(true);
+    if (!c) return;
+    list.push(newTarget(c.x, c.y, c.z, c.w));
+  } else {
     const c = await capturePoint(false);
     if (!c) return;
     list.push({ __vec3: [c.x, c.y, c.z] });

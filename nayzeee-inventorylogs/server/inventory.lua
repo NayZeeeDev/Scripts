@@ -313,6 +313,7 @@ function Inv.Info()
         id = Inv.id, label = Inv.label, resource = Inv.resource, version = Inv.Version(), running = Inv.Ready(),
         imagepath = Inv.ImagePath(), pages = pages, storage = type(Inv.a.storage) == 'table' and Inv.a.storage.each ~= nil,
         logging = Inv.a.watch ~= nil, uniqueKeys = Inv.UniqueKeys(),
+        target = Inv.Has('target') and call('target') == true or false,
     }
 end
 

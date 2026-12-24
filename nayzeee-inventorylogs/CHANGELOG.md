@@ -10,6 +10,8 @@
 - Rollbacks report stacks that couldn't be given back (item no longer exists or no room) instead of saying everything was restored
 
 🟠 **Fixed**
+- Shops placed with the panel had no third-eye on servers using ox_target: ox_inventory only builds those shops from `targets`, and the panel only added marker `locations`. On third-eye servers the shop form now adds **third-eye spots** (counter box or shopkeeper, facing the way you aim), warns when a shop has none, and turns existing marker locations into spots in one click
+- The point-capture marker blinked, and E presses could be missed, because the raycast took every other frame
 - Staff could see the editor pages but got "You do not have permission for that" on every action in them (seen on Qbox). Permission answers from the server are now always a plain yes or no, so the panel and the server agree
 - The framework is detected again if ESX, QBCore or Qbox starts after this script
 - Scrolling down a list (Items, Weapons, Shops, Stashes, Crafting, Other data, Code & backups) and clicking an entry jumped back to the top of the list. Lists, the editor form and the code view now stay where you left them, also after adding a row, capturing a location or saving
