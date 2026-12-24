@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nayzeee-mdt'
 author 'NAYZEEE Development'
 description 'Police MDT, EMS MDT and in-vehicle CAD'
-version '3.1.1'
+version '3.2.0'
 
 shared_scripts {
     'config/config.lua',

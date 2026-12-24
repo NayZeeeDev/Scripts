@@ -54,7 +54,7 @@ const Cad = {
     },
     p_lookup(w, arg) {
         w.s.k = arg?.plate ? 'plate' : 'person';
-        draw(w, `<div class="grid fill" style="grid-template-columns:calc(340*var(--u)) minmax(0,1fr)"><section class="panel"><header><span data-p="kind"></span></header><div style="padding:calc(10*var(--u));border-bottom:1px solid var(--soft)">${find('Name, ID or plate')}</div><div class="scroll" data-p="list"></div></section><div class="stackv fill" data-p="main">${empty('magnifying-glass', 'Search for a person or a plate.')}</div></div>`);
+        draw(w, `<div class="stackv fill"><section class="panel" style="flex:none"><header><span data-p="kind"></span>${find('Name, ID or plate')}</header><div class="strip" data-p="list"></div></section><div class="stackv" style="flex:1" data-p="main">${empty('magnifying-glass', 'Search for a person or a plate.')}</div></div>`);
         this.kind(w); if (arg?.plate) this.vehicle(w, arg.plate); else if (arg?.id) this.person(w, arg.id);
     },
     kind(w) { draw(w, seg('kind', [['person', 'Person'], ['plate', 'Vehicle']], w.s.k), 'kind'); },

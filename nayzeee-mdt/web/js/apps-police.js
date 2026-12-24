@@ -3,8 +3,23 @@ const P = () => S.cfg.police;
 const pad = html => `<div style="padding:calc(14*var(--u))" class="stackv">${html}</div>`;
 const greet = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon'; };
 const lastName = () => (S.me.name || '').split(' ').pop();
-// list on the left, detail on the right. Every records app uses this frame
-const split = (listTitle, controls, wide) => `<div class="grid fill" style="grid-template-columns:calc(${wide || 310}*var(--u)) minmax(0,1fr)"><section class="panel"><header style="flex-wrap:wrap"><h3>${listTitle}</h3><span class="count" data-p="n"></span><span class="grow"></span>${controls}</header><div data-p="tools" style="padding:calc(10*var(--u));border-bottom:1px solid var(--soft);display:grid;gap:calc(8*var(--u))"></div><div class="scroll" data-p="list"></div></section><div class="stackv fill" data-p="main"></div></div>`;
+// Records apps: a full-width card grid. Opening a record fills the window; Back and the arrows replace a side list.
+const split = (listTitle, controls) => `<div class="split fill"><header class="hero tool"><h1>${listTitle}</h1><span class="count" data-p="n"></span><div class="tools" data-p="tools"></div>${controls}</header><section class="panel browse"><div class="scroll cardlist" data-p="list"></div></section><div class="stackv front" data-p="front"></div>
+    <div class="row crumbs">${btn('up', 'Back to ' + listTitle.toLowerCase(), 'arrow-left', 'sm')}<span class="grow"></span><span class="small sec num" data-p="pos"></span>${btn('step', '', 'chevron-left', 'sm', -1)}${btn('step', '', 'chevron-right', 'sm', 1)}</div><div class="stackv detail" data-p="main"></div></div>`;
+const browse = w => { w.s.id = w.s.plate = null; $('.split', w.body)?.classList.remove('open'); };
+const near = (w, d) => { const l = $$('[data-p=list] [data-a=pick]', w.body), i = l.findIndex(x => x.dataset.v === String(w.s.id ?? w.s.plate)); return [l, i, i < 0 ? null : l[i + d]]; };
+function crumbs(w) {
+    const [l, i] = near(w, 0);
+    draw(w, i < 0 ? '' : `${i + 1} of ${l.length}`, 'pos');
+    $$('[data-a=step]', w.body).forEach(b => { b.disabled = !near(w, +b.dataset.v)[2]; });
+}
+function detail(w, html) {
+    $('.split', w.body).classList.add('open');
+    draw(w, html, 'main');
+    crumbs(w);
+}
+Common.up = w => { browse(w); w.app.front?.(w); };
+Common.step = (w, d) => near(w, +d)[2]?.click();
 
 /* ---------------- forms used from many places ---------------- */
 async function newReport(preset = {}) {
@@ -112,7 +127,7 @@ app('home', {
 app('citizens', {
     title: 'Citizens', sub: 'Identity and records', icon: 'address-card', group: 'Records', perm: 'records.view', service: 'police',
     async load(w, a) {
-        if (!w.s.ready) { w.s.ready = true; draw(w, split('Citizens', '')); draw(w, find('Name, ID or phone number'), 'tools'); draw(w, empty('address-card', 'Search for a citizen, or pick someone you looked at before.'), 'main'); this.list(w, arr(await api('citizens:recent')), true); }
+        if (!w.s.ready) { w.s.ready = true; draw(w, split('Citizens', '')); draw(w, find('Name, ID or phone number'), 'tools'); browse(w); this.list(w, arr(await api('citizens:recent')), true); }
         if (a.id) this.show(w, a.id);
     },
     list(w, l, recent) { w.s.l = l; w.s.recent = recent; draw(w, String(l.length), 'n'); draw(w, l.map(c => item({ act: 'pick', v: c.id, on: c.id === w.s.id, lead: avatar(c.photo, c.name), title: esc(c.name), sub: esc([c.dob, c.sex].filter(Boolean).join(', ')), end: c.wanted ? chip('Wanted', 'amber') : '' })).join('') || empty('user-slash', recent ? 'Nobody viewed yet.' : 'Nobody with that name.'), 'list'); },
@@ -129,13 +144,13 @@ app('citizens', {
             ...c.convictions.map(x => ({ k: x.kind === 'fine' ? 'fines' : 'records', at: x.created, html: item({ tag: 'div', lead: `<span class="tile"><i class="fa-solid fa-${x.kind === 'fine' ? 'receipt' : x.kind === 'jail' ? 'lock' : 'scale-balanced'}"></i></span>`, title: esc(arr(x.charges).map(h => (h.count > 1 ? h.count + 'x ' : '') + h.label).join(', ')), sub: `${{ fine: 'Fine', jail: 'Sentence', record: 'Record' }[x.kind]}, ${esc(x.officer)}${x.note ? ', ' + esc(x.note) : ''}`, end: `${x.jail ? chip(x.jail + ' months') : ''}<b class="num">${money(x.fine)}</b>${x.kind !== 'record' ? state(x.payment) : ''}<time>${ago(x.created)}</time>` }) })),
             ...c.reports.map(x => ({ k: 'reports', at: x.created, html: item({ act: 'report', v: x.id, lead: '<span class="tile"><i class="fa-solid fa-file-lines"></i></span>', title: esc(x.title), sub: `${esc(x.type)} #${x.id}, ${esc(x.author)}`, end: state(x.status) + `<time>${ago(x.created)}</time>` }) }))].sort((a, b) => b.at - a.at).filter(h => w.s.t === 'all' || h.k === w.s.t);
         const edit = can('records.edit');
-        draw(w, `<div class="hero"><button type="button" ${edit ? 'data-a="mug" title="Change mugshot"' : ''}>${avatar(c.photo, c.name, 'lg')}</button><div class="grow"><div class="row wrap"><h1>${esc(c.name)}</h1>${live.length || c.wanted ? chip('Wanted', 'amber') : ''}${c.online ? chip('In the city', 'green') : ''}${c.tags.map(t => chip(t, 'blue')).join('')}</div>${kv({ 'Citizen ID': c.id.length > 24 ? c.id.slice(0, 10) + '...' + c.id.slice(-5) : c.id, Born: c.dob, Sex: c.sex, Nationality: c.nationality, Phone: c.phone, Job: c.job })}</div>
+        detail(w, `<div class="hero"><button type="button" ${edit ? 'data-a="mug" title="Change mugshot"' : ''}>${avatar(c.photo, c.name, 'lg')}</button><div class="grow"><div class="row wrap"><h1>${esc(c.name)}</h1>${live.length || c.wanted ? chip('Wanted', 'amber') : ''}${c.online ? chip('In the city', 'green') : ''}${c.tags.map(t => chip(t, 'blue')).join('')}</div>${kv({ 'Citizen ID': c.id.length > 24 ? c.id.slice(0, 10) + '...' + c.id.slice(-5) : c.id, Born: c.dob, Sex: c.sex, Nationality: c.nationality, Phone: c.phone, Job: c.job })}</div>
             <div class="stackv" style="gap:calc(8*var(--u))">${can('charges.apply') ? btn('record', 'New record', 'plus', 'primary sm') : ''}${can('fine.issue') ? btn('fine', 'Fine', 'receipt', 'sm') : ''}${can('jail.issue') ? btn('jail', 'Jail', 'lock', 'sm') : ''}</div></div>
             <div class="stats">${stat('Records', c.convictions.length, c.convictions[0] ? 'Latest ' + ago(c.convictions[0].created) : 'None')}${stat('Warrants', live.length, live[0] ? 'Issued ' + ago(live[0].created) : 'None active')}${stat('Fines', money(c.convictions.filter(x => x.kind !== 'record').reduce((n, x) => n + x.fine, 0)), 'In total')}${stat('Exhibits', c.exhibits || 0, 'In evidence')}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(290*var(--u))"><section class="panel"><header><h3>History</h3><span class="grow"></span>${seg('tab', [['all', 'All'], ['records', 'Records'], ['warrants', 'Warrants'], ['fines', 'Fines'], ['reports', 'Reports']], w.s.t)}</header><div class="scroll" data-s="h">${hist.map(h => h.html).join('') || empty('folder-open', 'Nothing on file.')}</div></section>
             <div class="stackv scroll" data-s="r">${panel('Status', pad(`<label class="row"><span class="grow">Wanted flag</span><span class="sw"><input type="checkbox" data-a="wanted" ${c.wanted ? 'checked' : ''} ${edit ? '' : 'disabled'}><i></i></span></label>${c.licences ? arr(c.licences).map(l => `<label class="row"><span class="grow">${esc(l.label)} licence</span><span class="sw"><input type="checkbox" data-a="lic" data-id="${l.id}" ${l.held ? 'checked' : ''} ${can('licences.edit') ? '' : 'disabled'}><i></i></span></label>`).join('') : ''}<div class="row">${can('warrants.create') ? btn('warrantnew', 'Warrant', 'gavel', 'sm grow') : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'user-tag', 'sm grow') : ''}</div>`), { style: 'flex:none' })}
                 ${panel('Vehicles', c.vehicles.map(v => item({ act: 'vehicle', v: v.plate, lead: `<span class="plate">${esc(v.plate)}</span>`, title: esc(v.model) })).join('') || '<div class="item muted">None registered.</div>', { count: c.vehicles.length, style: 'flex:none' })}
-                ${panel('Notes', pad(c.notes ? `<p class="prose">${esc(c.notes)}</p>` : '<span class="muted">No notes.</span>'), { right: edit ? btn('notes', '', 'pen', 'sm') : '', style: 'flex:none' })}</div></div>`, 'main');
+                ${panel('Notes', pad(c.notes ? `<p class="prose">${esc(c.notes)}</p>` : '<span class="muted">No notes.</span>'), { right: edit ? btn('notes', '', 'pen', 'sm') : '', style: 'flex:none' })}</div></div>`);
     },
     input: { async q(w, v) { if (v.length < 2) return; const l = await api('citizens:search', { q: v }); if (l) w.app.list(w, arr(l)); } },
     on: {
@@ -162,24 +177,23 @@ app('vehicles', {
     list(w, l) { w.s.l = l; draw(w, String(w.s.count || l.length), 'n'); draw(w, l.map(v => item({ act: 'pick', v: v.plate, on: v.plate === w.s.plate, lead: `<span class="plate">${esc(v.plate)}</span>`, title: esc(v.model), sub: esc(v.ownerName || '') })).join('') || empty('car', 'Search by plate, model or owner.'), 'list'); },
     async front(w) {
         const l = can('bolos.view') ? arr(await api('bolos:list')).filter(b => b.kind === 'vehicle') : [];
-        draw(w, `<div class="hero"><div class="grow"><span class="lab">Vehicle registry</span><h1>Look up a vehicle</h1><p class="sec">Type a plate, model or owner on the left. Enter a full plate to see its scans.</p></div><div style="text-align:right"><b class="num" style="font-size:calc(24*var(--u))">${w.s.count}</b><br><span class="sec small">vehicles on file</span></div></div>
-            ${panel('Active BOLOs', `<div class="scroll cards">${l.map(boloCard).join('') || empty('car-on', 'No vehicle BOLOs right now.')}</div>`, { count: l.length, right: can('bolos.create') ? btn('newbolo', 'New BOLO', 'plus', 'sm primary') : '', cls: 'grow' })}`, 'main');
+        draw(w, panel('Active BOLOs', `<div class="scroll cards">${l.map(boloCard).join('') || empty('car-on', 'No vehicle BOLOs right now.')}</div>`, { count: l.length, right: can('bolos.create') ? btn('newbolo', 'New BOLO', 'plus', 'sm primary') : '', cls: 'grow' }), 'front');
     },
     async show(w, plate) {
         const v = await api('vehicles:get', { plate });
         if (!v) return;
         w.s.plate = v.plate; w.s.v = v; this.list(w, w.s.l || []);
         const edit = can('records.edit');
-        draw(w, `<div class="hero"><button type="button" class="plate big" data-a="back" title="Back to the registry">${esc(v.plate)}</button><div class="grow"><div class="row wrap"><h1>${esc(v.model)}</h1>${v.stolen ? chip('Stolen', 'amber') : ''}${arr(v.tags).map(t => chip(t, 'blue')).join('')}</div><p class="sec">${v.ownerName ? 'Registered to ' + esc(v.ownerName) : v.unregistered ? 'No owner in the registry' : ''}</p></div>${v.ownerId ? btn('citizen', 'Owner', 'user', 'sm', v.ownerId) : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'car-on', 'sm primary') : ''}</div>
+        detail(w, `<div class="hero"><button type="button" class="plate big" data-a="back" title="Back to the registry">${esc(v.plate)}</button><div class="grow"><div class="row wrap"><h1>${esc(v.model)}</h1>${v.stolen ? chip('Stolen', 'amber') : ''}${arr(v.tags).map(t => chip(t, 'blue')).join('')}</div><p class="sec">${v.ownerName ? 'Registered to ' + esc(v.ownerName) : v.unregistered ? 'No owner in the registry' : ''}</p></div>${v.ownerId ? btn('citizen', 'Owner', 'user', 'sm', v.ownerId) : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'car-on', 'sm primary') : ''}</div>
             ${v.flag ? `<div class="alertbar"><i class="fa-solid fa-triangle-exclamation"></i>${esc(v.flag)}</div>` : '<div class="alertbar okbar"><i class="fa-solid fa-check"></i>Nothing outstanding on this plate</div>'}
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(300*var(--u))">${panel('Activity', `<div class="scroll">${arr(v.reads).map(readRow).join('') || empty('camera', 'No plate reads yet.')}</div>`, { count: arr(v.reads).length })}
             <div class="stackv scroll">${panel('Record', pad(`<label class="row"><span class="grow">Reported stolen</span><span class="sw"><input type="checkbox" data-a="stolen" ${v.stolen ? 'checked' : ''} ${edit ? '' : 'disabled'}><i></i></span></label>${v.photo ? thumbs([v.photo]) : ''}${v.notes ? `<p class="prose">${esc(v.notes)}</p>` : '<span class="muted">No notes.</span>'}`), { right: edit ? btn('edit', '', 'pen', 'sm') : '', style: 'flex:none' })}
-                ${panel('BOLOs and reports', [...arr(v.bolos).map(b => item({ act: 'bolo', v: b.id, title: esc(b.title), sub: 'BOLO, ' + ago(b.created), end: state(b.status) })), ...arr(v.reports).map(r => item({ act: 'report', v: r.id, title: esc(r.title), sub: `${esc(r.type)} #${r.id}`, end: state(r.status) }))].join('') || '<div class="item muted">None.</div>', { style: 'flex:none' })}</div></div>`, 'main');
+                ${panel('BOLOs and reports', [...arr(v.bolos).map(b => item({ act: 'bolo', v: b.id, title: esc(b.title), sub: 'BOLO, ' + ago(b.created), end: state(b.status) })), ...arr(v.reports).map(r => item({ act: 'report', v: r.id, title: esc(r.title), sub: `${esc(r.type)} #${r.id}`, end: state(r.status) }))].join('') || '<div class="item muted">None.</div>', { style: 'flex:none' })}</div></div>`);
     },
     live(w, e) { if (e === 'refresh' && !w.s.plate) this.front(w); },
     input: { async q(w, v) { if (v.length < 2) return; const l = await api('vehicles:search', { q: v }); if (l) w.app.list(w, arr(l).length ? arr(l) : [{ plate: v.toUpperCase().slice(0, 12), model: 'Check this plate anyway' }]); } },
     on: {
-        pick: (w, p) => w.app.show(w, p), back(w) { w.s.plate = null; w.app.list(w, w.s.l || []); w.app.front(w); }, bolonew: w => newBolo({ plate: w.s.plate }),
+        pick: (w, p) => w.app.show(w, p), back: w => Common.up(w), bolonew: w => newBolo({ plate: w.s.plate }),
         async near(w) { const p = await native('plate'); typeof p === 'string' ? w.app.show(w, p) : toast('info', null, p?.error || 'No vehicle close enough.'); },
         async stolen(w, on) { await api('vehicles:save', { plate: w.s.plate, stolen: on }); w.app.show(w, w.s.plate); },
         async edit(w) { const v = w.s.v; if (await form({ title: 'Vehicle ' + v.plate, fields: [{ k: 'notes', label: 'Notes', type: 'area', value: v.notes || '' }, { k: 'tags', label: 'Tags', type: 'tags', options: P().tags, value: [...arr(v.tags)] }, { k: 'photos', label: 'Photo', type: 'photos', value: v.photo ? [v.photo] : [] }], submit: x => api('vehicles:save', { plate: v.plate, notes: x.notes, tags: x.tags, photo: x.photos[x.photos.length - 1] }) })) w.app.show(w, v.plate); }
@@ -193,7 +207,7 @@ app('reports', {
     title: 'Reports', sub: 'Cases and investigations', icon: 'file-lines', group: 'Records', perm: 'reports.view', service: 'police', refresh: 'reports',
     async load(w, a) {
         const s = w.s;
-        if (!s.ready) { s.ready = true; s.f = 'all'; draw(w, split('Reports', can('reports.create') ? btn('newreport', 'New', 'plus', 'sm primary') : '')); this.tools(w); draw(w, empty('file-lines', 'Pick a report on the left or start a new one.'), 'main'); }
+        if (!s.ready) { s.ready = true; s.f = 'all'; draw(w, split('Reports', can('reports.create') ? btn('newreport', 'New', 'plus', 'sm primary') : '')); this.tools(w); }
         await this.list(w);
         if (a.id) this.show(w, a.id);
     },
@@ -203,7 +217,7 @@ app('reports', {
         const r = await api('reports:get', { id: +id });
         if (!r) return;
         w.s.id = +id; w.s.r = r; this.list(w);
-        draw(w, `<div class="hero"><div class="grow"><div class="row wrap"><span class="lab" style="margin:0">${esc(r.type)} #${r.id}</span>${state(r.status)}${arr(r.tags).map(t => chip(t, 'blue')).join('')}</div><h1>${esc(r.title)}</h1><p class="sec small">${esc(r.author)}, ${date(r.created)}${r.location ? ', ' + esc(r.location) : ''}</p></div>
+        detail(w, `<div class="hero"><div class="grow"><div class="row wrap"><span class="lab" style="margin:0">${esc(r.type)} #${r.id}</span>${state(r.status)}${arr(r.tags).map(t => chip(t, 'blue')).join('')}</div><h1>${esc(r.title)}</h1><p class="sec small">${esc(r.author)}, ${date(r.created)}${r.location ? ', ' + esc(r.location) : ''}</p></div>
             ${r.canEdit ? btn('edit', 'Edit', 'pen', 'sm') : ''}${r.canClose ? btn('status', r.status === 'open' ? 'Close case' : 'Reopen', r.status === 'open' ? 'lock' : 'lock-open', 'sm') : ''}${can('reports.delete') ? btn('del', '', 'trash', 'sm danger') : ''}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(300*var(--u))"><section class="panel"><header><h3>Report</h3></header><div class="scroll" data-s="b"><div style="padding:calc(16*var(--u))" class="stackv">${r.body ? `<p class="prose">${esc(r.body)}</p>` : '<span class="muted">Nothing written yet.</span>'}${arr(r.photos).length ? `<div><span class="lab">Scene photos</span>${thumbs(r.photos)}</div>` : ''}${arr(r.officers).length ? `<div><span class="lab">Officers</span><span class="sec">${esc(arr(r.officers).join(', '))}</span></div>` : ''}</div></div></section>
             <div class="stackv scroll" data-s="r">
@@ -211,14 +225,14 @@ app('reports', {
                 ${arr(r.vehicles).length ? panel('Vehicles', arr(r.vehicles).map(p => item({ act: 'vehicle', v: p, lead: `<span class="plate">${esc(p)}</span>`, title: 'Open record' })).join(''), { style: 'flex:none' }) : ''}
                 ${panel('Charges and orders', [...arr(r.convictions).map(c => item({ tag: 'div', title: esc(c.name), sub: esc(arr(c.charges).map(x => x.label).join(', ')), end: `<b class="num">${money(c.fine)}</b>` })), ...arr(r.warrants).map(x => item({ act: 'warrant', v: x.id, title: esc(x.name), sub: 'Warrant: ' + esc(x.title), end: state(x.status) })), ...arr(r.bolos).map(x => item({ act: 'bolo', v: x.id, title: esc(x.title), sub: 'BOLO ' + esc(x.plate || ''), end: state(x.status) }))].join('') + `<div class="row wrap" style="padding:calc(10*var(--u))">${can('charges.apply') ? btn('charge', 'Charge', 'scale-balanced', 'sm') : ''}${can('warrants.create') ? btn('warrantnew', 'Warrant', 'gavel', 'sm') : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'car-on', 'sm') : ''}</div>`, { style: 'flex:none' })}
                 ${panel('Evidence', arr(r.evidence).map(e => item({ act: 'exhibit', v: e.id, title: esc(e.label), sub: `#${e.id} ${esc(e.type)}`, end: state(e.status) })).join('') || '<div class="item muted">No exhibits.</div>', { count: arr(r.evidence).length, right: can('evidence.create') ? btn('evidence', '', 'plus', 'sm') : '', style: 'flex:none' })}
-                ${arr(r.linkedReports).length ? panel('Linked cases', arr(r.linkedReports).map(x => item({ act: 'pick', v: x.id, title: esc(x.title), sub: '#' + x.id, end: state(x.status) })).join(''), { style: 'flex:none' }) : ''}</div></div>`, 'main');
+                ${arr(r.linkedReports).length ? panel('Linked cases', arr(r.linkedReports).map(x => item({ act: 'pick', v: x.id, title: esc(x.title), sub: '#' + x.id, end: state(x.status) })).join(''), { style: 'flex:none' }) : ''}</div></div>`);
     },
     live(w, e) { if (e === 'refresh') this.list(w); },
     input: { q(w, v) { w.s.q = v; w.app.list(w); } },
     on: {
         filter(w, v) { w.s.f = v; w.app.tools(w); w.app.list(w); }, pick: (w, id) => w.app.show(w, id), edit: w => newReport(w.s.r),
         async status(w) { if (await api('reports:status', { id: w.s.id, status: w.s.r.status === 'open' ? 'closed' : 'open' })) w.app.show(w, w.s.id); },
-        async del(w) { if (await ask('Delete report', `Report #${w.s.id} is removed for good.`) && await api('reports:delete', { id: w.s.id })) { w.s.id = null; draw(w, empty('file-lines', 'Report deleted.'), 'main'); w.app.list(w); } },
+        async del(w) { if (await ask('Delete report', `Report #${w.s.id} is removed for good.`) && await api('reports:delete', { id: w.s.id })) { w.s.id = null; browse(w); w.app.list(w); } },
         async charge(w) { const s = arr(w.s.r.citizens).find(c => c.role === P().roles[0]); if (await justice('record', s, w.s.id)) w.app.show(w, w.s.id); },
         warrantnew: w => newWarrant(arr(w.s.r.citizens).find(c => c.role === P().roles[0]), w.s.id), bolonew: w => newBolo({ report: w.s.id, plate: arr(w.s.r.vehicles)[0] }),
         async evidence(w) { if (await newEvidence(w.s.id)) w.app.show(w, w.s.id); }
@@ -229,7 +243,7 @@ app('reports', {
 app('warrants', {
     title: 'Warrants', sub: 'Judicial orders', icon: 'gavel', group: 'Records', perm: 'warrants.view', service: 'police', refresh: 'warrants',
     async load(w, a) {
-        if (!w.s.ready) { w.s.ready = true; w.s.f = 'active'; draw(w, split('Warrants', can('warrants.create') ? btn('newwarrant', 'New', 'plus', 'sm primary') : '')); this.tools(w); draw(w, empty('gavel', 'Pick a warrant to read it.'), 'main'); }
+        if (!w.s.ready) { w.s.ready = true; w.s.f = 'active'; draw(w, split('Warrants', can('warrants.create') ? btn('newwarrant', 'New', 'plus', 'sm primary') : '')); this.tools(w); }
         await this.list(w);
         if (a.id) this.show(w, a.id);
     },
@@ -240,9 +254,9 @@ app('warrants', {
         const x = await api('warrants:get', { id: +id });
         if (!x) return;
         w.s.id = +id; w.s.x = x; this.rows(w);
-        draw(w, `<div class="hero">${avatar(x.photo, x.name, 'lg')}<div class="grow"><span class="lab">Warrant #${x.id}</span><div class="row"><h1>${esc(x.name)}</h1>${state(x.status)}</div><p class="sec">${esc(x.title)}</p></div>${btn('citizen', 'View profile', 'user', 'sm', x.identifier)}${x.status === 'active' && can('warrants.manage') ? btn('serve', 'Mark served', 'check', 'sm primary') + btn('cancel', '', 'ban', 'sm danger') : ''}</div>
+        detail(w, `<div class="hero">${avatar(x.photo, x.name, 'lg')}<div class="grow"><span class="lab">Warrant #${x.id}</span><div class="row"><h1>${esc(x.name)}</h1>${state(x.status)}</div><p class="sec">${esc(x.title)}</p></div>${btn('citizen', 'View profile', 'user', 'sm', x.identifier)}${x.status === 'active' && can('warrants.manage') ? btn('serve', 'Mark served', 'check', 'sm primary') + btn('cancel', '', 'ban', 'sm danger') : ''}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(270*var(--u))">${panel('Charges and instructions', `<div class="scroll"><div class="stackv" style="padding:calc(16*var(--u))">${arr(x.charges).map(c => `<div class="row"><span class="dot amber"></span><b style="font-weight:600">${c.count > 1 ? c.count + 'x ' : ''}${esc(c.label)}</b><span class="sec small">${cap(c.class)}, ${money(c.fine)}, ${c.jail} months</span></div>`).join('')}<p class="prose">${esc(x.body || 'No further instructions.')}</p></div></div>`)}
-            ${panel('Details', `<div class="scroll">${pad(kv({ Issued: date(x.created), 'Issued by': x.officer, Expires: x.status === 'active' ? (x.expires ? until(x.expires) : 'Never') : '', 'Closed by': x.closed_by }) + (arr(x.flags).length ? `<div><span class="lab">Flags</span><div class="row wrap">${arr(x.flags).map(f => chip(f, 'amber')).join('')}</div></div>` : '') + (arr(x.photos).length ? `<div><span class="lab">Photos</span>${thumbs(x.photos)}</div>` : '') + (x.report_id ? btn('report', 'Report #' + x.report_id, 'file-lines', 'sm', x.report_id) : ''))}</div>`)}</div>`, 'main');
+            ${panel('Details', `<div class="scroll">${pad(kv({ Issued: date(x.created), 'Issued by': x.officer, Expires: x.status === 'active' ? (x.expires ? until(x.expires) : 'Never') : '', 'Closed by': x.closed_by }) + (arr(x.flags).length ? `<div><span class="lab">Flags</span><div class="row wrap">${arr(x.flags).map(f => chip(f, 'amber')).join('')}</div></div>` : '') + (arr(x.photos).length ? `<div><span class="lab">Photos</span>${thumbs(x.photos)}</div>` : '') + (x.report_id ? btn('report', 'Report #' + x.report_id, 'file-lines', 'sm', x.report_id) : ''))}</div>`)}</div>`);
     },
     live(w, e) { if (e === 'refresh') this.list(w); },
     input: { q(w, v) { w.s.q = v; w.app.rows(w); } },
@@ -292,7 +306,7 @@ async function newEvidence(report) {
 app('evidence', {
     title: 'Evidence', sub: 'Lockers and custody', icon: 'box-archive', group: 'Records', perm: 'evidence.view', service: 'police', refresh: 'evidence',
     async load(w, a) {
-        if (!w.s.ready) { w.s.ready = true; draw(w, split('Exhibits', can('evidence.create') ? btn('new', 'Log', 'plus', 'sm primary') : '')); draw(w, find('Exhibit, locker or #report'), 'tools'); draw(w, empty('box-archive', 'Pick an exhibit to see where it has been.'), 'main'); }
+        if (!w.s.ready) { w.s.ready = true; draw(w, split('Exhibits', can('evidence.create') ? btn('new', 'Log', 'plus', 'sm primary') : '')); draw(w, find('Exhibit, locker or #report'), 'tools'); }
         await this.list(w);
         if (a.id) this.show(w, a.id);
     },
@@ -301,9 +315,9 @@ app('evidence', {
         const e = await api('evidence:get', { id: +id });
         if (!e) return;
         w.s.id = +id; w.s.e = e; this.list(w);
-        draw(w, `<div class="hero"><span class="tile"><i class="fa-solid fa-box-archive"></i></span><div class="grow"><span class="lab">Exhibit #${e.id}</span><div class="row"><h1>${esc(e.label)}</h1>${state(e.status)}</div><p class="sec small">${esc(e.type)}, ${esc(e.locker)}, logged by ${esc(e.officer)}</p></div>${e.report_id ? btn('report', 'Report #' + e.report_id, 'file-lines', 'sm', e.report_id) : ''}${can('evidence.manage') ? btn('del', '', 'trash', 'sm danger') : ''}</div>
+        detail(w, `<div class="hero"><span class="tile"><i class="fa-solid fa-box-archive"></i></span><div class="grow"><span class="lab">Exhibit #${e.id}</span><div class="row"><h1>${esc(e.label)}</h1>${state(e.status)}</div><p class="sec small">${esc(e.type)}, ${esc(e.locker)}, logged by ${esc(e.officer)}</p></div>${e.report_id ? btn('report', 'Report #' + e.report_id, 'file-lines', 'sm', e.report_id) : ''}${can('evidence.manage') ? btn('del', '', 'trash', 'sm danger') : ''}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${panel('Details', `<div class="scroll">${pad(`<p class="prose">${esc(e.body || 'No details.')}</p>${arr(e.photos).length ? thumbs(e.photos) : ''}`)}</div>`)}
-            ${panel('Chain of custody', `<div class="scroll">${arr(e.custody).slice().reverse().map(c => item({ tag: 'div', lead: '<span class="dot teal"></span>', title: esc(c.text), sub: esc(c.by), end: `<time>${date(c.at)}</time>` })).join('')}</div>${can('evidence.create') ? `<div class="row" style="padding:calc(10*var(--u));border-top:1px solid var(--soft)"><select class="in" data-a="move">${opts([['', 'Move to a locker'], ...P().lockers.map(l => [l, l])], '')}</select>${e.status !== 'out' ? btn('out', 'Check out', 'arrow-up-from-bracket') : ''}</div>` : ''}`)}</div>`, 'main');
+            ${panel('Chain of custody', `<div class="scroll">${arr(e.custody).slice().reverse().map(c => item({ tag: 'div', lead: '<span class="dot teal"></span>', title: esc(c.text), sub: esc(c.by), end: `<time>${date(c.at)}</time>` })).join('')}</div>${can('evidence.create') ? `<div class="row" style="padding:calc(10*var(--u));border-top:1px solid var(--soft)"><select class="in" data-a="move">${opts([['', 'Move to a locker'], ...P().lockers.map(l => [l, l])], '')}</select>${e.status !== 'out' ? btn('out', 'Check out', 'arrow-up-from-bracket') : ''}</div>` : ''}`)}</div>`);
     },
     live(w, e) { if (e === 'refresh') this.list(w); },
     input: { q(w, v) { w.s.q = v; w.app.list(w); } },
@@ -311,7 +325,7 @@ app('evidence', {
         pick: (w, id) => w.app.show(w, id), async new(w) { const r = await newEvidence(); if (r) w.app.load(w, { id: r.id }); },
         async move(w, to) { if (to && await api('evidence:move', { id: w.s.id, to })) w.app.show(w, w.s.id); },
         async out(w) { if (await form({ title: 'Check out exhibit', label: 'Check out', fields: [{ k: 'note', label: 'Reason', placeholder: 'Court hearing, lab test' }], submit: v => api('evidence:move', { id: w.s.id, to: 'out', note: v.note }) })) w.app.show(w, w.s.id); },
-        async del(w) { if (await ask('Destroy exhibit', 'It is removed from evidence for good.', 'Destroy') && await api('evidence:delete', { id: w.s.id })) { w.s.id = null; draw(w, empty('box-archive', 'Exhibit destroyed.'), 'main'); w.app.list(w); } }
+        async del(w) { if (await ask('Destroy exhibit', 'It is removed from evidence for good.', 'Destroy') && await api('evidence:delete', { id: w.s.id })) { w.s.id = null; browse(w); w.app.list(w); } }
     }
 });
 
@@ -337,7 +351,8 @@ app('cctv', {
         const s = w.s;
         if (!s.map) {
             s.area = 'All areas';
-            draw(w, `<div class="grid fill" style="grid-template-columns:calc(290*var(--u)) minmax(0,1fr) calc(290*var(--u))"><section class="panel"><header><h3>Cameras</h3><span class="count" data-p="n"></span><span class="grow"></span>${can('cctv.manage') && !Env.remote ? btn('add', '', 'plus', 'sm primary') : ''}</header><div style="padding:calc(10*var(--u));display:grid;gap:calc(8*var(--u));border-bottom:1px solid var(--soft)">${find('Street, name or camera ID')}<div data-p="area"></div></div><div class="scroll" data-p="list"></div></section><div class="panel"><div data-map style="flex:1"></div></div><div data-p="side" class="stackv fill"></div></div>`);
+            draw(w, `<div class="stackv fill"><div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(310*var(--u))"><div class="panel"><div data-map style="flex:1"></div></div><div data-p="side" class="stackv fill"></div></div>
+                <section class="panel" style="flex:none"><header><h3>Cameras</h3><span class="count" data-p="n"></span><span class="grow"></span><div style="width:calc(250*var(--u))">${find('Street, name or camera ID')}</div><div data-p="area" style="width:calc(160*var(--u))"></div>${can('cctv.manage') && !Env.remote ? btn('add', 'Add', 'plus', 'primary') : ''}</header><div class="strip" data-p="list"></div></section></div>`);
             s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map') }); s.map.zoomTo(2.2);
         }
         s.l = arr(await api('cctv:list')); s.id = s.id || s.l[0]?.id; this.paint(w);
@@ -346,6 +361,7 @@ app('cctv', {
         const s = w.s, q = (s.q || '').toLowerCase(), l = s.l.filter(c => (s.area === 'All areas' || c.area === s.area) && (c.id + c.label + c.area).toLowerCase().includes(q)), c = s.l.find(x => x.id === s.id);
         draw(w, String(s.l.length), 'n'); draw(w, `<select class="in" data-a="area">${opts(['All areas', ...new Set(s.l.map(x => x.area))], s.area)}</select>`, 'area');
         draw(w, l.map(x => item({ act: 'pick', v: x.id, on: x.id === s.id, lead: `<span class="tile"><i class="fa-solid fa-video"></i></span>`, title: esc(x.label), sub: `${esc(x.id)}, ${esc(x.area)}`, end: x.enabled ? '' : chip('Off') })).join('') || empty('video-slash', 'No camera with that name.'), 'list');
+        $('.strip .on', w.body)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         s.map.set(s.l.map(x => ({ x: x.x, y: x.y, icon: 'video', cls: 'cam ' + (x.id === s.id ? 'on' : ''), tip: x.label, click: () => { s.id = x.id; s.scan = null; this.paint(w); } })));
         draw(w, c ? `<section class="panel" style="flex:1"><header><h3 class="cut">${esc(c.label)}</h3></header><div class="scroll stackv" style="padding:calc(14*var(--u))"><div class="row">${chip(c.enabled ? 'Feed online' : 'Offline', c.enabled ? 'green' : '')}${c.grade ? chip('Rank ' + c.grade + '+', 'blue') : ''}${arr(c.jobs).map(j => chip(arr(S.cfg.jobs).find(x => x.id === j)?.label || j, 'blue')).join('')}</div>
             ${btn('feed', 'Open live feed', 'eye', 'primary block')}${btn('scan', 'Scan vehicles', 'car-side', 'block')}

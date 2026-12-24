@@ -106,6 +106,8 @@ const Msg = {
 };
 addEventListener('message', e => { const m = e.data; if (m && Msg[m.type]) Msg[m.type](m.data); });
 
+addEventListener('wheel', e => { const s = e.target.closest?.('.strip'); if (s && !e.deltaX) s.scrollLeft += e.deltaY; }, { passive: true });
+
 addEventListener('keydown', e => {
     if (!S.open) return;
     if (e.key === 'Escape') {

@@ -201,11 +201,12 @@ function bind(w, root) {
 function draw(w, html, part) {
     const root = part ? $(`[data-p="${part}"]`, w.body) : w.body;
     if (!root) return;
-    const pos = $$('[data-s]', root).map(e => [e.dataset.s, e.scrollTop]), own = root.scrollTop;
+    const pos = $$('[data-s]', root).map(e => [e.dataset.s, e.scrollTop]), own = root.scrollTop, side = root.scrollLeft;
     root.innerHTML = html;
     pos.forEach(([k, y]) => { const e = $(`[data-s="${k}"]`, root); if (e) e.scrollTop = y; });
-    root.scrollTop = own;
+    root.scrollTop = own; root.scrollLeft = side;
     fillPhotos(root);
+    if (part === 'list' && $('.split.open', w.body)) crumbs(w);
 }
 const Common = {
     citizen: (w, id) => id && Shell.open(S.service === 'ems' ? 'patients' : 'citizens', { id }),
