@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>ATM</title>
+<link rel="stylesheet" href="assets/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="assets/fa/css/solid.min.css">
 <link rel="stylesheet" href="css/atm.css">
 </head>
 <body>
@@ -19,7 +21,7 @@
   <!-- boot -->
   <section class="view up" data-view="boot">
     <div class="boot">
-      <span class="chrome lg" id="bootMark"><img src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph lock"></i></span>
+      <span class="chrome lg" id="bootMark"><i class="fa-solid fa-lock"></i></span>
       <img class="boot-logo hidden" id="bootLogo" alt="">
       <b class="title" id="bootName">BANKING</b>
       <small class="label">Starting secure session</small>
@@ -43,7 +45,7 @@
   <section class="view" data-view="pin">
     <div class="center">
       <img class="pin-art hidden" id="pinArt" alt="">
-      <span class="chrome" id="pinShield"><img src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph lock"></i></span>
+      <span class="chrome" id="pinShield"><i class="fa-solid fa-lock"></i></span>
       <b class="title">Enter <span class="o">PIN</span></b>
       <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
       <span class="err" id="pinErr"></span>
@@ -78,7 +80,7 @@
 
     <div class="cells" id="homeCells">
       <div><small>Cash on hand</small><span id="homeCash">$0</span></div>
-      <div class="hidden" id="homeTierCell"><small>Membership</small><span><i class="crown"></i><b id="homeTier">—</b></span></div>
+      <div class="hidden" id="homeTierCell"><small>Membership</small><span><i class="crown fa-solid fa-crown"></i><b id="homeTier">—</b></span></div>
       <div class="hidden" id="homePendCell"><small>Pending</small><span class="amber" id="homePending">$0</span></div>
     </div>
 
@@ -135,7 +137,7 @@
   <section class="view" data-view="transfer">
     <!-- step 1: pick a saved payee with the side buttons or its number -->
     <div class="center hidden" id="payeePick">
-      <span class="chrome"><img src="kit/icons/male.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph user"></i></span>
+      <span class="chrome"><i class="fa-solid fa-user"></i></span>
       <b class="title">Who are you <span class="o">paying?</span></b>
       <span class="lead" id="payeeHint">Press the button beside a name, or its number</span>
     </div>
@@ -158,7 +160,7 @@
     <div class="center">
       <div class="spin-wrap">
         <div class="spinner"></div>
-        <span class="chrome sm"><img src="kit/icons/hourglass.png" alt="" onerror="this.parentNode.classList.add('missing')"><i class="glyph wait"></i></span>
+        <span class="chrome sm"><i class="fa-solid fa-hourglass-half"></i></span>
       </div>
       <b class="title" id="busyText">Processing</b>
       <span class="lead">Please wait</span>

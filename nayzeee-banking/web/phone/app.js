@@ -92,20 +92,20 @@ const units = (n) => {
 };
 
 const I = {
-  in:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg>',
-  out:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg>',
-  swap:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
-  card:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>',
-  bank:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5M5 10v9M19 10v9M3 20h18"/></svg>',
-  bag:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v3a4 4 0 0 1-4 4h-1v2h-3v-2H9a5 5 0 0 1-5-5v-2z"/></svg>',
-  bill:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9.5 8h5M9.5 12h5"/></svg>',
-  coin:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2a3 3 0 0 0-5.2 2c0 2.4 5 2 5 4.2a3 3 0 0 1-5.2 1.5M12 6.5v11"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M15 6.5h6v6"/></svg>',
-  repay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12a4 4 0 0 1 0 8h-5"/><path d="M8 5 4 9l4 4"/></svg>',
-  book:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H6z"/><path d="M6 3.5v17M3.5 8h2.5M3.5 12h2.5M3.5 16h2.5"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></svg>',
-  none:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
-  chev:  '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6 15.5 12l-6 6"/></svg>'
+  in:    '<i class="fa-solid fa-arrow-down"></i>',
+  out:   '<i class="fa-solid fa-arrow-up"></i>',
+  swap:  '<i class="fa-solid fa-right-left"></i>',
+  card:  '<i class="fa-solid fa-credit-card"></i>',
+  bank:  '<i class="fa-solid fa-building-columns"></i>',
+  bag:   '<i class="fa-solid fa-sack-dollar"></i>',
+  bill:  '<i class="fa-solid fa-file-invoice-dollar"></i>',
+  coin:  '<i class="fa-solid fa-coins"></i>',
+  chart: '<i class="fa-solid fa-chart-column"></i>',
+  repay: '<i class="fa-solid fa-rotate-left"></i>',
+  book:  '<i class="fa-solid fa-book"></i>',
+  clock: '<i class="fa-solid fa-clock"></i>',
+  none:  '<i class="fa-solid fa-inbox"></i>',
+  chev:  '<i class="fa-solid fa-chevron-right chev"></i>',
 };
 
 const CAT = {
@@ -136,8 +136,9 @@ function applyTheme(ui) {
   }
   if (ui.danger) {
     const [dr, dg, db] = hexToRgb(ui.danger);
-    root.setProperty('--red', ui.danger);
-    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
+    // red is only for destructive actions; warnings stay amber
+    root.setProperty('--danger', ui.danger);
+    root.setProperty('--danger-rgb', `${dr},${dg},${db}`);
   }
   if (ui.name && el('splashName')) el('splashName').textContent = ui.name;
 
@@ -341,7 +342,7 @@ function renderMoney() {
             <b class="b-amount">${money(t.vault)}</b>
             <span class="b-sub">Checking ${capPct}% of its ${money(t.checkingCap)} cap${t.next ? ` · ${esc(t.next.label)} at ${money(t.next.unlockAt)}` : ''}</span>
           </div>
-          <div class="b-icon">${I.bag}</div>
+          <div class="b-icon"><i class="fa-solid fa-crown"></i></div>
         </div>
         <div class="meter"><i style="width:${capPct}%"></i></div>
         <button class="b-btn" data-phone="vault">Lock money in the Vault</button>
@@ -355,7 +356,7 @@ function renderMoney() {
               <b class="b-amount">${money(t.pendingTotal)}</b>
               <span class="b-sub">${(t.pending || []).length} payment${(t.pending || []).length === 1 ? '' : 's'} waiting for room</span>
             </div>
-            <div class="b-icon">${I.clock}</div>
+            <div class="b-icon"><i class="fa-solid fa-hourglass-half"></i></div>
           </div>
           <button class="b-btn" data-phone="claim">Claim what fits</button>
         </div>`);
@@ -1111,7 +1112,7 @@ function renderCards() {
 
       <div class="pair">
         ${c.status === 'active'
-          ? `<button class="pill" data-card="block" data-id="${c.id}">Freeze</button>`
+          ? `<button class="pill danger" data-card="block" data-id="${c.id}">Freeze</button>`
           : c.status === 'blocked'
             ? `<button class="pill solid" data-card="unblock" data-id="${c.id}">Unfreeze</button>`
             : `<button class="pill" data-card="replace" data-id="${c.id}">Replacement</button>`}

@@ -5,7 +5,7 @@
 
 const tierOn = () => !!(S.data && S.data.tier && S.data.config.features && S.data.config.features.tiers !== false);
 const kitIcon = (name, fa, size) =>
-  `<span class="cs-icon" style="--s:${size || 48}"><img class="cs-ico" src="kit/icons/${name}.png" alt="" onerror="this.parentNode.classList.add('is-missing')"><i class="fa-solid fa-${fa}"></i></span>`;
+  `<span class="cs-icon" style="--s:${size || 48}"><i class="fa-solid fa-${fa}"></i></span>`;
 const fa = (n) => `<i class="fa-solid fa-${n}"></i>`;
 const pctOf = (a, b) => b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0;
 
@@ -240,7 +240,7 @@ function pageVault() {
           <button class="cs-hold vt-go" data-hold="vault" ${room && amt > 0 ? '' : 'disabled'}>
             <span class="fill"></span><span class="txt">${full ? 'Vault is full' : 'Lock it away'}</span>
             <span class="meta">Hold <span class="pct">0%</span></span></button>
-          ${t.lock ? `<p class="note" style="font-size:11px;color:var(--ink-3)">${fa('triangle-exclamation')} This cannot be undone.</p>`
+          ${t.lock ? `<p class="note" style="font-size:calc(11 * var(--u));color:var(--ink-3)">${fa('triangle-exclamation')} This cannot be undone.</p>`
             : `<button class="btn-line wide" data-act="vault-release" ${t.vault > 0 && !(rel.wait > 0) ? '' : 'disabled'}>${fa('lock-open')}
                 ${rel.wait > 0 ? `Opens in ${Math.ceil(rel.wait / 3600)} h` : `Release to checking · ${ratePct(rel.penalty)}% penalty`}</button>`}
           <div class="vt-rules">

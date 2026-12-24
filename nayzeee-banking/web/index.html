@@ -4,70 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banking</title>
-<link rel="stylesheet" href="kit/fa/css/fontawesome.min.css">
-<link rel="stylesheet" href="kit/fa/css/solid.min.css">
-<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="assets/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="assets/fa/css/solid.min.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/manager.css">
-<link rel="stylesheet" href="css/skin.css">
+<link rel="stylesheet" href="css/theme.css">
+<script>/* browser preview: outside the game there is no invokeNative, so load sample data */
+if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</script>
 </head>
 <body>
 
-<div class="frame">
+<div class="frame" id="bank">
 <div class="shell">
 
   <div class="intro" id="intro">
     <div class="intro-stack">
-      <span class="cs-icon intro-ico" style="--s:118"><img class="cs-ico" src="kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('is-missing')"><i class="fa-solid fa-vault"></i></span>
+      <span class="intro-mark"></span>
       <div class="mark hidden" id="introMark"></div>
       <img class="intro-logo hidden" id="introLogo" alt="">
-      <span class="cs-eyebrow teal" id="introEyebrow">Secure session</span>
-      <h1 id="introName">BANKING</h1>
+      <span class="intro-eyebrow" id="introEyebrow">Secure session</span>
+      <h1 class="hidden" id="introName"></h1>
       <p id="introSub">Secure Banking</p>
       <div class="track"><i id="introBar"></i></div>
       <span class="step" id="introStep">Connecting</span>
     </div>
   </div>
 
-  <div class="bar">
-    <div class="bar-brand">
-      <div class="mark" id="brandMark"></div>
-      <img class="brand-logo hidden" id="brandLogo" alt="">
-      <div>
-        <div class="title-txt">Banking</div>
-        <div class="sub" id="branchName">Los Santos</div>
-      </div>
+  <header class="bar">
+    <div class="bar-title"><span class="sq"></span><h1 id="pageTitle">Dashboard</h1></div>
+    <div class="bar-right">
+      <span class="ver" id="version">v1.0.0</span>
+      <button class="pill-close" id="btnClose">Close</button>
     </div>
-    <div class="bar-mid">
-      <span class="cs-dot dot" id="statusDot"></span>
-      <p id="statusLine">Signed in as <b>—</b></p>
-      <span class="ver cs-ver" id="version">v1.0.0</span>
-    </div>
-    <div class="cs-topbar bar-stats">
-      <div class="bs-tier" id="barTier"><i class="fa-solid fa-crown"></i><span>Tier</span><b class="teal" id="tierName">—</b></div>
-      <div><i class="fa-solid fa-money-bill-wave"></i><span>Cash</span><b class="wallet-b" id="walletCash">$0</b></div>
-      <div class="bs-pend hidden" id="barPending"><i class="fa-solid fa-hourglass-half"></i><span>Pending</span><b id="pendingAmt">$0</b></div>
-      <div><i class="fa-solid fa-clock"></i><b id="clock">00:00</b></div>
-    </div>
-    <button class="pill-close cs-close" id="btnClose">Close</button>
-  </div>
+  </header>
 
   <div class="body">
     <nav class="side">
       <div class="who">
-        <div class="cs-avatar who-av" style="--s:46"><span class="cs-icon"><img class="cs-ico" src="kit/icons/male.png" alt="" onerror="this.parentNode.classList.add('is-missing')"><i class="fa-solid fa-user"></i></span></div>
-        <div class="av hidden" id="avatar">—</div>
+        <div class="who-av"><i class="fa-solid fa-user"></i></div>
+        <div class="av hidden" id="avatar">-</div>
         <div class="who-txt">
-          <b id="playerName">—</b>
-          <span id="playerJob">—</span>
-          <em class="who-credit"><span class="cs-dot"></span>Credit <b id="creditBand">—</b></em>
+          <b id="playerName">-</b>
+          <span id="playerJob">-</span>
         </div>
+      </div>
+
+      <div class="side-stats">
+        <div class="ss-line"><span class="ss-dot" id="statusDot"></span><p id="statusLine">Signed in</p><b class="ss-clock" id="clock">00:00</b></div>
+        <div class="ss-grid">
+          <div><small>Cash</small><b id="walletCash">$0</b></div>
+          <div class="bs-tier" id="barTier"><small><span>Tier</span></small><b id="tierName">-</b></div>
+          <div><small>Credit</small><b id="creditBand">-</b></div>
+        </div>
+        <button class="ss-pend hidden" id="barPending"><i class="fa-solid fa-hourglass-half"></i><span>Pending</span><b id="pendingAmt">$0</b></button>
       </div>
 
       <button class="nav on" data-page="dashboard"><i class="fa-solid fa-gauge-high"></i><span class="nav-t">Dashboard</span></button>
       <button class="nav" data-page="transactions"><i class="fa-solid fa-receipt"></i><span class="nav-t">Ledger</span></button>
 
-      <div class="grp" data-group="accounts">Accounts</div>
+      <div class="grp" data-group="accounts"><span>Accounts</span><em class="grp-n"></em></div>
       <button class="nav" data-page="savings"><i class="fa-solid fa-vault"></i><span class="nav-t"><span id="navVault">Savings</span></span></button>
       <button class="nav" data-page="pending"><i class="fa-solid fa-hourglass-half"></i><span class="nav-t">Pending</span><span class="tally" id="tallyPending">0</span></button>
       <button class="nav" data-page="tiers"><i class="fa-solid fa-crown"></i><span class="nav-t">Membership</span></button>
@@ -75,15 +70,15 @@
       <button class="nav" data-page="cards"><i class="fa-solid fa-credit-card"></i><span class="nav-t">Cards</span><span class="tally" id="tallyCards">0</span></button>
       <button class="nav" data-page="society"><i class="fa-solid fa-building-columns"></i><span class="nav-t">Society</span></button>
 
-      <div class="grp" data-group="credit">Credit</div>
+      <div class="grp" data-group="credit"><span>Credit</span><em class="grp-n"></em></div>
       <button class="nav" data-page="loans"><i class="fa-solid fa-hand-holding-dollar"></i><span class="nav-t">Loans</span></button>
       <button class="nav" data-page="bills"><i class="fa-solid fa-file-invoice-dollar"></i><span class="nav-t">Bills</span><span class="tally" id="tallyBills">0</span></button>
       <button class="nav" data-page="scheduled"><i class="fa-solid fa-calendar-days"></i><span class="nav-t">Scheduled</span></button>
 
-      <div class="grp" data-group="markets">Markets</div>
+      <div class="grp" data-group="markets"><span>Markets</span><em class="grp-n"></em></div>
       <button class="nav" data-page="invest"><i class="fa-solid fa-chart-line"></i><span class="nav-t">Investments</span></button>
 
-      <div class="grp" data-group="you">You</div>
+      <div class="grp" data-group="you"><span>You</span><em class="grp-n"></em></div>
       <button class="nav" data-page="statements"><i class="fa-solid fa-file-lines"></i><span class="nav-t">Statements</span></button>
       <button class="nav" data-page="settings"><i class="fa-solid fa-gear"></i><span class="nav-t">Settings</span></button>
 
@@ -92,97 +87,68 @@
 
     <main class="main" id="view"></main>
   </div>
-
-  <div class="statusbar">
-    <div class="cs-hints">
-      <span class="cs-hint"><span class="cs-key key">ESC</span><span>Close</span></span>
-      <span class="cs-hint"><span class="cs-key key">D</span><span>Deposit</span></span>
-      <span class="cs-hint"><span class="cs-key key">W</span><span>Withdraw</span></span>
-      <span class="cs-hint"><span class="cs-key key">T</span><span>Transfer</span></span>
-    </div>
-    <span class="right sb-secure"><i class="fa-solid fa-shield-halved"></i>Encrypted session</span>
-  </div>
 </div>
+</div>
+
+<!-- key hints: pause-menu style pill under the bank window -->
+<div class="hints" id="bankHints">
+  <span class="hint"><kbd class="pri">D</kbd><span>Deposit</span></span>
+  <span class="hint"><kbd>W</kbd><span>Withdraw</span></span>
+  <span class="hint"><kbd>T</kbd><span>Transfer</span></span>
+  <span class="hint"><kbd>ESC</kbd><span>Close</span></span>
 </div>
 
 <!-- ═══ BANKING MANAGER (/bankingmanager) ═══ -->
 <div class="frame mgr-frame" id="mgr">
 <div class="shell">
-  <div class="bar">
-    <div class="bar-brand">
-      <div class="mark"></div>
-      <div>
-        <div class="title-txt">Banking <span class="cs-outline">Manager</span></div>
-        <div class="sub" id="mgrSub">Staff panel</div>
-      </div>
-    </div>
-    <div class="bar-mid">
-      <span class="dot"></span>
-      <p id="mgrStatus">Signed in as <b>—</b></p>
-      <span class="staff-chip">STAFF</span>
+  <header class="bar">
+    <div class="bar-title"><span class="sq"></span><h1 id="mgrTitle">Overview</h1></div>
+    <div class="bar-right">
       <span class="ver" id="mgrVer">v1.0.0</span>
+      <button class="pill-close" id="mgrClose">Close</button>
     </div>
-    <button class="pill-close" id="mgrClose">Close</button>
-  </div>
+  </header>
 
   <div class="body">
     <nav class="side" id="mgrNav">
       <div class="who">
-        <div class="av" id="mgrAv">—</div>
+        <div class="who-av"><i class="fa-solid fa-user-shield"></i></div>
+        <div class="av hidden" id="mgrAv">-</div>
         <div class="who-txt">
-          <b id="mgrName">—</b>
-          <span id="mgrStack">—</span>
+          <b id="mgrName">-</b>
+          <span id="mgrStack">-</span>
         </div>
       </div>
 
-      <div class="grp">Bank</div>
-      <button class="nav on" data-mpage="overview">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        Overview
-      </button>
-      <button class="nav" data-mpage="players">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0M16.5 5.4a3.2 3.2 0 0 1 0 5.9M18 19.5a6.4 6.4 0 0 0-2-4.4"/></svg>
-        Players <span class="tally" id="mgrTallyOnline">0</span>
-      </button>
-      <button class="nav" data-mpage="societies">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v9h14v-9M9 19v-5h6v5"/></svg>
-        Societies
-      </button>
-      <button class="nav" data-mpage="accounts">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h3"/></svg>
-        All accounts
-      </button>
+      <div class="side-stats">
+        <div class="ss-line"><span class="ss-dot"></span><p id="mgrStatus">Signed in</p><span class="staff-chip">Staff</span></div>
+        <div class="ss-note"><span class="sub" id="mgrSub">Staff panel</span></div>
+      </div>
 
-      <div class="grp">World</div>
-      <button class="nav" data-mpage="branches">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg>
-        Branches &amp; tellers <span class="tally" id="mgrTallyBranches">0</span>
-      </button>
-      <button class="nav" data-mpage="market">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M15 6.5h6v6"/></svg>
-        Market
-      </button>
+      <div class="grp"><span>Bank</span><em class="grp-n"></em></div>
+      <button class="nav on" data-mpage="overview"><i class="fa-solid fa-table-cells-large"></i><span class="nav-t">Overview</span></button>
+      <button class="nav" data-mpage="players"><i class="fa-solid fa-users"></i><span class="nav-t">Players</span><span class="tally" id="mgrTallyOnline">0</span></button>
+      <button class="nav" data-mpage="societies"><i class="fa-solid fa-building-columns"></i><span class="nav-t">Societies</span></button>
+      <button class="nav" data-mpage="accounts"><i class="fa-solid fa-credit-card"></i><span class="nav-t">All accounts</span></button>
 
-      <div class="grp">Server</div>
-      <button class="nav" data-mpage="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
-        Settings <span class="tally" id="mgrTallyChanged">0</span>
-      </button>
-      <button class="nav" data-mpage="audit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-        Staff activity
-      </button>
+      <div class="grp"><span>World</span><em class="grp-n"></em></div>
+      <button class="nav" data-mpage="branches"><i class="fa-solid fa-location-dot"></i><span class="nav-t">Branches &amp; tellers</span><span class="tally" id="mgrTallyBranches">0</span></button>
+      <button class="nav" data-mpage="market"><i class="fa-solid fa-chart-line"></i><span class="nav-t">Market</span></button>
+
+      <div class="grp"><span>Server</span><em class="grp-n"></em></div>
+      <button class="nav" data-mpage="settings"><i class="fa-solid fa-sliders"></i><span class="nav-t">Settings</span><span class="tally" id="mgrTallyChanged">0</span></button>
+      <button class="nav" data-mpage="audit"><i class="fa-solid fa-file-lines"></i><span class="nav-t">Staff activity</span></button>
+
+      <div class="side-note"><span class="chip amber">Restart</span><span>Changes save as you make them. Tagged ones take hold after a restart.</span></div>
     </nav>
 
     <main class="main" id="mgrView"></main>
   </div>
-
-  <div class="statusbar">
-    <span><span class="key">ESC</span>Close</span>
-    <span>Changes save as you make them and reach every player at once</span>
-    <span class="right"><span><span class="chip amber" style="margin-right:6px">RESTART</span>takes hold after a restart</span></span>
-  </div>
 </div>
+</div>
+
+<div class="hints" id="mgrHints">
+  <span class="hint"><kbd>ESC</kbd><span>Close</span></span>
 </div>
 
 <!-- placement HUD, shown while staff move a teller or a money counter -->
@@ -190,13 +156,12 @@
 
 <div class="pinpad" id="pinpad">
   <div class="pin-box"><div class="pin-in" id="pinInner">
-    <div class="pin-brand">
-      <div class="mark" id="pinMark"></div>
-      <img class="pin-logo hidden" id="pinLogo" alt="">
-      <b id="pinBrandName">BANKING</b>
-    </div>
     <div class="pin-head">
-      <div><b>ENTER YOUR PIN</b><span id="pinCard">Card ending ····</span></div>
+      <span class="sq"></span>
+      <div><b>Enter PIN</b><span id="pinCard">Card ending ····</span></div>
+      <div class="mark hidden" id="pinMark"></div>
+      <img class="pin-logo hidden" id="pinLogo" alt="">
+      <b class="hidden" id="pinBrandName"></b>
     </div>
     <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
     <div class="pin-msg" id="pinMsg">4-digit card PIN</div>
@@ -213,10 +178,13 @@
 
 <div class="veil" id="veil"></div>
 
+<!-- in-menu toasts (the browser preview; in game notifications go through Config.Notify) -->
+<div class="toasts" id="toasts"></div>
+
 <!-- a printed receipt, statement or credit report, read from the item -->
 <div class="paper-veil" id="paperVeil"><div class="paper-wrap">
   <div class="paper" id="paper"></div>
-  <span class="paper-hint">ESC or click anywhere to put it away</span>
+  <span class="paper-hint"><kbd>ESC</kbd>Put it away</span>
 </div></div>
 
 <script src="js/app.js"></script>

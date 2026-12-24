@@ -95,12 +95,12 @@ Config.CustomNotify = {                -- Only read when Notify = 'custom'
 -- Repaint the whole UI. Only the accent needs changing; the rest is
 -- derived from it unless you set them.
 Config.UI = {
-    accent      = '#08afa2',   -- Primary colour, buttons, highlights, charts
-    accentLight = '#0fd4c4',   -- Hover and glow
-    accentDark  = '#067d74',   -- Button gradient base
-    danger      = '#e5484d',   -- Negative amounts, close button, warnings
-    background  = '#08090a',   -- Shell background
-    panel       = '#0e1011',   -- Panel background
+    accent      = '#08afa2',   -- Primary colour: active tabs, primary buttons, highlights, charts
+    accentLight = '#0fd4c4',   -- Hover (ATM screen and phone)
+    accentDark  = '#067d74',   -- Button base (ATM screen and phone)
+    danger      = '#e5484d',   -- Only the Close button and destructive actions (delete, remove, report)
+    background  = '#07080A',   -- Page colour behind everything
+    panel       = '#0C0C0F',   -- The main window (drawn at 92% so the game shows faintly through)
 
     -- The bank's name, in the title bar, the intro and on the ATM
     name = 'Fleeca Bank',
@@ -130,9 +130,9 @@ Config.UI = {
 
 -- Boot sequence when the bank UI opens
 Config.Intro = {
-    enabled  = true,
-    duration = 1600,               -- How long the intro holds before the UI slides in
-    tagline  = 'Secure Banking',   -- Line under the logo
+    enabled  = false,              -- Off by default: the bank opens straight onto the dashboard
+    duration = 1600,               -- How long the intro holds before the UI shows
+    tagline  = 'Secure Banking',   -- The line the intro shows
 }
 
 Config.MaxSavedTransactions = 250      -- Rows kept per account, 0 = keep everything

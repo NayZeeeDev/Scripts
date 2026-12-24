@@ -62,7 +62,8 @@ files {
     'web/js/app.js',
     'web/js/vault.js',            -- tiers, the Vault, Pending, the dashboard
     'web/css/manager.css',
-    'web/css/skin.css',           -- the CS UI kit look, over style.css
+    'web/css/theme.css',          -- the template look, over style.css and manager.css
+    'web/mock.js',                -- browser preview only: does nothing in game
     'web/js/manager.js',
 
     'web/atm.html',
@@ -74,11 +75,9 @@ files {
     'web/phone/style.css',
     'web/phone/icon.png',
 
-    'web/kit/kit.css',            -- CS UI kit: components, Lexend, chrome icons, Font Awesome
-    'web/kit/fonts/*.woff2',
-    'web/kit/icons/*.png',
-    'web/kit/fa/css/*.css',
-    'web/kit/fa/webfonts/*.woff2',
+    'web/assets/fonts/*.woff2',   -- Lexend (variable), bundled: no CDN
+    'web/assets/fa/css/*.css',    -- Font Awesome 6 Free, solid only, bundled
+    'web/assets/fa/webfonts/*.woff2',
 
     'web/images/*.png',
     'web/images/cards/*.png',     -- the rendered cards the bank, phone and ATM show

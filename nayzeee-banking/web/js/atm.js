@@ -106,9 +106,9 @@ function applyTheme(ui) {
 
   if (ui.danger) {
     const [dr, dg, db] = hexToRgb(ui.danger);
-    root.setProperty('--red', ui.danger);
-    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
-    root.setProperty('--red-wash', `rgba(${dr},${dg},${db},.14)`);
+    // red is only the Exit / Cancel key; warnings stay amber
+    root.setProperty('--danger', ui.danger);
+    root.setProperty('--danger-rgb', `${dr},${dg},${db}`);
   }
 
   // Every place the logo can appear. A file that will not load takes

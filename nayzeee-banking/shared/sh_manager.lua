@@ -26,15 +26,15 @@ local KVP = 'nz_manager:settings'
 -- pct = stored as a fraction (0.02), shown as a percentage (2)
 NZManager.groups = {
     { id = 'general', label = 'General', items = {
-        { p = 'ServerName',         t = 'text',   l = 'City name',         h = 'Under the bank title in the UI' },
-        { p = 'UI.name',            t = 'text',   l = 'Bank name',         h = 'Title bar, intro and ATM screen' },
+        { p = 'ServerName',         t = 'text',   l = 'City name',         h = 'The ATM screen, the PIN pad and papers' },
+        { p = 'UI.name',            t = 'text',   l = 'Bank name',         h = 'The ATM screen and the phone app' },
         { p = 'Currency',           t = 'text',   l = 'Currency symbol',   max = 3 },
         { p = 'CurrencyRight',      t = 'bool',   l = 'Symbol after the amount', h = '1 500$ instead of $1 500' },
         { p = 'UI.accent',          t = 'color',  l = 'Accent colour',     h = 'Buttons, highlights and charts' },
         { p = 'UI.accentLight',     t = 'color',  l = 'Accent hover' },
         { p = 'UI.accentDark',      t = 'color',  l = 'Accent shadow' },
-        { p = 'UI.danger',          t = 'color',  l = 'Danger colour',     h = 'Money going out, warnings' },
-        { p = 'Intro.enabled',      t = 'bool',   l = 'Boot intro',        h = 'The logo sequence when the bank opens' },
+        { p = 'UI.danger',          t = 'color',  l = 'Danger colour',     h = 'Only the Close button and destructive actions' },
+        { p = 'Intro.enabled',      t = 'bool',   l = 'Boot intro',        h = 'A short loading screen when the bank opens (off by default)' },
         { p = 'Intro.tagline',      t = 'text',   l = 'Intro tagline' },
         { p = 'Notify',             t = 'select', l = 'Notifications',     o = { 'ox_lib', 'esx', 'qb', 'custom' } },
         { p = 'Locale',             t = 'text',   l = 'Language file',     h = 'A file in locales/', r = true },

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Banking</title>
+<link rel="stylesheet" href="../assets/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="../assets/fa/css/solid.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +14,7 @@
 
   <!-- ══ loading ══ -->
   <div class="splash up" id="splash">
-    <div class="mark" id="splashMark"><img src="../kit/icons/lock.png" alt="" onerror="this.parentNode.classList.add('missing')"></div>
+    <div class="mark" id="splashMark"><i class="fa-solid fa-building-columns"></i></div>
     <img class="splash-logo hidden" id="splashLogo" alt="">
     <b class="splash-name" id="splashName">Banking</b>
     <div class="splash-bar"><i></i></div>
@@ -23,12 +25,12 @@
     <div class="scroll">
       <header class="top">
         <button class="round" data-go="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.01M15 9.5v.01"/></svg>
+          <i class="fa-solid fa-gear"></i>
         </button>
         <img class="top-logo hidden" id="phoneLogo" alt="">
         <div class="top-right">
           <button class="round ghost" data-go="cards">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>
+            <i class="fa-solid fa-credit-card"></i>
           </button>
           <div class="avatar" id="avatar">—</div>
         </div>
@@ -43,10 +45,10 @@
           <button class="acct-pick" data-go="accounts">
             <span id="balanceLabel">Cash balance</span>
             <em id="balanceAcct">•••• ••••</em>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 6 15.5 12l-6 6"/></svg>
+            <i class="fa-solid fa-chevron-right"></i>
           </button>
           <button class="round tiny" id="hideBalance">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 12s3.6-6 9-6 9 6 9 6-3.6 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20 20 4"/></svg>
+            <i class="fa-solid fa-eye-slash"></i>
           </button>
         </div>
 
@@ -69,7 +71,7 @@
   <section class="tab pay-tab" data-tab="pay">
     <header class="top pay-top">
       <button class="round dark" data-go="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.01M15 9.5v.01"/></svg>
+        <i class="fa-solid fa-gear"></i>
       </button>
       <div class="top-right">
         <div class="avatar dark" id="avatarPay">—</div>
@@ -86,7 +88,7 @@
       <button data-key="clear" class="sub">C</button>
       <button data-key="0">0</button>
       <button data-key="del" class="sub">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6 20 6a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-5.5L4 12l10.5-6z"/><path d="M11 10l5 4M16 10l-5 4"/></svg>
+        <i class="fa-solid fa-delete-left"></i>
       </button>
     </div>
 
@@ -105,7 +107,7 @@
     <div class="scroll">
       <header class="top">
         <button class="round" data-go="settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5v.01M15 9.5v.01"/></svg>
+          <i class="fa-solid fa-gear"></i>
         </button>
         <div class="top-right"><div class="avatar" id="avatarAct">—</div></div>
       </header>
@@ -117,7 +119,7 @@
   <!-- ══ WHO — pick somebody to pay ══ -->
   <section class="sheet-page" data-page="who">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b id="whoTitle">Send to</b>
       <em class="page-amount" id="whoAmount"></em>
     </header>
@@ -140,7 +142,7 @@
   <!-- ══ INVESTING ══ -->
   <section class="sheet-page" data-page="invest">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Investing</b>
     </header>
     <div class="scroll pad" id="investBody"></div>
@@ -149,7 +151,7 @@
   <!-- ══ ONE ASSET ══ -->
   <section class="sheet-page dark-page" data-page="asset">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6 9 12l6 6"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-chevron-left"></i></button>
       <b id="assetName">Asset</b>
     </header>
     <div class="scroll" id="assetBody"></div>
@@ -162,7 +164,7 @@
   <!-- ══ BORROW ══ -->
   <section class="sheet-page" data-page="borrow">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Borrow</b>
     </header>
     <div class="scroll pad" id="borrowBody"></div>
@@ -171,7 +173,7 @@
   <!-- ══ sub-screens ══ -->
   <section class="sheet-page" data-page="cards">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Cards</b>
     </header>
     <div class="scroll pad" id="cardsBody"></div>
@@ -180,7 +182,7 @@
   <!-- the job's account, for anyone whose job and grade can use it -->
   <section class="sheet-page" data-page="business">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b id="bizTitle">Business</b>
     </header>
     <div class="scroll pad" id="bizBody"></div>
@@ -188,7 +190,7 @@
 
   <section class="sheet-page" data-page="accounts">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Accounts</b>
     </header>
     <div class="scroll pad" id="accountsBody"></div>
@@ -196,7 +198,7 @@
 
   <section class="sheet-page" data-page="bills">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Bills</b>
     </header>
     <div class="scroll pad" id="billsBody"></div>
@@ -204,7 +206,7 @@
 
   <section class="sheet-page" data-page="statement">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
       <b>Statement</b>
     </header>
     <div class="seg" id="stSeg">
@@ -217,7 +219,7 @@
 
   <section class="sheet-page" data-page="settings">
     <header class="page-top">
-      <button class="round" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="round" data-back><i class="fa-solid fa-xmark"></i></button>
     </header>
     <div class="scroll pad" id="settingsBody"></div>
   </section>
@@ -238,14 +240,14 @@
   <!-- ══ bottom bar ══ -->
   <nav class="bar" id="bar">
     <button data-tab-go="money">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5M5 10v9M19 10v9M9.5 10v9M14.5 10v9M3 20h18"/></svg>
+      <i class="fa-solid fa-building-columns"></i>
     </button>
     <button data-tab-go="pay">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3v18M16.5 7.2A4 4 0 0 0 12.8 5h-1.3a3.3 3.3 0 0 0 0 6.6h1a3.4 3.4 0 0 1 0 6.8h-1.4a4.1 4.1 0 0 1-3.6-2.2"/></svg>
+      <i class="fa-solid fa-dollar-sign"></i>
     </button>
     <button data-tab-go="activity">
       <span class="dot hidden" id="actDot">0</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/></svg>
+      <i class="fa-solid fa-clock"></i>
     </button>
   </nav>
 

@@ -1,29 +1,30 @@
 /* ═══════════════════════════════════════════════════════════
-   NAYZEEE BANKING — in-world ATM screen (DUI), CS UI kit
+   NAYZEEE BANKING — in-world ATM screen (DUI)
    Rendered to a texture and drawn on the machine, so everything
    here is sized for a small panel viewed at an angle: heavy
    weights, high contrast, no hairline strokes on anything that
-   matters. Same tokens and signatures as web/kit/kit.css: teal
-   rail on panels, Lexend 800 uppercase titles with an outlined
-   last word, chrome icons, label/value cells, keycaps.
+   matters. Same palette and type as the bank menu (css/theme.css):
+   flat dark surfaces, one teal accent, amber for warnings, red
+   only on the Exit key, Lexend, Font Awesome solid icons.
    ═══════════════════════════════════════════════════════════ */
-@font-face{font-family:'Lexend';font-weight:300;src:url('../kit/fonts/lexend-300.woff2') format('woff2')}
-@font-face{font-family:'Lexend';font-weight:400;src:url('../kit/fonts/lexend-400.woff2') format('woff2')}
-@font-face{font-family:'Lexend';font-weight:500;src:url('../kit/fonts/lexend-500.woff2') format('woff2')}
-@font-face{font-family:'Lexend';font-weight:600;src:url('../kit/fonts/lexend-600.woff2') format('woff2')}
-@font-face{font-family:'Lexend';font-weight:700;src:url('../kit/fonts/lexend-700.woff2') format('woff2')}
-@font-face{font-family:'Lexend';font-weight:800;src:url('../kit/fonts/lexend-800.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-style:normal;font-weight:100 900;
+  src:url('../assets/fonts/lexend-var.woff2') format('woff2-variations'),url('../assets/fonts/lexend-var.woff2') format('woff2')}
+@font-face{font-family:'Lexend';font-style:normal;font-weight:100 900;
+  src:url('../assets/fonts/lexend-var-ext.woff2') format('woff2-variations'),url('../assets/fonts/lexend-var-ext.woff2') format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
 
 :root{
-  --pitch:#07080a; --obsidian:#0d0f12; --raise:#14171b;
-  --line:rgba(255,255,255,.1); --line-strong:rgba(255,255,255,.18); --line-hair:rgba(255,255,255,.06);
-  --ink:#f4f6f8; --muted:rgba(244,246,248,.8); --dim:rgba(244,246,248,.55);
+  --pitch:#07080A; --obsidian:#0C0C0F; --raise:#16161B;
+  --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.16); --line-hair:rgba(255,255,255,.055);
+  --ink:#F4F6F8; --muted:rgba(255,255,255,.68); --dim:rgba(255,255,255,.44);
   --teal:#08afa2; --teal-hi:#2fd8c9; --teal-lo:#067d74; --teal-ink:#00201d;
   --teal-rgb:8,175,162;
-  --teal-wash:rgba(8,175,162,.14); --teal-edge:rgba(8,175,162,.45);
-  --glow:rgba(8,175,162,.32);
-  --red:#e5484d; --red-rgb:229,72,77; --red-wash:rgba(229,72,77,.14);
-  --amber:#f5b84b;
+  --teal-wash:rgba(8,175,162,.15); --teal-edge:rgba(8,175,162,.45);
+  --glow:rgba(8,175,162,.28);
+  /* "red" is the warning colour here (declined, overdrawn); --danger is the Exit key only */
+  --red:#f0b43c; --red-rgb:240,180,60; --red-wash:rgba(240,180,60,.14);
+  --danger:#e5484d; --danger-rgb:229,72,77;
+  --amber:#f0b43c; --ok:#3dd68c;
   --icon-shadow:drop-shadow(0 10px 20px rgba(0,0,0,.8));
   --icon-glow:drop-shadow(0 10px 20px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(8,175,162,.45));
   --fast:140ms cubic-bezier(.4,0,.2,1);
@@ -143,7 +144,7 @@ kbd{
 .cells .out{color:var(--red)}
 .cells .amber{color:var(--amber)}
 .cells .crown{display:block;width:26px;height:26px;flex:none;
-  background:url('../kit/icons/crown.png') center/contain no-repeat;filter:drop-shadow(0 3px 6px rgba(0,0,0,.7))}
+  background:none}
 
 /* ═══ boot ═══ */
 .boot{display:flex;flex-direction:column;align-items:center;gap:16px;margin:auto;text-align:center}
@@ -336,11 +337,11 @@ kbd{
   box-shadow:inset -5px 0 0 var(--teal),0 0 0 1px var(--teal-edge),0 0 28px var(--glow)}
 .rail .slot.hot b::before{color:var(--teal-hi)}
 /* the right-hand bottom button is always the way out */
-.rail .slot.exit b{box-shadow:inset -4px 0 0 rgba(var(--red-rgb),.6),0 10px 24px rgba(0,0,0,.45)}
-.rail .slot.exit b::before{color:var(--red)}
-.rail .slot.exit.hot b{border-color:var(--red);
-  background:linear-gradient(245deg,rgba(var(--red-rgb),.3),rgba(var(--red-rgb),.08) 70%),var(--obsidian);
-  box-shadow:inset -5px 0 0 var(--red),0 0 28px rgba(var(--red-rgb),.3)}
+.rail .slot.exit b{box-shadow:inset -4px 0 0 rgba(var(--danger-rgb),.6),0 10px 24px rgba(0,0,0,.45)}
+.rail .slot.exit b::before{color:var(--danger)}
+.rail .slot.exit.hot b{border-color:var(--danger);
+  background:linear-gradient(245deg,rgba(var(--danger-rgb),.3),rgba(var(--danger-rgb),.08) 70%),var(--obsidian);
+  box-shadow:inset -5px 0 0 var(--danger),0 0 28px rgba(var(--danger-rgb),.3)}
 
 /* no prefers-reduced-motion rule: FiveM's CEF reports "reduce" and it froze the spinner */
 
@@ -384,3 +385,32 @@ kbd{
 #payeePick{max-width:400px}
 #payeePick .title{font-size:28px}
 #payeePick .lead{font-size:14.5px}
+
+/* ═══════════════════════════════════════════════════════════
+   TEMPLATE PALETTE
+   The menu's look carried onto the glass: flat surfaces, crisp
+   lines, Font Awesome icons in tinted tiles, amber for warnings,
+   money out in plain white, red kept for the Exit key.
+   ═══════════════════════════════════════════════════════════ */
+.screen{background:radial-gradient(120% 95% at 50% 50%,transparent 60%,rgba(0,0,0,.45)),var(--pitch)}
+.screen::before{display:none}
+.panel{border-radius:8px;border-color:var(--line);background:var(--obsidian);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.panel::before{display:none}
+.strip::before{box-shadow:none}
+
+/* icons: a teal tile with a solid glyph, no image files */
+.chrome{display:grid;place-items:center;padding:0;border-radius:12px;background:rgba(var(--teal-rgb),.15);
+  border:1px solid var(--teal-edge);color:var(--teal-hi)}
+.chrome > i{font-size:42px}
+.chrome.lg{border-radius:16px}
+.chrome.lg > i{font-size:58px}
+.chrome.sm{border-radius:8px}
+.chrome.sm > i{font-size:24px}
+.cells .crown{display:grid;place-items:center;width:auto;height:auto;font-size:18px;color:var(--teal-hi);filter:none}
+.cells .out{color:var(--ink)}
+.st-row::before{background:rgba(255,255,255,.35);box-shadow:none}
+.st-row.in::before{background:var(--teal);box-shadow:none}
+.st-row .amt{color:var(--ink)}
+.st-row.in .amt{color:var(--ok)}
+#homeBalance.negative{color:var(--amber)}
+.badge.bad{background:rgba(var(--red-rgb),.15);border-color:var(--red);box-shadow:none}

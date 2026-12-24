@@ -42,53 +42,55 @@ function applyTheme(ui) {
   root.setProperty('--teal-wash', `rgba(${r},${g},${b},.11)`);
   root.setProperty('--teal-edge', `rgba(${r},${g},${b},.34)`);
   root.setProperty('--teal-rgb', `${r},${g},${b}`);
+  root.setProperty('--a', `${r} ${g} ${b}`);
 
   if (ui.danger) {
     const [dr, dg, db] = hexToRgb(ui.danger);
-    root.setProperty('--red', ui.danger);
-    root.setProperty('--red-wash', `rgba(${dr},${dg},${db},.11)`);
-    root.setProperty('--red-edge', `rgba(${dr},${dg},${db},.34)`);
-    root.setProperty('--red-rgb', `${dr},${dg},${db}`);
+    // red is kept for Close and destructive actions only
+    root.setProperty('--d', `${dr} ${dg} ${db}`);
   }
-  if (ui.background) root.setProperty('--base', ui.background);
-  if (ui.panel) root.setProperty('--panel', ui.panel);
+  // the window is drawn slightly see-through, as the template asks
+  if (ui.background) root.setProperty('--bg', ui.background);
+  if (ui.panel && /^#?[0-9a-f]{3,6}$/i.test(String(ui.panel))) {
+    const [pr, pg, pb] = hexToRgb(ui.panel);
+    root.setProperty('--surface', `rgba(${pr},${pg},${pb},.92)`);
+  }
 
   applyLogo(ui.mark || ui.logo);
-
-  // the bank's own name where the generic word used to be
-  const title = document.querySelector('.bar-brand .title-txt');
-  if (title) title.innerHTML = outlineLast(ui.name || 'Banking');
 }
 
-/** "NAYZEEE BANK" → NAYZEEE <outlined>BANK</outlined>, the kit's title style. */
+/** The header shows the page's own title: each page still writes its <h1>,
+    the template lifts it into the bar. Watches both windows, so a page that
+    redraws itself later (payroll, a fetch) keeps the bar right. */
+function setPageTitle(view) {
+  if (!view) return;
+  const h = view.querySelector('.head h1, .mhead h1');
+  const t = document.getElementById(view.id === 'mgrView' ? 'mgrTitle' : 'pageTitle');
+  if (t && h) {
+    const txt = h.textContent.trim();
+    if (t.textContent !== txt) t.textContent = txt;
+  }
+}
+for (const id of ['view', 'mgrView']) {
+  const v = document.getElementById(id);
+  if (v) new MutationObserver(() => setPageTitle(v)).observe(v, { childList: true });
+}
+
+/** Kept for older callers: plain text now, the template has no outlined words. */
 function outlineLast(text) {
   const words = String(text || '').trim().split(/\s+/);
   if (words.length < 2) return esc(words[0] || '');
   const last = words.pop();
-  return `${esc(words.join(' '))} <span class="cs-outline">${esc(last)}</span>`;
+  return `${esc(words.join(' '))} ${esc(last)}`;
 }
 
-/** Swap the built-in mark for the bank's badge (Config.UI.mark), everywhere it sits. */
-function applyLogo(url) {
-  const pairs = [
-    ['brandLogo', 'brandMark'],
-    ['introLogo', 'introMark'],
-    ['pinLogo',   'pinMark']
-  ];
-
-  for (const [imgId, markId] of pairs) {
-    const img = document.getElementById(imgId);
-    const mark = document.getElementById(markId);
-    if (!img || !mark) continue;
-
-    if (url && String(url).trim() !== '') {
-      img.src = url;
-      img.onload = () => { img.classList.remove('hidden'); mark.classList.add('hidden'); };
-      img.onerror = () => { img.classList.add('hidden'); mark.classList.remove('hidden'); };
-    } else {
-      img.classList.add('hidden');
-      mark.classList.remove('hidden');
-    }
+/** The bank menu and the Banking Manager carry no logo or bank name (the template
+    header shows the page title). Config.UI.mark / logo still brand the ATM screen
+    and the phone app; here every brand slot stays hidden. */
+function applyLogo() {
+  for (const id of ['brandLogo', 'introLogo', 'pinLogo', 'brandMark', 'introMark', 'pinMark']) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
   }
 }
 
@@ -422,25 +424,25 @@ const accountsOfType = (t) => (S.data.accounts || []).filter(a => a.type === t);
 const isATM = () => S.data && S.data.context === 'atm';
 
 const ICON = {
-  in:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg>',
-  out:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg>',
-  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></svg>',
-  card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h3"/></svg>',
-  bank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6M5 10v9h14v-9M9 19v-5h6v5"/></svg>',
-  coin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2a3 3 0 0 0-5.2 2c0 2.4 5 2 5 4.2a3 3 0 0 1-5.2 1.5M12 6.5v11"/></svg>',
-  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>',
-  bag:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v3a4 4 0 0 1-4 4h-1v2h-3v-2H9a5 5 0 0 1-5-5v-2z"/></svg>',
-  bill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9.5 8h5M9.5 12h5"/></svg>',
-  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
-  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
-  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9 17.5 20 6.5"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>',
-  x:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-  pen:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/></svg>',
-  cog:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>',
-  up:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 14.5 12 8.5l6 6"/></svg>',
-  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M6 9.5 12 15.5l6-6"/></svg>',
-  none: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+  in: '<i class="fa-solid fa-arrow-down"></i>',
+  out: '<i class="fa-solid fa-arrow-up"></i>',
+  swap: '<i class="fa-solid fa-right-left"></i>',
+  card: '<i class="fa-solid fa-credit-card"></i>',
+  bank: '<i class="fa-solid fa-building-columns"></i>',
+  coin: '<i class="fa-solid fa-coins"></i>',
+  chart: '<i class="fa-solid fa-chart-column"></i>',
+  bag: '<i class="fa-solid fa-sack-dollar"></i>',
+  bill: '<i class="fa-solid fa-file-invoice-dollar"></i>',
+  clock: '<i class="fa-solid fa-clock"></i>',
+  warn: '<i class="fa-solid fa-triangle-exclamation"></i>',
+  check: '<i class="fa-solid fa-check"></i>',
+  plus: '<i class="fa-solid fa-plus"></i>',
+  x: '<i class="fa-solid fa-xmark"></i>',
+  pen: '<i class="fa-solid fa-pen"></i>',
+  cog: '<i class="fa-solid fa-gear"></i>',
+  up: '<i class="fa-solid fa-arrow-trend-up"></i>',
+  down: '<i class="fa-solid fa-arrow-trend-down"></i>',
+  none: '<i class="fa-solid fa-inbox"></i>'
 };
 
 const CAT_ICON = { deposit: 'in', withdraw: 'out', transfer: 'swap', card: 'card', loan: 'coin',
@@ -478,7 +480,7 @@ function copyText(value) {
     const ta = document.createElement('textarea');
     ta.value = value;
     ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:-100px;opacity:0';
+    ta.style.cssText = 'position:fixed;top:calc(-100 * var(--u));opacity:0';
     document.body.appendChild(ta);
     ta.select();
     ta.setSelectionRange(0, ta.value.length);
@@ -745,11 +747,9 @@ function chrome() {
   document.getElementById('walletCash').textContent = money(d.player.cash);
   document.getElementById('creditBand').textContent = d.credit.band;
   document.getElementById('version').textContent = 'v' + (d.config.version || '1.0.0');
-  document.getElementById('branchName').textContent =
-    isATM() ? 'ATM terminal' : (d.config.serverName || 'Los Santos');
   document.getElementById('statusLine').innerHTML = isATM()
-    ? 'Card verified · <b>limited service</b>'
-    : `Signed in as <b>${esc(d.player.name)}</b>`;
+    ? 'Card verified · <b>ATM</b>'
+    : '<b>Signed in</b>';
 
   document.getElementById('tallyShared').textContent = accountsOfType('shared').length;
   const tallyCards = document.getElementById('tallyCards');
@@ -811,7 +811,45 @@ function chrome() {
 
   const societyNav = document.querySelector('[data-page="society"]');
   if (societyNav) societyNav.classList.toggle('hidden', isATM() || accountsOfType('society').length === 0);
+
+  // the Credit cell repeats the tier slot when tiers are off (it then shows the credit band)
+  const credCell = document.getElementById('creditBand');
+  if (credCell) credCell.parentNode.classList.toggle('hidden', !t);
+
+  // each sidebar group heading counts the pages showing under it
+  countGroups('.frame:not(.mgr-frame) .grp', isATM());
 }
+
+/** Fill a sidebar group's count badge with the visible pages under it; hide empty groups. */
+function countGroups(selector, hideAll) {
+  document.querySelectorAll(selector).forEach(g => {
+    let n = 0, el = g.nextElementSibling;
+    while (el && !el.classList.contains('grp')) {
+      if (el.classList.contains('nav') && !el.classList.contains('hidden')) n++;
+      el = el.nextElementSibling;
+    }
+    const badge = g.querySelector('.grp-n');
+    if (badge) badge.textContent = n;
+    g.classList.toggle('hidden', !!hideAll || !n);
+  });
+}
+
+/* ── toasts drawn inside the menu ────────────────────────────
+   In game every notification goes to Config.Notify (ox_lib, ESX…).
+   The browser preview has no game to hand them to, so it draws them
+   here, top centre, in the template's style.                      */
+const TOAST_ICON = { success: 'circle-check', error: 'circle-xmark', warning: 'triangle-exclamation', inform: 'circle-info' };
+function showToast(title, body, kind) {
+  const box = document.getElementById('toasts');
+  if (!box) return;
+  const k = TOAST_ICON[kind] ? kind : 'inform';
+  const node = document.createElement('div');
+  node.className = `toast ${k}`;
+  node.innerHTML = `<i class="fa-solid fa-${TOAST_ICON[k]}"></i><div><b>${esc(title || '')}</b>${body ? `<p>${esc(body)}</p>` : ''}</div>`;
+  box.appendChild(node);
+  setTimeout(() => { node.classList.add('out'); setTimeout(() => node.remove(), 250); }, 3600);
+}
+window.showToast = showToast;
 
 /* ── the dashboard's cashflow: by day, week or month ── */
 const FLOW = {
@@ -841,7 +879,7 @@ function flowBars() {
         <div>In<em class="in">${money(m.income || 0)}</em></div>
         <div>Out<em class="out">${money(m.spending || 0)}</em></div>
         <div>Net<em class="${net >= 0 ? 'in' : 'out'}">${net >= 0 ? '+' : ''}${money(net)}</em></div></div>
-      <div class="fill" style="height:calc((100% - 20px) * ${(h / 100).toFixed(3)})"></div>
+      <div class="fill" style="height:calc((100% - calc(20 * var(--u))) * ${(h / 100).toFixed(3)})"></div>
       <span>${esc(m.label)}</span>
     </div>`;
   }).join('');
@@ -898,8 +936,8 @@ function quickActions() {
 function skeletonRows(n) {
   return Array.from({ length: n }).map(() => `
     <div class="skel"><div class="sk circ"></div>
-      <div style="flex:1"><div class="sk" style="height:9px;width:52%"></div>
-      <div class="sk" style="height:7px;width:32%;margin-top:7px"></div></div></div>`).join('');
+      <div style="flex:1"><div class="sk" style="height:calc(9 * var(--u));width:52%"></div>
+      <div class="sk" style="height:calc(7 * var(--u));width:32%;margin-top:calc(7 * var(--u))"></div></div></div>`).join('');
 }
 
 const TX = {};   // [id] = row, for the detail window
@@ -1115,7 +1153,7 @@ function pageCards() {
               <span class="count">${esc(card.number.slice(-4))}</span>
               <button class="icobtn danger" data-act="card-delete" title="Close card">${ICON.x}</button>
             </div>
-            <div class="fill-rest" style="margin-top:10px">
+            <div class="fill-rest" style="margin-top:calc(10 * var(--u))">
               ${cardDetails(card)}
               ${cardActions(card)}
             </div>`
@@ -1142,8 +1180,8 @@ function cardPanel() {
       <div class="p-body tight">
         <div class="empty">${ICON.card}<b>No card on this account yet</b>
           <span>A card lets you use ATMs and pay by terminal around the city.</span></div>
-        <button class="btn-teal wide" style="margin-top:12px" data-act="card-order">Order a card</button>
-        <button class="acctnum" style="margin-top:10px" data-act="copy"
+        <button class="btn-teal wide" style="margin-top:calc(12 * var(--u))" data-act="card-order">Order a card</button>
+        <button class="acctnum" style="margin-top:calc(10 * var(--u))" data-act="copy"
           data-value="${esc((account(S.data.primary) || {}).number)}">
           ${esc((account(S.data.primary) || {}).number)}
         </button>
@@ -1163,16 +1201,16 @@ function cardPanel() {
         <button class="icobtn" data-act="card-order" title="New card">${ICON.plus}</button>
       </div>
 
-      <div style="margin-top:12px">${cardDetails(card)}</div>
+      <div style="margin-top:calc(12 * var(--u))">${cardDetails(card)}</div>
 
-      <div style="display:flex;gap:8px;margin-top:12px">
+      <div style="display:flex;gap:calc(8 * var(--u));margin-top:calc(12 * var(--u))">
         <button class="btn-line" style="flex:1" data-act="goto" data-page="cards">Manage cards</button>
         ${card.kind !== 'debit' && card.balance > 0
           ? `<button class="btn-teal" data-act="card-pay" data-id="${card.id}">Pay card</button>`
           : `<button class="btn-red" data-act="card-report">Report lost</button>`}
       </div>
 
-      <div style="display:flex;gap:6px;margin-top:10px">
+      <div style="display:flex;gap:calc(6 * var(--u));margin-top:calc(10 * var(--u))">
         <button class="acctnum" style="flex:1" data-act="copy"
           data-value="${esc((account(S.data.primary) || {}).number)}">
           ${esc((account(S.data.primary) || {}).number)}
@@ -1323,7 +1361,7 @@ function pageShared() {
       </div>
     </div>
 
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${tabs}</div>
+    <div style="display:flex;gap:calc(8 * var(--u));flex-wrap:wrap">${tabs}</div>
 
     <div class="hero">
       <div>
@@ -1331,7 +1369,7 @@ function pageShared() {
         <div class="num">${money(acc.balance)}</div>
         <div class="acct">${esc(acc.number)}</div>
       </div>
-      <div class="acts-grid" style="width:330px">
+      <div class="acts-grid" style="width:calc(330 * var(--u))">
         <button class="act" data-act="deposit" data-account="${acc.id}">${ICON.in}Deposit</button>
         <button class="act" data-act="withdraw" data-account="${acc.id}">${ICON.out}Withdraw</button>
         <button class="act" data-act="transfer" data-account="${acc.id}">${ICON.swap}Transfer</button>
@@ -1345,7 +1383,7 @@ function pageShared() {
           <span class="tally">${S.members.length}/${S.data.config.maxSharedMembers}</span>
         </div>
         <div class="p-body tight">
-          ${isOwner ? `<div class="inline" style="margin-bottom:12px">
+          ${isOwner ? `<div class="inline" style="margin-bottom:calc(12 * var(--u))">
             <div class="field"><label>Add by server ID</label>
               <input data-act="member-id" placeholder="e.g. 42" autocomplete="off"></div>
             <button class="btn-teal" data-act="member-add">Add</button>
@@ -1368,7 +1406,7 @@ function pageSociety() {
   if (!S.societyId || !all.find(a => a.id === S.societyId)) S.societyId = all[0] && all[0].id;
   const acc = all.find(a => a.id === S.societyId);
 
-  const tabs = all.length > 1 ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${
+  const tabs = all.length > 1 ? `<div style="display:flex;gap:calc(8 * var(--u));flex-wrap:wrap">${
     all.map(a => `<button class="btn-ghost ${a.id === S.societyId ? 'on' : ''}"
       data-act="society-select" data-id="${a.id}" data-job="${esc(a.owner)}">
       ${esc(a.label)} · ${money(a.balance)}</button>`).join('')}</div>` : '';
@@ -1394,7 +1432,7 @@ function pageSociety() {
         <div class="num">${money(acc.balance)}</div>
         <div class="acct">${esc(acc.number)}</div>
       </div>
-      <div class="acts-grid" style="width:330px">
+      <div class="acts-grid" style="width:calc(330 * var(--u))">
         <button class="act" data-act="deposit" data-account="${acc.id}">${ICON.in}Deposit</button>
         <button class="act" data-act="withdraw" data-account="${acc.id}">${ICON.out}Withdraw</button>
         <button class="act" data-act="transfer" data-account="${acc.id}">${ICON.swap}Transfer</button>
@@ -1469,7 +1507,7 @@ function pageSavings() {
       <section class="panel"><div class="p-body tight">
         <div class="empty">${ICON.bag}<b>No savings account yet</b>
           <span>Interest lands automatically while the money sits untouched.</span></div>
-        <button class="btn-teal wide" style="margin-top:12px" data-act="savings-open">Open a savings account</button>
+        <button class="btn-teal wide" style="margin-top:calc(12 * var(--u))" data-act="savings-open">Open a savings account</button>
       </div></section>`;
   }
 
@@ -1499,7 +1537,7 @@ function pageSavings() {
             <button class="act" data-act="withdraw" data-account="${s.id}">${ICON.out}Withdraw</button>
             <button class="act" data-act="transfer" data-account="${s.id}">${ICON.swap}Transfer</button>
           </div>
-          <div style="margin-top:16px">
+          <div style="margin-top:calc(16 * var(--u))">
             <div class="kv"><span>Total deposited</span><b>${money(s.deposited)}</b></div>
             <div class="kv"><span>Total earned</span><b class="teal">${money(s.earned)}</b></div>
             <div class="kv"><span>Interest rate</span><b>${ratePct(s.rate)}%</b></div>
@@ -1559,7 +1597,7 @@ function pageLoans() {
         <button class="btn-teal" style="flex:1" data-act="loan-payoff" data-id="${loan.id}">Pay off</button>
       </div>
     </div>`
-    : `<div class="fill-rest"><div class="empty" style="margin-top:8px">${ICON.check}<b>No loan running</b>
+    : `<div class="fill-rest"><div class="empty" style="margin-top:calc(8 * var(--u))">${ICON.check}<b>No loan running</b>
         <span>Your credit score decides which offers you can take.</span></div></div>`;
 
   return `
@@ -1663,7 +1701,7 @@ function sparkline(points, up) {
   const span = (max - min) || 1;
   const step = 80 / (points.length - 1);
   const d = points.map((v, i) => `${(i * step).toFixed(1)},${(22 - ((v - min) / span) * 20).toFixed(1)}`).join(' ');
-  return `<svg viewBox="0 0 80 24" style="width:80px;height:24px;flex:none">
+  return `<svg viewBox="0 0 80 24" style="width:calc(80 * var(--u));height:calc(24 * var(--u));flex:none">
     <polyline points="${d}" fill="none" stroke="${up ? 'var(--teal)' : 'var(--red)'}"
       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
@@ -1675,7 +1713,7 @@ const KIND = { crypto: { label: 'Crypto', rgb: '229,165,10' }, index: { label: '
                stock: { label: 'Stock', rgb: '61,155,255' } };
 const RISK = { low: { label: 'Low risk', dots: 1, tone: 'teal' }, medium: { label: 'Medium risk', dots: 2, tone: 'amber' },
                high: { label: 'High risk', dots: 3, tone: 'red' } };
-const ALLOC = ['#08afa2', '#3d9bff', '#a873ff', '#e5a50a', '#e5484d', '#0fd4c4'];
+const ALLOC = ['#08afa2', '#3d9bff', '#a873ff', '#e5a50a', '#ff7eb6', '#0fd4c4'];
 const RANGES = [{ id: '1h', label: '1H', minutes: 60 }, { id: '6h', label: '6H', minutes: 360 }, { id: '24h', label: '24H', minutes: 1440 }];
 
 const pct = (n, digits = 2) => `${n >= 0 ? '+' : '−'}${Math.abs(n || 0).toFixed(digits)}%`;
@@ -1712,8 +1750,8 @@ function areaChart(points, up, m) {
   return `<div class="ichart" data-up="${up ? 1 : 0}">
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       <defs><linearGradient id="ifill" x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0" stop-color="${up ? '#08afa2' : '#e5484d'}" stop-opacity=".32"/>
-        <stop offset="1" stop-color="${up ? '#08afa2' : '#e5484d'}" stop-opacity="0"/></linearGradient></defs>
+        <stop offset="0" stop-color="${up ? '#08afa2' : '#f0b43c'}" stop-opacity=".32"/>
+        <stop offset="1" stop-color="${up ? '#08afa2' : '#f0b43c'}" stop-opacity="0"/></linearGradient></defs>
       ${grid}
       <polygon points="0,${H - padB} ${line} ${x(points.length - 1)},${H - padB}" fill="url(#ifill)"/>
       <polyline points="${line}" fill="none" stroke="${tone}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
@@ -1912,7 +1950,7 @@ function pageSettings() {
           ${line('autoPayBills', 'Pay bills automatically', 'New bills are settled the moment they arrive, if you can cover them.')}
           ${line('autoPayLoans', 'Pay loan instalments automatically', 'Instalments come out of your account so you never miss one.')}
           ${line('notifications', 'Account notifications', 'Get told about transfers, interest and bills as they happen.')}
-          <button class="btn-teal wide" style="margin-top:14px" data-act="settings-save">Save changes</button>
+          <button class="btn-teal wide" style="margin-top:calc(14 * var(--u))" data-act="settings-save">Save changes</button>
         </div>
       </section>
 
@@ -2019,7 +2057,7 @@ function pageStatements() {
         <div class="p-head"><div><h2>Pick a period</h2><p>Then pull the statement</p></div></div>
         <div class="p-body">
           ${picker}
-          <button class="btn-teal wide" style="margin-top:18px" data-act="st-pull">Pull statement</button>
+          <button class="btn-teal wide" style="margin-top:calc(18 * var(--u))" data-act="st-pull">Pull statement</button>
           ${S.data.config.statementFee ? `<p class="note">A ${money(S.data.config.statementFee)} fee applies.</p>` : ''}
         </div>
       </section>`;
@@ -2137,9 +2175,7 @@ function render() {
   view.classList.toggle('long', S.page === 'settings' || S.page === 'loans');
   view.scrollTop = 0;
 
-  view.querySelectorAll('.head h1').forEach(h => {
-    if (!h.children.length) h.innerHTML = outlineLast(h.textContent);
-  });
+  setPageTitle(view);
   if (typeof playRings === 'function') playRings();
   if (S.page === 'dashboard' && introSettled !== false) loadRecent();
   // behind the intro nothing is seen yet; boot() plays it once the bank slides in
@@ -2218,6 +2254,7 @@ async function loadTransactions() {
 function render2() {
   const view = document.getElementById('view');
   view.innerHTML = pageTransactions();
+  setPageTitle(view);
 }
 
 async function loadPayroll(job) {
@@ -3111,7 +3148,7 @@ function creditChart(history, score, w = 300, h = 70) {
   const line = pts.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const up = pts[pts.length - 1] >= pts[0];
   return `<svg class="cchart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-    <polygon points="0,${h} ${line} ${w},${h}" fill="${up ? 'rgba(8,175,162,.16)' : 'rgba(229,72,77,.14)'}"/>
+    <polygon points="0,${h} ${line} ${w},${h}" fill="${up ? 'rgba(8,175,162,.16)' : 'rgba(240,180,60,.14)'}"/>
     <polyline points="${line}" fill="none" stroke="${up ? 'var(--teal)' : 'var(--red)'}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
   </svg>`;
 }
@@ -3153,7 +3190,7 @@ function creditModal() {
     .map((b, i, all) => ({ label: b.label, min: Math.max(b.min, r.min), top: all[i + 1] ? all[i + 1].min : r.max }))
     .filter(b => b.top > b.min);
   const pos = Math.max(0, Math.min(100, ((c.score - r.min) / ((r.max - r.min) || 1)) * 100));
-  // each band's share of the range, less its share of the 2px gaps
+  // each band's share of the range, less its share of the calc(2 * var(--u)) gaps
   const bandWidth = (b) => `width:calc(${((Math.min(b.top, r.max) - b.min) / ((r.max - r.min) || 1)) * 100}% - ${2 * (bands.length - 1) / bands.length}px)`;
   openModal({
     title: `Credit report · ${c.score}`,

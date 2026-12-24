@@ -344,48 +344,88 @@ Perk names are free-form: add `perks = { gym = 0.5 }` to a tier and `GetDiscount
 
 ## 🎨 The interface
 
-The bank, the Banking Manager, the PIN pad, the in-world ATM screen and the phone app are all built on the NAYZEEE CS UI kit: black and white panels with the teal rail, Lexend headings with an outlined last word, chrome icons and hold-to-confirm buttons for money that can't come back. The fonts, icons and Font Awesome are bundled in `web/kit/`, so nothing is loaded from the internet. Everyday pages (dashboard, ledger, Vault, Pending, membership, cards, bills, investments) fit a 1366×768 screen without scrolling.
+The bank and the Banking Manager open as one centred window in the style of a pause menu:
 
-The dashboard shows checking against its cap as a ring, the Vault with its milestones, Pending money and the tier. The ledger filters by Deposits, Withdrawals, Transfers, Savings and Pending. The ATM screen has a status strip showing each step of the visit, labels beside the machine's real buttons (the way out in red), and the player's cash, tier and Pending money on its main menu. The phone app has a dark keypad, kit panels and Tier, Vault, Pending and Find ATM blocks.
+- **Header:** the page title, the version, and a red Close button.
+- **Left sidebar:** the player, their cash, tier, credit and Pending money, then the pages in groups (Accounts, Credit, Markets, You), each heading showing how many pages it holds.
+- **Bottom of the screen:** a key-hint pill (`D` Deposit, `W` Withdraw, `T` Transfer, `ESC` Close).
+- No boot screen, no footer, no watermark, nothing layered on top of the window.
+
+The look:
+
+- **Type and icons:** Lexend, uppercase headings and labels, tabular numbers, Font Awesome 6 solid icons.
+- **Colour:**
+  - one teal accent for the main action and the selected thing;
+  - green for money in;
+  - amber for every warning (overdue, overdrawn, money out on charts);
+  - red only on the Close button and destructive actions (freeze, cancel a bill, write off a loan, remove a branch, reset settings).
+- **Fonts and Font Awesome** are bundled in `web/assets/`, so nothing loads from the internet.
+
+The window is built on a 1920×1080 grid and scales as one piece, so it looks the same at 1280×720, 1920×1080 or 4K. The everyday pages fit without scrolling; only Loans scrolls.
+
+The PIN pad uses the same style. The in-world ATM screen and the phone app use the same colours, fonts, buttons and icons in their own layouts, and still show your server's logo and name.
+
+Files:
+
+| File | What it is |
+|---|---|
+| `web/css/theme.css` | The look: colours, type, header, sidebar, buttons, inputs, toasts, key hints. Loaded last, over `style.css` and `manager.css` (layout) |
+| `web/assets/` | Lexend (OFL) and Font Awesome 6 Free (solid), with their licences |
+| `web/mock.js` | Browser preview, below. Does nothing in game |
+
+### Previewing in a browser
+
+Open `web/index.html` straight from disk in Chrome or Edge. Outside FiveM, `mock.js` loads, fills every page with sample data, answers every NUI callback and opens the bank. Deposits, transfers, Vault locks and trades all change the sample balances, so you can click through every feature. Add one of these to the address:
+
+| Add | Opens |
+|---|---|
+| `?manager` | The Banking Manager |
+| `?atm` | The bank as reached from an ATM (card verified, short menu) |
+| `?pin` | The ATM PIN pad |
+| `?intro` | The intro, to see it while it is switched on |
+| `?page=loans` | A given page: `dashboard`, `transactions`, `savings`, `pending`, `tiers`, `shared`, `cards`, `society`, `loans`, `bills`, `scheduled`, `invest`, `statements`, `settings` |
+
+In game `window.invokeNative` exists, so `mock.js` returns on its first line.
 
 ---
 
 ## 🎨 Appearance
 
-Server owners repaint the whole UI from one block. Only `accent` really needs changing — the washes, edges and glows are derived from it at runtime.
+Server owners repaint the whole UI from one block. Only `accent` really needs changing: the tints, edges and glows are worked out from it in the UI.
 
 ```lua
 Config.UI = {
-    accent      = '#08afa2',   -- Buttons, highlights, charts, card faces
-    accentLight = '#0fd4c4',   -- Hover and glow
-    accentDark  = '#067d74',   -- Button gradient base
-    danger      = '#e5484d',   -- Negative amounts, warnings, close button
-    background  = '#08090a',   -- Shell background
-    panel       = '#0e1011',   -- Panel background
+    accent      = '#08afa2',   -- Main buttons, highlights, charts, card faces
+    accentLight = '#0fd4c4',   -- Hover
+    accentDark  = '#067d74',   -- Pressed and shadow
+    danger      = '#e5484d',   -- Only the Close button and destructive actions
+    background  = '#07080A',   -- Behind the window
+    panel       = '#0C0C0F',   -- The window itself
 }
 ```
+
+Warnings are always amber and money in is always green, whatever `danger` is set to, so red keeps meaning "this can't be undone".
 
 ### Your logo
 
 ```lua
-Config.UI.logo = 'https://i.imgur.com/yourlogo.png'
--- or from your own resource:
+Config.UI.logo = 'logo.png'           -- a file in web/images/
 Config.UI.logo = 'nui://my-assets/images/logo.png'
 ```
 
-It replaces the built-in mark on the intro **and** in the top left of the UI. If the image fails to load, the mark comes back on its own rather than leaving a gap. Landscape logos work best — it's capped at 230×78 on the intro and 104×26 in the title bar.
+The logo shows on the in-world ATM screen and in the phone app. The bank and Banking Manager windows carry no branding: the header shows the page you are on. If the image fails to load, the built-in mark comes back on its own rather than leaving a gap.
 
 ### Intro
 
 ```lua
 Config.Intro = {
-    enabled  = true,
+    enabled  = false,              -- off by default: the bank opens straight away
     duration = 1600,               -- how long it holds before the UI arrives
-    tagline  = 'Secure Banking',   -- line under the logo
+    tagline  = 'Secure Banking',   -- line under the title
 }
 ```
 
-The hand-off overlaps rather than cutting: the logo lifts away while the shell scales in behind it, then the sidebar and panels stagger in. Switching pages afterwards is instant — the stagger only plays on open.
+Turned on, a short loading screen shows the steps (connecting, loading accounts, ready) before the window scales in. With it off, the window opens at once with the same .3s scale-in.
 
 ---
 
@@ -852,7 +892,7 @@ Drop a PNG into **`web/images/`** and name it in `Config.UI.logo`:
 Config.UI.logo = 'logo.png'
 ```
 
-That is the whole job. It appears in the top left of the bank UI, on the ATM screen, on the lock screen and intro, and in the phone app. If the file is not there the built-in wordmark is used instead, so leaving it alone breaks nothing.
+That is the whole job. It appears on the ATM screen and in the phone app; the bank and Banking Manager windows carry no branding. If the file is not there the built-in mark is used instead, so leaving it alone breaks nothing.
 
 | | |
 |---|---|
@@ -1105,6 +1145,8 @@ TriggerEvent('nz_bank:paycheck', source, amount, 'Police')
 | `D` | Deposit |
 | `W` | Withdraw |
 | `T` | Transfer |
+
+The same keys are shown in the hint pill at the bottom of the screen while the bank is open. In the Banking Manager, `ESC` closes it.
 
 ---
 

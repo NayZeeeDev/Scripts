@@ -20,30 +20,29 @@ const MAP = { w: 695, h: 1045, sx: 0.09266, ox: 305.9, sy: 0.08779, oy: 698.9 };
 const toMap = (x, y) => ({ px: MAP.ox + MAP.sx * x, py: MAP.oy - MAP.sy * y });
 const toWorld = (px, py) => ({ x: (px - MAP.ox) / MAP.sx, y: (MAP.oy - py) / MAP.sy });
 
-const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const MI = {
-  bank:    svg('<path d="M3 10 12 4l9 6M5 10v9h14v-9M9 19v-5h6v5"/>'),
-  users:   svg('<circle cx="9" cy="8" r="3.2"/><path d="M2.8 19.5a6.2 6.2 0 0 1 12.4 0M16.5 5.4a3.2 3.2 0 0 1 0 5.9M18 19.5a6.4 6.4 0 0 0-2-4.4"/>'),
-  coin:    svg('<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2a3 3 0 0 0-5.2 2c0 2.4 5 2 5 4.2a3 3 0 0 1-5.2 1.5M12 6.5v11"/>'),
-  card:    svg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h3"/>'),
-  bill:    svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9.5 8h5M9.5 12h5"/>'),
-  pin:     svg('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>'),
-  search:  svg('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
-  go:      svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  move:    svg('<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'),
-  me:      svg('<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5a7 7 0 0 1 14 0"/>'),
-  machine: svg('<rect x="4" y="8" width="16" height="11" rx="2"/><path d="M8 8V5h8v3M8 13h8M10 16h4"/>'),
-  undo:    svg('<path d="M4 9h11a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/>'),
-  trash:   svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
-  plus:    svg('<path d="M12 5v14M5 12h14"/>'),
-  minus:   svg('<path d="M5 12h14"/>'),
-  fit:     svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
-  lock:    svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-  history: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
-  export:  svg('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/>'),
-  chart:   svg('<path d="M3 17.5 9 11l4 4 8-8.5"/><path d="M15 6.5h6v6"/>'),
-  pulse:   svg('<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>'),
-  refresh: svg('<path d="M20 11a8 8 0 0 0-14.5-4.5M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5M20 20v-4h-4"/>'),
+  bank: '<i class="fa-solid fa-building-columns"></i>',
+  users: '<i class="fa-solid fa-users"></i>',
+  coin: '<i class="fa-solid fa-coins"></i>',
+  card: '<i class="fa-solid fa-credit-card"></i>',
+  bill: '<i class="fa-solid fa-file-invoice-dollar"></i>',
+  pin: '<i class="fa-solid fa-location-dot"></i>',
+  search: '<i class="fa-solid fa-magnifying-glass"></i>',
+  go: '<i class="fa-solid fa-arrow-right"></i>',
+  move: '<i class="fa-solid fa-up-down-left-right"></i>',
+  me: '<i class="fa-solid fa-user"></i>',
+  machine: '<i class="fa-solid fa-cash-register"></i>',
+  undo: '<i class="fa-solid fa-rotate-left"></i>',
+  trash: '<i class="fa-solid fa-trash"></i>',
+  plus: '<i class="fa-solid fa-plus"></i>',
+  minus: '<i class="fa-solid fa-minus"></i>',
+  fit: '<i class="fa-solid fa-expand"></i>',
+  lock: '<i class="fa-solid fa-lock"></i>',
+  history: '<i class="fa-solid fa-clock-rotate-left"></i>',
+  export: '<i class="fa-solid fa-file-export"></i>',
+  chart: '<i class="fa-solid fa-chart-line"></i>',
+  pulse: '<i class="fa-solid fa-wave-square"></i>',
+  refresh: '<i class="fa-solid fa-rotate"></i>'
 };
 
 /* ── bridge ───────────────────────────────────────────────── */
@@ -126,7 +125,7 @@ const kpi = (icon, label, value, note, opts = {}) => `
       ${note ? `<i>${note}</i>` : ''}</div></div>`;
 const skeleton = (n) => Array.from({ length: n || 6 }, () => '<div class="skel-row"></div>').join('');
 const loadingPage = (title, sub) => {
-  mView().innerHTML = `<div class="page">${mHead(title, sub)}<div class="kpis">${'<div class="skel-row" style="height:62px"></div>'.repeat(4)}</div>
+  mView().innerHTML = `<div class="page">${mHead(title, sub)}<div class="kpis">${'<div class="skel-row" style="height:calc(62 * var(--u))"></div>'.repeat(4)}</div>
     <div class="panel m-fill"><div class="pb">${skeleton(7)}</div></div></div>`;
 };
 
@@ -151,13 +150,14 @@ function countUp(root) {
 function mgrOpen(boot, page) {
   MG.boot = boot;
   if (typeof applyTheme === 'function' && boot.ui) applyTheme(boot.ui);
-  document.getElementById('mgrStatus').innerHTML = `Signed in as <b>${esc(boot.me)}</b>`;
+  document.getElementById('mgrStatus').innerHTML = '<b>Signed in</b>';
   document.getElementById('mgrName').textContent = boot.me || '—';
   document.getElementById('mgrAv').textContent = initials(boot.me) || 'ST';
   document.getElementById('mgrStack').textContent = `${boot.framework || '?'} · ${boot.inventory || '?'}`;
   document.getElementById('mgrVer').textContent = `v${boot.version || '1.0.0'}`;
   document.body.classList.remove('hud-up');
   document.body.classList.add('mgr-up');
+  if (typeof countGroups === 'function') countGroups('#mgrNav .grp');
   mgrGo(page || MG.page || 'overview');
 }
 
@@ -232,7 +232,7 @@ async function pageOverview() {
       ${mPanel('Bank health', `${mint(count)} accounts across four kinds`, `
         <div class="mix">${TYPES.map((t, i) => `<i style="width:${Math.max(0, sum(t)) / positive * 100}%;background:${TYPE_COLOUR[t]};animation-delay:${i * 90}ms"></i>`).join('')}</div>
         <div class="mix-key">${TYPES.map(t => `<div><i style="background:${TYPE_COLOUR[t]}"></i>${mCap(t)}<small>${num(t)}</small><b>${mshort(sum(t))}</b></div>`).join('')}</div>
-        <div class="sec-label" style="margin-top:6px">Right now</div>
+        <div class="sec-label" style="margin-top:calc(6 * var(--u))">Right now</div>
         <div class="kvs">
           <div><span>Frozen accounts</span><b class="${d.health.frozen ? 'red' : ''}">${d.health.frozen}</b></div>
           <div><span>Overdrawn</span><b class="${d.health.overdrawn ? 'amber' : ''}">${d.health.overdrawn} · ${mshort(d.health.below)}</b></div>
@@ -263,7 +263,7 @@ async function pageOverview() {
 
 const auditRow = (a) => `
   <div class="row"><div class="ic">${MI.history}</div>
-    <div class="row-txt"><b>${esc(a.action)}${a.target ? ` · <span class="mono" style="display:inline;font-weight:300;font-size:10.5px">${esc(a.target)}</span>` : ''}</b>
+    <div class="row-txt"><b>${esc(a.action)}${a.target ? ` · <span class="mono" style="display:inline;font-weight:300;font-size:calc(10.5 * var(--u))">${esc(a.target)}</span>` : ''}</b>
       <span>${esc(a.admin_name)}${a.detail ? ` · ${esc(a.detail)}` : ''}</span></div>
     <span class="mini" style="flex:none">${mAgo(a.at)}</span></div>`;
 
@@ -351,13 +351,13 @@ async function setRange(r) {
 async function pagePlayers() {
   mView().innerHTML = `<div class="page">
     ${mHead('Players', 'Everyone in the city, or anyone who has banked here: search by name, server ID, identifier or account number.')}
-    <div class="grid m-fill" style="grid-template-columns:310px 1fr">
+    <div class="grid m-fill" style="grid-template-columns:calc(310 * var(--u)) 1fr">
       <div class="panel">
-        <div style="padding:11px 12px 4px;flex:none"><div class="searchbox">${MI.search}<input id="mgrPlayerQ" placeholder="Name, ID, identifier, account…" value="${esc(MG.playerQ)}"></div></div>
+        <div style="padding:calc(11 * var(--u)) calc(12 * var(--u)) calc(4 * var(--u));flex:none"><div class="searchbox">${MI.search}<input id="mgrPlayerQ" placeholder="Name, ID, identifier, account…" value="${esc(MG.playerQ)}"></div></div>
         <div class="pb" id="mgrPlayerList">${skeleton(8)}</div>
         <div class="pfoot" id="mgrPlayerFoot">Loading…</div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;min-height:0" id="mgrPlayerView">
+      <div style="display:flex;flex-direction:column;gap:calc(10 * var(--u));min-height:0" id="mgrPlayerView">
         <div class="panel m-fill"><div class="pb" style="justify-content:center">${emptyBox('Pick a player', 'Their accounts, cash, cards, loans, bills and activity open here.', MI.users)}</div></div>
       </div>
     </div></div>`;
@@ -410,7 +410,7 @@ async function openPlayer(identifier) {
     </div>
     <div class="toolbar">
       ${p.src ? `<button class="btn-ghost" data-mact="wallet" data-mode="add">${MI.plus}Give cash</button>
-        <button class="btn-ghost" data-mact="wallet" data-mode="remove">${MI.minus}Take cash</button>
+        <button class="btn-ghost danger" data-mact="wallet" data-mode="remove">${MI.minus}Take cash</button>
         <button class="btn-ghost" data-mact="gotoPlayer">${MI.go}Go to them</button>` : ''}
       <button class="btn-ghost" data-mact="setCredit">${MI.chart}Set credit score</button>
       ${own[0] ? `<button class="btn-ghost" data-mact="adjust" data-id="${own[0].id}" data-label="${esc(own[0].account_number)}" data-bal="${own[0].balance}">${MI.coin}Money on ${esc(own[0].type)}</button>` : ''}
@@ -431,7 +431,7 @@ function playerTab(p) {
         <span>${esc(c.holder || '')} · ${esc(c.account_number)}${c.kind !== 'debit' ? ` · owes ${mm(c.balance)} of ${mm(c.credit_limit)}` : ''}</span></div>
       ${c.kind !== 'debit' ? `<div class="bar-mini" title="Used of the line"><i style="width:${Math.min(100, c.credit_limit ? c.balance / c.credit_limit * 100 : 0)}%"></i></div>` : ''}
       <span class="tag ${c.status === 'active' ? 'live' : 'hot'}">${esc(c.status)}</span>
-      <button class="btn-ghost" data-mact="card" data-id="${c.id}" data-to="${c.status === 'active' ? 'blocked' : 'active'}">${c.status === 'active' ? 'Block' : 'Unblock'}</button>
+      <button class="btn-ghost ${c.status === 'active' ? 'danger' : ''}" data-mact="card" data-id="${c.id}" data-to="${c.status === 'active' ? 'blocked' : 'active'}">${c.status === 'active' ? 'Block' : 'Unblock'}</button>
     </div>`).join('')}</div>` : emptyBox('No cards', 'Nothing issued.', MI.card);
 
   if (MG.ptab === 'loans') return p.loans.length ? `<div class="mlist">${p.loans.map(l => `
@@ -441,14 +441,14 @@ function playerTab(p) {
       ${l.status !== 'paid' ? `<div class="bar-mini" title="Paid off so far"><i style="width:${Math.max(3, 100 - l.remaining / Math.max(1, l.principal) * 100)}%"></i></div>` : ''}
       <span class="tag ${l.status === 'active' ? 'live' : l.status === 'paid' ? 'off' : 'hot'}">${esc(l.status)}</span>
       ${l.status !== 'paid' ? `<div class="acts">${l.missed > 0 ? `<button class="btn-ghost" data-mact="loan" data-id="${l.id}" data-do="missed">Clear missed</button>` : ''}
-        <button class="btn-ghost" data-mact="loan" data-id="${l.id}" data-do="forgive">Write off</button></div>` : ''}
+        <button class="btn-ghost danger" data-mact="loan" data-id="${l.id}" data-do="forgive">Write off</button></div>` : ''}
     </div>`).join('')}</div>` : emptyBox('No loans', 'Never borrowed.', MI.coin);
 
   if (MG.ptab === 'bills') return p.bills.length ? `<div class="mlist">${p.bills.map(b => `
     <div class="row"><div class="ic out">${MI.bill}</div>
       <div class="row-txt"><b>${esc(b.issuer_label)} · ${mm(b.amount)}</b><span>${esc(b.reason)}</span></div>
       <span class="tag ${b.status === 'overdue' ? 'hot' : 'off'}">${esc(b.status)}</span>
-      <button class="btn-ghost" data-mact="bill" data-id="${b.id}">Cancel</button></div>`).join('')}</div>`
+      <button class="btn-ghost danger" data-mact="bill" data-id="${b.id}">Cancel</button></div>`).join('')}</div>`
     : emptyBox('No open bills', 'Nothing owed to anyone.', MI.bill);
 
   if (MG.ptab === 'activity') return txTable(p.tx, true);
@@ -456,15 +456,15 @@ function playerTab(p) {
   return p.accounts.length ? `<div class="mlist">${p.accounts.map(a => `
     <div class="row">
       <div class="ic ${a.balance < 0 ? 'out' : ''}">${a.type === 'society' ? MI.bank : MI.card}</div>
-      <div class="row-txt"><b>${esc(a.label)} ${a.member ? '<em class="chip dim" style="margin-left:4px">MEMBER</em>' : ''}</b>
+      <div class="row-txt"><b>${esc(a.label)} ${a.member ? '<em class="chip dim" style="margin-left:calc(4 * var(--u))">MEMBER</em>' : ''}</b>
         <span class="mono">${esc(a.account_number)} · ${esc(a.type)}</span></div>
       ${a.frozen ? '<span class="tag hot">Frozen</span>' : ''}
       <span class="amount ${a.balance < 0 ? 'out' : ''}">${mm(a.balance)}</span>
       <div class="acts">
         <button class="btn-ghost" data-mact="adjust" data-id="${a.id}" data-label="${esc(a.account_number)}" data-bal="${a.balance}">${MI.coin}Money</button>
         <button class="btn-ghost" data-mact="history" data-id="${a.id}" data-label="${esc(a.account_number)}" title="History">${MI.history}</button>
-        <button class="btn-ghost" data-mact="rename" data-id="${a.id}" data-label="${esc(a.label)}" title="Rename">Aa</button>
-        <button class="btn-ghost ${a.frozen ? 'on' : ''}" data-mact="freeze" data-id="${a.id}" data-frozen="${a.frozen ? 1 : 0}" title="${a.frozen ? 'Unfreeze' : 'Freeze'}">${MI.lock}</button>
+        <button class="btn-ghost" data-mact="rename" data-id="${a.id}" data-label="${esc(a.label)}" title="Rename"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn-ghost ${a.frozen ? 'on' : 'danger'}" data-mact="freeze" data-id="${a.id}" data-frozen="${a.frozen ? 1 : 0}" title="${a.frozen ? 'Unfreeze' : 'Freeze'}">${MI.lock}</button>
       </div>
     </div>`).join('')}</div>` : emptyBox('No accounts', 'They get one the first time they open the bank.');
 }
@@ -508,10 +508,10 @@ document.getElementById('veil').addEventListener('click', (e) => {
 async function historyModal(id, label) {
   const res = await mPost('transactions', id);
   openModal({ title: `History · ${label}`, text: 'The last 60 moves on this account.',
-    body: `<div class="pb" style="max-height:380px;padding:0">${txTable(res.rows || [], false)}</div>`, confirm: 'Done', cancel: false,
+    body: `<div class="pb" style="max-height:calc(380 * var(--u));padding:0">${txTable(res.rows || [], false)}</div>`, confirm: 'Done', cancel: false,
     onConfirm: () => closeModal() });
   const m = document.querySelector('#veil .modal');
-  if (m) m.style.width = '640px';
+  if (m) m.style.width = 'calc(640 * var(--u))';
 }
 
 function refreshPage() {
@@ -529,13 +529,13 @@ const accountLine = (a, i, max) => `
     <div class="row-txt"><b>${esc(a.label)}</b><span class="mono">${esc(a.account_number)} · ${esc(a.type)}${a.owner ? ` · ${esc(a.owner)}` : ''}${a.members != null ? ` · ${a.members} on it` : ''}</span></div>
     ${a.frozen ? '<span class="tag hot">Frozen</span>' : ''}
     ${max ? `<div class="bar-mini"><i style="width:${Math.max(3, Math.max(0, a.balance) / max * 100)}%;animation-delay:${Math.min(i || 0, 12) * 40}ms"></i></div>` : ''}
-    <span class="amount ${a.balance < 0 ? 'out' : ''}" style="min-width:86px;text-align:right">${mm(a.balance)}</span>
+    <span class="amount ${a.balance < 0 ? 'out' : ''}" style="min-width:calc(86 * var(--u));text-align:right">${mm(a.balance)}</span>
     <div class="acts">
       ${a.type !== 'society' && a.owner ? `<button class="btn-ghost" data-owner="${esc(a.owner)}" title="Open the owner">${MI.me}</button>` : ''}
       <button class="btn-ghost" data-mact="adjust" data-id="${a.id}" data-label="${esc(a.account_number)}" data-bal="${a.balance}">${MI.coin}Money</button>
       <button class="btn-ghost" data-mact="history" data-id="${a.id}" data-label="${esc(a.account_number)}" title="History">${MI.history}</button>
-      <button class="btn-ghost" data-mact="rename" data-id="${a.id}" data-label="${esc(a.label)}" title="Rename">Aa</button>
-      <button class="btn-ghost ${a.frozen ? 'on' : ''}" data-mact="freeze" data-id="${a.id}" data-frozen="${a.frozen ? 1 : 0}" title="${a.frozen ? 'Unfreeze' : 'Freeze'}">${MI.lock}</button>
+      <button class="btn-ghost" data-mact="rename" data-id="${a.id}" data-label="${esc(a.label)}" title="Rename"><i class="fa-solid fa-pen"></i></button>
+      <button class="btn-ghost ${a.frozen ? 'on' : 'danger'}" data-mact="freeze" data-id="${a.id}" data-frozen="${a.frozen ? 1 : 0}" title="${a.frozen ? 'Unfreeze' : 'Freeze'}">${MI.lock}</button>
     </div>
   </div>`;
 
@@ -564,7 +564,7 @@ async function pageSocieties() {
 async function pageAccounts() {
   mView().innerHTML = `<div class="page">
     ${mHead('All accounts', 'Every account in the bank, largest first. Search by number, name, owner or job.')}
-    <div style="display:flex;gap:10px;align-items:center;flex:none">
+    <div style="display:flex;gap:calc(10 * var(--u));align-items:center;flex:none">
       <div class="searchbox">${MI.search}<input id="mgrAccQ" placeholder="NZB-…, a label, an identifier or a job" value="${esc(MG.accQ)}"></div>
       <div class="filters" id="mgrAccKinds"></div>
     </div>
@@ -619,7 +619,7 @@ function drawBranches() {
   mView().innerHTML = `<div class="page">
     ${mHead('Branches & tellers', 'Pick a branch to move its teller, place its money counter or go there. Click anywhere else on the map to teleport.',
       `<button class="btn-teal" data-mact="addBranch">+ Branch where I stand</button>
-       ${b.edited ? `<button class="btn-line" data-mact="resetBranches">Back to config.lua</button>` : ''}`)}
+       ${b.edited ? `<button class="btn-red" data-mact="resetBranches">Back to config.lua</button>` : ''}`)}
     <div class="grid m-fill" style="grid-template-columns:auto 1fr">
       <div class="panel map-panel"><div class="pb flat">
         <div class="map-wrap" id="mgrMap">
@@ -632,7 +632,7 @@ function drawBranches() {
           <div class="map-hint">Scroll to zoom · drag to move · <span style="color:var(--red)">●</span> you</div>
         </div>
       </div></div>
-      <div style="display:flex;flex-direction:column;gap:12px;min-height:0">${sel ? branchDetail(sel) : branchList(custom)}</div>
+      <div style="display:flex;flex-direction:column;gap:calc(12 * var(--u));min-height:0">${sel ? branchDetail(sel) : branchList(custom)}</div>
     </div></div>`;
   fitMap();
   mapWire();
@@ -659,7 +659,7 @@ function branchList(custom) {
         <div class="ic">${MI.pin}</div>
         <div class="row-txt"><b>${r.i} · ${esc(r.label)}</b><span class="mono">${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(1)} · ${esc(r.ped)}</span></div>
         ${r.counter ? '<em class="chip">OWN COUNTER</em>' : ''}
-        <span class="mini" style="min-width:56px;text-align:right">${fmtDist(distTo(r))}</span>
+        <span class="mini" style="min-width:calc(56 * var(--u));text-align:right">${fmtDist(distTo(r))}</span>
         <button class="btn-ghost" data-mact="gotoBranch" data-i="${r.i}">${MI.go}Go</button>
       </div>`).join('') || emptyBox('No branches', 'Stand where a teller should be and add one.', MI.pin)}</div>`, { cls: 'm-fill' })}`;
 }
@@ -706,7 +706,7 @@ function branchDetail(r) {
          </div>
          <div class="plan-box">${counterPlan(c)}</div>
        </div>`,
-      { flat: true, acts: `<button class="btn-ghost" data-mact="branchBack">All branches</button><button class="btn-teal" data-mact="branchSaveInfo" style="height:25px">Save</button>` })}
+      { flat: true, acts: `<button class="btn-ghost" data-mact="branchBack">All branches</button><button class="btn-teal" data-mact="branchSaveInfo" style="height:calc(25 * var(--u))">Save</button>` })}
     ${mPanel('In the world', 'The tools close this panel while you work and bring it back when you finish', `
       <div class="tool-grid">
         <button class="tool" data-mact="gotoBranch" data-i="${r.i}" title="Teleport in front of the teller">${MI.go}<div><b>Go there</b><span>In front of the teller</span></div></button>
@@ -815,7 +815,7 @@ function mapWire() {
       `<div class="pin drop" style="left:${px / MAP.w * 100}%;top:${py / MAP.h * 100}%"><button><i></i></button></div>`);
     wrap.insertAdjacentHTML('beforeend', `<div class="map-pop" style="left:${Math.max(80, Math.min(wrap.clientWidth - 80, cx))}px;top:${Math.max(80, cy)}px">
       <small class="mono">${w.x.toFixed(0)}, ${w.y.toFixed(0)}</small>
-      <button class="btn-teal" style="height:27px" data-mact="teleport" data-x="${w.x.toFixed(1)}" data-y="${w.y.toFixed(1)}">Teleport here</button></div>`);
+      <button class="btn-teal" style="height:calc(27 * var(--u))" data-mact="teleport" data-x="${w.x.toFixed(1)}" data-y="${w.y.toFixed(1)}">Teleport here</button></div>`);
   };
 
   wrap.querySelector('.map-tools').addEventListener('click', (e) => {
@@ -839,7 +839,7 @@ function mSpark(hist, up) {
   const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
   const xy = pts.map((v, i) => [i / (pts.length - 1) * W, H - 2 - (v - lo) / span * (H - 4)]);
   const line = xy.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
-  const hex = up ? '#08afa2' : '#e5484d';
+  const hex = up ? '#08afa2' : '#f0b43c';
   const id = `mspark${++sparkId}`;
   return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex}" stop-opacity=".28"/><stop offset="1" stop-color="${hex}" stop-opacity="0"/></linearGradient></defs>
@@ -874,7 +874,7 @@ async function pageMarket() {
           <td class="r"><b>${mm(a.price)}</b></td><td class="r ${c >= 0 ? 'm-pos' : 'm-neg'}">${c >= 0 ? '+' : ''}${c.toFixed(2)}%</td>
           <td class="r mini">${mshort(a.floor)} · ${mshort(a.ceiling)}</td><td class="r">${a.holders}</td><td class="r">${mshort(a.invested || 0)}</td>
           <td class="r" style="white-space:nowrap"><input type="number" step="0.01" id="mkt_${esc(a.id)}" placeholder="${Number(a.price).toFixed(2)}">
-            <button class="btn-ghost" style="display:inline-flex;margin-left:6px" data-mact="setPrice" data-id="${esc(a.id)}">Set</button></td></tr>`;
+            <button class="btn-ghost" style="display:inline-flex;margin-left:calc(6 * var(--u))" data-mact="setPrice" data-id="${esc(a.id)}">Set</button></td></tr>`;
       }).join('')}</table>` : emptyBox('No assets', 'Add them to Config.Market.assets.', MI.chart), { cls: 'm-fill' })}
   </div>`;
   countUp();
@@ -909,9 +909,9 @@ function drawSettings(keepFocus) {
 
   mView().innerHTML = `<div class="page">
     ${mHead('Settings', 'Everything in config.lua, changed here and live for every player. Reset brings config.lua’s value back.',
-      `<div class="searchbox" style="width:240px">${MI.search}<input id="mgrSetQ" placeholder="Find a setting…" value="${esc(MG.setQ)}"></div>
+      `<div class="searchbox" style="width:calc(240 * var(--u))">${MI.search}<input id="mgrSetQ" placeholder="Find a setting…" value="${esc(MG.setQ)}"></div>
        <button class="btn-ghost" data-mact="export">${MI.export}Copy to config.lua</button>
-       <button class="btn-line" data-mact="resetAll" style="height:25px;font-size:11px">Reset all</button>`)}
+       <button class="btn-red sm" data-mact="resetAll">Reset all</button>`)}
     <div class="set-wrap">
       <div class="set-groups">${s.groups.map(g => `
         <button data-sgroup="${g.id}" class="${!q && current.id === g.id ? 'on' : ''}">${esc(g.label)}
@@ -919,7 +919,7 @@ function drawSettings(keepFocus) {
       <div class="panel">
         <div class="p-head"><div><h2>${q ? `Results for “${esc(MG.setQ)}”` : esc(current.label)}</h2>
           <p>${items.length} settings · ${items.filter(it => s.overridden[it.p]).length} changed here${restart ? ` · ${restart} need a restart` : ''}</p></div></div>
-        <div class="pb" style="padding:0;gap:0">${items.map(settingRow).join('') || `<div style="padding:12px">${emptyBox('No setting matches', 'Try another word.', MI.search)}</div>`}</div>
+        <div class="pb" style="padding:0;gap:0">${items.map(settingRow).join('') || `<div style="padding:calc(12 * var(--u))">${emptyBox('No setting matches', 'Try another word.', MI.search)}</div>`}</div>
         <div class="pfoot">Saves when you leave a field or press ENTER<span class="right"><b>${changedCount()}</b> changed in total</span></div>
       </div>
     </div></div>`;
@@ -1205,7 +1205,7 @@ document.getElementById('mgrView').addEventListener('click', async (e) => {
           notify('Banking Manager', ok ? 'Copied. Paste it at the bottom of config.lua.' : 'Select the text and copy it by hand.', ok ? 'success' : 'inform');
         } });
       const m = document.querySelector('#veil .modal');
-      if (m) m.style.width = '620px';
+      if (m) m.style.width = 'calc(620 * var(--u))';
       return;
     }
     case 'resetAll':
