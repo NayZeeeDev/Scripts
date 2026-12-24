@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   CHAIN SNATCH · tug of war
+   NAYZEEE CHAINS · tug of war
    The game reads the key and tells the server; this only draws it.
    ═══════════════════════════════════════════════════════════ */
 'use strict';
@@ -21,23 +21,23 @@ function tugRope(rope) {
 H['tug:start'] = (d) => {
   clearTimeout(TG.hide); TG.hide = null;
   TG.d = d;
-  $('.cl-side.me .cl-role', tugEl).textContent = d.role === 'snatcher' ? d.text.you : d.text.them;
-  $('.cl-side.me .cl-name', tugEl).textContent = 'You';
-  $('.cl-side.them .cl-role', tugEl).textContent = d.role === 'snatcher' ? d.text.them : d.text.you;
-  $('.cl-side.them .cl-name', tugEl).textContent = d.opp || '';
+  $('.tg-side.me .tg-role', tugEl).textContent = d.role === 'snatcher' ? d.text.you : d.text.them;
+  $('.tg-side.me .tg-name', tugEl).textContent = 'You';
+  $('.tg-side.them .tg-role', tugEl).textContent = d.role === 'snatcher' ? d.text.them : d.text.you;
+  $('.tg-side.them .tg-name', tugEl).textContent = d.opp || '';
   $('.tug-chain', tugEl).innerHTML = `<span class="th">${chainImg(d.image, 'gem')}</span><span class="tug-lbl">${esc(d.label)}</span>`;
   $('.tug-key', tugEl).textContent = d.key || 'SPACE';
-  $('.cl-mods', tugEl).innerHTML = d.blind && d.role === 'snatcher' ? `<span class="chip t-success">${icon('bolt')}Blindside</span>`
-    : d.blind ? `<span class="chip t-error">${icon('alert')}Grabbed from behind</span>` : '';
-  $('.cl-result', tugEl).hidden = true;
+  $('.tg-mods', tugEl).innerHTML = d.blind && d.role === 'snatcher' ? `<span class="chip acc">${icon('bolt')}Blindside</span>`
+    : d.blind ? `<span class="chip warn">${icon('alert')}Grabbed from behind</span>` : '';
+  $('.tg-result', tugEl).hidden = true;
   fillIcons(tugEl);
   tugRope(d.rope || 0);
   TG.ends = performance.now() + (d.duration || 5000);
   clearInterval(TG.timer);
   TG.timer = setInterval(() => {
     const left = Math.max(0, TG.ends - performance.now()) / 1000;
-    $('.cl-time', tugEl).textContent = left.toFixed(1);
-    $('.cl-clock', tugEl).classList.toggle('hot', left < 1.5);
+    $('.tg-time', tugEl).textContent = left.toFixed(1);
+    $('.tg-clock', tugEl).classList.toggle('hot', left < 1.5);
   }, 50);
   tugEl.hidden = false;
 };
@@ -56,11 +56,12 @@ H['tug:tick'] = (d) => {
 H['tug:end'] = (r) => {
   clearInterval(TG.timer);
   if (!TG.d) return;
-  const res = $('.cl-result', tugEl);
+  const res = $('.tg-result', tugEl);
   if (r.cancelled) { tugEl.hidden = true; TG.d = null; return; }
-  res.className = `cl-result ${r.win ? 'win' : 'lose'}`;
-  $('b', res).textContent = r.win ? (r.role === 'snatcher' ? 'Snatched' : 'Held on') : (r.role === 'snatcher' ? 'Slipped' : 'Snatched');
-  $('span', res).textContent = r.win ? (r.role === 'snatcher' ? 'It\'s yours now.' : 'They didn\'t get it.') : (r.role === 'snatcher' ? 'They held on.' : 'They took your chain.');
+  res.className = `tg-result ${r.win ? 'win' : 'lose'}`;
+  $('.tg-seal', res).innerHTML = icon(r.win ? 'ok' : 'bad');
+  $(':scope > b', res).textContent = r.win ? (r.role === 'snatcher' ? 'Snatched' : 'Held on') : (r.role === 'snatcher' ? 'Slipped' : 'Snatched');
+  $(':scope > span:last-child', res).textContent = r.win ? (r.role === 'snatcher' ? 'It\'s yours now.' : 'They didn\'t get it.') : (r.role === 'snatcher' ? 'They held on.' : 'They took your chain.');
   res.hidden = false;
   // remembered, so a new tug starting within 1.6 s (a snatch-back) isn't hidden by this one's result
   TG.hide = setTimeout(() => { TG.hide = null; tugEl.hidden = true; TG.d = null; }, 1600);

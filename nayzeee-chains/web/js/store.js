@@ -1,20 +1,14 @@
 /* ═══════════════════════════════════════════════════════════
-   CHAIN SNATCH · Jewelry store
-   The backpack shop, over the counter: brand + chips up top, wallet
-   in the corner, the name and price floating above the chain, round
-   arrows either side, pills along the bottom. Exclusive chains get
-   the gold "made for" tag above their name.
+   NAYZEEE CHAINS · Jewelry store
+   Over the counter: header row up top (page, tabs, wallet, Close),
+   the name and price floating above the chain, arrows either side,
+   finishes + actions + the key-hint bar along the bottom.
    ═══════════════════════════════════════════════════════════ */
 'use strict';
 
 (function () {
   const el = $('#store');
   const money = (n) => '$' + Math.floor(n || 0).toLocaleString('en-US');
-  const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${d}</svg>`;
-  const BAG = ic('<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>');
-  const PERSON = ic('<circle cx="12" cy="7" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/>');
-  const COUNTER = ic('<path d="M3 9l2-5h14l2 5M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9M3 9h18"/>');
-
   let D = null;
   let tab = 'buy', index = 0, mode = 'counter', busy = false;
   let list = [];
@@ -23,14 +17,15 @@
   el.innerHTML = `
     <div class="veil"></div>
     <div class="st-spin" id="stSpin"></div>
-    <div class="s-top">
-      <div class="s-brand"><div class="mark"></div><b id="stTitle">Jewelry Store</b></div>
-      <div class="s-chips" id="stTabs"></div>
-    </div>
-    <div class="s-corner">
-      <div class="s-wallet"><span id="stCur">Cash</span> <b id="stWallet">$0</b></div>
-      <button class="pill-close" id="stClose">Leave</button>
-    </div>
+    <header class="s-top">
+      <div class="s-title"><span class="mk"></span><div><span class="lbl" id="stTitle">Jewelry Store</span><h1 id="stPage">Buy</h1></div></div>
+      <nav class="tabs s-tabs" id="stTabs"></nav>
+      <div class="s-right">
+        <div class="stat s-wallet"><span class="lbl" id="stCur">Cash</span><b id="stWallet">$0</b></div>
+        <span class="ver">${VERSION}</span>
+        <button class="x-close" id="stClose">Close</button>
+      </div>
+    </header>
     <div class="s-label" id="stLabel">
       <div id="stExcl"></div>
       <div class="l-theme" id="stTheme"></div>
@@ -38,19 +33,18 @@
       <div class="l-price" id="stPrice"></div>
       <div class="l-tags" id="stTags"></div>
     </div>
-    <button class="s-arrow l" id="stPrev">${ic('<path d="M15 6l-6 6 6 6"/>')}</button>
-    <button class="s-arrow r" id="stNext">${ic('<path d="M9 6l6 6-6 6"/>')}</button>
-    <div class="s-toast" id="stToast"></div>
+    <button class="btn ic s-arrow l" id="stPrev">${icon('prev')}</button>
+    <button class="btn ic s-arrow r" id="stNext">${icon('next')}</button>
     <div class="s-bottom">
-      <div class="s-repairs hide" id="stRepairs"></div>
+      <div class="win s-repairs hide" id="stRepairs"></div>
       <div class="s-swatches" id="stSwatches"></div>
       <div class="s-actions" id="stActions">
-        <button class="s-btn" id="stTry"></button>
-        <button class="s-btn buy" id="stBuy"></button>
+        <button class="btn lg" id="stTry"></button>
+        <button class="btn lg pri" id="stBuy"></button>
       </div>
-      <div class="s-work hide" id="stWork"><i></i></div>
+      <div class="meter s-work hide" id="stWork"><i></i></div>
       <div class="s-dots" id="stDots"></div>
-      <div class="s-meta" id="stMeta"></div>
+      <div class="keys s-keys" id="stMeta"></div>
     </div>`;
   el.hidden = true;
 
@@ -83,8 +77,9 @@
   /* ---------- the chips up top: Buy · Craft · Repair ---------- */
   function renderTabs() {
     const repairs = arr(D.repairs).length;
-    const tabs = [['buy', 'Buy'], ...(D.craft ? [['craft', 'Craft']] : []), ['repair', repairs ? `Repair (${repairs})` : 'Repair']];
-    q('stTabs').innerHTML = tabs.map(([k, l]) => `<button class="s-chip ${tab === k ? 'on' : ''}" data-tab="${k}" ${busy ? 'disabled' : ''}>${l}</button>`).join('');
+    const tabs = [['buy', 'Buy'], ...(D.craft ? [['craft', 'Craft']] : []), ['repair', repairs ? `Repair <span class="badge">${repairs}</span>` : 'Repair']];
+    q('stTabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}" ${busy ? 'disabled' : ''}>${l}</button>`).join('');
+    q('stPage').textContent = ({ buy: 'Buy', craft: 'Craft', repair: 'Repair' })[tab];
   }
 
   function setTab(t) {
@@ -108,31 +103,31 @@
 
     const fill = () => {
       q('stExcl').innerHTML = it && it.exclusive && !repairing
-        ? `<span class="st-excl">${icon('user')}Made for ${esc(it.madeFor || 'you')}</span>` : '';
+        ? `<span class="chip acc solid st-excl">${icon('crown')}Made for ${esc(it.madeFor || 'you')}</span>` : '';
       if (repairing) {
         q('stTheme').textContent = 'Repairs';
         q('stName').textContent = arr(D.repairs).length ? 'Broken chains' : 'Nothing to repair';
-        q('stPrice').innerHTML = '<span style="opacity:.6;font-size:13px">Chains that snapped in a snatch</span>';
+        q('stPrice').innerHTML = '<span class="l-sub">Chains that snapped in a snatch</span>';
         q('stTags').innerHTML = '';
         return;
       }
       if (!it) {
         q('stTheme').textContent = '';
         q('stName').textContent = 'Nothing here';
-        q('stPrice').innerHTML = `<span style="opacity:.6;font-size:13px">${tab === 'craft' ? 'Nothing can be crafted' : 'Nothing for sale'}</span>`;
+        q('stPrice').innerHTML = `<span class="l-sub">${tab === 'craft' ? 'Nothing can be crafted' : 'Nothing for sale'}</span>`;
         q('stTags').innerHTML = '';
         return;
       }
       q('stTheme').textContent = it.exclusive ? 'Exclusive' : (v && v.label) || 'Jewellery';
       q('stName').textContent = it.label;
       if (tab === 'craft') {
-        q('stPrice').innerHTML = '<em>Crafted</em> from materials';
-        q('stTags').innerHTML = arr(it.recipe).map((m) => `<span class="${m.have >= m.count ? 'own' : 'no'}">${esc(m.label)} ${m.have}/${m.count}</span>`).join('');
+        q('stPrice').innerHTML = '<span class="l-sub">Crafted from materials</span>';
+        q('stTags').innerHTML = arr(it.recipe).map((m) => `<span class="chip ${m.have >= m.count ? 'ok' : 'warn'}">${icon(m.have >= m.count ? 'check' : 'x')}${esc(m.label)} <b>${m.have}/${m.count}</b></span>`).join('');
       } else {
         q('stPrice').innerHTML = `<em>${money(it.price)}</em>`;
         q('stTags').innerHTML = [
-          arr(it.variants).length > 1 ? `<span>${arr(it.variants).length} finishes</span>` : '',
-          it.recipe ? '<span>craftable</span>' : '',
+          arr(it.variants).length > 1 ? `<span class="chip">${icon('palette')}${arr(it.variants).length} finishes</span>` : '',
+          it.recipe ? `<span class="chip">${icon('hammer')}Craftable</span>` : '',
         ].join('');
       }
     };
@@ -148,16 +143,19 @@
     // repairs list
     const rp = q('stRepairs');
     rp.classList.toggle('hide', !repairing);
-    rp.innerHTML = repairing ? arr(D.repairs).map((r) => `<div class="s-repair">
+    const rps = arr(D.repairs);
+    rp.innerHTML = !repairing ? '' : `<div class="sec-h"><span class="lbl">Broken chains</span><span class="badge">${rps.length}</span></div>
+      ${rps.length ? `<div class="list">${rps.map((r) => `<div class="row s-repair">
         <span class="th">${chainImg(r.image, 'gem')}</span>
-        <div><b>${esc(r.label)}</b><small>broken</small></div>
-        <button class="s-btn buy sm" data-repair="${r.slot}" ${busy || (D.wallet && D.wallet.amount < r.price) ? 'disabled' : ''}>Repair · ${money(r.price)}</button>
-      </div>`).join('') : '';
+        <div class="row-t"><b>${esc(r.label)}</b><span class="chip warn">${icon('alert')}Broken</span></div>
+        <span class="num">${money(r.price)}</span>
+        <button class="btn sm pri" data-repair="${r.slot}" ${busy || (D.wallet && D.wallet.amount < r.price) ? 'disabled' : ''}>${icon('repair')}Repair</button>
+      </div>`).join('')}</div>` : `<div class="empty">${icon('repair')}<span>Nothing to repair. Chains that snap in a snatch show up here.</span></div>`}`;
 
     // textures
     const sw = q('stSwatches');
     sw.innerHTML = !repairing && it && arr(it.variants).length > 1
-      ? arr(it.variants).map((x) => `<button class="${x.letter === letter ? 'on' : ''}" data-letter="${x.letter}">${esc(x.label || 'Finish ' + x.letter.toUpperCase())}</button>`).join('')
+      ? arr(it.variants).map((x) => `<button class="tog ${x.letter === letter ? 'on' : ''}" data-letter="${x.letter}">${esc(x.label || 'Finish ' + x.letter.toUpperCase())}</button>`).join('')
       : '';
 
     // try on + buy / craft
@@ -165,23 +163,23 @@
     const buy = q('stBuy');
     if (tab === 'craft') {
       const ready = it && arr(it.recipe).every((m) => m.have >= m.count);
-      buy.innerHTML = `${ic('<path d="M4 20 15 9"/><path d="M15 4v2M19 8h2M18 5l1.5-1.5"/>')}${ready ? 'Craft it' : 'Missing materials'} <span class="key">ENTER</span>`;
+      buy.innerHTML = `${icon('hammer')}${ready ? 'Craft it' : 'Missing materials'}`;
       buy.disabled = !it || !ready || busy;
     } else {
-      buy.innerHTML = it ? `${BAG}Buy · ${money(it.price)} <span class="key">ENTER</span>` : 'Nothing selected';
+      buy.innerHTML = it ? `${icon('bag')}Buy <span class="btn-num">${money(it.price)}</span>` : 'Nothing selected';
       buy.disabled = !it || busy || (D.wallet && it.price > D.wallet.amount);
     }
-    q('stTry').innerHTML = mode === 'tryon' ? `${COUNTER}Back to counter <span class="key">T</span>` : `${PERSON}Try on <span class="key">T</span>`;
+    q('stTry').innerHTML = mode === 'tryon' ? `${icon('store')}Back to counter` : `${icon('shirt')}Try on`;
     q('stTry').classList.toggle('on', mode === 'tryon');
 
     // position dots
     const dots = q('stDots');
     if (repairing) dots.innerHTML = '';
     else if (list.length > 1 && list.length <= 16) dots.innerHTML = list.map((_, i) => `<i class="${i === index ? 'on' : ''}"></i>`).join('');
-    else dots.innerHTML = list.length > 16 ? `<span style="font-size:10px;color:rgba(255,255,255,.6)">${index + 1} / ${list.length}</span>` : '';
+    else dots.innerHTML = list.length > 16 ? `<span class="s-count">${index + 1} / ${list.length}</span>` : '';
 
-    q('stMeta').innerHTML = repairing ? '<span><span class="key">ESC</span> leave</span>'
-      : `<span><span class="key">A</span><span class="key">D</span> browse</span><span>drag to spin</span><span><span class="key">T</span> try on</span><span><span class="key">ESC</span> leave</span>`;
+    q('stMeta').innerHTML = repairing ? keyItem('ESC', 'Close')
+      : [keyItem('ENTER', tab === 'craft' ? 'Craft' : 'Buy', true), keyItem(['A', 'D'], 'Browse'), keyItem('DRAG', 'Spin'), keyItem('T', mode === 'tryon' ? 'Counter' : 'Try on'), keyItem('ESC', 'Close')].join('');
 
     q('stPrev').classList.toggle('hide', list.length < 2 || repairing);
     q('stNext').classList.toggle('hide', list.length < 2 || repairing);
@@ -209,15 +207,7 @@
     post('store:mode', { mode: mode === 'tryon' ? 'counter' : 'tryon' });
   }
 
-  let toastTimer = null;
-  function sToast(text, bad) {
-    const t = q('stToast');
-    t.textContent = text;
-    t.classList.toggle('bad', !!bad);
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 1400);
-  }
+  const sToast = (text, bad) => toast(text, bad ? 'warning' : 'success', 1800);
 
   function close() { post('store:close'); }
 
@@ -302,8 +292,9 @@
   };
   H['store:label'] = (p) => {
     // never let the label ride up into the chips
-    q('stLabel').style.left = Math.min(Math.max(p.x * innerWidth, 260), innerWidth - 260) + 'px';
-    q('stLabel').style.top = Math.max(p.y * innerHeight, 210) + 'px';
+    const u = U();
+    q('stLabel').style.left = Math.min(Math.max(p.x * innerWidth, 320 * u), innerWidth - 320 * u) + 'px';
+    q('stLabel').style.top = Math.max(p.y * innerHeight, 230 * u) + 'px';
   };
   H['store:mode'] = (d) => {
     mode = d.mode;
@@ -334,5 +325,5 @@
     renderTabs();
     renderItem(false);
   };
-  H['store:close'] = () => { el.hidden = true; D = null; };
+  H['store:close'] = () => { dismissModal(); el.hidden = true; D = null; };
 })();

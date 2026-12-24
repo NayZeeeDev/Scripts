@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════
-   CHAIN SNATCH · Chain Studio
-   Left: every chain. Right: Fit (neck + hand), Look, Icon, Convert.
+   NAYZEEE CHAINS · Chain Studio
+   Left: the chain sidebar. Right: Fit (neck + hand), Look, Icon, Convert.
    The character stands between the panels; drag to orbit, scroll to zoom.
    ═══════════════════════════════════════════════════════════ */
 'use strict';
@@ -41,6 +41,7 @@ H['studio:refresh'] = (d) => {
   sdRender();
 };
 H['studio:close'] = () => {
+  dismissModal();
   SD.on = false;
   sdRoot.hidden = true;
   document.body.classList.remove('studio-on');
@@ -77,8 +78,9 @@ window.addEventListener('nzc:icon', (e) => {
 });
 
 /* ─────────────── render ─────────────── */
-function sdRender() { sdLeft(); sdRight(); sdKeys(); }
+function sdRender() { sdLeft(); sdRight(); }
 
+/* sidebar: the chains, plus the status that used to sit in the header */
 function sdLeft() {
   const d = SD.d;
   const prev = $('.sd-list', $('#sdLeft'));
@@ -88,30 +90,39 @@ function sdLeft() {
   const rows = all.filter((c) => !q || c.label.toLowerCase().includes(q) || c.key.toLowerCase().includes(q));
   const fitted = all.filter((c) => c.fitted && (c.fitted.worn || c.fitted.auto)).length;
   const busy = SD.icon && SD.icon.batch;
-  $('#sdLeft').innerHTML = `<div class="ch-frame"><div class="ch-in sd-in">
-    <div class="sd-head"><div class="mark sm"></div><div class="sd-ht"><b>Chain Studio</b><span>${all.length} chain${all.length === 1 ? '' : 's'} · ${fitted} fitted on the ${d.female ? 'female' : 'male'} body</span></div><span class="ver">v1.0.0</span></div>
-    <label class="field">${icon('search')}<input id="sdSearch" placeholder="Search chains" value="${esc(SD.search)}"></label>
+  $('#sdLeft').innerHTML = `<div class="win sd-in">
+    <div class="sd-group"><span class="lbl">Chains</span><span class="badge">${all.length}</span></div>
+    <label class="inp">${icon('search')}<input id="sdSearch" placeholder="Search chains" value="${esc(SD.search)}"></label>
     <div class="sd-list">${rows.length ? rows.map((c) => {
       const v0 = arr(c.variants)[0] || {};
       return `<button class="sd-row ${c.key === d.current ? 'on' : ''}" data-sd="pick" data-v="${esc(c.key)}" ${busy ? 'disabled' : ''}>
         <span class="th">${chainImg(v0.prop, 'gem')}</span>
-        <span class="sd-rt"><b>${esc(c.label)}</b><span>${c.origin === 'server' ? 'clothing pack' : c.origin === 'config' ? 'config.lua' : 'converted'} · ${arr(c.variants).length} texture${arr(c.variants).length === 1 ? '' : 's'}</span></span>
+        <span class="sd-rt"><b>${esc(c.label)}</b><span>${c.origin === 'server' ? 'Clothing pack' : c.origin === 'config' ? 'config.lua' : 'Converted'} · ${arr(c.variants).length} texture${arr(c.variants).length === 1 ? '' : 's'}</span></span>
         <span class="sd-flags"><span class="sd-flag ${c.fitted.worn ? 'on' : c.fitted.auto ? 'auto' : ''}" title="${c.fitted.worn ? 'Neck fit saved' : c.fitted.auto ? 'Fits itself from the clothing (no save needed)' : 'Neck: not fitted yet'}">N</span><span class="sd-flag ${c.fitted.hold ? 'on' : ''}" title="Hand fit saved">H</span></span></button>`;
-    }).join('') : `<div class="empty">${icon(all.length ? 'search' : 'folder')}${all.length ? 'Nothing matches' : 'No chains yet.<br>Put chain clothing in the chains/ folder and press Build in the Convert tab.'}</div>`}</div>
-  </div></div>`;
+    }).join('') : `<div class="empty">${icon(all.length ? 'search' : 'folder')}<span>${all.length ? 'Nothing matches that search.' : 'No chains yet. Put chain clothing in the chains/ folder and press Build in Convert.'}</span></div>`}</div>
+    <div class="sd-status">
+      <div class="sd-group"><span class="lbl">Status</span></div>
+      <div class="sd-stats2">
+        <div class="stat"><span class="lbl">Fitted</span><b>${fitted}<small>/${all.length}</small></b><div class="meter"><i style="width:${all.length ? (fitted / all.length) * 100 : 0}%"></i></div></div>
+        <div class="stat"><span class="lbl">Body</span><b>${d.female ? 'Female' : 'Male'}</b></div>
+      </div>
+      <div class="sd-legend"><span><span class="sd-flag on">N</span>Neck saved</span><span><span class="sd-flag auto">N</span>Auto</span><span><span class="sd-flag on">H</span>Hand saved</span></div>
+    </div>
+  </div>`;
   const list = $('.sd-list', $('#sdLeft'));
   if (list) list.scrollTop = top;
 }
 
-function chip(attrs, label, on, dis) { return `<button class="sd-chip ${on ? 'on' : ''}" ${attrs} ${dis ? 'disabled' : ''}>${label}</button>`; }
+function chip(attrs, label, on, dis) { return `<button class="tog ${on ? 'on' : ''}" ${attrs} ${dis ? 'disabled' : ''}>${label}</button>`; }
+const sec = (title, note, body, cls = '') => `<section class="sec ${cls}"><div class="sec-h"><span class="lbl">${title}</span>${note ? `<em>${note}</em>` : ''}</div>${body}</section>`;
+const TAB_NAMES = { fit: 'Fit', look: 'Look', icon: 'Icon', convert: 'Convert' };
 
 function sdRight() {
   const d = SD.d, c = cur();
   const busy = SD.icon && SD.icon.batch;
   const v = c && arr(c.variants).find((x) => x.letter === d.variant);
-  const tabs = [['fit', 'Fit'], ['look', 'Look'], ['icon', 'Icon'], ['convert', 'Convert']];
   let body = '';
-  if (!c && SD.tab !== 'convert') body = `<div class="card empty">${icon('folder')}Convert a chain first (Convert tab).</div>`;
+  if (!c && SD.tab !== 'convert') body = `<div class="empty">${icon('folder')}<span>Convert a chain first (Convert tab).</span></div>`;
   else if (SD.tab === 'fit') body = sdFit(c);
   else if (SD.tab === 'look') {
     if (SD.lk.key !== c.key) {
@@ -124,14 +135,18 @@ function sdRight() {
   else if (SD.tab === 'icon') body = sdIcon(c);
   else body = sdConvert();
 
-  $('#sdRight').innerHTML = `<div class="ch-frame"><div class="ch-in sd-in">
-    <div class="sd-head"><div class="sd-ht"><b>${c ? esc(c.label) : 'Chain Studio'}</b><span>${c ? `${d.female ? 'Female' : 'Male'} body · texture ${esc((d.variant || 'a').toUpperCase())}${v && v.label ? ` (${esc(v.label)})` : ''} of ${arr(c.variants).length}` : '—'}</span></div>
-      <button class="pill-close" data-sd="close" ${busy ? 'disabled' : ''}>Close</button></div>
-    <div class="seg sd-seg">${tabs.map(([k, l]) => `<button class="${SD.tab === k ? 'on' : ''}" data-sd="tab" data-v="${k}" ${busy ? 'disabled' : ''}>${l}</button>`).join('')}</div>
-    ${c && arr(c.variants).length > 1 && SD.tab !== 'convert' ? `<div class="sd-tex">${arr(c.variants).map((x) => `<button class="${x.letter === d.variant ? 'on' : ''}" data-sd="variant" data-v="${x.letter}" ${busy ? 'disabled' : ''}>${esc(x.label || x.letter.toUpperCase())}</button>`).join('')}</div>` : ''}
+  $('#sdRight').innerHTML = `<div class="win sd-in">
+    <header class="hd"><span class="mk"></span><h1>${TAB_NAMES[SD.tab]}</h1><span class="sp"></span><span class="ver">${VERSION}</span>
+      <button class="x-close" data-sd="close" ${busy ? 'disabled' : ''}>Close</button></header>
+    <nav class="tabs sd-tabs">${Object.entries(TAB_NAMES).map(([k, l]) => `<button class="tab ${SD.tab === k ? 'on' : ''}" data-sd="tab" data-v="${k}" ${busy ? 'disabled' : ''}>${l}</button>`).join('')}</nav>
+    ${c && SD.tab !== 'convert' ? `<div class="sd-cur"><span class="th">${chainImg(v && v.prop, 'gem')}</span>
+      <div class="sd-ct"><b>${esc(c.label)}</b><span>${d.female ? 'Female' : 'Male'} body · texture ${esc((d.variant || 'a').toUpperCase())}${v && v.label ? ` (${esc(v.label)})` : ''} of ${arr(c.variants).length}</span></div>
+      ${c.exclusive ? `<span class="chip acc">${icon('crown')}Exclusive</span>` : ''}</div>
+      ${arr(c.variants).length > 1 ? `<div class="sd-tex">${arr(c.variants).map((x) => `<button class="tog ${x.letter === d.variant ? 'on' : ''}" data-sd="variant" data-v="${x.letter}" ${busy ? 'disabled' : ''}>${esc(x.label || x.letter.toUpperCase())}</button>`).join('')}</div>` : ''}` : ''}
     <div class="sd-scroll">${body}</div>
-  </div></div>`;
+  </div>`;
   sdValues();
+  sdKeys();
 }
 
 function sdFit(c) {
@@ -141,164 +156,137 @@ function sdFit(c) {
   arr(d.bones).forEach((b) => { (groups[b.group] = groups[b.group] || []).push(b); });
   const bone = arr(d.bones).find((b) => b.id === t.bone);
   return `
-    <div class="seg sd-seg">${[['worn', 'On the neck'], ['hold', 'In the hand']].map(([k, l]) => `<button class="${d.mode === k ? 'on' : ''}" data-sd="mode" data-v="${k}">${icon(k === 'worn' ? 'gem' : 'hand')}${l}</button>`).join('')}</div>
-    <div class="card sd-card">
-      <div class="sd-ch">Start from <em>${hold ? 'then nudge it into the hand' : 'converted chains: From clothing'}</em></div>
-      <div class="sd-chips">${arr(d.presets).map((p) => chip(`data-sd="preset" data-v="${p.key}"`, esc(p.label), false, p.from === 'clothing' && !c.hasCentre)).join('')}</div>
-      ${!hold ? `<div class="sd-note">Converted chains fit themselves: on the bone the clothing was rigged to, where it sat. Only save here to change that.</div><button class="btn sm" data-sd="fitAll">${icon('wand')}From clothing for every unfitted chain</button>` : ''}
-    </div>
-    ${hold ? `<div class="card sd-card"><div class="sd-ch">Pose <em>preview only · default is Config.Hold.Anim</em></div>
-      <div class="sd-chips">${arr(d.anims).map((a) => chip(`data-sd="pose" data-v="${a.key}"`, esc(a.label), a.key === d.holdAnim)).join('')}</div></div>` : ''}
-    <div class="card sd-card">
-      <div class="sd-ch">Move <em>character's left / right, forward / back, up / down</em></div>
+    <div class="seg">${[['worn', 'On the neck'], ['hold', 'In the hand']].map(([k, l]) => `<button class="${d.mode === k ? 'on' : ''}" data-sd="mode" data-v="${k}">${icon(k === 'worn' ? 'gem' : 'hand')}${l}</button>`).join('')}</div>
+    ${sec('Start from', hold ? 'Then nudge it into the hand' : 'Converted chains: From clothing', `
+      <div class="togs">${arr(d.presets).map((p) => chip(`data-sd="preset" data-v="${p.key}"`, esc(p.label), false, p.from === 'clothing' && !c.hasCentre)).join('')}</div>
+      ${!hold ? `<p class="note">Converted chains fit themselves: on the bone the clothing was rigged to, where it sat. Only save here to change that.</p><button class="btn sm" data-sd="fitAll">${icon('wand')}From clothing for every unfitted chain</button>` : ''}`)}
+    ${hold ? sec('Pose', 'Preview only · default is Config.Hold.Anim', `<div class="togs">${arr(d.anims).map((a) => chip(`data-sd="pose" data-v="${a.key}"`, esc(a.label), a.key === d.holdAnim)).join('')}</div>`) : ''}
+    ${sec('Move', "Character's left / right, forward / back, up / down", `
       <div class="pad">
-        <button data-move="r" data-s="-1">${icon('left')}Left</button><button data-move="f" data-s="1">${icon('up')}Forward</button><button data-move="r" data-s="1">Right${icon('right')}</button>
-        <button data-move="u" data-s="-1">${icon('down')}Down</button><button data-move="f" data-s="-1">${icon('down')}Back</button><button data-move="u" data-s="1">${icon('up')}Up</button>
+        <button class="btn" data-move="r" data-s="-1">${icon('left')}Left</button><button class="btn" data-move="f" data-s="1">${icon('up')}Forward</button><button class="btn" data-move="r" data-s="1">Right${icon('right')}</button>
+        <button class="btn" data-move="u" data-s="-1">${icon('down')}Down</button><button class="btn" data-move="f" data-s="-1">${icon('down')}Back</button><button class="btn" data-move="u" data-s="1">${icon('up')}Up</button>
       </div>
-      <div class="steps"><span>Step</span>${MOVES.map(([v, l]) => chip(`data-sd="mstep" data-v="${v}"`, l, SD.move === v)).join('')}</div>
-    </div>
-    <div class="card sd-card">
-      <div class="sd-ch">Rotate <em>around the chain's own centre</em></div>
+      <div class="steps"><span class="lbl">Step</span>${MOVES.map(([v, l]) => chip(`data-sd="mstep" data-v="${v}"`, l, SD.move === v)).join('')}</div>`)}
+    ${sec('Rotate', "Around the chain's own centre", `
       <div class="pad">
-        <button data-rot="yaw" data-s="-1">${icon('rotate')}Turn −</button><button data-rot="pitch" data-s="-1">${icon('tilt')}Tilt −</button><button data-rot="roll" data-s="-1">${icon('tilt')}Lean −</button>
-        <button data-rot="yaw" data-s="1">${icon('rotate')}Turn +</button><button data-rot="pitch" data-s="1">${icon('tilt')}Tilt +</button><button data-rot="roll" data-s="1">${icon('tilt')}Lean +</button>
+        <button class="btn" data-rot="yaw" data-s="-1">${icon('undo')}Turn −</button><button class="btn" data-rot="pitch" data-s="-1">${icon('tilt')}Tilt −</button><button class="btn" data-rot="roll" data-s="-1">${icon('lean')}Lean −</button>
+        <button class="btn" data-rot="yaw" data-s="1">${icon('rotate')}Turn +</button><button class="btn" data-rot="pitch" data-s="1">${icon('tilt')}Tilt +</button><button class="btn" data-rot="roll" data-s="1">${icon('lean')}Lean +</button>
       </div>
-      <div class="steps"><span>Step</span>${ROTS.map(([v, l]) => chip(`data-sd="rstep" data-v="${v}"`, l, SD.rot === v)).join('')}</div>
-    </div>
-    <div class="card sd-card">
-      <div class="sd-ch">Bone <em>${bone ? esc(bone.label) : t.bone}</em></div>
-      ${Object.entries(groups).map(([g, list]) => `<div class="sd-chips">${list.map((b) => chip(`data-sd="bone" data-v="${b.id}"`, esc(b.label), b.id === t.bone)).join('')}</div>`).join('')}
-    </div>
-    <div class="card sd-card">
-      <div class="sd-ch">Exact values <span class="sd-calib"><span class="dot ${d.calibrated ? 'on' : 'warn'}"></span>${d.calibrated ? 'calibrated' : 'measured mode'}</span></div>
-      <div class="vals">${['x', 'y', 'z'].map((k) => `<label>pos ${k}<input data-val="pos" data-k="${k}" value="${n4(t.pos[k])}"></label>`).join('')}
-        ${['x', 'y', 'z'].map((k) => `<label>rot ${k}<input data-val="rot" data-k="${k}" value="${n2(t.rot[k])}"></label>`).join('')}</div>
-      <div class="sd-row3"><button class="btn sm" data-sd="copy">${icon('copy')}config.lua</button><button class="btn sm" data-sd="revert">${icon('undo')}Last saved</button><button class="btn sm" data-sd="default">${icon('undo')}Default</button></div>
-    </div>
-    <div class="card sd-card">
-      <div class="sd-ch">Camera</div>
-      <div class="sd-chips">${[['front', 'Front'], ['left', 'Left'], ['right', 'Right'], ['back', 'Back'], ['top', 'Top']].map(([k, l]) => chip(`data-sd="cam" data-v="${k}"`, l)).join('')}
-        ${chip('data-sd="focus"', `${icon('eye')}Follow chain`, d.cam && d.cam.focus > 0.5)}</div>
-    </div>
+      <div class="steps"><span class="lbl">Step</span>${ROTS.map(([v, l]) => chip(`data-sd="rstep" data-v="${v}"`, l, SD.rot === v)).join('')}</div>`)}
+    ${sec('Bone', bone ? esc(bone.label) : t.bone, Object.entries(groups).map(([g, list]) => `<div class="togs">${list.map((b) => chip(`data-sd="bone" data-v="${b.id}"`, esc(b.label), b.id === t.bone)).join('')}</div>`).join(''))}
+    ${sec('Exact values', `<span class="chip ${d.calibrated ? 'ok' : 'warn'}">${icon(d.calibrated ? 'check' : 'alert')}${d.calibrated ? 'Calibrated' : 'Measured mode'}</span>`, `
+      <div class="vals">${['x', 'y', 'z'].map((k) => `<label class="fld"><span class="lbl">Pos ${k}</span><span class="inp"><input data-val="pos" data-k="${k}" value="${n4(t.pos[k])}"></span></label>`).join('')}
+        ${['x', 'y', 'z'].map((k) => `<label class="fld"><span class="lbl">Rot ${k}</span><span class="inp"><input data-val="rot" data-k="${k}" value="${n2(t.rot[k])}"></span></label>`).join('')}</div>
+      <div class="row3"><button class="btn sm" data-sd="copy">${icon('copy')}config.lua</button><button class="btn sm" data-sd="revert">${icon('undo')}Last saved</button><button class="btn sm" data-sd="default">${icon('undo')}Default</button></div>`)}
+    ${sec('Camera', '', `<div class="togs">${[['front', 'Front'], ['left', 'Left'], ['right', 'Right'], ['back', 'Back'], ['top', 'Top']].map(([k, l]) => chip(`data-sd="cam" data-v="${k}"`, l)).join('')}
+        ${chip('data-sd="focus"', `${icon('eye')}Follow chain`, d.cam && d.cam.focus > 0.5)}</div>`)}
     <div class="sd-foot">
-      <button class="btn teal" data-sd="save">${icon('save')}Save ${hold ? 'hand' : 'neck'} fit · ${d.female ? 'female' : 'male'}</button>
-      <button class="btn sm red" data-sd="clearFit" title="Forget the saved fit">${icon('x')}</button>
+      <button class="btn pri" data-sd="save">${icon('save')}Save ${hold ? 'hand' : 'neck'} fit · ${d.female ? 'female' : 'male'}</button>
+      <button class="btn ic dng" data-sd="clearFit" title="Forget the saved fit">${icon('trash')}</button>
     </div>`;
 }
 
 function sdOwners(c) {
   const o = SD.owners && SD.owners.key === c.key ? SD.owners : null;
-  if (!o) return `<div class="card sd-card"><div class="sd-ch">Owners <em>loading…</em></div></div>`;
+  if (!o) return sec('Owners', 'Loading…', `<div class="empty sm">${icon('clock')}<span>Asking the server…</span></div>`);
   const list = arr(o.owners);
   const has = (lic) => list.some((w) => w.license === lic);
   const short = (lic) => String(lic || '').replace('license:', '').slice(0, 10) + '…';
   const ST = [['diamond', 'Real diamonds'], ['moissanite', 'Moissanite'], ['fake', 'Fake'], ['none', 'No stones']];
-  return `<div class="card sd-card">
-    <div class="sd-ch">Stones <em>what a diamond tester finds · players never see this</em></div>
-    <div class="sd-chips">${ST.map(([k, l]) => chip(`data-sd="stones" data-v="${k}"`, esc(l), o.stones === k)).join('')}</div>
-    <div class="sd-note">One fake for a player: <b>/givefakechain [id] [chain] fake</b>.</div>
-  </div>
-  <div class="card sd-card">
-    <div class="sd-ch">Owners <em>${list.length ? 'only these game licenses can buy it' : 'nobody: anyone can buy it'}</em></div>
-    ${list.length ? `<div class="sd-names">${list.map((w, i) => `<div class="t-warning"><em>OWNER</em>${esc(w.name)} <span style="color:var(--ink-3);margin-left:auto">${esc(short(w.license))}</span>
-      <button class="btn sm ghost" data-sd="ownerDel" data-v="${i}" title="Remove">${icon('x')}</button></div>`).join('')}</div>` : ''}
-    <div class="sd-ch">Add from online players</div>
-    <div class="sd-chips">${arr(o.online).map((p) => chip(`data-sd="ownerAdd" data-v="${esc(p.license)}" data-n="${esc(p.name)}"`, `${icon('user')}${esc(p.name)} <span style="color:var(--ink-3)">#${p.id}</span>`, has(p.license))).join('') || '<span class="sd-note">Nobody online.</span>'}</div>
-    <div class="sd-ch">Or add someone who's offline <em>their license is in txAdmin (Players &gt; their name)</em></div>
-    <label class="field">${icon('user')}<input id="owName" maxlength="40" placeholder="Their name (shown on the chain)"></label>
-    <div class="sd-row2" style="grid-template-columns:1fr auto">
-      <label class="field">${icon('tag')}<input id="owLicense" placeholder="license:1a2b3c…"></label>
-      <button class="btn sm teal" data-sd="ownerManual">${icon('check')}Add</button>
+  return sec('Stones', 'What a diamond tester finds · players never see this', `
+    <div class="togs">${ST.map(([k, l]) => chip(`data-sd="stones" data-v="${k}"`, esc(l), o.stones === k)).join('')}</div>
+    <p class="note">One fake for a player: <b>/givefakechain [id] [chain] fake</b>.</p>`)
+  + sec('Owners', list.length ? 'Only these game licenses can buy it' : 'Nobody: anyone can buy it', `
+    ${list.length ? `<div class="list">${list.map((w, i) => `<div class="row"><span class="chip acc">${icon('crown')}Owner</span><div class="row-t"><b>${esc(w.name)}</b><span class="num">${esc(short(w.license))}</span></div>
+      <button class="btn ic sm dng" data-sd="ownerDel" data-v="${i}" title="Remove">${icon('x')}</button></div>`).join('')}</div>` : ''}
+    <span class="lbl sub">Add from online players</span>
+    <div class="togs">${arr(o.online).map((p) => chip(`data-sd="ownerAdd" data-v="${esc(p.license)}" data-n="${esc(p.name)}"`, `${icon('user')}${esc(p.name)} <span class="num dim">#${p.id}</span>`, has(p.license))).join('') || '<p class="note">Nobody online.</p>'}</div>
+    <span class="lbl sub">Or add someone who's offline</span>
+    <p class="note">Their license is in txAdmin (Players &gt; their name).</p>
+    <label class="inp">${icon('user')}<input id="owName" maxlength="40" placeholder="Their name (shown on the chain)"></label>
+    <div class="row2 tight">
+      <label class="inp">${icon('tag')}<input id="owLicense" placeholder="license:1a2b3c…"></label>
+      <button class="btn pri" data-sd="ownerManual">${icon('check')}Add</button>
     </div>
-    <div class="sd-note">Exclusive chains only show in their owners' store. Anyone else can only get one by snatching it, or being given it.</div>
-  </div>`;
+    <p class="note">Exclusive chains only show in their owners' store. Anyone else can only get one by snatching it, or being given it.</p>`);
 }
 
 function sdLook(c) {
-  return `
-    <div class="card sd-card">
-      <div class="sd-ch">Name <em>what players see</em></div>
-      <label class="field">${icon('tag')}<input id="lkLabel" maxlength="48" value="${esc(c.label)}"></label>
-      <div class="sd-ch">Store price <em>also the value on the item</em></div>
-      <label class="field"><small>$</small><input id="lkValue" type="number" min="0" value="${+c.price || 0}"></label>
-      <div class="sd-row2">
-        ${chip(`data-sd="lkSale"`, `${icon('gem')}For sale`, SD.lk.forSale)}
-        ${chip(`data-sd="lkCraft"`, `${icon('wand')}Craftable`, SD.lk.craftable)}
+  return sec('Details', '', `
+      <label class="fld"><span class="lbl">Name <em>What players see</em></span><span class="inp">${icon('tag')}<input id="lkLabel" maxlength="48" value="${esc(c.label)}"></span></label>
+      <label class="fld"><span class="lbl">Store price <em>Also the value on the item</em></span><span class="inp"><small>$</small><input id="lkValue" type="number" min="0" value="${+c.price || 0}"></span></label>
+      <div class="row2">
+        ${chip(`data-sd="lkSale"`, `${icon('bag')}For sale`, SD.lk.forSale)}
+        ${chip(`data-sd="lkCraft"`, `${icon('hammer')}Craftable`, SD.lk.craftable)}
       </div>
-      ${arr(c.variants).length > 1 ? `<div class="sd-ch">Textures <em>Gold, Silver, Iced …</em></div>
-        ${arr(c.variants).map((v) => `<label class="field"><small>${v.letter.toUpperCase()}</small><input data-vl="${v.letter}" maxlength="24" placeholder="Texture ${v.letter.toUpperCase()}" value="${esc(v.label || '')}"></label>`).join('')}` : ''}
-      <button class="btn teal" data-sd="look">${icon('save')}Save</button>
-    </div>
-    ${sdOwners(c)}
-    <div class="card sd-card">
-      <div class="sd-ch">Try it <em>texture ${esc((SD.d.variant || 'a').toUpperCase())}</em></div>
+      ${arr(c.variants).length > 1 ? `<span class="lbl sub">Textures <em>Gold, Silver, Iced …</em></span>
+        ${arr(c.variants).map((v) => `<label class="inp"><small>${v.letter.toUpperCase()}</small><input data-vl="${v.letter}" maxlength="24" placeholder="Texture ${v.letter.toUpperCase()}" value="${esc(v.label || '')}"></label>`).join('')}` : ''}
+      <button class="btn pri" data-sd="look">${icon('save')}Save</button>`)
+    + sdOwners(c)
+    + sec('Try it', `Texture ${esc((SD.d.variant || 'a').toUpperCase())}`, `
       <button class="btn" data-sd="give">${icon('gift')}Put one in my pockets</button>
-      <div class="sd-note">Key <b>${esc(c.key)}</b> · /givechain id "${esc(c.label)}"${c.origin === 'server' ? `<br>Sell it only at the jewelry store: add <b>'${esc(c.key)}'</b> to Config.Appearance.Block` : ''}</div>
-    </div>`;
+      <p class="note">Key <b>${esc(c.key)}</b> · /givechain id "${esc(c.label)}"${c.origin === 'server' ? `<br>Sell it only at the jewelry store: add <b>'${esc(c.key)}'</b> to Config.Appearance.Block` : ''}</p>`);
 }
 
 function sdIcon(c) {
   const ic = SD.icon || {};
   if (!ic.active) {
-    return `${ic.hasScreenshot === false ? `<div class="card sd-warn">${icon('alert')}<span><b>screenshot-basic</b> isn't running. chainkit's drawn icons are used until you take real ones.</span></div>` : ''}
-      <div class="card sd-card"><div class="sd-ch">Icon studio <em>${ic.size || 512}px transparent PNG</em></div>
-        <div class="sd-note">The chain floats in a lit chroma box under the map. Frame it, then shoot this one or every chain (every texture). Saved as <b>${esc((arr(c.variants).find((x) => x.letter === SD.d.variant) || {}).prop || '')}.png</b> in icons/ and ox_inventory/web/images.</div>
-        <button class="btn teal" data-sd="iconOn" ${ic.hasScreenshot === false ? 'disabled' : ''}>${icon('camera')}Enter icon studio</button></div>`;
+    return `${ic.hasScreenshot === false ? `<div class="alert warn">${icon('alert')}<span><b>screenshot-basic</b> isn't running. chainkit's drawn icons are used until you take real ones.</span></div>` : ''}
+      ${sec('Icon studio', `${ic.size || 512}px transparent PNG`, `
+        <p class="note">The chain floats in a lit chroma box under the map. Frame it, then shoot this one or every chain (every texture). Saved as <b>${esc((arr(c.variants).find((x) => x.letter === SD.d.variant) || {}).prop || '')}.png</b> in icons/ and ox_inventory/web/images.</p>
+        <button class="btn pri" data-sd="iconOn" ${ic.hasScreenshot === false ? 'disabled' : ''}>${icon('camera')}Enter icon studio</button>`)}`;
   }
   const b = ic.batch, o = ic.orbit || {};
   const near = (y, e) => Math.abs(((o.yaw - y + 540) % 360) - 180) < 3 && Math.abs(o.elev - e) < 3;
   return `
-    <div class="card sd-card"><div class="sd-ch">Backdrop <em>pick one the chain doesn't use</em></div>
-      <div class="sd-chips">${CHROMA.map(([k, col]) => chip(`data-sd="chroma" data-v="${k}"`, `<span class="sd-sw" style="background:${col}"></span>${k}`, ic.chroma === k, b)).join('')}</div></div>
-    <div class="card sd-card"><div class="sd-ch">Angle <em>or drag the view</em></div>
-      <div class="sd-chips">${ANGLES.map(([l, y, e]) => chip(`data-sd="angle" data-yaw="${y}" data-elev="${e}"`, l, near(y, e), b)).join('')}</div>
-      <div class="sd-axis"><span>Zoom</span><input type="range" id="icZoom" min="0.4" max="3" step="0.05" value="${o.zoom || 1}" ${b ? 'disabled' : ''}><b>${n2(o.zoom || 1)}</b></div></div>
-    ${b ? `<div class="card sd-card sd-prog"><div class="sd-pt"><span>Shooting every chain</span><b>${b.i} / ${b.n}</b></div>
-        <div class="sd-bar"><i style="width:${b.n ? (b.i / b.n) * 100 : 0}%"></i></div><button class="btn sm red" data-sd="iconCancel">${icon('x')}Stop</button></div>`
-      : `<div class="sd-row2"><button class="btn teal" data-sd="shoot">${icon('camera')}This chain</button><button class="btn" data-sd="batch">${icon('box')}Every chain</button></div>`}
-    ${SD.shots.length ? `<div class="card sd-card"><div class="sd-ch">Last shots</div><div class="sd-shots">${SD.shots.map((s) => `<div class="sd-shot"><img src="${s.png}" alt=""></div>`).join('')}</div></div>` : ''}
+    ${sec('Backdrop', "Pick one the chain doesn't use", `<div class="togs">${CHROMA.map(([k, col]) => chip(`data-sd="chroma" data-v="${k}"`, `<span class="sd-sw" style="background:${col}"></span>${k}`, ic.chroma === k, b)).join('')}</div>`)}
+    ${sec('Angle', 'Or drag the view', `<div class="togs">${ANGLES.map(([l, y, e]) => chip(`data-sd="angle" data-yaw="${y}" data-elev="${e}"`, l, near(y, e), b)).join('')}</div>
+      <div class="sd-axis"><span class="lbl">Zoom</span><input type="range" id="icZoom" min="0.4" max="3" step="0.05" value="${o.zoom || 1}" ${b ? 'disabled' : ''}><b class="num">${n2(o.zoom || 1)}</b></div>`)}
+    ${b ? sec('Shooting every chain', `<b class="num">${b.i} / ${b.n}</b>`, `<div class="meter"><i style="width:${b.n ? (b.i / b.n) * 100 : 0}%"></i></div><button class="btn sm" data-sd="iconCancel">${icon('x')}Stop</button>`)
+      : `<div class="row2"><button class="btn pri" data-sd="shoot">${icon('camera')}This chain</button><button class="btn" data-sd="batch">${icon('box')}Every chain</button></div>`}
+    ${SD.shots.length ? sec('Last shots', '', `<div class="sd-shots">${SD.shots.map((s) => `<div class="sd-shot"><img src="${s.png}" alt=""></div>`).join('')}</div>`) : ''}
     <button class="btn" data-sd="iconOff" ${b ? 'disabled' : ''}>${icon('left')}Back to fitting</button>`;
 }
 
 function sdConvert() {
   const k = SD.kit;
-  if (!k) return `<div class="card empty">${icon('rotate')}Asking the server…</div>`;
+  if (!k) return `<div class="empty">${icon('clock')}<span>Asking the server…</span></div>`;
   const p = SD.prog, running = !!k.running;
-  const names = (list, tag, cls) => arr(list).map((x) => `<div class="${cls}"><em>${tag}</em>${esc(x.label || x.key || x)}${x.variants > 1 ? ` · ${x.variants} textures` : ''}</div>`).join('');
+  const names = (list, tag, cls) => arr(list).map((x) => `<div class="row"><span class="chip ${cls}">${tag}</span><div class="row-t"><b>${esc(x.label || x.key || x)}</b>${x.variants > 1 ? `<span>${x.variants} textures</span>` : ''}</div></div>`).join('');
   const todo = arr(k.new).length + arr(k.changed).length;
   return `
-    ${!k.enabled ? `<div class="card sd-warn">${icon('alert')}<span>The converter is off (Config.Convert.Enabled).</span></div>` : ''}
-    ${k.enabled && !k.kit ? `<div class="card sd-warn">${icon('alert')}<span><b>chainkit</b> isn't installed for this server (${esc(k.platform || '?')}). Put it in tools/chainkit (see the README).</span></div>` : ''}
-    <div class="sd-stats">
-      <div><b>${k.chains || 0}</b><span>chains</span></div>
-      <div class="${arr(k.new).length ? 'hot' : ''}"><b>${arr(k.new).length}</b><span>new</span></div>
-      <div class="${arr(k.changed).length ? 'hot' : ''}"><b>${arr(k.changed).length}</b><span>changed</span></div>
-      <div class="${arr(k.removed).length ? 'bad' : ''}"><b>${arr(k.removed).length}</b><span>removed</span></div>
+    ${!k.enabled ? `<div class="alert warn">${icon('alert')}<span>The converter is off (Config.Convert.Enabled).</span></div>` : ''}
+    ${k.enabled && !k.kit ? `<div class="alert warn">${icon('alert')}<span><b>chainkit</b> isn't installed for this server (${esc(k.platform || '?')}). Put it in tools/chainkit (see the README).</span></div>` : ''}
+    <div class="stats4">
+      <div class="stat"><span class="lbl">Chains</span><b>${k.chains || 0}</b></div>
+      <div class="stat ${arr(k.new).length ? 'hot' : ''}"><span class="lbl">New</span><b>${arr(k.new).length}</b></div>
+      <div class="stat ${arr(k.changed).length ? 'hot' : ''}"><span class="lbl">Changed</span><b>${arr(k.changed).length}</b></div>
+      <div class="stat ${arr(k.removed).length ? 'warn' : ''}"><span class="lbl">Removed</span><b>${arr(k.removed).length}</b></div>
     </div>
-    ${todo ? `<div class="card sd-card"><div class="sd-ch">Waiting to build</div><div class="sd-names">
-      ${names(k.new, 'NEW', 't-success')}${names(k.changed, 'CHANGED', 't-warning')}</div></div>` : ''}
-    ${p ? `<div class="card sd-card sd-prog"><div class="sd-pt"><span>${p.mode === 'scan' ? 'Checking' : p.mode === 'icons' ? 'Drawing icons' : p.mode === 'prune' ? 'Removing' : 'Converting'}</span><b>${esc(p.label || '')}</b></div>
-      <div class="sd-bar"><i style="width:${p.n ? (p.i / p.n) * 100 : 8}%"></i></div><div class="sd-note">${p.n ? `${p.i} of ${p.n}` : 'working…'}</div></div>` : ''}
-    ${arr(k.problems).length ? `<div class="card sd-card"><div class="sd-ch">Couldn't convert <em>last build</em></div><div class="sd-names">
-      ${arr(k.problems).map((p) => `<div class="${p.kind === 'skip' ? 't-error' : 't-warning'}"><em>${p.kind === 'skip' ? 'SKIPPED' : 'HEAVY'}</em><span><b style="color:var(--white);font-weight:500">${esc(p.label || p.file || '')}</b> · ${esc(p.reason || '')}</span></div>`).join('')}</div></div>` : ''}
-    ${arr(k.removed).length ? `<div class="card sd-card sd-warn">${icon('alert')}<span>${arr(k.removed).length} chain(s) have no files any more. They're <b>kept</b>, so nobody loses one (an update or a renamed folder causes this).
-      <br><button class="btn sm red" data-sd="kit" data-v="prune" style="margin-top:7px" ${running || !k.kit ? 'disabled' : ''}>${icon('x')}Remove gone chains</button></span></div>` : ''}
-    <div class="card sd-card">
-      <div class="sd-ch">Convert</div>
-      <div class="sd-row2">
+    ${todo ? sec('Waiting to build', '', `<div class="list sd-names">${names(k.new, 'New', 'ok')}${names(k.changed, 'Changed', 'info')}</div>`) : ''}
+    ${p ? sec(p.mode === 'scan' ? 'Checking' : p.mode === 'icons' ? 'Drawing icons' : p.mode === 'prune' ? 'Removing' : 'Converting', `<b>${esc(p.label || '')}</b>`, `
+      <div class="meter"><i style="width:${p.n ? (p.i / p.n) * 100 : 8}%"></i></div><p class="note">${p.n ? `${p.i} of ${p.n}` : 'Working…'}</p>`) : ''}
+    ${arr(k.problems).length ? sec("Couldn't convert", 'Last build', `<div class="list sd-names">
+      ${arr(k.problems).map((p) => `<div class="row"><span class="chip ${p.kind === 'skip' ? 'warn' : 'info'}">${p.kind === 'skip' ? 'Skipped' : 'Heavy'}</span><div class="row-t"><b>${esc(p.label || p.file || '')}</b><span>${esc(p.reason || '')}</span></div></div>`).join('')}</div>`) : ''}
+    ${arr(k.removed).length ? `<div class="alert warn">${icon('alert')}<span>${arr(k.removed).length} chain(s) have no files any more. They're <b>kept</b>, so nobody loses one (an update or a renamed folder causes this).
+      <br><button class="btn sm dng" data-sd="kit" data-v="prune" ${running || !k.kit ? 'disabled' : ''}>${icon('trash')}Remove gone chains</button></span></div>` : ''}
+    ${sec('Convert', '', `
+      <div class="row2">
         <button class="btn" data-sd="kit" data-v="scan" ${running || !k.kit ? 'disabled' : ''}>${icon('search')}Check again</button>
-        <button class="btn teal" data-sd="kit" data-v="build" ${running || !k.kit ? 'disabled' : ''}>${icon('bolt')}Build${todo ? ` (${todo})` : ''}</button>
+        <button class="btn pri" data-sd="kit" data-v="build" ${running || !k.kit ? 'disabled' : ''}>${icon('bolt')}Build${todo ? ` (${todo})` : ''}</button>
         <button class="btn" data-sd="kit" data-v="rebuild" ${running || !k.kit ? 'disabled' : ''}>${icon('rotate')}Rebuild all</button>
         <button class="btn" data-sd="kit" data-v="icons" ${running || !k.kit ? 'disabled' : ''}>${icon('camera')}Redraw icons</button>
       </div>
-      <div class="sd-note">Drop chains in <b>${esc(k.folder || 'chains')}/&lt;Chain Name&gt;/</b>: the <b>.ydd</b> and every <b>_diff_</b> .ytd texture. One prop is made per texture into <b>${esc(k.out || 'nayzeee-chainprops')}</b>, which restarts by itself.</div>
-    </div>`;
+      <p class="note">Drop chains in <b>${esc(k.folder || 'chains')}/&lt;Chain Name&gt;/</b>: the <b>.ydd</b> and every <b>_diff_</b> .ytd texture. One prop is made per texture into <b>${esc(k.out || 'nayzeee-chainprops')}</b>, which restarts by itself.</p>`)}`;
 }
 
+/* the key-hint bar: what the keys do on this page; the main action is teal */
 function sdKeys() {
-  // the backpack studio's key bar
-  const ks = [['←→↑↓', 'move'], ['PG UP/DN', 'fwd/back'], ['Q E', 'turn'], ['R F', 'tilt'], ['Z C', 'lean'], ['SHIFT', 'x5'], ['ALT', 'fine']];
-  $('#sdKeys').innerHTML = ks.map(([k, l]) => `<span><span class="key">${esc(k)}</span>${esc(l)}</span>`).join('');
+  const iconOn = SD.icon && SD.icon.active;
+  const ks = iconOn ? [[['DRAG'], 'Orbit'], [['SCROLL'], 'Zoom'], [['ESC'], 'Back']]
+    : SD.tab === 'fit' ? [[['CTRL', 'S'], 'Save', true], [['← → ↑ ↓'], 'Move'], [['PG UP', 'PG DN'], 'Fwd / back'], [['Q', 'E'], 'Turn'], [['R', 'F'], 'Tilt'], [['Z', 'C'], 'Lean'], [['SHIFT'], 'x5'], [['ALT'], 'Fine']]
+      : [[['DRAG'], 'Orbit'], [['SCROLL'], 'Zoom'], [['ESC'], 'Close']];
+  $('#sdKeys').innerHTML = ks.map(([k, l, main]) => keyItem(k, l, main)).join('');
 }
 
 /* exact values without stealing focus mid-typing */
@@ -354,7 +342,7 @@ sdRoot.addEventListener('click', (e) => {
     case 'cam': return post('studio:cam', { preset: v });
     case 'focus': SD.d.cam.focus = SD.d.cam.focus > 0.5 ? 0 : 1; post('studio:cam', { focus: SD.d.cam.focus > 0.5 }); return sdRight();
     case 'save': return post('studio:save');
-    case 'clearFit': return post('studio:clearFit');
+    case 'clearFit': return confirmBox({ title: 'Forget the saved fit?', text: `The ${SD.d.mode === 'hold' ? 'hand' : 'neck'} fit for this chain goes back to automatic.`, confirm: 'Forget fit' }).then((y) => y && post('studio:clearFit'));
     case 'copy': return copyConfig();
     case 'look': {
       const vl = {};
@@ -375,7 +363,7 @@ sdRoot.addEventListener('click', (e) => {
       let lic = ($('#owLicense').value || '').trim().toLowerCase();
       const name = ($('#owName').value || '').trim() || 'Player';
       if (lic && !lic.startsWith('license:')) lic = 'license:' + lic;
-      if (!/^license:[0-9a-f]{8,}$/.test(lic)) { $('#owLicense').focus(); $('#owLicense').closest('.field').style.borderColor = 'var(--red-edge)'; return; }
+      if (!/^license:[0-9a-f]{8,}$/.test(lic)) { $('#owLicense').focus(); $('#owLicense').closest('.inp').classList.add('bad'); return; }
       const list = arr(SD.owners && SD.owners.owners);
       if (list.some((w) => w.license === lic)) return;
       list.push({ license: lic, name });
@@ -389,6 +377,10 @@ sdRoot.addEventListener('click', (e) => {
       return sdRight();
     }
     case 'ownerDel': {
+      if (!b.dataset.ok) {
+        const w = arr(SD.owners && SD.owners.owners)[+v];
+        return confirmBox({ title: 'Remove this owner?', text: `${w ? w.name : 'They'} can no longer buy this chain.`, confirm: 'Remove' }).then((y) => { if (y) { b.dataset.ok = 1; b.click(); } });
+      }
       const list = arr(SD.owners && SD.owners.owners);
       list.splice(+v, 1);
       SD.owners.owners = list;
@@ -403,7 +395,9 @@ sdRoot.addEventListener('click', (e) => {
     case 'shoot': return post('icon:capture');
     case 'batch': return post('icon:batch');
     case 'iconCancel': return post('icon:cancel');
-    case 'kit': SD.prog = { i: 0, n: 0, label: '', mode: v }; sdRight(); return post('studio:kit', { mode: v });
+    case 'kit':
+      if (v === 'prune' && !b.dataset.ok) return confirmBox({ title: 'Remove gone chains?', text: 'Chains with no files left are deleted from the map. Players holding one keep the item, but it can no longer be worn.', confirm: 'Remove' }).then((y) => { if (y) { b.dataset.ok = 1; b.click(); } });
+      SD.prog = { i: 0, n: 0, label: '', mode: v }; sdRight(); return post('studio:kit', { mode: v });
   }
 });
 

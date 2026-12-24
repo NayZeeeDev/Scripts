@@ -65,12 +65,8 @@ local function buildView(location)
     local base, h
     local ped = PlayerPedId()
     if location then
+        -- exactly where the location says: the jeweller's spot and the way she faces (toward the customers)
         base, h = location.coords, location.heading or 0.0
-        -- the counter faces whoever is shopping: from the jeweller toward you (a heading saved the wrong way round
-        -- would otherwise put the camera behind the counter)
-        local me = GetEntityCoords(ped)
-        local to = vector3(me.x - base.x, me.y - base.y, 0.0)
-        if #to > 0.45 and not d.chain and not d.cam then h = GetHeadingFromVector_2d(to.x, to.y) end
     else
         base = GetOffsetFromEntityInWorldCoords(ped, 0.0, 1.4, 0.0)
         h = (GetEntityHeading(ped) + 180.0) % 360.0
@@ -451,9 +447,6 @@ function Store.show(location)
     session = session + 1
 
     view = buildView(location)
-    -- the jeweller turns to you
-    local jeweller = location and hasPed[location]
-    if jeweller and DoesEntityExist(jeweller) then SetEntityHeading(jeweller, view.facing) end
     local tallest = 0.10
     for _, item in ipairs(data.items) do
         for _, v in ipairs(item.variants) do
@@ -592,9 +585,15 @@ CreateThread(function()
             if hash then
                 local ped = CreatePed(4, hash, loc.coords.x, loc.coords.y, loc.coords.z - 1.0, loc.heading or 0.0, false, false)
                 hasPed[loc] = ped
+                -- stand exactly on the spot, facing the way the location says, and stay that way
+                SetEntityCoordsNoOffset(ped, loc.coords.x, loc.coords.y, loc.coords.z - 1.0, false, false, false)
+                SetEntityHeading(ped, loc.heading or 0.0)
                 FreezeEntityPosition(ped, true)
                 SetEntityInvincible(ped, true)
                 SetBlockingOfNonTemporaryEvents(ped, true)
+                SetPedCanRagdoll(ped, false)
+                SetPedFleeAttributes(ped, 0, false)
+                TaskStandStill(ped, -1)
                 SetModelAsNoLongerNeeded(hash)
                 storePeds[#storePeds + 1] = ped
                 if CB.Target == 'ox_target' then

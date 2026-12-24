@@ -253,8 +253,8 @@ Config.Store = {
     Locations = {
         {
             label   = 'Vangelico',
-            -- The jeweller stands here, behind the counter; the chains float over it toward the customer
-            -- (the display always faces whoever opens the store). Stand where the jeweller should be, facing
+            -- The jeweller stands here, behind the counter, facing the way heading says; the chains float in
+            -- front of her (display.forward), toward the customers. Stand where the jeweller should be, facing
             -- the customers, and use /chainstorehere (admin) to print your spot.
             coords  = vector3(-623.4660, -230.3607, 38.0571),
             heading = 309.1874,

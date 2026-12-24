@@ -26,15 +26,19 @@ H['tester:open'] = (d) => {
   TS.count = d.count || 3; TS.done = 0; TS.rows = []; TS.text = d.text || {};
   const t = TS.text;
   tsEl.innerHTML = `<div class="ts-vig"></div>
-    <div class="ts-card ch-frame"><div class="ch-in">
-      <div class="ts-top"><span class="ts-ic">${icon('gem')}</span>
-        <div class="ts-tx"><small>${esc(t.tester_title || 'Diamond tester')}</small><b>${esc(d.label || 'Chain')}</b></div>
-        <span class="ts-count" id="tsCount">0/${TS.count}</span></div>
-      <div class="ts-live"><span class="ts-cells" id="tsLive">${tsCells(0, false)}</span></div>
-      <div class="ts-bar"><i id="tsHold"></i></div>
-      <div class="ts-say" id="tsSay">${esc(tsAimText())}</div>
-      <div class="ts-list" id="tsList">${tsList()}</div>
-    </div></div>
+    <div class="ts-card win">
+      <div class="hd sm"><span class="mk"></span><h1>${esc(t.tester_title || 'Diamond tester')}</h1><span class="badge" id="tsCount">0/${TS.count}</span></div>
+      <div class="ts-body">
+        <div class="ts-chain"><span class="lbl">Chain</span><b>${esc(d.label || 'Chain')}</b></div>
+        <div class="ts-live"><span class="lbl">Reading</span><span class="ts-cells" id="tsLive">${tsCells(0, false)}</span></div>
+        <div class="meter ts-bar"><i id="tsHold"></i></div>
+        <div class="ts-say" id="tsSay">${esc(tsAimText())}</div>
+        <div class="ts-table">
+          <div class="ts-row ts-h"><span class="ts-n">#</span><span class="ts-cells-h">Meter</span><span class="ts-r">Result</span></div>
+          <div class="ts-list" id="tsList">${tsList()}</div>
+        </div>
+      </div>
+    </div>
     <div class="ts-result" id="tsResult" hidden></div>`;
   tsEl.hidden = false;
 };
@@ -79,8 +83,8 @@ H['tester:result'] = (d) => {
   r.className = `ts-result ${d.tone || 'meh'}`;
   const sub = d.tone === 'ok' ? (TS.text.tester_sub_ok || 'Every stone conducts like diamond.')
     : d.tone === 'bad' ? (TS.text.tester_sub_bad || 'Not what it looks like.') : (TS.text.tester_sub_none || 'There’s nothing in it to test.');
-  r.innerHTML = `<div class="ch-frame"><div class="ch-in"><span class="ts-seal">${icon(d.tone === 'ok' ? 'gem' : 'x')}</span>
-    <small>${esc(d.label || '')}</small><b>${esc(d.title)}</b><span>${esc(sub)}</span></div></div>`;
+  r.innerHTML = `<div class="win"><span class="ts-seal">${icon(d.tone === 'ok' ? 'gem' : d.tone === 'bad' ? 'alert' : 'ban')}</span>
+    <span class="lbl">${esc(d.label || '')}</span><b>${esc(d.title)}</b><span class="ts-sub">${esc(sub)}</span></div>`;
   r.hidden = false;
 };
 H['tester:close'] = () => {

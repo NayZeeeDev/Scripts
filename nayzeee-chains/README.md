@@ -234,6 +234,13 @@ exports['nayzeee-chains']:GetChains()
 Client: `exports['nayzeee-chains']:IsJewelleryDrawable(ped, drawable)` (accessory slot 7), used by the
 illenium addon.
 
+## Preview the UI in a browser
+
+Open `web/index.html` in Chrome or Edge. Outside the game it loads `web/js/mock.js`, which fills every screen with
+sample chains and answers every button, so you can click through the whole UI. In game that file is never loaded.
+Pick a screen with the address hash: `#store` `#craft` `#repair` `#studio` `#look` `#icon` `#convert` `#tester`
+`#result` `#tug` `#offer` `#hint` `#confirm` `#toasts`. `Config.UI.Scale` still zooms everything.
+
 ## Performance
 
 | Thread | Idle | Busier when |
