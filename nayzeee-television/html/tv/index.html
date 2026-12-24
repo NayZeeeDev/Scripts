@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>NAYZEEE OS</title>
+<title>TV</title>
 <link rel="stylesheet" href="../vendor/fonts/lexend.css">
+<link rel="stylesheet" href="../vendor/fa/css/fontawesome.min.css">
+<link rel="stylesheet" href="../vendor/fa/css/solid.min.css">
 <link rel="stylesheet" href="tv.css">
 </head>
 <body>
@@ -12,7 +14,7 @@
   <!-- media layer -->
   <div id="player" class="player"></div>
   <div id="audioViz" class="audio-viz hidden">
-    <div class="av-art"><div class="av-mark"></div></div>
+    <div class="av-art"><i class="fa-solid fa-music av-ic"></i></div>
     <div class="av-meta"><b id="avTitle">Audio</b><span id="avSub">Now playing</span></div>
     <canvas id="avCanvas" width="1200" height="260"></canvas>
   </div>
@@ -24,7 +26,7 @@
     <div class="os-shade"></div>
 
     <aside class="rail" id="rail">
-      <div class="rail-item profile" data-rail="0"><span class="rail-ic"><span class="mark sm"></span></span><b id="railName">Guest</b></div>
+      <div class="rail-item profile" data-rail="0"><span class="rail-ic"><span class="mark"></span></span><b id="railName">Guest</b></div>
       <div class="rail-item" data-rail="1"><span class="rail-ic" data-icon="search"></span><b>Search</b></div>
       <div class="rail-item" data-rail="2"><span class="rail-ic" data-icon="source"></span><b>Sources</b></div>
       <div class="rail-item" data-rail="3"><span class="rail-ic" data-icon="home"></span><b>Home</b></div>
@@ -92,22 +94,15 @@
     </div>
   </div>
   <div class="osd-vol hidden" id="osdVol"><span data-icon="vol" id="ovIcon"></span><div class="ov-seg" id="ovSeg"></div><b id="ovNum">50</b></div>
-  <div class="osd-ch hidden" id="osdCh"><b id="ocNum">1</b><span id="ocName">Channel</span></div>
+  <div class="osd-ch hidden" id="osdCh"><b id="ocNum">1</b><div class="oc-t"><small>Channel</small><span id="ocName">Channel</span></div></div>
   <div class="osd-toast hidden" id="osdToast"></div>
 
   <!-- ambient -->
   <div class="ambient hidden" id="ambient">
     <div class="amb-blob a"></div><div class="amb-blob b"></div><div class="amb-blob c"></div>
     <div class="amb-clock"><b id="ambTime">00:00</b><span id="ambDate">Monday</span></div>
-    <div class="amb-brand"><span class="mark sm"></span><span id="ambBrand">NAYZEEE</span></div>
   </div>
 
-  <!-- boot -->
-  <div class="boot hidden" id="boot">
-    <div class="boot-mark"><span class="mark xl"></span></div>
-    <div class="boot-word" id="bootWord">NAYZEEE</div>
-    <div class="boot-line"><i></i></div>
-  </div>
 
   <div class="crt-fx" id="crtFx"></div>
   <div class="blackout" id="blackout"></div>

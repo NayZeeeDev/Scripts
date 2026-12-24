@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   NAYZEEE OS — runs inside every in-world screen (DUI)
+   TV OS — runs inside every in-world screen (DUI)
    Media playback · drift-corrected sync · 3D audio effects ·
    smart-TV home screen driven by the remote
    ═══════════════════════════════════════════════════════════ */
@@ -9,30 +9,15 @@ const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
 const playerEl = $('#player');
 
-/* ─────────────── icons (original line set) ─────────────── */
+/* ─────────────── icons (Font Awesome 6 solid, bundled) ─────────────── */
+const fa = (n) => `<i class="fa-solid fa-${n}"></i>`;
 const I = {
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
-  source: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M10 9l3 2-3 2z"/></svg>',
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>',
-  library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3.5" y="4" width="4" height="16" rx="1"/><rect x="9.5" y="4" width="4" height="16" rx="1"/><path d="m16 5.2 3.8-1 3 15.4-3.8 1z"/></svg>',
-  queue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="m15 14 5 3-5 3z" fill="currentColor"/></svg>',
-  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
-  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19.3" r=".9" fill="currentColor"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>',
-  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
-  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
-  yt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>',
-  tw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"/></svg>',
-  kk: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2.5 5 13.5h6l-1.5 8 8.5-11h-6z"/></svg>',
-  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M10 14a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1 1"/><path d="M14 10a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1-1"/></svg>',
-  tv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="m8 2.5 4 3.5 4-3.5M8 21h8"/></svg>',
-  music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>',
-  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.7"/><path d="m4 18 5.5-5.5 4 4L16 14l4.5 4.5"/></svg>',
-  film: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
-  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
-  loop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg>',
+  search: fa('magnifying-glass'), source: fa('right-to-bracket'), home: fa('house'), library: fa('photo-film'), queue: fa('list-ul'), settings: fa('gear'),
+  wifi: fa('wifi'), play: fa('play'), pause: fa('pause'), vol: fa('volume-high'), mute: fa('volume-xmark'), yt: fa('play'), tw: fa('tower-broadcast'),
+  kk: fa('bolt'), link: fa('link'), tv: fa('tv'), music: fa('music'), image: fa('image'), film: fa('film'), chev: fa('chevron-right'), loop: fa('repeat'),
+  info: fa('info'), check: fa('check'), warn: fa('exclamation'), error: fa('xmark'), moon: fa('moon'),
 };
+const SETTING_ICON = { picture: 'palette', sleep: 'moon', fit: 'expand', loop: 'repeat', ambient: 'clock', osd: 'circle-info', about: 'tv' };
 const KIND_ICON = { youtube: 'yt', twitch: 'tw', kick: 'kk', hls: 'tw', video: 'film', audio: 'music', image: 'image' };
 const KIND_LABEL = { youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', hls: 'Live stream', video: 'Video', audio: 'Audio', image: 'Image',
   tiktok: 'TikTok', vimeo: 'Vimeo', soundcloud: 'SoundCloud', streamable: 'Streamable', medal: 'Medal', instagram: 'Instagram',
@@ -159,7 +144,7 @@ class YouTubeAdapter {
       events: {
         onReady: () => { this.ready = true; this.setVolume(this.vol); if (this.m.paused) this.p.pauseVideo(); else this.p.playVideo(); syncCheck(); },
         onStateChange: (e) => this.state(e.data),
-        onError: (e) => { report('error', 'youtube ' + e.data); osdToast(e.data === 101 || e.data === 150 ? 'The owner of this video does not allow it to play on TVs' : 'This video cannot be played'); },
+        onError: (e) => { report('error', 'youtube ' + e.data); osdToast(e.data === 101 || e.data === 150 ? 'The owner of this video does not allow it to play on TVs' : 'This video cannot be played', 'error'); },
       },
     });
   }
@@ -214,7 +199,7 @@ class TwitchAdapter {
       return;
     }
     if (!m.video) this.noSync = true;
-    loadTW().then(() => this.create()).catch(() => osdToast('Twitch could not be reached'));
+    loadTW().then(() => this.create()).catch(() => osdToast('Twitch could not be reached', 'error'));
   }
   create() {
     if (this.dead) return;
@@ -245,7 +230,7 @@ class VimeoAdapter {
     this.m = m; this.t = 0; this.vol = S.audio.volume; this.seekLead = 0.4; this.paused = true;
     this.div = document.createElement('div');
     playerEl.appendChild(this.div);
-    loadVimeo().then(() => this.create()).catch(() => osdToast('Vimeo could not be reached'));
+    loadVimeo().then(() => this.create()).catch(() => osdToast('Vimeo could not be reached', 'error'));
   }
   create() {
     if (this.dead) return;
@@ -261,7 +246,7 @@ class VimeoAdapter {
       this.p.getDuration().then((d) => { if (d > 0) report('duration', d); }).catch(() => {});
       this.p.getVideoTitle().then((t) => { if (t) report('title', t); }).catch(() => {});
       syncCheck();
-    }).catch(() => osdToast('This Vimeo video cannot be embedded'));
+    }).catch(() => osdToast('This Vimeo video cannot be embedded', 'error'));
     this.p.on('timeupdate', (d) => { this.t = d.seconds; });
     this.p.on('play', () => { this.paused = false; setBuffer(false); });
     this.p.on('pause', () => { this.paused = true; });
@@ -287,7 +272,7 @@ class SoundCloudAdapter {
     this.f.allow = 'autoplay';
     this.f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(m.url)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false&buying=false&sharing=false&download=false`;
     playerEl.appendChild(this.f);
-    loadSC().then(() => this.bind()).catch(() => osdToast('SoundCloud could not be reached'));
+    loadSC().then(() => this.bind()).catch(() => osdToast('SoundCloud could not be reached', 'error'));
   }
   bind() {
     if (this.dead) return;
@@ -396,7 +381,7 @@ class HtmlAdapter {
         if (!d.fatal) return;
         if (d.type === Hls.ErrorTypes.NETWORK_ERROR && (this.retries = (this.retries || 0) + 1) < 4) this.hls.startLoad();
         else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) this.hls.recoverMediaError();
-        else { report('error', 'hls ' + d.details); osdToast('The stream could not be loaded'); }
+        else { report('error', 'hls ' + d.details); osdToast('The stream could not be loaded', 'error'); }
       });
       this.hls.loadSource(this.src);
       this.hls.attachMedia(this.el);
@@ -413,7 +398,7 @@ class HtmlAdapter {
       return;
     }
     report('error', 'media ' + (this.el.error && this.el.error.code));
-    osdToast('This file could not be played');
+    osdToast('This file could not be played', 'error');
   }
   graph() {
     if (this.ctx || !this.cors) { this.apply(); return; }
@@ -464,7 +449,7 @@ class ImageAdapter {
     this.ready = true; this.noSync = true;
     this.img = new Image();
     this.img.onload = () => setBuffer(false);
-    this.img.onerror = () => osdToast('Image could not be loaded');
+    this.img.onerror = () => osdToast('Image could not be loaded', 'error');
     this.img.src = mediaUrl(m);
     playerEl.appendChild(this.img);
   }
@@ -859,7 +844,7 @@ function activate(z, i, mine) {
     const it = listItems()[i];
     if (!it) return;
     if (it.type === 'setting') {
-      if (!it.values) { osdToast(`${S.brand.os || 'NAYZEEE OS'} ${S.brand.version || ''} · ${S.tv.label}`); return; }
+      if (!it.values) { osdToast(`Software ${S.brand.version || ''} · ${S.tv.label}`, 'info', 'About this TV'); return; }
       syncSettingRows();
       if (it.key === 'sleep') {
         const left = sleepLeft();
@@ -958,7 +943,7 @@ function cardHtml(it, focus) {
       <div class="c-meta"><b>${esc(it.title)}</b><span>${esc(it.sub || '')}${it.by ? ' · ' + esc(it.by) : ''}</span></div>
       <div class="c-prog ${m && m.live ? 'live' : ''}"><i data-np-prog style="width:${pct}%"></i></div></div>`;
   }
-  const live = it.live ? '<span class="c-badge live">● Live</span>' : '';
+  const live = it.live ? '<span class="c-badge live"><span class="ldot"></span>Live</span>' : '';
   const kind = it.num ? `<span class="c-num">${it.num}</span>` : `<span class="c-kind">${kicon(it.kind, it.brand)}</span>`;
   const prog = it.pos && it.dur ? `<span class="c-left">${minsLeft(it.pos, it.dur)}</span><div class="c-prog"><i style="width:${clamp(it.pos / it.dur, 0, 1) * 100}%"></i></div>` : '';
   return `<div class="card ${it.thumb ? '' : 'art'} ${it.ch ? 'chan' : ''} ${focus ? 'focus' : ''}" ${style}>
@@ -996,7 +981,7 @@ function heroData() {
   }
   const f = S.featured.length ? S.featured[S.heroIdx % S.featured.length] : null;
   if (f) return { chip: 'Featured', title: f.title, sub: f.subtitle || '', btn: f.url ? 'Watch Now' : 'Browse', img: f.image };
-  return { chip: S.brand.os || 'NAYZEEE OS', title: 'Welcome home', sub: 'Pick something to watch with your remote', btn: 'Browse', img: null };
+  return { chip: 'Home', title: 'Welcome home', sub: 'Pick something to watch with your remote', btn: 'Browse', img: null };
 }
 
 function heroMeta() {
@@ -1006,7 +991,7 @@ function heroMeta() {
   out.push(`<span class="hm hm-ok">${m.live ? 'Live' : m.paused ? 'Paused' : 'In sync with everyone nearby'}</span>`);
   if (m.duration) out.push(`<span class="sep"></span><span class="hm">${fmt(m.duration)}</span>`);
   if (m.items) out.push(`<span class="sep"></span><span class="hm">${m.index} of ${m.items.length}</span>`);
-  if (S.tv.loop) out.push(`<span class="sep"></span><span class="hm">${I.loop.replace('<svg', '<svg width="22" height="22"')}Repeat</span>`);
+  if (S.tv.loop) out.push(`<span class="sep"></span><span class="hm">${I.loop}Repeat</span>`);
   out.push(`<span class="hm hm-q">${(S.tv.settings || {}).picture === 'cinema' ? 'CINEMA' : 'HD'}</span>`);
   return out.join('');
 }
@@ -1109,7 +1094,7 @@ function renderList() {
       const cur = it.key === 'loop' ? !!S.tv.loop : (S.tv.settings || {})[it.key];
       let val = it.values ? (VAL_LABEL[String(cur == null ? it.values[0] : cur)] || cap(cur)) : (S.brand.version || '');
       if (it.key === 'sleep') val = sleepLeft() ? sleepLeft() + ' min left' : 'Off';
-      return `<div class="li ${i === fi ? 'focus' : ''}"><div class="li-th">${I[it.key === 'loop' ? 'loop' : it.key === 'about' ? 'tv' : 'settings']}</div>
+      return `<div class="li ${i === fi ? 'focus' : ''}"><div class="li-th">${fa(SETTING_ICON[it.key] || 'gear')}</div>
         <div class="li-t"><b>${esc(it.label)}</b><span>${esc(it.sub)}</span></div><div class="li-v">${esc(val)}${I.chev}</div></div>`;
     }
     return `<div class="li ${i === fi ? 'focus' : ''}"><div class="li-th" ${it.thumb ? `style="background-image:url('${esc(it.thumb)}')"` : ''}>${it.thumb ? '' : kicon(it.kind, it.brand)}</div>
@@ -1127,7 +1112,7 @@ function showInfo(ms) {
   el.classList.remove('hidden');
   $('#oiThumb').style.backgroundImage = m.thumb ? `url("${m.thumb}")` : 'linear-gradient(150deg,#141b1c,#07090a)';
   const chip = $('#oiChip');
-  chip.textContent = m.live ? '● Live' : klabel(m.kind, m.brand);
+  chip.innerHTML = m.live ? '<span class="ldot"></span>Live' : esc(klabel(m.kind, m.brand));
   chip.classList.toggle('live', !!m.live);
   $('#oiLabel').textContent = S.tv.label + (m.by ? ' · ' + m.by : '');
   $('#oiTitle').textContent = m.title || klabel(m.kind, m.brand);
@@ -1178,13 +1163,25 @@ function showChannel() {
   chTimer = setTimeout(() => $('#osdCh').classList.add('hidden'), 3500);
 }
 
+// Config.Brand.accent: "8 175 162", "8,175,162" or "#08afa2"
+function applyAccent(a) {
+  if (typeof a !== 'string') return;
+  a = a.trim();
+  if (/^#?[0-9a-f]{6}$/i.test(a)) { const h = a.replace('#', ''); a = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)).join(' '); }
+  else a = a.replace(/,/g, ' ').replace(/\s+/g, ' ');
+  if (/^\d{1,3} \d{1,3} \d{1,3}$/.test(a)) document.documentElement.style.setProperty('--a', a);
+}
+
 let toastTimer = 0;
-function osdToast(text) {
+const TOAST_ICON = { info: 'info', success: 'check', warning: 'warn', error: 'error' };
+function osdToast(text, kind, title) {
   const el = $('#osdToast');
-  el.textContent = text;
-  el.classList.remove('hidden');
+  const k = TOAST_ICON[kind] ? kind : 'info';
+  el.className = 'osd-toast ' + k;
+  el.innerHTML = `<span class="ic">${I[TOAST_ICON[k]]}</span><div class="tx">${title ? `<div class="t">${esc(title)}</div>` : ''}<div class="m">${esc(text)}</div></div><span class="life"></span>`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 4000);
+  toastTimer = setTimeout(() => el.classList.add('out'), 4000);
+  setTimeout(() => { if (el.classList.contains('out')) el.classList.add('hidden'); }, 4250);
 }
 
 /* ─────────────── ambient / clock / boot / power ─────────────── */
@@ -1223,16 +1220,13 @@ function boot() {
   S.booting = true;
   stage.classList.remove('off', 'powering-off');
   stage.classList.add('powering-on');
-  $('#bootWord').textContent = S.brand.name || 'NAYZEEE';
-  $('#boot').classList.remove('hidden');
   render();
   setTimeout(() => stage.classList.remove('powering-on'), 700);
   setTimeout(() => {
     S.booting = false;
-    $('#boot').classList.add('hidden');
     if (S.tv && S.tv.media) { S.ui.page = 'player'; showInfo(5000); }
     render();
-  }, 2400);
+  }, 650);
 }
 
 function powerOff() {
@@ -1288,7 +1282,7 @@ function applyPatch(p) {
   if ('channel' in p && t.power) showChannel();
   if ('settings' in p) applySettings();
   if ('label' in p || 'history' in p || 'queue' in p || 'loop' in p || 'settings' in p || 'sleepAt' in p) render();
-  if ('sleepAt' in p && t.sleepAt) osdToast(`Sleep timer · off in ${sleepLeft()} min`);
+  if ('sleepAt' in p && t.sleepAt) osdToast(`This TV turns off in ${sleepLeft()} min`, 'info', 'Sleep timer');
 }
 
 function unload() {
@@ -1307,7 +1301,7 @@ window.addEventListener('message', (e) => {
     case 'init':
       setClock(d.now);
       if (d.res) S.res = d.res;
-      S.brand = d.brand || S.brand; S.featured = d.featured || []; S.channels = d.channels || []; S.library = d.library || [];
+      S.brand = d.brand || S.brand; applyAccent(S.brand.accent); S.featured = d.featured || []; S.channels = d.channels || []; S.library = d.library || [];
       if (d.sync) S.sync = d.sync;
       S.plex = !!d.plex; S.search = !!d.search;
       if (d.os) S.os = d.os;

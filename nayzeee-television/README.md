@@ -15,7 +15,7 @@ Everything is styled in the NAYZEEE UI (black · white · teal `#08afa2` · red 
 | **Linked screens** | Mirror one feed to many screens (bars, clubs, casinos, stadiums). Only the loudest linked screen near you plays sound, so there is no echo. |
 | **Performance** | Props are client-side local objects (OneSync Infinity safe). A pool of at most `MaxScreens` browsers is shared between the closest powered screens. When nothing is near, the threads sleep 750 ms (≈0.00 ms). |
 | **Remote** | Every TV can have a physical remote prop with a floating marker. Pick it up (E) and your ped holds it with an animation, and other players see it in your hand. G reopens it and H puts it down. The NUI remote has a D-pad, OK, back, home, play, VOL and CH rockers, mute, stop, menu, source, info, app keys and a keyboard for search. It also works with your keyboard (arrows, Enter, Backspace, + −, Space, PgUp/PgDn, K). |
-| **Lost the remote?** | The *SmartView* phone app (lb-phone, plus a yseries adapter) lists screens near you and gives you a full remote and "cast a link". |
+| **Lost the remote?** | The *TV Remote* phone app (lb-phone, plus a yseries adapter) lists screens near you and gives you a full remote and "cast a link". |
 | **Media panel** | Now Playing with seek and controls, Browse (links, optional YouTube search, channels, server library), Up Next queue with reordering, History, personal Favorites, Display (picture mode, size, repeat, ambient, OSD, rename, place/move the remote), Access (public, lock, jobs/grades, gangs/grades, ACE, allow a player), Links (mirroring). |
 | **Admin menu** | Dashboard (screens, on air, people watching, link groups), searchable screen table (teleport, play, power, lock, stop, move, edit, delete), Create (157-prop picker, wall-screen designer, claim an existing MLO prop), link groups, live **Calibrator**, and a prop library that shows which models exist in your game build. |
 | **Items** | One usable item per TV model. Players place it with a ghost preview that snaps to walls, then place the remote. Picking it up gives the item back. |
@@ -156,7 +156,8 @@ exports.nayzeee-television:StopScreen(id)
 - Lexend and Font Awesome 6 (solid) are bundled in `html/vendor/`. No CDNs, nothing loads from the internet.
 - Accent colour: `Config.Brand.accent` takes an RGB triplet (`'8 175 162'`) or a hex (`'#08afa2'`).
 - Notifications and on-screen cards (the TV prompt, placement) share one column at the top centre. Key hints sit in a pill at the bottom centre.
-- **Browser preview:** open `html/ui/index.html` in a browser and `mock.js` loads sample data for every callback. Pages: `?view=panel` (`&v=browse|queue|history|favorites|display|access|links`), `?view=remote`, `?view=admin` (`&tab=screens|create|groups|calibrator|library|logs`), `?view=hud`, `?view=toasts`, `?view=settings`, `?view=modal`. In game, `mock.js` is never loaded.
+- The TV screens (`html/tv`) and the phone app (`html/phone`) use the same template: the same accent, fonts, icons, focus states and notification card. The TV also follows `Config.Brand.accent`.
+- **Browser preview:** open `html/ui/index.html` in a browser and `mock.js` loads sample data for every callback. Pages: `?view=panel` (`&v=browse|queue|history|favorites|display|access|links`), `?view=remote`, `?view=admin` (`&tab=screens|create|groups|calibrator|library|logs`), `?view=hud`, `?view=toasts`, `?view=settings`, `?view=modal`. In game, `mock.js` is never loaded. `html/phone/index.html` also previews in a browser with sample screens, and `html/tv/index.html?demo=1` shows the TV (add `&keys=down,app:pluto` to press remote keys).
 
 ## Good to know
 
