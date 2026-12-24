@@ -1,4 +1,4 @@
-# nayzeee-mdt 3.2.0
+# nayzeee-mdt 1.0.0
 
 Police MDT, EMS MDT and in-vehicle CAD in one resource. ESX, QBCore and Qbox.
 
@@ -15,7 +15,7 @@ Police MDT, EMS MDT and in-vehicle CAD in one resource. ESX, QBCore and Qbox.
 
 Needs only `oxmysql`. No ox_lib, no screenshot script.
 
-Coming from nayzeee-mdt 2.0: this replaces it. Remove the old folder. The old tables (`nz_mdt_*`) are left alone, but old records are not carried over.
+Had the older ESX-only nayzeee-mdt? This replaces it. Remove the old folder. The old tables (`nz_mdt_*`) are left alone, but old records are not carried over.
 
 ## Controls
 
