@@ -17,12 +17,12 @@ page('dashboard', {
     const hist = `<div class="hist-wrap"><div class="hist">${hours.map((h, i) => `<div title="${esc(new Date(h.h * 3600000).toLocaleTimeString('en-US', { hour: 'numeric' }))}: ${num(h.c)} events"><i style="height:${Math.max(1.5, h.c / maxH * 100)}%"></i>${i % 4 === 3 ? `<span>${esc(new Date(h.h * 3600000).toLocaleTimeString('en-US', { hour: 'numeric' }))}</span>` : ''}</div>`).join('')}</div></div>`;
     const maxT = Math.max(1, ...(d.types || []).map(t => t.c));
     const maxR = Math.max(1, ...(d.resources || []).map(t => t.c));
-    const logRow = l => `<div class="li click" data-a="logOpenRow" data-v="${esc(JSON.stringify(l))}"><div class="tx"><b>${esc(l.source_name || 'Unknown')} <span class="muted" style="display:inline;font-weight:300">· ${esc(l.item_label || l.item_name)} x${num(l.item_count)}</span></b><span>${esc(l.details || '')}</span></div><div class="rt">${badge(l.type)}<br><span style="display:inline-block;margin-top:4px">${ago(l.time)}</span></div></div>`;
+    const logRow = l => `<div class="li click" data-a="logOpenRow" data-v="${esc(JSON.stringify(l))}"><div class="tx"><b>${esc(l.source_name || 'Unknown')} <span class="muted" style="display:inline;font-weight:300">· ${esc(l.item_label || l.item_name)} x${num(l.item_count)}</span></b><span>${esc(l.details || '')}</span></div><div class="rt">${badge(l.type)}<br><span style="display:inline-block;margin-top:calc(4 * var(--u))">${ago(l.time)}</span></div></div>`;
     return head + `<div class="content"><div class="stack">
       <div class="g4">
         ${stat('Events', 'fas fa-arrow-right-arrow-left', num(d.day), `${num(d.total)} stored in total`)}
         ${stat('Active characters', 'fas fa-users', num(d.players), `${num(d.online)} online right now`, 'var(--blue)')}
-        ${stat('Flagged', 'fas fa-flag', num(d.suspicious), 'items from untrusted sources or spikes', d.suspicious ? 'var(--red)' : 'var(--teal)')}
+        ${stat('Flagged', 'fas fa-flag', num(d.suspicious), 'items from untrusted sources or spikes', d.suspicious ? 'var(--amber)' : 'var(--teal)')}
         ${stat('Staff actions', 'fas fa-user-shield', num(d.admin), 'gives, removals, edits, rollbacks', 'var(--amber)')}
       </div>
       <div class="g-dash">
@@ -32,13 +32,13 @@ page('dashboard', {
       <div class="g3">
         <div class="card"><div class="card-h"><h3><i class="fas fa-boxes-stacked"></i>Most moved items</h3></div><div class="card-b np">${(d.items || []).map(i => `<div class="li click" data-a="dashItem" data-v="${esc(i.item_name)}">${thumb(i.item_name)}<div class="tx"><b>${esc(i.label || i.item_name)}</b><span>${num(i.c)} transfers</span></div><div class="rt"><b class="tteal">${num(i.moved)}</b></div></div>`).join('') || empty('fas fa-box', 'No movement')}</div></div>
         <div class="card"><div class="card-h"><h3><i class="fas fa-user-clock"></i>Most active</h3></div><div class="card-b np">${(d.actors || []).map(a => `<div class="li click" data-a="dashActor" data-v="${esc(a.identifier || '')}">${av(a.name, 'sm')}<div class="tx"><b>${esc(a.name || 'Unknown')}</b><span class="mono">${esc(a.identifier || '')}</span></div><div class="rt">${num(a.c)}</div></div>`).join('') || empty('fas fa-users', 'Nobody yet')}</div></div>
-        <div class="card"><div class="card-h"><h3><i class="fas fa-code-branch"></i>Where items come from</h3></div><div class="card-b">${(d.resources || []).length ? `<div class="bars">${d.resources.map(r => `<div class="bar-row" style="grid-template-columns:120px 1fr 56px"><span class="t ell mono">${esc(r.resource)}</span><div class="track"><i style="width:${r.c / maxR * 100}%"></i></div><span class="n">${num(r.c)}</span></div>`).join('')}</div>` : empty('fas fa-code-branch', 'No item creation logged', 'Turn on Config.CreationLogs to see which scripts create items.')}</div></div>
+        <div class="card"><div class="card-h"><h3><i class="fas fa-code-branch"></i>Where items come from</h3></div><div class="card-b">${(d.resources || []).length ? `<div class="bars">${d.resources.map(r => `<div class="bar-row" style="grid-template-columns:calc(120 * var(--u)) 1fr calc(56 * var(--u))"><span class="t ell mono">${esc(r.resource)}</span><div class="track"><i style="width:${r.c / maxR * 100}%"></i></div><span class="n">${num(r.c)}</span></div>`).join('')}</div>` : empty('fas fa-code-branch', 'No item creation logged', 'Turn on Config.CreationLogs to see which scripts create items.')}</div></div>
       </div>
       <div class="g2">
         <div class="card"><div class="card-h"><h3><i class="fas fa-flag"></i>Latest flags</h3><div class="r">${btn('All', 'dashFlags', 'btn-ghost xs')}</div></div><div class="card-b np">${(d.flagged || []).map(logRow).join('') || empty('fas fa-shield', 'Nothing flagged')}</div></div>
         <div class="card"><div class="card-h"><h3><i class="fas fa-wallet"></i>Money in the last 24 hours</h3></div><div class="card-b">
-          <div class="g2" style="gap:10px">${stat('Received', 'fas fa-arrow-down', '$' + num(d.money && d.money.inflow), '', 'var(--teal)')}${stat('Spent or removed', 'fas fa-arrow-up', '$' + num(d.money && d.money.outflow), '', 'var(--red)')}</div>
-          <div class="sep"></div>${(d.spikes || []).length ? d.spikes.slice(-4).reverse().map(s => `<div class="li" style="padding:6px 0"><div class="tx"><b>${esc(s.name)}</b><span>gained $${num(s.total)} quickly</span></div><div class="rt">${ago(s.time)}</div></div>`).join('') : '<span class="muted">No money spikes this session.</span>'}
+          <div class="g2" style="gap:calc(10 * var(--u))">${stat('Received', 'fas fa-arrow-down', '$' + num(d.money && d.money.inflow), '', 'var(--teal)')}${stat('Spent or removed', 'fas fa-arrow-up', '$' + num(d.money && d.money.outflow), '', 'var(--amber)')}</div>
+          <div class="sep"></div>${(d.spikes || []).length ? d.spikes.slice(-4).reverse().map(s => `<div class="li" style="padding:calc(6 * var(--u)) 0"><div class="tx"><b>${esc(s.name)}</b><span>gained $${num(s.total)} quickly</span></div><div class="rt">${ago(s.time)}</div></div>`).join('') : '<span class="muted">No money spikes this session.</span>'}
         </div></div>
       </div>
       <div class="card"><div class="card-h"><h3><i class="fas fa-clock-rotate-left"></i>Latest activity</h3><div class="r">${btn('Open logs', 'nav', 'btn-ghost xs', { v: 'logs' })}</div></div><div class="card-b np">${(d.recent || []).map(logRow).join('') || empty('fas fa-list', 'Nothing yet')}</div></div>
@@ -72,12 +72,12 @@ async function loadLogs(page) {
 }
 function logRowHtml(l, isNew) {
   return `<tr class="click ${isNew ? 'new' : ''}" data-a="logOpen" data-v="${l.id}">
-    <td><span class="ink2">${esc(clock(l.time))}</span><div class="muted" style="font-size:10px">${esc(date(l.time, false))}</div></td>
+    <td><span class="ink2">${esc(clock(l.time))}</span><div class="muted" style="font-size:calc(10 * var(--u))">${esc(date(l.time, false))}</div></td>
     <td>${badge(l.type)}</td>
     <td><div class="cell"><div class="tx"><b>${esc(l.source_name || '-')}</b><span class="mono">${esc(l.source_id ? '#' + l.source_id + ' · ' : '')}${esc((l.source_identifier || '').slice(0, 26))}</span></div></div></td>
     <td><div class="cell">${thumb(l.item_name)}<div class="tx"><b>${esc(l.item_label || l.item_name)}</b><span class="mono">${esc(l.item_name)}</span></div></div></td>
     <td class="num"><b>${num(l.item_count)}</b></td>
-    <td class="wrap">${esc(l.details || '')}${l.resource ? ` <span class="chip" style="height:18px">${esc(l.resource)}</span>` : ''}</td></tr>`;
+    <td class="wrap">${esc(l.details || '')}${l.resource ? ` <span class="chip" style="height:calc(18 * var(--u))">${esc(l.resource)}</span>` : ''}</td></tr>`;
 }
 function logsTable() {
   const st = pd('logs');
@@ -99,9 +99,9 @@ page('logs', {
         ${btn('Copy as CSV', 'logsCsv', 'btn-ghost sm', { icon: 'fas fa-file-csv' })}
         ${can('wipe') ? btn('Delete logs', 'logsWipe', 'btn-red sm', { icon: 'fas fa-trash' }) : ''}`) + `<div class="content">
       <div class="toolbar">
-        <div class="search" style="max-width:230px"><i class="fas fa-user"></i><input class="inp" data-in="logF" data-k="player" value="${esc(f.player || '')}" placeholder="Player, id or identifier"></div>
-        <div class="search" style="max-width:200px"><i class="fas fa-box"></i><input class="inp" data-in="logF" data-k="item" value="${esc(f.item || '')}" placeholder="Item" list="dl-items"></div>
-        <select class="sel" style="width:190px" data-ch="logType">${types}</select>
+        <div class="search" style="max-width:calc(230 * var(--u))"><i class="fas fa-user"></i><input class="inp" data-in="logF" data-k="player" value="${esc(f.player || '')}" placeholder="Player, id or identifier"></div>
+        <div class="search" style="max-width:calc(200 * var(--u))"><i class="fas fa-box"></i><input class="inp" data-in="logF" data-k="item" value="${esc(f.item || '')}" placeholder="Item" list="dl-items"></div>
+        <select class="sel" style="width:calc(190 * var(--u))" data-ch="logType">${types}</select>
         ${seg([['1h', '1h'], ['24h', '24h'], ['7d', '7d'], ['30d', '30d'], ['all', 'All']], f.range || 'all', 'logRange')}
         <button class="btn sm btn-ghost ${f.inventory || f.resource ? 'active' : ''}" data-a="logMore"><i class="fas fa-sliders"></i>More${f.inventory || f.resource ? ' · on' : ''}</button>
       </div>
@@ -166,7 +166,7 @@ function openLog(l) {
   const invBtn = id => id && id !== 'ground' && S.boot.remoteView && !/^\d+$/.test(id) ? btn('Open', 'logInv', 'xs', { v: id, icon: 'fas fa-box-open' }) : '';
   const kv = (k, v, extra = '') => `<div><label>${esc(k)}</label><span>${v}${extra}</span></div>`;
   form({ title: `${typeLabel(l.type)} · #${l.id}`, sub: date(l.time), icon: 'fas fa-receipt', size: 'lg', ok: false, cancel: 'Close', focus: false,
-    body: `<div style="display:flex;gap:12px;align-items:center">${thumb(l.item_name, null, 'lg')}<div><b style="font-size:14px;color:var(--white)">${esc(l.item_label || l.item_name)} x${num(l.item_count)}</b><div class="muted mono" style="margin-top:4px">${esc(l.item_name)}</div><div style="margin-top:8px">${badge(l.type)}</div></div></div>
+    body: `<div style="display:flex;gap:calc(12 * var(--u));align-items:center">${thumb(l.item_name, null, 'lg')}<div><b style="font-size:calc(14 * var(--u));color:var(--white)">${esc(l.item_label || l.item_name)} x${num(l.item_count)}</b><div class="muted mono" style="margin-top:calc(4 * var(--u))">${esc(l.item_name)}</div><div style="margin-top:calc(8 * var(--u))">${badge(l.type)}</div></div></div>
       <div class="note">${esc(l.details || '')}</div>
       <div class="kv">
         ${kv('Player', esc(l.source_name || '-'), l.source_id ? ` <span class="muted">#${l.source_id}</span>` : '')}${kv('Identifier', `<span class="mono">${esc(l.source_identifier || '-')}</span>`)}
@@ -218,11 +218,11 @@ page('storage', {
     let body = loading();
     if (d) body = d.rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Inventory</th><th>Type</th><th>Owner</th><th class="num">Stacks</th><th class="num">Items</th><th></th></tr></thead><tbody>${d.rows.map(r => {
       const k = KIND[r.kind] || [r.kind, 'fas fa-box', ''];
-      return `<tr class="click" data-a="logInv" data-v="${esc(r.id)}"><td><b class="mono">${esc(r.label)}</b>${r.label !== r.id ? ` <span class="muted mono" style="font-size:10.5px">${esc(r.id)}</span>` : ''}</td><td>${chip(k[0], k[2], k[1])}</td><td class="mono">${esc(r.owner || '-')}</td><td class="num">${num(r.stacks)}</td><td class="num"><b>${num(r.count)}</b></td><td class="act">${btn('Open', 'logInv', 'xs', { v: r.id })}</td></tr>`;
-    }).join('')}</tbody></table></div>${d.total > d.rows.length ? `<div class="muted" style="margin-top:10px;font-size:11px">Showing ${num(d.rows.length)} of ${num(d.total)}. Search to narrow it down.</div>` : ''}` : empty('fas fa-boxes-stacked', st.q ? 'Nothing matches' : 'Nothing saved yet', 'Stashes, trunks and gloveboxes show up here once something has been stored in them.');
+      return `<tr class="click" data-a="logInv" data-v="${esc(r.id)}"><td><b class="mono">${esc(r.label)}</b>${r.label !== r.id ? ` <span class="muted mono" style="font-size:calc(10.5 * var(--u))">${esc(r.id)}</span>` : ''}</td><td>${chip(k[0], k[2], k[1])}</td><td class="mono">${esc(r.owner || '-')}</td><td class="num">${num(r.stacks)}</td><td class="num"><b>${num(r.count)}</b></td><td class="act">${btn('Open', 'logInv', 'xs', { v: r.id })}</td></tr>`;
+    }).join('')}</tbody></table></div>${d.total > d.rows.length ? `<div class="muted" style="margin-top:calc(10 * var(--u));font-size:calc(11 * var(--u))">Showing ${num(d.rows.length)} of ${num(d.total)}. Search to narrow it down.</div>` : ''}` : empty('fas fa-boxes-stacked', st.q ? 'Nothing matches' : 'Nothing saved yet', 'Stashes, trunks and gloveboxes show up here once something has been stored in them.');
     const inv = (S.boot.inventory && S.boot.inventory.label) || 'the inventory';
     return ph('Stashes & trunks', `Every saved stash, trunk and glovebox in ${inv}`, btn('', 'storageLoad', 'btn-ghost sm', { icon: 'fas fa-rotate', title: 'Reload' })) + `<div class="content">
-      <div class="toolbar"><div class="search" style="max-width:320px"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="storageQ" value="${esc(st.q || '')}" placeholder="Stash id, plate or owner"></div>
+      <div class="toolbar"><div class="search" style="max-width:calc(320 * var(--u))"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="storageQ" value="${esc(st.q || '')}" placeholder="Stash id, plate or owner"></div>
         ${seg([['all', 'Everything'], ['stash', 'Stashes'], ['trunk', 'Trunks'], ['glovebox', 'Gloveboxes']], st.kind, 'storageKind')}</div>${body}</div>`;
   },
 });
@@ -249,10 +249,10 @@ page('audit', {
     let body = loading();
     if (d) body = d.rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>${d.rows.map(r => {
       let det = r.details; try { det = JSON.stringify(JSON.parse(r.details)); } catch (e) { /* keep */ }
-      return `<tr><td>${esc(date(r.time))}</td><td><b>${esc(r.admin_name)}</b></td><td>${chip(r.action.replace(/_/g, ' '), /wipe|remove|delete|rollback|restart/.test(r.action) ? 'red' : /editor/.test(r.action) ? 'teal' : '')}</td><td class="mono">${esc(r.target || '')}</td><td class="wrap mono" style="font-size:10.5px">${esc(det === '{}' ? '' : det)}</td></tr>`;
+      return `<tr><td>${esc(date(r.time))}</td><td><b>${esc(r.admin_name)}</b></td><td>${chip(r.action.replace(/_/g, ' '), /wipe|remove|delete|rollback|restart/.test(r.action) ? 'red' : /editor/.test(r.action) ? 'teal' : '')}</td><td class="mono">${esc(r.target || '')}</td><td class="wrap mono" style="font-size:calc(10.5 * var(--u))">${esc(det === '{}' ? '' : det)}</td></tr>`;
     }).join('')}</tbody></table></div>${pager(d, 'auditPage')}` : empty('fas fa-user-shield', 'No staff actions yet');
     return ph('Staff audit', 'Every give, removal, wipe, edit and rollback, with who did it') + `<div class="content">
-      <div class="toolbar"><div class="search" style="max-width:320px"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="auditQ" value="${esc(st.q || '')}" placeholder="Staff name, action or target"></div></div>${body}</div>`;
+      <div class="toolbar"><div class="search" style="max-width:calc(320 * var(--u))"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="auditQ" value="${esc(st.q || '')}" placeholder="Staff name, action or target"></div></div>${body}</div>`;
   },
 });
 async function loadAudit(p) { const st = pd('audit'); const r = await rpc('audit:list', { page: p, q: st.q || '' }); if (r.ok) { st.data = r.data; if (S.page === 'audit') rerender(); } }
@@ -273,7 +273,7 @@ page('players', {
       list = !st.online ? loading() : rows.length ? rows.map(p => `<div class="li click ${st.sel && st.sel.id === p.id ? 'on' : ''}" data-a="plPick" data-v="${esc(JSON.stringify({ id: p.id, name: p.name, charId: p.charId }))}">${av(p.name, 'sm', true, p.avatar)}<div class="tx"><b>${esc(p.name)}</b><span>#${p.id} · ${esc(p.player)}${p.job ? ' · ' + esc(p.job) : ''}</span></div></div>`).join('') : empty('fas fa-user-slash', 'Nobody matches');
     } else {
       const rows = st.results;
-      list = !rows ? loading() : rows.length ? rows.map(p => `<div class="li click ${st.sel && st.sel.charId === p.charId ? 'on' : ''}" data-a="plPick" data-v="${esc(JSON.stringify({ id: p.online, charId: p.charId, name: p.name }))}">${av(p.name, 'sm', !!p.online)}<div class="tx"><b>${esc(p.name || p.charId)}</b><span><span class="mono">${esc(p.charId)}</span>${p.job ? ' · ' + esc(p.job) : ''}</span></div><div class="rt">${p.online ? chip('Online #' + p.online, 'teal') : chip('Offline')}${p.seen && !p.online ? `<br><span style="display:inline-block;margin-top:4px">${esc(ago(p.seen))}</span>` : ''}</div></div>`).join('') : empty('fas fa-user-slash', st.q ? 'No characters match' : 'No characters found', st.q ? 'Try part of the first or last name, the character id or the license.' : 'The character table is empty.');
+      list = !rows ? loading() : rows.length ? rows.map(p => `<div class="li click ${st.sel && st.sel.charId === p.charId ? 'on' : ''}" data-a="plPick" data-v="${esc(JSON.stringify({ id: p.online, charId: p.charId, name: p.name }))}">${av(p.name, 'sm', !!p.online)}<div class="tx"><b>${esc(p.name || p.charId)}</b><span><span class="mono">${esc(p.charId)}</span>${p.job ? ' · ' + esc(p.job) : ''}</span></div><div class="rt">${p.online ? chip('Online #' + p.online, 'teal') : chip('Offline')}${p.seen && !p.online ? `<br><span style="display:inline-block;margin-top:calc(4 * var(--u))">${esc(ago(p.seen))}</span>` : ''}</div></div>`).join('') : empty('fas fa-user-slash', st.q ? 'No characters match' : 'No characters found', st.q ? 'Try part of the first or last name, the character id or the license.' : 'The character table is empty.');
     }
     const left = `<div class="pane-l"><div class="pane-h">${seg([['online', `Online (${(st.online || []).length})`], ['search', 'All characters']], st.mode, 'plMode')}
       <div class="search"><i class="fas fa-magnifying-glass"></i><input class="inp" id="pl-q" data-in="plQ" ${st.mode === 'search' ? 'data-enter="plSearch"' : ''} value="${esc(st.q || '')}" placeholder="${st.mode === 'online' ? 'Filter by name, id, job' : 'Name, character id or license'}"></div></div>
@@ -333,14 +333,14 @@ function playerPane() {
       ${can('manage') ? btn('Wipe', 'plWipe', 'sm btn-red', { icon: 'fas fa-eraser' }) : ''}</div></div>`;
   let body;
   if ((st.ptab || 'inv') === 'inv') {
-    body = `${!t.online ? note('They are offline. Changes are written straight to their saved inventory and apply when they next join.', 'amber') + '<div style="height:12px"></div>' : ''}
-      <div class="wbar" style="margin-bottom:12px"><span>Weight</span><div class="track"><i style="width:${pct}%"></i></div><span>${num(Math.round(d.weight / 100) / 10)} / ${num(Math.round(d.maxWeight / 100) / 10)} kg</span></div>
+    body = `${!t.online ? note('They are offline. Changes are written straight to their saved inventory and apply when they next join.', 'amber') + '<div style="height:calc(12 * var(--u))"></div>' : ''}
+      <div class="wbar" style="margin-bottom:calc(12 * var(--u))"><span>Weight</span><div class="track"><i style="width:${pct}%"></i></div><span>${num(Math.round(d.weight / 100) / 10)} / ${num(Math.round(d.maxWeight / 100) / 10)} kg</span></div>
       ${inventoryGrid(d.items, 'plSlot', st.slot)}`;
   } else {
     const tl = st.timeline;
     body = !tl ? loading() : tl.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Type</th><th>Item</th><th class="num">Amount</th><th>What happened</th></tr></thead><tbody>${tl.map(l => `<tr class="click" data-a="tlOpen" data-v="${l.id}"><td>${esc(date(l.time))}</td><td>${badge(l.type)}</td><td><b>${esc(l.item_label || l.item_name)}</b></td><td class="num">${num(l.item_count)}</td><td class="wrap">${esc(l.details || '')}</td></tr>`).join('')}</tbody></table></div>` : empty('fas fa-timeline', 'No logged activity');
   }
-  return head + tabs([['inv', 'Inventory', 'fas fa-box-open'], ['act', 'Activity', 'fas fa-timeline']], st.ptab || 'inv', 'plTab') + `<div class="content" style="padding-top:14px" data-scroll="plpane:${esc(t.charId || t.id || '')}:${st.ptab || 'inv'}">${body}</div>`;
+  return head + tabs([['inv', 'Inventory', 'fas fa-box-open'], ['act', 'Activity', 'fas fa-timeline']], st.ptab || 'inv', 'plTab') + `<div class="content" style="padding-top:calc(14 * var(--u))" data-scroll="plpane:${esc(t.charId || t.id || '')}:${st.ptab || 'inv'}">${body}</div>`;
 }
 A.tlOpen = v => { const l = (pd('players').timeline || []).find(x => String(x.id) === String(v)); if (l) openLog(l); };
 A.plTab = async v => { const st = pd('players'); st.ptab = v; rerender(); if (v === 'act') { st.timeline = null; const r = await rpc('player:timeline', { identifier: st.inv.target.charId }); st.timeline = r.ok ? r.data : []; rerender(); } };
@@ -368,7 +368,7 @@ A.plSlot = async v => {
   $$('.slot').forEach(s => s.classList.toggle('on', s.dataset.v === String(v)));
   const mayEdit = can('manage');
   const r = await form({ title: `${it.label} x${num(it.count)}`, sub: `Slot ${it.slot} · ${it.name}`, icon: 'fas fa-box', size: 'lg', ok: mayEdit ? 'Set amount' : false, cancel: 'Close',
-    body: `<div style="display:flex;gap:12px;align-items:center">${thumb(it.name, it.metadata && it.metadata.image ? it.metadata.image + '.png' : null, 'lg')}<div class="grow"><div class="field"><label>Metadata</label>${metaHtml(it.metadata)}</div></div></div>
+    body: `<div style="display:flex;gap:calc(12 * var(--u));align-items:center">${thumb(it.name, it.metadata && it.metadata.image ? it.metadata.image + '.png' : null, 'lg')}<div class="grow"><div class="field"><label>Metadata</label>${metaHtml(it.metadata)}</div></div></div>
       <div class="row-btns">${mayEdit ? btn('Remove all', 'slotRemoveAll', 'sm btn-red', { v: it.slot, icon: 'fas fa-trash' }) : ''}${btn('Find everywhere', 'findItem', 'sm', { v: it.name, icon: 'fas fa-magnifying-glass-location' })}${btn('Item logs', 'logFilterItem', 'sm btn-ghost', { v: it.name, icon: 'fas fa-list-ul' })}${it.metadata && Object.keys(it.metadata).length ? btn('Copy metadata', 'copyText', 'sm btn-ghost', { v: JSON.stringify(it.metadata), icon: 'fas fa-copy' }) : ''}</div>`,
     fields: mayEdit ? [{ name: 'count', label: 'Amount in this slot', type: 'number', value: it.count, min: 0, help: 'Set 0 to remove the stack.' }] : [] });
   if (!r) return;
@@ -389,10 +389,10 @@ page('finder', {
     const r = st.res;
     const check = (k, l) => `<label class="chk"><input type="checkbox" data-ch="finderScope" data-k="${k}" ${sc[k] ? 'checked' : ''}><span class="box"></span>${l}</label>`;
     let body = empty('fas fa-magnifying-glass-location', 'Find where an item is', 'Counts every copy in online players, offline characters, stashes and vehicles. Handy for tracking down dupes.');
-    if (st.busy) body = `<div class="loading" style="gap:12px"><div class="spin"></div><span class="muted">Saving inventories and searching the database</span></div>`;
+    if (st.busy) body = `<div class="loading" style="gap:calc(12 * var(--u))"><div class="spin"></div><span class="muted">Saving inventories and searching the database</span></div>`;
     else if (r) {
-      const sec = (title, icon, rows, total, head, cell) => rows.length ? `<div class="card"><div class="card-h"><h3><i class="${icon}"></i>${title}</h3><div class="r">${chip(num(total) + ' total', 'teal')}</div></div><div class="card-b np"><div class="tbl-wrap" style="border:0;border-radius:0;max-height:260px"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows.map(cell).join('')}</tbody></table></div></div></div>` : '';
-      body = `<div class="g4" style="margin-bottom:14px">
+      const sec = (title, icon, rows, total, head, cell) => rows.length ? `<div class="card"><div class="card-h"><h3><i class="${icon}"></i>${title}</h3><div class="r">${chip(num(total) + ' total', 'teal')}</div></div><div class="card-b np"><div class="tbl-wrap" style="border:0;border-radius:0;max-height:calc(260 * var(--u))"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows.map(cell).join('')}</tbody></table></div></div></div>` : '';
+      body = `<div class="g4" style="margin-bottom:calc(14 * var(--u))">
         <div class="stat"><div class="lbl"><i class="fas fa-user"></i>Online players</div><div class="val">${num(r.totals.online)}</div><div class="sub">${r.online.length} inventories</div></div>
         <div class="stat" style="--c:var(--blue)"><div class="lbl"><i class="fas fa-user-clock"></i>Offline characters</div><div class="val">${num(r.totals.offline)}</div><div class="sub">${r.offline.length} inventories</div></div>
         <div class="stat" style="--c:var(--amber)"><div class="lbl"><i class="fas fa-warehouse"></i>Stashes</div><div class="val">${num(r.totals.stashes)}</div><div class="sub">${r.stashes.length} inventories</div></div>
@@ -405,7 +405,7 @@ page('finder', {
         </div>`}`;
     }
     return ph('Find item', 'See every copy of an item on the server, then remove them if you need to', r && r.total && can('global') ? btn(`Remove all ${num(r.total)}`, 'finderRemove', 'btn-red sm', { icon: 'fas fa-trash' }) : '') + `<div class="content">
-      <div class="toolbar"><div class="search" style="max-width:300px"><i class="fas fa-box"></i><input class="inp" id="finder-item" list="dl-items" value="${esc(st.item || '')}" placeholder="Item name" data-enter="finderScan"></div>
+      <div class="toolbar"><div class="search" style="max-width:calc(300 * var(--u))"><i class="fas fa-box"></i><input class="inp" id="finder-item" list="dl-items" value="${esc(st.item || '')}" placeholder="Item name" data-enter="finderScan"></div>
         ${check('online', 'Online')}${check('offline', 'Offline characters')}${check('stashes', 'Stashes')}${check('vehicles', 'Vehicles')}
         ${btn('Search', 'finderScan', 'btn-teal', { icon: 'fas fa-magnifying-glass' })}</div>${body}</div>`;
   },
@@ -449,7 +449,7 @@ page('global', {
     const recipients = online.filter(p => (!jobs.length || jobs.includes(String(p.jobName || '').toLowerCase())) && !excl.includes(p.id));
     const res = st.res;
     return ph('Server-wide', 'Hand an item to everyone online, or clear an item out of the whole server') + `<div class="content"><div class="g2">
-      <div class="card"><div class="card-h"><h3><i class="fas fa-gift"></i>Give to everyone online</h3></div><div class="card-b"><div class="stack" style="gap:12px">
+      <div class="card"><div class="card-h"><h3><i class="fas fa-gift"></i>Give to everyone online</h3></div><div class="card-b"><div class="stack" style="gap:calc(12 * var(--u))">
         <div class="fgrid"><div class="field span"><label>Item</label><input class="inp" list="dl-items" data-in="glF" data-k="item" value="${esc(g.item)}" placeholder="Start typing an item name"></div>
           <div class="field"><label>Amount each <small>max ${num(S.boot.globalMax)}</small></label><input class="inp" type="number" min="1" data-in="glF" data-k="count" value="${esc(g.count)}"></div>
           <div class="field"><label>Only these jobs <small>comma separated</small></label><input class="inp" data-in="glF" data-k="jobs" value="${esc(g.jobs)}" placeholder="police, ambulance"></div>
@@ -462,14 +462,14 @@ page('global', {
         ${res ? `<div class="note ${res.full.length ? 'amber' : ''}"><i class="fas fa-circle-check"></i><div>Gave <b>${num(res.given)}</b> to <b>${res.players}</b> players.${res.full.length ? ` ${res.full.length} could not carry it: ${esc(res.full.map(p => p.name).slice(0, 8).join(', '))}${res.full.length > 8 ? '…' : ''}` : ''}</div></div>` : ''}
       </div></div></div>
       <div class="stack">
-        <div class="card"><div class="card-h"><h3><i class="fas fa-broom"></i>Remove from the whole server</h3></div><div class="card-b"><div class="stack" style="gap:12px">
-          <p class="ink2" style="font-size:11.5px;line-height:1.55">Search first so you can see exactly how many copies exist and where, then remove them from online players, offline characters, stashes and vehicles in one go.</p>
+        <div class="card"><div class="card-h"><h3><i class="fas fa-broom"></i>Remove from the whole server</h3></div><div class="card-b"><div class="stack" style="gap:calc(12 * var(--u))">
+          <p class="ink2" style="font-size:calc(11.5 * var(--u));line-height:1.55">Search first so you can see exactly how many copies exist and where, then remove them from online players, offline characters, stashes and vehicles in one go.</p>
           <div class="row-btns">${btn('Open Find item', 'nav', 'btn-red', { v: 'finder', icon: 'fas fa-magnifying-glass-location' })}</div></div></div></div>
-        <div class="card"><div class="card-h"><h3><i class="fas fa-terminal"></i>Chat commands</h3></div><div class="card-b ink2" style="font-size:11.5px;line-height:1.8">
+        <div class="card"><div class="card-h"><h3><i class="fas fa-terminal"></i>Chat commands</h3></div><div class="card-b ink2" style="font-size:calc(11.5 * var(--u));line-height:1.8">
           <div><span class="mono tteal">/igiveall item amount</span> gives to every player online</div>
           <div><span class="mono tteal">/iremoveall item</span> removes it from every player online</div>
           <div><span class="mono tteal">/igive id item amount</span> and <span class="mono tteal">/iremove id item amount</span> for one player</div>
-          <div class="muted" style="margin-top:6px">Every command is logged the same way as the panel.</div></div></div>
+          <div class="muted" style="margin-top:calc(6 * var(--u))">Every command is logged the same way as the panel.</div></div></div>
       </div></div></div>`;
   },
 });
@@ -510,7 +510,7 @@ page('rollback', {
       const rows = s.players.filter(p => !q || [p.name, p.player, p.charId].join(' ').toLowerCase().includes(q));
       right = `<div class="prof-h"><div class="av lg"><i class="fas fa-camera"></i></div><div class="tx"><h2>${s.kind === 'money' ? 'Money' : 'Inventories'} at ${esc(date(s.time))}</h2><p><span>${s.players.length} characters</span><span>${ago(s.time)}</span></p></div>
         <div class="r">${btn('Roll back everyone', 'rbAll', 'btn-red sm', { icon: 'fas fa-rotate-left' })}</div></div>
-        <div class="content" style="padding-top:14px" data-scroll="rbsnap:${s.id}"><div class="toolbar"><div class="search" style="max-width:300px"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="rbQ" value="${esc(st.q || '')}" placeholder="Filter characters"></div></div>
+        <div class="content" style="padding-top:calc(14 * var(--u))" data-scroll="rbsnap:${s.id}"><div class="toolbar"><div class="search" style="max-width:calc(300 * var(--u))"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="rbQ" value="${esc(st.q || '')}" placeholder="Filter characters"></div></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Character</th><th>Id</th><th class="num">${s.kind === 'money' ? 'Total money' : 'Stacks'}</th><th></th><th></th></tr></thead><tbody>${rows.map(p => `<tr><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.player || '')}</span></td><td class="mono">${esc(p.charId)}</td><td class="num"><b>${s.kind === 'money' ? '$' + num(p.summary) : num(p.summary)}</b></td><td>${p.online ? chip('Online', 'teal') : chip('Offline')}</td>
           <td class="act"><div class="row-btns" style="flex-wrap:nowrap">${btn('Compare', 'rbCompare', 'xs', { v: p.charId, icon: 'fas fa-code-compare' })}${btn('Roll back', 'rbOne', 'xs btn-red', { v: p.charId, disabled: s.kind === 'money' && !p.online })}</div></td></tr>`).join('')}</tbody></table></div></div>`;
     }
@@ -534,7 +534,7 @@ A.rbCompare = async v => {
     const sum = list => { const m = {}; (list || []).forEach(i => { if (i && i.name) m[i.name] = (m[i.name] || 0) + (i.count || 0); }); return m; };
     const a = sum(d.before), b = sum(d.now);
     const keys = [...new Set(Object.keys(a).concat(Object.keys(b)))].sort((x, y) => Math.abs((b[y] || 0) - (a[y] || 0)) - Math.abs((b[x] || 0) - (a[x] || 0)));
-    body = `<div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>Item</th><th class="num">Then</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${keys.map(k => { const df = (b[k] || 0) - (a[k] || 0); return `<tr><td><div class="cell">${thumb(k)}<b>${esc(itemLabel(k))}</b></div></td><td class="num">${num(a[k] || 0)}</td><td class="num">${num(b[k] || 0)}</td><td class="num ${df > 0 ? 'tteal' : df < 0 ? 'tred' : 'muted'}">${df === 0 ? 'same' : (df > 0 ? '+' : '') + num(df)}</td></tr>`; }).join('')}</tbody></table></div>`;
+    body = `<div class="tbl-wrap" style="max-height:calc(420 * var(--u))"><table class="tbl"><thead><tr><th>Item</th><th class="num">Then</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${keys.map(k => { const df = (b[k] || 0) - (a[k] || 0); return `<tr><td><div class="cell">${thumb(k)}<b>${esc(itemLabel(k))}</b></div></td><td class="num">${num(a[k] || 0)}</td><td class="num">${num(b[k] || 0)}</td><td class="num ${df > 0 ? 'tteal' : df < 0 ? 'tred' : 'muted'}">${df === 0 ? 'same' : (df > 0 ? '+' : '') + num(df)}</td></tr>`; }).join('')}</tbody></table></div>`;
   }
   infoBox(`${d.name} · then vs now`, body, { size: 'lg', icon: 'fas fa-code-compare', sub: `Snapshot from ${date(d.time)}${d.online ? '' : ' · character is offline'}` });
 };

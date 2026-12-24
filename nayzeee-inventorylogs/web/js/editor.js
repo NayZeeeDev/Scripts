@@ -108,7 +108,7 @@ function normGroups(g) {
 function fGroups(p, label) {
   const rows = normGroups(val(p));
   return `<div class="field span"><label>${esc(label)}<small>leave empty for everyone</small></label><div class="rows" data-groups="${p}">
-    ${rows.map((r, i) => `<div class="rowline" style="grid-template-columns:1fr 110px auto"><input class="inp sm" data-in="edGrp" data-p="${p}" value="${esc(r.name)}" placeholder="job or gang name"><input class="inp sm num" type="number" data-in="edGrp" data-p="${p}" value="${esc(r.grade)}" placeholder="min grade">${btn('', 'edGrpDel', 'xs btn-ghost', { v: `${p}|${i}`, icon: 'fas fa-xmark' })}</div>`).join('')}
+    ${rows.map((r, i) => `<div class="rowline" style="grid-template-columns:1fr calc(110 * var(--u)) auto"><input class="inp sm" data-in="edGrp" data-p="${p}" value="${esc(r.name)}" placeholder="job or gang name"><input class="inp sm num" type="number" data-in="edGrp" data-p="${p}" value="${esc(r.grade)}" placeholder="min grade">${btn('', 'edGrpDel', 'xs btn-ghost', { v: `${p}|${i}`, icon: 'fas fa-xmark' })}</div>`).join('')}
     </div><div>${btn('Add group', 'edGrpAdd', 'xs btn-ghost', { v: p, icon: 'fas fa-plus' })}</div></div>`;
 }
 function readGroups(p) {
@@ -135,7 +135,7 @@ function fList(p, label, o = {}) {
 IN.edList = (v, el) => { const list = v.split(',').map(x => x.trim()).filter(Boolean); setPath(ed(curFile).draft, el.dataset.p, list.length ? list : undefined); markDirty(); };
 function imageBlock(key, img, field, help) {
   const st = ed(curFile);
-  return `<div class="drop-img" data-drop="img">${thumb(key, st.pendingImg || img, 'lg')}<div class="stack" style="gap:8px;flex:1">
+  return `<div class="drop-img" data-drop="img">${thumb(key, st.pendingImg || img, 'lg')}<div class="stack" style="gap:calc(8 * var(--u));flex:1">
     ${imgPicker()}
     ${fText(field, 'Image file', { ph: `${bareKey(key) || 'item'}.png`, help })}</div></div>`;
 }
@@ -163,7 +163,7 @@ const FORMS = {
         <div class="fgrid c3 span">${fBool('stack', 'Stacks in one slot', true)}${fBool('close', 'Closes inventory on use', true)}${fBool('decay', 'Removed when durability hits 0', false)}</div>
         ${fNum('consume', 'Used up per use', { hint: '1 = one item', help: '0 keeps the item, 0.2 wears it down by 20% each use.' })}${fNum('degrade', 'Degrades over', { hint: 'minutes', step: 1, help: 'Leave empty if it never goes off.' })}
       </div>`) +
-      sect('Image', 'fas fa-image', `<div class="drop-img" data-drop="img">${thumb(st.creating ? (st.keyDraft || 'new') : st.sel, st.pendingImg || img, 'lg')}<div class="stack" style="gap:8px;flex:1">
+      sect('Image', 'fas fa-image', `<div class="drop-img" data-drop="img">${thumb(st.creating ? (st.keyDraft || 'new') : st.sel, st.pendingImg || img, 'lg')}<div class="stack" style="gap:calc(8 * var(--u));flex:1">
         ${imgPicker()}
         ${fText('client.image', 'Image file or URL', { ph: `${st.keyDraft || 'item'}.png (default)`, help: 'Leave empty to use ox_inventory/web/images/<name>.png. Full https:// links work too.' })}</div></div>`) +
       sect('When used', 'fas fa-hand-pointer', `<div class="fgrid">
@@ -186,7 +186,7 @@ const FORMS = {
         ${isW ? fNum('durability', 'Wear per shot', { hint: '0.01 to 1', help: 'How much durability each shot uses.' }) + fText('ammoname', 'Ammo item', { list: 'dl-items', ph: 'ammo-9' }) : ''}
         ${isW ? fBool('throwable', 'Throwable (stacks)', false) : ''}
         ${st.collection === 'Components' ? fText('type', 'Component type', { ph: 'suppressor, flashlight, magazine...' }) : ''}</div>`) +
-      sect('Image', 'fas fa-image', `<div class="drop-img" data-drop="img">${thumb(st.creating ? (st.keyDraft || 'new') : st.sel, st.pendingImg || (typeof c.image === 'string' ? c.image : null), 'lg')}<div class="stack" style="gap:8px;flex:1">
+      sect('Image', 'fas fa-image', `<div class="drop-img" data-drop="img">${thumb(st.creating ? (st.keyDraft || 'new') : st.sel, st.pendingImg || (typeof c.image === 'string' ? c.image : null), 'lg')}<div class="stack" style="gap:calc(8 * var(--u));flex:1">
         ${imgPicker()}
         ${fText('client.image', 'Image file or URL', { ph: 'default: <name>.png' })}</div></div>`) +
       (st.collection === 'Components' ? customNote('The component hash list lives in the Lua code tab.') : '');
@@ -195,7 +195,7 @@ const FORMS = {
     const st = ed(curFile); const d = st.draft;
     const inv = Array.isArray(d.inventory) ? d.inventory : [];
     const locs = Array.isArray(d.locations) ? d.locations : [];
-    const rows = inv.map((it, i) => it ? `<div class="rowline" style="grid-template-columns:34px 1.6fr .8fr .7fr .9fr .9fr .6fr auto">${thumb(it.name || '')}
+    const rows = inv.map((it, i) => it ? `<div class="rowline" style="grid-template-columns:calc(34 * var(--u)) 1.6fr .8fr .7fr .9fr .9fr .6fr auto">${thumb(it.name || '')}
         <input class="inp sm" list="dl-items" data-in="edF" data-p="inventory.${i}.name" data-t="str" value="${esc(it.name || '')}" placeholder="item">
         <input class="inp sm num" type="number" data-in="edF" data-p="inventory.${i}.price" data-t="num" value="${esc(it.price ?? '')}" placeholder="price">
         <input class="inp sm num" type="number" data-in="edF" data-p="inventory.${i}.count" data-t="num" value="${esc(it.count ?? '')}" placeholder="stock">
@@ -206,7 +206,7 @@ const FORMS = {
     return sect('Basics', 'fas fa-store', `<div class="fgrid">${fText('name', 'Shop name')}${fText('label', 'Prompt text', { ph: 'Open shop (optional)' })}
         <div class="fgrid c3 span">${fNum('blip.id', 'Blip sprite', { step: 1, ph: 'none' })}${fNum('blip.colour', 'Blip colour', { step: 1 })}${fNum('blip.scale', 'Blip scale', { step: 0.1 })}</div>
         ${fGroups('groups', 'Only these jobs')}</div>`) +
-      sect(`Stock (${inv.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${inv.length ? `<div class="rowline muted" style="grid-template-columns:34px 1.6fr .8fr .7fr .9fr .9fr .6fr 22px;font-size:10px"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Currency</span><span>License</span><span>Grade</span><span></span></div>` : ''}${rows || '<span class="muted">No items for sale yet.</span>'}</div>`, btn('Add item', 'edRowAdd', 'xs', { v: 'inventory', icon: 'fas fa-plus' })) +
+      sect(`Stock (${inv.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${inv.length ? `<div class="rowline muted" style="grid-template-columns:calc(34 * var(--u)) 1.6fr .8fr .7fr .9fr .9fr .6fr calc(22 * var(--u));font-size:calc(10 * var(--u))"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Currency</span><span>License</span><span>Grade</span><span></span></div>` : ''}${rows || '<span class="muted">No items for sale yet.</span>'}</div>`, btn('Add item', 'edRowAdd', 'xs', { v: 'inventory', icon: 'fas fa-plus' })) +
       shopPlaces(d, locs);
   },
   stash() {
@@ -224,18 +224,18 @@ const FORMS = {
     const recipe = (r, i) => {
       if (!r) return '';
       const ing = r.ingredients && typeof r.ingredients === 'object' ? Object.keys(r.ingredients).filter(k => k !== '__empty') : [];
-      return `<div class="card" style="margin-bottom:8px"><div class="card-b"><div class="rowline" style="grid-template-columns:34px 1.6fr .7fr .8fr auto;margin-bottom:8px">${thumb(r.name || '')}
+      return `<div class="card" style="margin-bottom:calc(8 * var(--u))"><div class="card-b"><div class="rowline" style="grid-template-columns:calc(34 * var(--u)) 1.6fr .7fr .8fr auto;margin-bottom:calc(8 * var(--u))">${thumb(r.name || '')}
           <input class="inp sm" list="dl-items" data-in="edF" data-p="items.${i}.name" data-t="str" value="${esc(r.name || '')}" placeholder="crafted item">
           <input class="inp sm num" type="number" data-in="edF" data-p="items.${i}.count" data-t="num" value="${esc(r.count ?? '')}" placeholder="makes">
           <input class="inp sm num" type="number" data-in="edF" data-p="items.${i}.duration" data-t="num" value="${esc(r.duration ?? '')}" placeholder="time ms">
           ${btn('', 'edRowDel', 'xs btn-ghost', { v: `items|${i}`, icon: 'fas fa-trash' })}</div>
-        <div class="rows" style="padding-left:42px">${ing.map(k => `<div class="rowline" style="grid-template-columns:1fr 110px auto"><input class="inp sm" list="dl-items" value="${esc(k)}" data-ch="edIngName" data-p="items.${i}.ingredients" data-old="${esc(k)}"><input class="inp sm num" type="number" step="any" data-in="edF" data-p="items.${i}.ingredients.${k}" data-t="num" value="${esc(r.ingredients[k])}">${btn('', 'edIngDel', 'xs btn-ghost', { v: `items.${i}.ingredients|${k}`, icon: 'fas fa-xmark' })}</div>`).join('')}
-          <div>${btn('Add ingredient', 'edIngAdd', 'xs btn-ghost', { v: `items.${i}.ingredients`, icon: 'fas fa-plus' })} <span class="muted" style="font-size:10px">Amounts under 1 use durability instead of the whole item.</span></div></div></div></div>`;
+        <div class="rows" style="padding-left:calc(42 * var(--u))">${ing.map(k => `<div class="rowline" style="grid-template-columns:1fr calc(110 * var(--u)) auto"><input class="inp sm" list="dl-items" value="${esc(k)}" data-ch="edIngName" data-p="items.${i}.ingredients" data-old="${esc(k)}"><input class="inp sm num" type="number" step="any" data-in="edF" data-p="items.${i}.ingredients.${k}" data-t="num" value="${esc(r.ingredients[k])}">${btn('', 'edIngDel', 'xs btn-ghost', { v: `items.${i}.ingredients|${k}`, icon: 'fas fa-xmark' })}</div>`).join('')}
+          <div>${btn('Add ingredient', 'edIngAdd', 'xs btn-ghost', { v: `items.${i}.ingredients`, icon: 'fas fa-plus' })} <span class="muted" style="font-size:calc(10 * var(--u))">Amounts under 1 use durability instead of the whole item.</span></div></div></div></div>`;
     };
     return sect('Bench', 'fas fa-screwdriver-wrench', `<div class="fgrid">${fText('name', 'Id')}${fText('label', 'Label')}
         ${fNum('blip.id', 'Blip sprite', { step: 1, ph: 'none' })}${fNum('blip.colour', 'Blip colour', { step: 1 })}${fGroups('groups', 'Only these jobs')}</div>`) +
       sect(`Recipes (${recipes.filter(Boolean).length})`, 'fas fa-flask', recipes.map(recipe).join('') || '<span class="muted">No recipes yet.</span>', btn('Add recipe', 'edRowAdd', 'xs', { v: 'items', icon: 'fas fa-plus' })) +
-      sect(`Locations (${points.length})`, 'fas fa-location-dot', `<div class="stack" style="gap:8px">${points.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`points.${i}`, `Bench ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `points|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}
+      sect(`Locations (${points.length})`, 'fas fa-location-dot', `<div class="stack" style="gap:calc(8 * var(--u))">${points.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`points.${i}`, `Bench ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `points|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}
         ${d.zones ? customNote('Has ox_target zones. Edit those in the Lua code tab.') : ''}</div>`, btn('Capture location', 'edRowAdd', 'xs', { v: 'points', icon: 'fas fa-crosshairs' }));
   },
   qbitem() {
@@ -268,7 +268,7 @@ const FORMS = {
     const products = ref ? `<div class="field"><label>Sells<small>a product list</small></label><select class="inp sel" data-ch="qbShopList">${!curList ? '<option value="">Custom (Lua code tab)</option>' : ''}${ref.options.map(o => `<option value="${esc(o)}" ${o === curList ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select><div class="hint">${curList ? `${btn('Edit this list', 'qbShopEditList', 'xs btn-ghost', { v: curList, icon: 'fas fa-pen' })}` : ''}</div></div>` : customNote('Products are set in the Lua code tab.');
     const sample = Array.isArray(d.products) ? d.products.filter(Boolean) : [];
     return sect('Shop', 'fas fa-store', `<div class="fgrid">${fText('label', 'Name')}${products}
-        ${sample.length ? `<div class="span row-btns" style="gap:6px">${sample.slice(0, 14).map(x => `<span class="chip">${esc(itemLabel(x.name))} <span class="muted">$${num(x.price)}</span></span>`).join('')}${sample.length > 14 ? `<span class="muted">+${sample.length - 14} more</span>` : ''}</div>` : ''}</div>`) +
+        ${sample.length ? `<div class="span row-btns" style="gap:calc(6 * var(--u))">${sample.slice(0, 14).map(x => `<span class="chip">${esc(itemLabel(x.name))} <span class="muted">$${num(x.price)}</span></span>`).join('')}${sample.length > 14 ? `<span class="muted">+${sample.length - 14} more</span>` : ''}</div>` : ''}</div>`) +
       sect('Shopkeeper', 'fas fa-person', `<div class="fgrid">${fVec('coords', 'Position and heading', { vec4: true })}
         ${fText('ped', 'Ped model', { ph: 'mp_m_shopkeep_01' })}${fText('scenario', 'Idle animation', { ph: 'WORLD_HUMAN_STAND_MOBILE' })}
         ${fNum('radius', 'Interact radius', { step: 0.1 })}${fText('targetLabel', 'Target text', { ph: 'Open Shop' })}
@@ -280,13 +280,13 @@ const FORMS = {
   qbproducts() {
     const st = ed(curFile);
     const list = Array.isArray(st.draft) ? st.draft : [];
-    const rows = list.map((it, i) => it ? `<div class="rowline" style="grid-template-columns:34px 1.6fr .8fr .8fr 1.3fr auto">${thumb(it.name || '')}
+    const rows = list.map((it, i) => it ? `<div class="rowline" style="grid-template-columns:calc(34 * var(--u)) 1.6fr .8fr .8fr 1.3fr auto">${thumb(it.name || '')}
         <input class="inp sm" list="dl-items" data-in="edF" data-p="${i}.name" data-t="str" value="${esc(it.name || '')}" placeholder="item">
         <input class="inp sm num" type="number" data-in="edF" data-p="${i}.price" data-t="num" value="${esc(it.price ?? '')}" placeholder="price">
         <input class="inp sm num" type="number" data-in="edF" data-p="${i}.amount" data-t="num" value="${esc(it.amount ?? '')}" placeholder="stock">
         <input class="inp sm" data-in="qbpJobs" data-i="${i}" value="${esc(Array.isArray(it.requiredJob) ? it.requiredJob.join(', ') : '')}" placeholder="jobs only (optional)">
         ${btn('', 'qbpDel', 'xs btn-ghost', { v: i, icon: 'fas fa-xmark' })}</div>` : '').join('');
-    return sect(`Products (${list.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${list.length ? `<div class="rowline muted" style="grid-template-columns:34px 1.6fr .8fr .8fr 1.3fr 22px;font-size:10px"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Jobs</span><span></span></div>` : ''}${rows || '<span class="muted">Nothing for sale yet.</span>'}</div>`, btn('Add item', 'qbpAdd', 'xs', { icon: 'fas fa-plus' })) +
+    return sect(`Products (${list.filter(Boolean).length})`, 'fas fa-tags', `<div class="rows">${list.length ? `<div class="rowline muted" style="grid-template-columns:calc(34 * var(--u)) 1.6fr .8fr .8fr 1.3fr calc(22 * var(--u));font-size:calc(10 * var(--u))"><span></span><span>Item</span><span>Price</span><span>Stock</span><span>Jobs</span><span></span></div>` : ''}${rows || '<span class="muted">Nothing for sale yet.</span>'}</div>`, btn('Add item', 'qbpAdd', 'xs', { icon: 'fas fa-plus' })) +
       customNote('Every shop that sells this list updates when you save. qb-shops restarts to load the change.');
   },
 };
@@ -319,14 +319,14 @@ function targetRow(t, i) {
 function shopPlaces(d, locs) {
   const tgt = shopUsesTarget();
   const tgts = Array.isArray(d.targets) ? d.targets : [];
-  const markerList = `<div class="stack" style="gap:8px">${locs.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`locations.${i}`, `Location ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `locations|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}</div>`;
-  const spotList = `<div class="stack" style="gap:8px">${tgts.map(targetRow).join('') || '<span class="muted">No third-eye spots.</span>'}</div>`;
+  const markerList = `<div class="stack" style="gap:calc(8 * var(--u))">${locs.map((l, i) => `<div class="rowline" style="grid-template-columns:1fr auto">${fVec(`locations.${i}`, `Location ${i + 1}`, { span: false })}${btn('', 'edRowDel', 'xs btn-ghost', { v: `locations|${i}`, icon: 'fas fa-xmark' })}</div>`).join('') || '<span class="muted">No marker locations.</span>'}</div>`;
+  const spotList = `<div class="stack" style="gap:calc(8 * var(--u))">${tgts.map(targetRow).join('') || '<span class="muted">No third-eye spots.</span>'}</div>`;
   const model = d.model ? customNote('This shop also opens from ped models (model). Edit those in the Lua code tab.') : '';
   if (tgt) {
     const none = !tgts.filter(Boolean).length && !d.model;
-    const convert = none && locs.length ? `<div class="row-btns" style="margin-bottom:10px">${btn(`Turn the ${locs.length} marker location${locs.length === 1 ? '' : 's'} into third-eye spots`, 'edLocsToTargets', 'sm btn-teal', { icon: 'fas fa-wand-magic-sparkles' })}</div>` : '';
+    const convert = none && locs.length ? `<div class="row-btns" style="margin-bottom:calc(10 * var(--u))">${btn(`Turn the ${locs.length} marker location${locs.length === 1 ? '' : 's'} into third-eye spots`, 'edLocsToTargets', 'sm btn-teal', { icon: 'fas fa-wand-magic-sparkles' })}</div>` : '';
     return sect(`Third-eye spots (${tgts.filter(Boolean).length})`, 'fas fa-eye',
-        `${none ? note('<b>Players can\'t open this shop yet.</b> This server opens shops with the third-eye (ox_target), so ox_inventory only uses third-eye spots. Capture one where the counter or shopkeeper is.', 'amber', 'fas fa-triangle-exclamation') + '<div style="height:10px"></div>' : ''}${convert}${spotList}${model}`,
+        `${none ? note('<b>Players can\'t open this shop yet.</b> This server opens shops with the third-eye (ox_target), so ox_inventory only uses third-eye spots. Capture one where the counter or shopkeeper is.', 'amber', 'fas fa-triangle-exclamation') + '<div style="height:calc(10 * var(--u))"></div>' : ''}${convert}${spotList}${model}`,
         btn('Capture spot', 'edRowAdd', 'xs', { v: 'targets', icon: 'fas fa-crosshairs', title: 'Aim at the counter, scroll to turn, press E' })) +
       (locs.length ? sect(`Marker locations (${locs.length})`, 'fas fa-location-dot', `${customNote('Only used when ox_target is off. With the third-eye on, ox_inventory ignores these.')}${markerList}`) : '');
   }
@@ -373,11 +373,11 @@ function armedField() {
   const on = !!val('allowArmed');
   const list = Array.isArray(val('allowArmedWith')) ? val('allowArmedWith').filter(Boolean) : [];
   const bridge = S.boot.bridge;
-  return `<div class="stack" style="gap:10px">
+  return `<div class="stack" style="gap:calc(10 * var(--u))">
     <label class="chk"><input type="checkbox" data-ch="edArmed" ${on ? 'checked' : ''}><span class="box"></span>Players can use this while holding a weapon</label>
     ${on ? `<div class="field"><label>Only while holding<small>leave empty for any weapon</small></label>
       <div class="row-btns">${list.map((w, i) => `<span class="chip">${esc(itemLabel(w))} <span class="mono muted">${esc(w)}</span><button class="btn xs ico btn-ghost" data-a="edArmedDel" data-v="${i}" title="Remove"><i class="fas fa-xmark"></i></button></span>`).join('')}
-        <input class="inp sm" style="width:220px" list="dl-weapons" placeholder="Add a weapon, e.g. WEAPON_PISTOL" data-enter="edArmedAdd" data-ch="edArmedAdd"></div>
+        <input class="inp sm" style="width:calc(220 * var(--u))" list="dl-weapons" placeholder="Add a weapon, e.g. WEAPON_PISTOL" data-enter="edArmedAdd" data-ch="edArmedAdd"></div>
       <div class="hint">${list.length ? `Only works with ${list.length === 1 ? 'that weapon' : 'those weapons'} out. Other weapons still block it.` : 'Works with any weapon out, like eating or popping a pill mid-fight.'}${list.length && !bridge ? ' Weapon limits need the ox_inventory bridge. Without it, any weapon is allowed.' : ''}</div></div>` : '<div class="hint">Off: ox_inventory blocks this item while a weapon is out, which is the default for every item.</div>'}
   </div>`;
 }
@@ -461,19 +461,19 @@ function editorPane(file) {
   const title = st.creating ? 'New entry' : (!isArr && (getPath(st.draft, 'label') || getPath(st.draft, 'name')) || bareKey(st.sel));
   const keyed = st.list.keyed;
   const head = `<div class="ed-head">${ITEMISH[kind] || kind === 'qbweapon' ? thumb(bareKey(st.creating ? st.keyDraft || 'new' : st.sel), isArr ? null : imageOf(kind, st.draft)) : ''}
-    <div style="min-width:0"><h2 class="ell">${esc(title)} <span id="ed-dirty" class="dirty-dot ${st.dirty ? '' : 'hide'}" style="display:inline-block;vertical-align:middle;margin-left:6px" title="Unsaved changes"></span></h2>
+    <div style="min-width:0"><h2 class="ell">${esc(title)} <span id="ed-dirty" class="dirty-dot ${st.dirty ? '' : 'hide'}" style="display:inline-block;vertical-align:middle;margin-left:calc(6 * var(--u))" title="Unsaved changes"></span></h2>
     <p>${st.creating ? 'Not saved yet' : `${esc(st.list.name || file + '.lua')}${st.collection ? ' · ' + esc(st.collection) : ''}`}</p></div>
     <div class="r">${btn(st.creating ? 'Create' : 'Save', 'edSave', 'btn-teal sm', { icon: 'fas fa-floppy-disk' })}
       ${!st.creating ? btn('', 'edDup', 'sm', { icon: 'fas fa-clone', title: 'Duplicate' }) + btn('', 'edDel', 'sm btn-red', { icon: 'fas fa-trash', title: 'Delete' }) : btn('Cancel', 'edCancel', 'sm btn-ghost')}</div></div>`;
   const KEYLABEL = { item: 'Item name', qbitem: 'Item name', qbweapon: 'Weapon name', qbshop: 'Shop id', qbproducts: 'List name' };
   const KEYPH = { item: 'goldbar', qbitem: 'goldbar', weapon: 'WEAPON_NAME', qbweapon: 'weapon_name', qbshop: 'gold_dealer', qbproducts: 'jeweler' };
-  const keyField = keyed ? `<div class="fgrid" style="margin-bottom:16px"><div class="field"><label>${KEYLABEL[kind] || 'Name'}<small>${st.creating ? 'lowercase, used by scripts' : 'renaming breaks scripts that use the old name'}</small></label><input class="inp mono" data-in="edKey" value="${esc(bareKey(st.keyDraft || ''))}" placeholder="${KEYPH[kind] || 'Name'}"></div></div>` : '';
+  const keyField = keyed ? `<div class="fgrid" style="margin-bottom:calc(16 * var(--u))"><div class="field"><label>${KEYLABEL[kind] || 'Name'}<small>${st.creating ? 'lowercase, used by scripts' : 'renaming breaks scripts that use the old name'}</small></label><input class="inp mono" data-in="edKey" value="${esc(bareKey(st.keyDraft || ''))}" placeholder="${KEYPH[kind] || 'Name'}"></div></div>` : '';
   const resNote = res ? (res.ok === false ? note(`Saved to the file, but applying it live failed: ${esc(res.err)}`, 'red', 'fas fa-triangle-exclamation') : res.live ? note(`Saved and live for every player${res.changed !== undefined ? ` (${res.changed} changed)` : ''}.${res.note ? ' ' + esc(res.note) : ''}`, '', 'fas fa-circle-check') : note(esc(res.note || 'Saved.'), 'amber', 'fas fa-clock')) : '';
   // each entry remembers its own scroll position, so adding a row or picking a picture doesn't jump to the top
   const where = `${file}:${st.collection || ''}:${st.creating ? '+new' : bareKey(st.sel)}`;
   let body;
-  if (mode === 'form') body = `<div class="ed-body" data-scroll="edbody:${esc(where)}">${resNote ? resNote + '<div style="height:14px"></div>' : ''}${keyField}<div id="ed-form">${FORMS[kind]()}</div></div>`;
-  else body = `<div class="ed-body codemode">${resNote ? resNote + '<div style="height:10px"></div>' : ''}${keyed && st.creating ? keyField : ''}
+  if (mode === 'form') body = `<div class="ed-body" data-scroll="edbody:${esc(where)}">${resNote ? resNote + '<div style="height:calc(14 * var(--u))"></div>' : ''}${keyField}<div id="ed-form">${FORMS[kind]()}</div></div>`;
+  else body = `<div class="ed-body codemode">${resNote ? resNote + '<div style="height:calc(10 * var(--u))"></div>' : ''}${keyed && st.creating ? keyField : ''}
     ${codeBox(st.code ?? '{\n}', 'ed-code', 'edcode:' + where)}
     <div class="codebar">${btn('Check', 'edCheck', 'sm', { icon: 'fas fa-spell-check' })}<span class="msg" id="ed-check">This is the entry's Lua table exactly as it sits in ${esc(st.list.name || file + '.lua')}.</span></div></div>`;
   const modeTabs = hasForm ? tabs([['form', 'Form', 'fas fa-sliders'], ['code', 'Lua code', 'fas fa-code']], mode, 'edMode') : '';
@@ -512,12 +512,12 @@ function edPage(key, label, icon) {
       const bridgeWarn = bridge ? '' : `<span class="livechip warn"><span class="dot"></span>Saves need a ${esc(inv.resource || 'inventory')} restart until the bridge is installed</span>`;
       const head = ph(P.label, st.list && st.list.path ? st.list.path : '', `${bridgeWarn}${btn('', 'edReload', 'btn-ghost sm', { icon: 'fas fa-rotate', title: 'Reload from disk' })}`);
       if (!st.list) return head + `<div class="content">${st.error ? empty('fas fa-triangle-exclamation', 'Could not read the file', st.error) : loading()}</div>`;
-      if (st.error) return head + `<div class="content">${note(`<b>${esc(st.list.name || file)} has an error, so the form view is off.</b> ${esc(st.error)}. Fix it in Code &amp; backups, or restore a backup.`, 'red', 'fas fa-triangle-exclamation')}<div style="height:12px"></div>${btn('Open Code & backups', 'edGoFiles', 'btn-teal', { v: file, icon: 'fas fa-file-code' })}</div>`;
+      if (st.error) return head + `<div class="content">${note(`<b>${esc(st.list.name || file)} has an error, so the form view is off.</b> ${esc(st.error)}. Fix it in Code &amp; backups, or restore a backup.`, 'red', 'fas fa-triangle-exclamation')}<div style="height:calc(12 * var(--u))"></div>${btn('Open Code & backups', 'edGoFiles', 'btn-teal', { v: file, icon: 'fas fa-file-code' })}</div>`;
       const q = (st.q || '').toLowerCase();
       const rows = (st.list.entries || []).filter(e => !q || [e.key, e.label, e.name, e.description].join(' ').toLowerCase().includes(q));
       const cats = st.list.collections ? seg(st.list.collections.map(c => [c.id, `${c.id} (${c.count})`]), st.collection, 'edCat') : '';
-      const warn = bridge ? '' : `<div class="note amber" style="padding:8px 10px"><i class="fas fa-clock"></i><div>Bridge not installed, saves apply after ${esc(inv.resource || 'the inventory')} restarts.</div></div>`;
-      const left = `<div class="pane-l wide ed-list"><div class="pane-h">${extraHead()}${cats}${warn}<div style="display:flex;gap:6px"><div class="search"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="edQ" value="${esc(st.q || '')}" placeholder="Search ${rows.length} of ${(st.list.entries || []).length}"></div>${btn('', 'edReload', 'btn-ghost ico', { icon: 'fas fa-rotate', title: 'Reload from disk' })}${btn('New', 'edNew', 'btn-teal', { icon: 'fas fa-plus' })}</div>
+      const warn = bridge ? '' : `<div class="note amber" style="padding:calc(8 * var(--u)) calc(10 * var(--u))"><i class="fas fa-clock"></i><div>Bridge not installed, saves apply after ${esc(inv.resource || 'the inventory')} restarts.</div></div>`;
+      const left = `<div class="pane-l wide ed-list"><div class="pane-h">${extraHead()}${cats}${warn}<div style="display:flex;gap:calc(6 * var(--u))"><div class="search"><i class="fas fa-magnifying-glass"></i><input class="inp" data-in="edQ" value="${esc(st.q || '')}" placeholder="Search ${rows.length} of ${(st.list.entries || []).length}"></div>${btn('', 'edReload', 'btn-ghost ico', { icon: 'fas fa-rotate', title: 'Reload from disk' })}${btn('New', 'edNew', 'btn-teal', { icon: 'fas fa-plus' })}</div>
         ${IMPORT_KINDS[st.list.kind] ? btn('Import a new script\'s items & pictures', 'edImport', 'sm btn-ghost full', { icon: 'fas fa-file-import', title: 'Installing a new script? Drop its pictures and item list here, no restart needed' }) : ''}</div>
         <div class="pane-b" id="ed-list" data-scroll="edlist:${esc(file)}:${esc(st.collection || '')}">${rows.map(e => listRow(file, e, st)).join('') || empty('fas fa-magnifying-glass', 'Nothing matches')}</div></div>`;
       return `<div class="content flush"><div class="split">${left}<div class="pane-r">${editorPane(file)}</div></div></div>`;
@@ -663,7 +663,7 @@ CH.edIngName = (v, el) => { const st = ed(curFile); const m = Object.assign({}, 
    background, and hands the server a PNG. */
 const IMG_OK = /^image\/(png|jpe?g|webp|gif|bmp|avif)$/i;
 function imgPicker() {
-  return `${btn('Choose picture', 'edImgPick', 'sm', { icon: 'fas fa-upload' })}<span class="muted" style="font-size:10.5px">or drag one here, or paste with Ctrl+V</span>`;
+  return `${btn('Choose picture', 'edImgPick', 'sm', { icon: 'fas fa-upload' })}<span class="muted" style="font-size:calc(10.5 * var(--u))">or drag one here, or paste with Ctrl+V</span>`;
 }
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('bad image')); i.src = src; });
@@ -762,14 +762,14 @@ async function openImageEditor(file) {
   const kind = (file.type || 'image').replace('image/', '').toUpperCase();
   const body = `<div class="imged">
       <div class="ie-stage"><canvas id="ie-view" width="256" height="256" title="Drag to move, scroll to zoom"></canvas></div>
-      <div class="stack" style="gap:14px;min-width:0">
+      <div class="stack" style="gap:calc(14 * var(--u));min-width:0">
         <div class="field"><label>Size<small>inventory icons are usually 100 or 128</small></label>${ieSeg('ie-size', IE_SIZES.map(n => [n, `${n}px`]), IE.size, 'ieSize')}</div>
         <div class="field"><label>Framing</label>${ieSeg('ie-mode', [['fit', 'Show whole picture'], ['fill', 'Fill the square']], IE.mode, 'ieMode')}</div>
-        <div class="field"><label>Zoom<small>or scroll on the picture</small></label><div style="display:flex;gap:8px;align-items:center"><input type="range" id="ie-zoom" min="30" max="400" value="100" data-in="ieZoom" style="flex:1">${btn('Reset', 'ieCenter', 'xs btn-ghost', { icon: 'fas fa-arrows-to-dot' })}</div></div>
+        <div class="field"><label>Zoom<small>or scroll on the picture</small></label><div style="display:flex;gap:calc(8 * var(--u));align-items:center"><input type="range" id="ie-zoom" min="30" max="400" value="100" data-in="ieZoom" style="flex:1">${btn('Reset', 'ieCenter', 'xs btn-ghost', { icon: 'fas fa-arrows-to-dot' })}</div></div>
         <label class="chk"><input type="checkbox" data-ch="ieClear"><span class="box"></span>Remove the background colour (for product photos on white)</label>
         <div class="field" id="ie-tol-row" style="display:none"><label>How close a colour counts as background</label><input type="range" min="5" max="90" value="30" data-in="ieTol"></div>
         <div class="hint">Drag the picture to move it.</div>
-        <div id="ie-info" class="muted" style="font-size:11px"></div>
+        <div id="ie-info" class="muted" style="font-size:calc(11 * var(--u))"></div>
       </div></div>`;
   const p = form({ title: 'Item picture', sub: `${file.name || 'Pasted picture'} · ${img.naturalWidth}×${img.naturalHeight} ${kind}`, icon: 'fas fa-crop-simple', size: 'lg', ok: 'Use this picture', body, focus: false, mounted: () => setTimeout(ieMount, 0) });
   const v = await p;
@@ -941,13 +941,13 @@ page('ed_files', {
     if (!s) return ph('Code & backups', `Edit any ${invName} data file directly`) + `<div class="content">${loading()}</div>`;
     const cur = s.files.find(f => f.id === st.file) || {};
     const b = s.bridge;
-    const left = `<div class="pane-l"><div class="pane-h"><div class="card"><div class="card-b" style="padding:12px">
-        ${b ? `<div class="status-live"><span class="livechip on"><span class="dot"></span>Live editing on</span></div><div class="muted" style="font-size:10.5px;margin-top:8px;line-height:1.5">${b.version ? `Bridge v${esc(b.version)}${b.crafting !== undefined ? ` · crafting ${b.crafting ? 'live' : 'needs the export from INSTALL.md'}` : ''}` : `Applied through ${esc(b.via || s.resource)}`}</div>`
-          : `<div class="status-live"><span class="livechip warn"><span class="dot"></span>Bridge not installed</span></div><div class="muted" style="font-size:10.5px;margin-top:8px;line-height:1.5">Edits save to disk and apply after ${esc(s.resource)} restarts. Follow INSTALL.md to make them live.</div>`}
-        <div class="muted" style="font-size:10.5px;margin-top:6px">${esc(s.inventory || s.resource)} ${esc(s.oxVersion || '')}</div></div></div></div>
+    const left = `<div class="pane-l"><div class="pane-h"><div class="card"><div class="card-b" style="padding:calc(12 * var(--u))">
+        ${b ? `<div class="status-live"><span class="livechip on"><span class="dot"></span>Live editing on</span></div><div class="muted" style="font-size:calc(10.5 * var(--u));margin-top:calc(8 * var(--u));line-height:1.5">${b.version ? `Bridge v${esc(b.version)}${b.crafting !== undefined ? ` · crafting ${b.crafting ? 'live' : 'needs the export from INSTALL.md'}` : ''}` : `Applied through ${esc(b.via || s.resource)}`}</div>`
+          : `<div class="status-live"><span class="livechip warn"><span class="dot"></span>Bridge not installed</span></div><div class="muted" style="font-size:calc(10.5 * var(--u));margin-top:calc(8 * var(--u));line-height:1.5">Edits save to disk and apply after ${esc(s.resource)} restarts. Follow INSTALL.md to make them live.</div>`}
+        <div class="muted" style="font-size:calc(10.5 * var(--u));margin-top:calc(6 * var(--u))">${esc(s.inventory || s.resource)} ${esc(s.oxVersion || '')}</div></div></div></div>
       <div class="pane-b" data-scroll="rawfiles">${s.files.map(f => `<div class="li click ${st.file === f.id ? 'on' : ''}" data-a="rawPick" data-v="${f.id}"><div class="thumb"><i class="fas fa-file-code"></i></div><div class="tx"><b>${esc(f.label || f.name)}</b><span><span class="mono">${esc(f.name)}</span> · ${f.exists ? num(Math.round(f.size / 102.4) / 10) + ' KB' : 'missing'}</span></div></div>`).join('')}</div>
       <div class="pane-f">${(s.restartable || []).map(r => btn(`Restart ${r}`, 'rawRestart', 'btn-red sm full', { v: r, icon: 'fas fa-power-off' })).join('')}</div></div>`;
-    const right = st.src === undefined ? loading() : `<div class="ed-head"><div><h2>${esc(cur.name || st.file)} <span id="raw-dirty" class="dirty-dot ${st.dirty ? '' : 'hide'}" style="display:inline-block;vertical-align:middle;margin-left:6px"></span></h2><p>${esc(cur.path || '')}</p></div>
+    const right = st.src === undefined ? loading() : `<div class="ed-head"><div><h2>${esc(cur.name || st.file)} <span id="raw-dirty" class="dirty-dot ${st.dirty ? '' : 'hide'}" style="display:inline-block;vertical-align:middle;margin-left:calc(6 * var(--u))"></span></h2><p>${esc(cur.path || '')}</p></div>
         <div class="r">${btn('Save', 'rawSave', 'btn-teal sm', { icon: 'fas fa-floppy-disk' })}${btn('Backups', 'rawBackups', 'sm', { icon: 'fas fa-clock-rotate-left' })}${btn('', 'rawApply', 'sm', { icon: 'fas fa-bolt', title: 'Apply the file on disk again' })}${btn('', 'rawReload', 'sm btn-ghost', { icon: 'fas fa-rotate', title: 'Reload from disk' })}</div></div>
       <div class="ed-body codemode">${codeBox(st.src, 'raw-code', 'rawcode:' + st.file)}<div class="codebar">${btn('Check', 'rawCheck', 'sm', { icon: 'fas fa-spell-check' })}<span class="msg" id="raw-check">Saving checks the whole file first. A file with an error is never written.</span></div></div>`;
     return `<div class="content flush"><div class="split">${left}<div class="pane-r">${right}</div></div></div>`;
@@ -992,14 +992,14 @@ A.rawBackups = async () => {
   const list = await call('ed:backups', { file: st.file });
   if (!list) return;
   const f = ((st.status && st.status.files) || []).find(x => x.id === st.file) || {};
-  infoBox(`Backups of ${f.name || st.file}`, list.length ? `<div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>Saved</th><th>By</th><th>Change</th><th class="num">Size</th><th></th></tr></thead><tbody>${list.map(b => `<tr><td>${esc(date(b.time))}</td><td><b>${esc(b.admin)}</b></td><td>${chip(b.action)}</td><td class="num">${num(Math.round(b.size / 102.4) / 10)} KB</td><td class="act"><div class="row-btns" style="flex-wrap:nowrap">${btn('View', 'bkView', 'xs', { v: b.id })}${btn('Restore', 'bkRestore', 'xs btn-amber', { v: b.id })}</div></td></tr>`).join('')}</tbody></table></div>`
+  infoBox(`Backups of ${f.name || st.file}`, list.length ? `<div class="tbl-wrap" style="max-height:calc(420 * var(--u))"><table class="tbl"><thead><tr><th>Saved</th><th>By</th><th>Change</th><th class="num">Size</th><th></th></tr></thead><tbody>${list.map(b => `<tr><td>${esc(date(b.time))}</td><td><b>${esc(b.admin)}</b></td><td>${chip(b.action)}</td><td class="num">${num(Math.round(b.size / 102.4) / 10)} KB</td><td class="act"><div class="row-btns" style="flex-wrap:nowrap">${btn('View', 'bkView', 'xs', { v: b.id })}${btn('Restore', 'bkRestore', 'xs btn-amber', { v: b.id })}</div></td></tr>`).join('')}</tbody></table></div>`
     : empty('fas fa-clock-rotate-left', 'No backups yet', 'A backup is made every time this file is saved from the panel.'), { size: 'lg', icon: 'fas fa-clock-rotate-left', sub: 'Each backup is the file as it was just before that save.' });
 };
 A.bkView = async v => {
   const st = pd('files');
   const r = await call('ed:backup:get', { file: st.file, id: +v });
   if (!r) return;
-  infoBox(`Backup #${v}`, `<div class="code" style="height:420px">${'<textarea readonly spellcheck="false" style="white-space:pre">' + esc(r.source) + '</textarea>'}</div>`, { size: 'xl', icon: 'fas fa-file-code' });
+  infoBox(`Backup #${v}`, `<div class="code" style="height:calc(420 * var(--u))">${'<textarea readonly spellcheck="false" style="white-space:pre">' + esc(r.source) + '</textarea>'}</div>`, { size: 'xl', icon: 'fas fa-file-code' });
 };
 A.bkRestore = async v => {
   const st = pd('files');

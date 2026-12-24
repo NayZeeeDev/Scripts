@@ -3,6 +3,8 @@
 **Changes:**
 
 🟢 **New**
+- **New look**: the panel follows the NAYZEEE design system. One centred window (page title, version chip, red Close), a sidebar with group counts, flat dark cards with one teal accent, a key-hint bar at the bottom, toasts and confirm pop-ups in the same style. Everything scales with the screen, so it looks the same at any resolution (`Config.UI.scale` still fine-tunes it)
+- Opening `web/index.html` in a normal browser shows every page with sample data, for previews and showcases
 - **Import a new script's items & pictures**: on the Items page, drop a script's pictures, its item list (`.lua` / `.txt`) or its whole folder onto one window. It shows what will be added or skipped, adds the items to `items.lua` with a backup, uploads every picture, and it's all live without a restart
 - **Edits made outside the game go live**: save `items.lua` (or any data file) over FTP, txAdmin or VS Code, or drop pictures into `ox_inventory/web/images`, and the panel applies it within a few seconds. Broken files are never applied (staff get the error and line), the old version is kept as a backup, and open panels refresh by themselves
 - `Config.Editor.watchFiles`, `watchImages` and `watchSeconds`

@@ -223,12 +223,20 @@ function applyInventoryPages() {
 }
 const pd = key => (S.d[key] = S.d[key] || {});
 
+/** '#08afa2' -> '8 175 162', so the CSS can write rgb(var(--a)) and rgba(var(--a) / .2) */
+function rgbTriplet(hex) {
+  const h = String(hex || '').replace('#', '');
+  if (!/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(h)) return null;
+  const n = parseInt(h.length === 3 ? h.split('').map(x => x + x).join('') : h, 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}
 function applyTheme(ui) {
   S.ui = ui || {};
   const r = document.documentElement.style;
-  r.setProperty('--scale', Math.min(1.3, Math.max(0.7, Number(S.ui.scale) || 1)));
-  if (S.ui.accent) { r.setProperty('--teal', S.ui.accent); r.setProperty('--teal-wash', hexA(S.ui.accent, .11)); r.setProperty('--teal-edge', hexA(S.ui.accent, .34)); }
-  if (S.ui.danger) { r.setProperty('--red', S.ui.danger); r.setProperty('--red-wash', hexA(S.ui.danger, .11)); r.setProperty('--red-edge', hexA(S.ui.danger, .34)); }
+  r.setProperty('--uscale', Math.min(1.2, Math.max(0.8, Number(S.ui.scale) || 1)));
+  const a = rgbTriplet(S.ui.accent), d = rgbTriplet(S.ui.danger);
+  if (a) r.setProperty('--a', a);
+  if (d) r.setProperty('--danger', d);
 }
 
 function panelHtml() {
@@ -238,29 +246,34 @@ function panelHtml() {
     const items = keys.map(k => PAGES[k]).filter(pageAllowed);
     if (!items.length) return '';
     const title = grp === '@inventory' ? ((b.inventory && b.inventory.label) || 'Inventory') : grp;
-    return `<div class="grp">${esc(title)}</div>` + items.map(x => `<button class="nav ${S.page === x.key ? 'on' : ''}" data-a="nav" data-v="${x.key}"><i class="${x.icon}"></i>${esc(x.label)}${x.badge ? x.badge() : ''}</button>`).join('');
+    return `<div class="grp"><span>${esc(title)}</span><span class="tally">${items.length}</span></div>` + items.map(x => `<button class="nav ${S.page === x.key ? 'on' : ''}" data-a="nav" data-v="${x.key}" data-sound="nav"><i class="${x.icon}"></i>${esc(x.label)}${x.badge ? x.badge() : ''}</button>`).join('');
   }).join('');
   const inv = b.inventory || {};
   const bridge = b.bridge ? `<span class="livechip on" title="Edits apply without a restart"><span class="dot"></span>Live editing</span>` : (b.editor && can('editor') && inv.pages && inv.pages.length ? `<span class="livechip warn" title="Install the bridge from INSTALL.md"><span class="dot"></span>Bridge missing</span>` : '');
   return `<div class="stage"><div class="frame win"><div class="shell">
     <div class="bar">
-      <div class="bar-brand"><div class="mark"></div><div class="bar-title"><b>Inventory Manager</b><span>${esc(b.server)}</span></div></div>
-      <div class="bar-mid"><div class="crumb" id="crumb"><i class="${p ? p.icon : ''}"></i><b>${esc(p ? p.label : '')}</b></div></div>
-      ${bridge}
-      ${bellHtml()}
-      <span class="ver">v${esc(b.version)}</span>
-      <button class="pill-close" data-a="close">Close</button>
+      <div class="mark"></div><div class="crumb" id="crumb"><b>${esc(p ? p.label : '')}</b></div>
+      <div class="bar-r"><span class="ver">v${esc(b.version)}</span><button class="pill-close" data-a="close">Close</button></div>
     </div>
     <div class="body">
       <div class="side">
-        <div class="who">${av(b.me.name, '', true)}<div class="who-txt"><b>${esc(b.me.name)}</b><span>${esc(Object.keys(b.me.perms).filter(k => b.me.perms[k] && k !== 'view').join(', ') || 'view only')}</span></div></div>
+        <div class="who">${av(b.me.name, '', true)}<div class="who-txt"><b>${esc(b.me.name)}</b><span>${esc(Object.keys(b.me.perms).filter(k => b.me.perms[k] && k !== 'view').join(', ') || 'view only')}</span></div>${bellHtml()}</div>
         <div class="nav-scroll" data-scroll="nav">${navs}</div>
+        <div class="side-foot">${bridge ? `<div>${bridge}</div>` : ''}<span class="meta">${esc(inv.label || 'inventory')} <b>${esc(inv.version || (inv.running ? 'running' : 'not running'))}</b> · ${esc(b.framework)}</span></div>
       </div>
       <div class="main" id="main"></div>
     </div>
-    <div class="statusbar"><span><span class="key">ESC</span>Close</span><span><span class="key">Ctrl S</span>Save in editors</span><span id="sbx"></span>
-      <span class="sp">${esc(inv.label || 'inventory')} <b>${esc(inv.version || (inv.running ? 'running' : 'not running'))}</b> · ${esc(b.framework)}</span></div>
-  </div></div></div>`;
+  </div></div><div class="hints" id="hints"></div></div>`;
+}
+
+/** Bottom-centre key hints; the main action's keycap is filled */
+function renderHints() {
+  const el = $('#hints'); if (!el) return;
+  const editing = !!A.hotSave;
+  const list = [[[{ i: 'computer-mouse' }], 'Select', !editing]];
+  if (editing) list.push([['Ctrl', 'S'], 'Save', true]);
+  list.push([['Esc'], 'Close', false]);
+  el.innerHTML = list.map(([keys, label, main]) => `<span class="hint"><span class="keys">${keys.map(k => `<span class="key ${main ? 'main' : ''}">${typeof k === 'object' ? `<i class="fas fa-${k.i}"></i>` : esc(k)}</span>`).join('')}</span><span>${esc(label)}</span></span>`).join('');
 }
 
 /* Lists and editors are rebuilt on every change, so anything marked data-scroll="key" remembers how far
@@ -282,6 +295,7 @@ function renderMain() {
   const p = PAGES[S.page];
   if (!pageAllowed(p)) { main.innerHTML = empty('fas fa-lock', 'No access', 'Your group cannot open this page.'); return; }
   main.innerHTML = p.render();
+  renderHints();
   // plain pages remember their scroll too (refreshing the dashboard no longer jumps up)
   $$('.content:not(.flush):not([data-scroll])', main).forEach(el => { el.dataset.scroll = 'page:' + S.page; });
   keepScroll(main);
@@ -298,9 +312,10 @@ async function go(key, extra) {
   S.page = key;
   $$('.nav').forEach(n => n.classList.toggle('on', n.dataset.v === key));
   const p = PAGES[key];
-  const cr = $('#crumb'); if (cr) cr.innerHTML = `<i class="${p.icon}"></i><b>${esc(p.label)}</b>`;
+  const cr = $('#crumb'); if (cr) cr.innerHTML = `<b>${esc(p.label)}</b>`;
   renderMain();
   if (p.enter) await p.enter(extra);
+  renderHints();
 }
 A.nav = v => go(v);
 A.close = async () => {
@@ -325,7 +340,8 @@ window.addEventListener('message', async e => {
     if (!pageAllowed(PAGES[S.page])) S.page = 'dashboard';
     renderApp();
     const p = PAGES[S.page];
-    if (p && p.enter) p.enter();
+    if (p && p.enter) await p.enter();
+    renderHints();
     loadItems(true);
   } else if (m.action === 'close') { S.open = false; $('#app').innerHTML = ''; }
 });
@@ -384,7 +400,7 @@ page('settings', {
     const row = (key, title, sub, disabled) => `<label class="setrow ${disabled ? 'off' : ''}"><div class="tx"><b>${esc(title)}</b><span>${esc(sub)}</span></div>
       <span class="switch"><input type="checkbox" data-a="prefToggle" data-v="${key}" ${p[key] !== false ? 'checked' : ''} ${disabled ? 'disabled' : ''}><i></i></span></label>`;
     const master = p.notify !== false;
-    return ph('My settings', 'These only change things for you, and follow you across characters') + `<div class="content"><div class="stack" style="max-width:720px">
+    return ph('My settings', 'These only change things for you, and follow you across characters') + `<div class="content"><div class="stack" style="max-width:calc(720 * var(--u))">
       ${S.boot.notifyEnabled === false ? note('In-game alerts are turned off for everyone in <b>Config.NotifyStaff</b>.', 'amber') : ''}
       <div class="card"><div class="card-h"><h3><i class="fas fa-bell"></i>In-game alerts</h3></div><div class="card-b np">
         ${row('notify', 'Show alerts in game', 'Pop-up notifications while you play. Turn this off to mute all of them.')}
@@ -395,7 +411,7 @@ page('settings', {
       <div class="card"><div class="card-h"><h3><i class="fas fa-volume-high"></i>Panel</h3></div><div class="card-b np">
         ${row('sounds', 'Sounds', 'Quiet clicks when an action succeeds or fails.')}
       </div></div>
-      <p class="muted" style="font-size:11px">Everything is still logged and sent to webhooks. These settings only change what shows up on your screen.</p>
+      <p class="muted" style="font-size:calc(11 * var(--u))">Everything is still logged and sent to webhooks. These settings only change what shows up on your screen.</p>
     </div></div>`;
   },
 });

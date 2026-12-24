@@ -160,13 +160,13 @@ Config.Logs = {
 
     -- badge colours in the panel
     Colors = {
-        drop = '#e5484d', pickup = '#46a758', give = '#4c9aff', take = '#f76b15',
-        stash_put = '#e5a50a', stash_take = '#e5a50a', trunk_put = '#8e4ec6', trunk_take = '#8e4ec6',
-        glovebox_put = '#12a594', glovebox_take = '#12a594', container_put = '#9ea5aa', container_take = '#9ea5aa',
-        evidence_put = '#f76b15', evidence_take = '#f76b15', backpack_put = '#ad7f58', backpack_take = '#ad7f58',
-        shop = '#ffc53d', craft = '#d6409f', created = '#08afa2', suspicious = '#e5484d', money = '#3e63dd',
-        admin_give = '#46a758', admin_remove = '#e5484d', global_give = '#46a758', global_remove = '#e5484d', rollback = '#e5a50a',
-        dupe = '#e5484d', dupe_attempt = '#f76b15', supply_spike = '#e5a50a',
+        drop = '#f0b43c', pickup = '#3dd68c', give = '#58a6ff', take = '#f0b43c',
+        stash_put = '#08afa2', stash_take = '#08afa2', trunk_put = '#58a6ff', trunk_take = '#58a6ff',
+        glovebox_put = '#58a6ff', glovebox_take = '#58a6ff', container_put = '#9ea5aa', container_take = '#9ea5aa',
+        evidence_put = '#9ea5aa', evidence_take = '#9ea5aa', backpack_put = '#08afa2', backpack_take = '#08afa2',
+        shop = '#3dd68c', craft = '#08afa2', created = '#08afa2', suspicious = '#f0b43c', money = '#3dd68c',
+        admin_give = '#3dd68c', admin_remove = '#e5484d', global_give = '#3dd68c', global_remove = '#e5484d', rollback = '#e5484d',
+        dupe = '#f0b43c', dupe_attempt = '#f0b43c', supply_spike = '#f0b43c',
     },
 }
 

@@ -28,21 +28,21 @@ page('economy', {
     const flow = (d.flow || []).length ? `<div class="hist-wrap"><div class="flow">${d.flow.map((f, i) => `<div title="${esc(label(f.b))}: in ${money(f.inflow)}, out ${money(f.outflow)}"><i class="in" style="height:${Math.max(1.5, f.inflow / maxF * 100)}%"></i><i class="out" style="height:${Math.max(1.5, f.outflow / maxF * 100)}%"></i>${i % Math.max(1, Math.ceil(d.flow.length / 7)) === 0 ? `<span>${esc(label(f.b))}</span>` : ''}</div>`).join('')}</div></div>` : empty('fas fa-chart-column', 'No money moved in this range');
     const side = (list, kind) => {
       const max = Math.max(1, ...list.map(r => r.total));
-      return list.length ? `<div class="bars">${list.map(r => `<div class="bar-row click" style="grid-template-columns:150px 1fr 96px" data-a="ecoOpen" data-v="${esc(JSON.stringify({ k: r.k, side: kind }))}"><span class="t ell ${st.by === 'resource' ? 'mono' : ''}" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${kind === 'sink' ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('')}</div>` : empty('fas fa-circle-minus', 'Nothing here yet');
+      return list.length ? `<div class="bars">${list.map(r => `<div class="bar-row click" style="grid-template-columns:calc(150 * var(--u)) 1fr calc(96 * var(--u))" data-a="ecoOpen" data-v="${esc(JSON.stringify({ k: r.k, side: kind }))}"><span class="t ell ${st.by === 'resource' ? 'mono' : ''}" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${kind === 'sink' ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('')}</div>` : empty('fas fa-circle-minus', 'Nothing here yet');
     };
-    const bridgeNote = !d.bridged && unPct > 0 ? note(`Scripts show as the framework (es_extended, qb-core or qbx_core) until the framework bridge is installed. It's one file and one line, see <b>INSTALL.md → Money sources</b>.`, 'amber') + '<div style="height:14px"></div>' : '';
+    const bridgeNote = !d.bridged && unPct > 0 ? note(`Scripts show as the framework (es_extended, qb-core or qbx_core) until the framework bridge is installed. It's one file and one line, see <b>INSTALL.md → Money sources</b>.`, 'amber') + '<div style="height:calc(14 * var(--u))"></div>' : '';
     return head + `<div class="content"><div class="stack">${bridgeNote}
       <div class="g4">
         ${stat('Money in', 'fas fa-arrow-down', money(t.inflow), `${num(t.n)} changes`, 'var(--teal)')}
-        ${stat('Money out', 'fas fa-arrow-up', money(t.outflow), 'spent, removed or paid out', 'var(--red)')}
+        ${stat('Money out', 'fas fa-arrow-up', money(t.outflow), 'spent, removed or paid out', 'rgba(255,255,255,.35)')}
         ${stat('Net', 'fas fa-scale-balanced', money(net), net > 0 ? 'more money entering than leaving' : 'more money leaving than entering', net > 0 ? 'var(--amber)' : 'var(--blue)')}
         ${stat('Unattributed', 'fas fa-circle-question', unPct + '%', 'of money moved with no script name', unPct > 25 ? 'var(--amber)' : 'var(--teal)')}
       </div>
-      <div class="card"><div class="card-h"><h3><i class="fas fa-chart-column"></i>Money in vs out</h3><div class="r legend"><span><i style="background:var(--teal)"></i>In</span><span><i style="background:var(--red)"></i>Out</span></div></div><div class="card-b">${flow}</div></div>
+      <div class="card"><div class="card-h"><h3><i class="fas fa-chart-column"></i>Money in vs out</h3><div class="r legend"><span><i style="background:var(--teal)"></i>In</span><span><i style="background:rgba(255,255,255,.28)"></i>Out</span></div></div><div class="card-b">${flow}</div></div>
       <div style="display:flex;justify-content:flex-end">${seg([['resource', 'By script'], ['reason', 'By reason']], st.by, 'ecoBy')}</div>
       <div class="g2">
-        <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-down" style="color:var(--teal)"></i>Sources</h3><span class="muted" style="font-size:10.5px">where money comes from</span></div><div class="card-b">${side(d.sources || [], 'source')}</div></div>
-        <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-up" style="color:var(--red)"></i>Sinks</h3><span class="muted" style="font-size:10.5px">where money goes</span></div><div class="card-b">${side(d.sinks || [], 'sink')}</div></div>
+        <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-down" style="color:var(--teal)"></i>Sources</h3><span class="muted" style="font-size:calc(10.5 * var(--u))">where money comes from</span></div><div class="card-b">${side(d.sources || [], 'source')}</div></div>
+        <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-up" style="color:var(--text-3)"></i>Sinks</h3><span class="muted" style="font-size:calc(10.5 * var(--u))">where money goes</span></div><div class="card-b">${side(d.sinks || [], 'sink')}</div></div>
       </div>
       <div class="card"><div class="card-h"><h3><i class="fas fa-wallet"></i>By account</h3></div><div class="card-b np"><table class="tbl"><thead><tr><th>Account</th><th class="num">In</th><th class="num">Out</th><th class="num">Net</th></tr></thead><tbody>${(d.accounts || []).map(a => `<tr><td><b>${esc(ACC[a.account] || a.account)}</b></td><td class="num tteal">${money(a.inflow)}</td><td class="num tred">${money(a.outflow)}</td><td class="num"><b>${money(a.inflow - a.outflow)}</b></td></tr>`).join('') || `<tr><td colspan="4" class="muted">No money moved</td></tr>`}</tbody></table></div></div>
     </div></div>`;
@@ -64,8 +64,8 @@ A.ecoOpen = async v => {
   if (!d) return;
   const max = Math.max(1, ...d.breakdown.map(r => r.total));
   infoBox(`${k}`, `
-    <div class="g2" style="gap:12px">
-      <div class="card"><div class="card-h"><h3><i class="fas fa-list"></i>${st.by === 'reason' ? 'Scripts' : 'Reasons given'}</h3></div><div class="card-b"><div class="bars">${d.breakdown.map(r => `<div class="bar-row" style="grid-template-columns:140px 1fr 90px"><span class="t ell" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${side === 'sink' ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('') || '<span class="muted">None</span>'}</div></div></div>
+    <div class="g2" style="gap:calc(12 * var(--u))">
+      <div class="card"><div class="card-h"><h3><i class="fas fa-list"></i>${st.by === 'reason' ? 'Scripts' : 'Reasons given'}</h3></div><div class="card-b"><div class="bars">${d.breakdown.map(r => `<div class="bar-row" style="grid-template-columns:calc(140 * var(--u)) 1fr calc(90 * var(--u))"><span class="t ell" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${side === 'sink' ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('') || '<span class="muted">None</span>'}</div></div></div>
       <div class="card"><div class="card-h"><h3><i class="fas fa-wallet"></i>Accounts</h3></div><div class="card-b np">${d.accounts.map(a => `<div class="li"><div class="tx"><b>${esc(ACC[a.account] || a.account)}</b></div><div class="rt"><b class="${side === 'sink' ? 'tred' : 'tteal'}">${money(a.total)}</b></div></div>`).join('')}</div></div>
     </div>
     <div class="card"><div class="card-h"><h3><i class="fas fa-users"></i>${side === 'sink' ? 'Who paid' : 'Who received it'}</h3></div><div class="card-b np">${d.players.map(p => `<div class="li click" data-a="ecoPlayerLogs" data-v="${esc(p.identifier || '')}">${av(p.name, 'sm')}<div class="tx"><b>${esc(p.name || 'Unknown')}</b><span class="mono">${esc(p.identifier || '')} · ${num(p.n)} times</span></div><div class="rt"><b class="${side === 'sink' ? 'tred' : 'tteal'}">${money(p.total)}</b></div></div>`).join('') || empty('fas fa-users', 'Nobody')}</div></div>`,
@@ -76,9 +76,9 @@ A.ecoItemOpen = async v => {
   const st = pd('eco');
   const d = await call('eco:itemsDetail', { range: st.range, key: v });
   if (!d) return;
-  infoBox(v, `<div class="g2" style="gap:12px">
-      <div class="card"><div class="card-h"><h3><i class="fas fa-boxes-stacked"></i>Items it created</h3></div><div class="card-b np" style="max-height:380px;overflow:auto">${d.items.map(i => `<div class="li">${thumb(i.item_name)}<div class="tx"><b>${esc(i.label || i.item_name)}</b><span>${num(i.n)} times</span></div><div class="rt"><b class="tteal">${num(i.total)}</b></div></div>`).join('')}</div></div>
-      <div class="card"><div class="card-h"><h3><i class="fas fa-users"></i>Who got them</h3></div><div class="card-b np" style="max-height:380px;overflow:auto">${d.players.map(p => `<div class="li click" data-a="ecoItemPlayer" data-v="${esc(JSON.stringify({ id: p.identifier, res: v }))}">${av(p.name, 'sm')}<div class="tx"><b>${esc(p.name || 'Unknown')}</b><span>${num(p.n)} times</span></div><div class="rt"><b>${num(p.total)}</b></div></div>`).join('')}</div></div></div>`,
+  infoBox(v, `<div class="g2" style="gap:calc(12 * var(--u))">
+      <div class="card"><div class="card-h"><h3><i class="fas fa-boxes-stacked"></i>Items it created</h3></div><div class="card-b np" style="max-height:calc(380 * var(--u));overflow:auto">${d.items.map(i => `<div class="li">${thumb(i.item_name)}<div class="tx"><b>${esc(i.label || i.item_name)}</b><span>${num(i.n)} times</span></div><div class="rt"><b class="tteal">${num(i.total)}</b></div></div>`).join('')}</div></div>
+      <div class="card"><div class="card-h"><h3><i class="fas fa-users"></i>Who got them</h3></div><div class="card-b np" style="max-height:calc(380 * var(--u));overflow:auto">${d.players.map(p => `<div class="li click" data-a="ecoItemPlayer" data-v="${esc(JSON.stringify({ id: p.identifier, res: v }))}">${av(p.name, 'sm')}<div class="tx"><b>${esc(p.name || 'Unknown')}</b><span>${num(p.n)} times</span></div><div class="rt"><b>${num(p.total)}</b></div></div>`).join('')}</div></div></div>`,
     { size: 'xl', icon: 'fas fa-code-branch', sub: `Items created by this script · last ${st.range}` });
 };
 A.ecoItemPlayer = v => { const { id, res } = JSON.parse(v); closeModal(null); pd('logs').f = { type: 'created', player: id, resource: res, range: pd('eco').range }; go('logs'); };
@@ -86,11 +86,11 @@ A.ecoItemPlayer = v => { const { id, res } = JSON.parse(v); closeModal(null); pd
 /* ═══ PLAYER INCOME TAB ═════════════════════════════════════════════════ */
 function incomeHtml(d) {
   if (!d) return loading();
-  const bars = (list, red) => { const max = Math.max(1, ...list.map(r => r.total)); return list.length ? `<div class="bars">${list.map(r => `<div class="bar-row" style="grid-template-columns:140px 1fr 90px"><span class="t ell mono" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${red ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('')}</div>` : '<span class="muted">Nothing in the last 7 days.</span>'; };
+  const bars = (list, red) => { const max = Math.max(1, ...list.map(r => r.total)); return list.length ? `<div class="bars">${list.map(r => `<div class="bar-row" style="grid-template-columns:calc(140 * var(--u)) 1fr calc(90 * var(--u))"><span class="t ell mono" title="${esc(r.k)}">${esc(r.k)}</span><div class="track ${red ? 'red' : ''}"><i style="width:${r.total / max * 100}%"></i></div><span class="n">${money(r.total)}</span></div>`).join('')}</div>` : '<span class="muted">Nothing in the last 7 days.</span>'; };
   return `<div class="stack">
-    <div class="g2"><div class="card"><div class="card-h"><h3><i class="fas fa-arrow-down" style="color:var(--teal)"></i>Money from</h3><span class="muted" style="font-size:10.5px">last 7 days</span></div><div class="card-b">${bars(d.income || [])}</div></div>
-      <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-up" style="color:var(--red)"></i>Money spent on</h3><span class="muted" style="font-size:10.5px">last 7 days</span></div><div class="card-b">${bars(d.spending || [], true)}</div></div></div>
-    <div class="card"><div class="card-h"><h3><i class="fas fa-code-branch"></i>Items received, by script</h3></div><div class="card-b np">${(d.items || []).length ? `<div class="tbl-wrap" style="border:0;border-radius:0;max-height:340px"><table class="tbl"><thead><tr><th>Script</th><th>Item</th><th class="num">Times</th><th class="num">Total</th></tr></thead><tbody>${d.items.map(i => `<tr><td class="mono">${esc(i.k)}</td><td><div class="cell">${thumb(i.item_name)}<b>${esc(i.label || i.item_name)}</b></div></td><td class="num">${num(i.n)}</td><td class="num"><b>${num(i.total)}</b></td></tr>`).join('')}</tbody></table></div>` : empty('fas fa-box', 'No created items logged')}</div></div>
+    <div class="g2"><div class="card"><div class="card-h"><h3><i class="fas fa-arrow-down" style="color:var(--teal)"></i>Money from</h3><span class="muted" style="font-size:calc(10.5 * var(--u))">last 7 days</span></div><div class="card-b">${bars(d.income || [])}</div></div>
+      <div class="card"><div class="card-h"><h3><i class="fas fa-arrow-up" style="color:var(--text-3)"></i>Money spent on</h3><span class="muted" style="font-size:calc(10.5 * var(--u))">last 7 days</span></div><div class="card-b">${bars(d.spending || [], true)}</div></div></div>
+    <div class="card"><div class="card-h"><h3><i class="fas fa-code-branch"></i>Items received, by script</h3></div><div class="card-b np">${(d.items || []).length ? `<div class="tbl-wrap" style="border:0;border-radius:0;max-height:calc(340 * var(--u))"><table class="tbl"><thead><tr><th>Script</th><th>Item</th><th class="num">Times</th><th class="num">Total</th></tr></thead><tbody>${d.items.map(i => `<tr><td class="mono">${esc(i.k)}</td><td><div class="cell">${thumb(i.item_name)}<b>${esc(i.label || i.item_name)}</b></div></td><td class="num">${num(i.n)}</td><td class="num"><b>${num(i.total)}</b></td></tr>`).join('')}</tbody></table></div>` : empty('fas fa-box', 'No created items logged')}</div></div>
   </div>`;
 }
 {
@@ -109,7 +109,7 @@ function incomeHtml(d) {
     const st = pd('players');
     let html = basePane();
     html = html.replace(/(<div class="tabs">[\s\S]*?)(<\/div>)/, (m, a, b) => a + `<button class="${st.ptab === 'inc' ? 'on' : ''}" data-a="plTab" data-v="inc"><i class="fas fa-sack-dollar"></i>Income</button>` + b);
-    if (st.ptab === 'inc' && st.inv && !st.inv.error) html = html.replace(/<div class="content" style="padding-top:14px"[^>]*>[\s\S]*$/, `<div class="content" style="padding-top:14px" data-scroll="plpane:${esc(st.inv.target.charId || st.inv.target.id || '')}:inc">${incomeHtml(st.income)}</div>`);
+    if (st.ptab === 'inc' && st.inv && !st.inv.error) html = html.replace(/<div class="content" style="padding-top:calc(14 * var(--u))"[^>]*>[\s\S]*$/, `<div class="content" style="padding-top:calc(14 * var(--u))" data-scroll="plpane:${esc(st.inv.target.charId || st.inv.target.id || '')}:inc">${incomeHtml(st.income)}</div>`);
     return html;
   };
 }
@@ -133,23 +133,23 @@ page('antidupe', {
       const open = w.kind === 'player' ? btn('Open', 'dupePlayer', 'xs', { v: JSON.stringify({ id: +w.id }) }) : w.kind === 'offline' ? btn('Open', 'dupePlayer', 'xs', { v: JSON.stringify({ charId: w.id, name: w.id }) }) : S.boot.remoteView ? btn('Open', 'logInv', 'xs', { v: w.id }) : '';
       return `<tr><td>${chip(kindLabel, w.kind === 'player' ? 'teal' : '')}</td><td><b class="mono">${esc(w.label)}</b></td><td class="num">${w.slot ?? '-'}</td><td class="act"><div class="row-btns" style="flex-wrap:nowrap">${open}${can('manage') ? btn('Remove this copy', 'dupeRemove', 'xs btn-red', { v: JSON.stringify({ item: g.item, key: g.key, value: g.value, where: w }) }) : ''}</div></td></tr>`;
     };
-    const dupesHtml = groups.length ? groups.map(g => `<div class="dupe-g"><div class="hd">${thumb(g.item)}<div class="tx"><b>${esc(itemLabel(g.item))}</b><span>${esc(g.key)} <span class="mono">${esc(g.value)}</span></span></div><div class="r">${chip(g.where.length + ' copies', 'red', 'fas fa-clone')}</div></div>
+    const dupesHtml = groups.length ? groups.map(g => `<div class="dupe-g"><div class="hd">${thumb(g.item)}<div class="tx"><b>${esc(itemLabel(g.item))}</b><span>${esc(g.key)} <span class="mono">${esc(g.value)}</span></span></div><div class="r">${chip(g.where.length + ' copies', 'amber', 'fas fa-clone')}</div></div>
         <table class="tbl"><tbody>${g.where.map(w => where(g, w)).join('')}</tbody></table></div>`).join('') : empty('fas fa-shield-halved', L ? 'No duplicates found' : 'No scan yet', L ? `Every ${(d.keys || ['serial']).join(', ')} is unique across ${num(scanned)} inventories.` : 'The first scan runs 90 seconds after start, or press Scan now.');
     const movers = L ? (L.movers || []) : [];
-    const moversHtml = movers.length ? `<table class="tbl"><thead><tr><th>Item</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${movers.slice(0, 15).map(m => `<tr class="click" data-a="supplyOpen" data-v="${esc(m.item)}"><td><div class="cell">${thumb(m.item)}<b>${esc(itemLabel(m.item))}</b></div></td><td class="num">${num(m.prev)}</td><td class="num">${num(m.total)}</td><td class="num ${m.diff > 0 ? 'tamber' : 'tteal'}"><b>${m.diff > 0 ? '+' : ''}${num(m.diff)}</b> <span class="muted">${m.pct > 0 ? '+' : ''}${m.pct}%</span></td></tr>`).join('')}</tbody></table>` : `<div class="card-b muted" style="font-size:11px">${L ? 'Nothing changed since the previous scan, or this is the first scan.' : 'Waiting for the first scan.'}</div>`;
+    const moversHtml = movers.length ? `<table class="tbl"><thead><tr><th>Item</th><th class="num">Before</th><th class="num">Now</th><th class="num">Change</th></tr></thead><tbody>${movers.slice(0, 15).map(m => `<tr class="click" data-a="supplyOpen" data-v="${esc(m.item)}"><td><div class="cell">${thumb(m.item)}<b>${esc(itemLabel(m.item))}</b></div></td><td class="num">${num(m.prev)}</td><td class="num">${num(m.total)}</td><td class="num ${m.diff > 0 ? 'tamber' : 'tteal'}"><b>${m.diff > 0 ? '+' : ''}${num(m.diff)}</b> <span class="muted">${m.pct > 0 ? '+' : ''}${m.pct}%</span></td></tr>`).join('')}</tbody></table>` : `<div class="card-b muted" style="font-size:calc(11 * var(--u))">${L ? 'Nothing changed since the previous scan, or this is the first scan.' : 'Waiting for the first scan.'}</div>`;
     const alerts = [...(d.flags || []), ...(d.attempts || []), ...(d.supply || [])].sort((a, b) => b.time - a.time).slice(0, 15);
     return head + `<div class="content"><div class="stack">
       <div class="g4">
         ${stat('Last scan', 'fas fa-clock', L ? ago(L.time) : 'never', L ? `took ${(L.took / 1000).toFixed(1)}s · every ${d.every} min` : '', 'var(--teal)')}
         ${stat('Inventories scanned', 'fas fa-boxes-stacked', num(scanned), L ? `${num(L.counts.online)} online · ${num(L.counts.offline)} offline · ${num(L.counts.stashes)} stashes · ${num(L.counts.vehicles)} vehicles` : '', 'var(--blue)')}
-        ${stat('Duplicates', 'fas fa-clone', num(groups.length), 'unique values found more than once', groups.length ? 'var(--red)' : 'var(--teal)')}
+        ${stat('Duplicates', 'fas fa-clone', num(groups.length), 'unique values found more than once', groups.length ? 'var(--amber)' : 'var(--teal)')}
         ${stat('Dupe attempts', 'fas fa-person-running', num((d.attempts || []).length), 'rapid back-and-forth moves (latest 20)', (d.attempts || []).length ? 'var(--amber)' : 'var(--teal)')}
       </div>
       <div class="g-dash">
         <div class="card"><div class="card-h"><h3><i class="fas fa-clone"></i>Duplicate items</h3><div class="r">${btn('All dupe logs', 'dupeLogs', 'btn-ghost xs')}</div></div><div class="card-b">${dupesHtml}</div></div>
         <div class="stack">
-          <div class="card"><div class="card-h"><h3><i class="fas fa-chart-line"></i>Supply watch</h3><span class="muted" style="font-size:10.5px">since last scan</span></div><div class="card-b np">${moversHtml}</div></div>
-          <div class="card"><div class="card-h"><h3><i class="fas fa-bell"></i>Recent alerts</h3></div><div class="card-b np">${alerts.map(l => `<div class="li click" data-a="logOpenRow" data-v="${esc(JSON.stringify(l))}"><div class="tx"><b>${esc(l.item_label || l.item_name)}</b><span>${esc(l.details || '')}</span></div><div class="rt">${badge(l.type)}<br><span style="display:inline-block;margin-top:4px">${ago(l.time)}</span></div></div>`).join('') || empty('fas fa-bell-slash', 'No alerts')}</div></div>
+          <div class="card"><div class="card-h"><h3><i class="fas fa-chart-line"></i>Supply watch</h3><span class="muted" style="font-size:calc(10.5 * var(--u))">since last scan</span></div><div class="card-b np">${moversHtml}</div></div>
+          <div class="card"><div class="card-h"><h3><i class="fas fa-bell"></i>Recent alerts</h3></div><div class="card-b np">${alerts.map(l => `<div class="li click" data-a="logOpenRow" data-v="${esc(JSON.stringify(l))}"><div class="tx"><b>${esc(l.item_label || l.item_name)}</b><span>${esc(l.details || '')}</span></div><div class="rt">${badge(l.type)}<br><span style="display:inline-block;margin-top:calc(4 * var(--u))">${ago(l.time)}</span></div></div>`).join('') || empty('fas fa-bell-slash', 'No alerts')}</div></div>
         </div>
       </div>
     </div></div>`;
@@ -178,8 +178,8 @@ A.supplyOpen = async v => {
   if (!rows) return;
   const max = Math.max(1, ...rows.map(r => r.total));
   const min = Math.min(...rows.map(r => r.total));
-  infoBox(`${itemLabel(v)} on the server`, rows.length ? `<div class="hist-wrap"><div class="hist" style="height:200px">${rows.map((r, i) => `<div title="${esc(date(r.time))}: ${num(r.total)}"><i style="height:${Math.max(2, r.total / max * 100)}%"></i>${i % Math.max(1, Math.ceil(rows.length / 6)) === 0 ? `<span>${esc(date(r.time, false))}</span>` : ''}</div>`).join('')}</div></div>
-    <div class="row-btns" style="margin-top:6px">${chip('now ' + num(rows[rows.length - 1].total), 'teal')}${chip('low ' + num(min))}${chip('high ' + num(max))}${btn('Find every copy', 'findItem', 'xs', { v, icon: 'fas fa-magnifying-glass-location' })}</div>`
+  infoBox(`${itemLabel(v)} on the server`, rows.length ? `<div class="hist-wrap"><div class="hist" style="height:calc(200 * var(--u))">${rows.map((r, i) => `<div title="${esc(date(r.time))}: ${num(r.total)}"><i style="height:${Math.max(2, r.total / max * 100)}%"></i>${i % Math.max(1, Math.ceil(rows.length / 6)) === 0 ? `<span>${esc(date(r.time, false))}</span>` : ''}</div>`).join('')}</div></div>
+    <div class="row-btns" style="margin-top:calc(6 * var(--u))">${chip('now ' + num(rows[rows.length - 1].total), 'teal')}${chip('low ' + num(min))}${chip('high ' + num(max))}${btn('Find every copy', 'findItem', 'xs', { v, icon: 'fas fa-magnifying-glass-location' })}</div>`
     : empty('fas fa-chart-line', 'No history yet'), { size: 'lg', icon: 'fas fa-chart-line', sub: 'Total copies across every inventory, last 7 days' });
 };
 
