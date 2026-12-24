@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Backpack</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@200;300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- everything is bundled: no CDN at runtime -->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
 <link rel="stylesheet" href="css/ui.css">
 <link rel="stylesheet" href="css/outfit.css">
 <link rel="stylesheet" href="css/tags.css">
 <link rel="stylesheet" href="css/prompt.css">
-<!-- name tag fonts (only downloaded once a tag uses them) -->
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caveat:wght@600&family=Creepster&family=Fredoka:wght@500&family=Lobster&family=Monoton&family=Orbitron:wght@600&family=Pacifico&family=Permanent+Marker&family=Press+Start+2P&family=Righteous&display=swap" rel="stylesheet">
+<!-- browser preview only: in game window.invokeNative exists and this does nothing -->
+<script>if (!window.invokeNative) document.write('<script src="js/mock.js"><\/script>');</script>
 </head>
 <body>
 
@@ -22,20 +23,20 @@
   <div id="orbit"></div>
   <div id="iconGuide" class="hide"><i></i><i></i><i></i><i></i></div>
 
-  <!-- left: bag list -->
+  <!-- left: bag list (sidebar) -->
   <div class="frame left">
     <div class="shell">
       <div class="bar">
-        <div class="bar-brand"><div class="mark"></div><span class="ver">v1.0.2</span></div>
-        <div class="bar-mid"><span class="dot"></span><p>Studio</p></div>
+        <div class="bar-title"><span class="mark"></span><h1>Studio</h1></div>
+        <span class="ver">v1.0.3</span>
       </div>
       <div class="search">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <i class="fa-solid fa-magnifying-glass"></i>
         <input id="bagSearch" type="text" placeholder="Search bags" autocomplete="off" spellcheck="false">
       </div>
       <div class="grp"><span id="bagCount">Bags</span></div>
       <div class="baglist" id="baglist"></div>
-      <div class="statusbar"><span id="statusBag"></span></div>
+      <div class="side-info"><span class="lbl">Selected</span><span id="statusBag"></span></div>
     </div>
   </div>
 
@@ -43,15 +44,19 @@
   <div class="frame right">
     <div class="shell">
       <div class="bar">
-        <div class="bar-mid" style="padding-left:14px"><span class="dot" id="calDot"></span><p>Fitting <b id="model">&mdash;</b></p></div>
+        <div class="bar-title">
+          <span class="mark"></span>
+          <div class="bar-stack"><h1 id="pageTitle">Fit</h1><p><span class="dot" id="calDot"></span>Fitting <b id="model">&mdash;</b></p></div>
+        </div>
+        <span class="ver">v1.0.3</span>
         <button class="pill-close" id="close">Close</button>
       </div>
 
       <div class="main">
         <div class="tabs">
-          <button data-tab="fit" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3v18M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Fit</button>
-          <button data-tab="look"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.2"/><circle cx="15" cy="10" r="1.2"/><path d="M12 21a3 3 0 0 0 0-6"/></svg>Look</button>
-          <button data-tab="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.2"/></svg>Icon</button>
+          <button data-tab="fit" class="on"><i class="fa-solid fa-arrows-up-down-left-right"></i>Fit</button>
+          <button data-tab="look"><i class="fa-solid fa-palette"></i>Look</button>
+          <button data-tab="icon"><i class="fa-solid fa-camera"></i>Icon</button>
         </div>
 
         <div class="scroll">
@@ -73,32 +78,32 @@
               <div class="pad">
                 <div class="dpad">
                   <span></span>
-                  <button class="pk" data-move="f" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Forward</button>
+                  <button class="pk" data-move="f" data-dir="1"><i class="fa-solid fa-arrow-up"></i>Forward</button>
                   <span></span>
-                  <button class="pk" data-move="r" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Left</button>
-                  <div class="pk mid">bag</div>
-                  <button class="pk" data-move="r" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Right</button>
+                  <button class="pk" data-move="r" data-dir="-1"><i class="fa-solid fa-arrow-left"></i>Left</button>
+                  <div class="pk mid"><i class="fa-solid fa-bag-shopping"></i></div>
+                  <button class="pk" data-move="r" data-dir="1"><i class="fa-solid fa-arrow-right"></i>Right</button>
                   <span></span>
-                  <button class="pk" data-move="f" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Back</button>
+                  <button class="pk" data-move="f" data-dir="-1"><i class="fa-solid fa-arrow-down"></i>Back</button>
                   <span></span>
                 </div>
                 <div class="vpad">
-                  <button class="pk" data-move="u" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Up</button>
-                  <button class="pk" data-move="u" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Down</button>
+                  <button class="pk" data-move="u" data-dir="1"><i class="fa-solid fa-angles-up"></i>Up</button>
+                  <button class="pk" data-move="u" data-dir="-1"><i class="fa-solid fa-angles-down"></i>Down</button>
                 </div>
               </div>
-              <div class="steps" id="moveSteps"><span>STEP</span></div>
+              <div class="steps" id="moveSteps"><span>Step</span></div>
             </div>
 
             <div class="card">
               <div class="card-h">Rotate <em id="rotHint">around the bag's centre</em></div>
               <div class="rrow"><span class="nm">Turn <i id="ax-yaw">yaw</i></span>
-                <button class="pk" data-rot="yaw" data-dir="1">&#10226; Left</button><button class="pk" data-rot="yaw" data-dir="-1">Right &#10227;</button></div>
+                <button class="pk" data-rot="yaw" data-dir="1"><i class="fa-solid fa-rotate-left"></i>Left</button><button class="pk" data-rot="yaw" data-dir="-1">Right<i class="fa-solid fa-rotate-right"></i></button></div>
               <div class="rrow"><span class="nm">Tilt <i id="ax-pitch">pitch</i></span>
-                <button class="pk" data-rot="pitch" data-dir="1">&#8593; Up</button><button class="pk" data-rot="pitch" data-dir="-1">Down &#8595;</button></div>
+                <button class="pk" data-rot="pitch" data-dir="1"><i class="fa-solid fa-arrow-up"></i>Up</button><button class="pk" data-rot="pitch" data-dir="-1">Down<i class="fa-solid fa-arrow-down"></i></button></div>
               <div class="rrow"><span class="nm">Lean <i id="ax-roll">roll</i></span>
-                <button class="pk" data-rot="roll" data-dir="-1">&#8630; Left</button><button class="pk" data-rot="roll" data-dir="1">Right &#8631;</button></div>
-              <div class="steps" id="rotSteps"><span>STEP</span></div>
+                <button class="pk" data-rot="roll" data-dir="-1"><i class="fa-solid fa-arrow-rotate-left"></i>Left</button><button class="pk" data-rot="roll" data-dir="1">Right<i class="fa-solid fa-arrow-rotate-right"></i></button></div>
+              <div class="steps" id="rotSteps"><span>Step</span></div>
             </div>
 
             <div class="card">
@@ -117,14 +122,14 @@
 
             <details class="card" id="advanced">
               <summary>Exact values</summary>
-              <div class="sub">POSITION (bone space, metres)</div>
+              <div class="sub">Position (bone space, metres)</div>
               <div id="posRows"></div>
-              <div class="sub" style="margin-top:10px">ROTATION (degrees)</div>
+              <div class="sub">Rotation (degrees)</div>
               <div id="rotRows"></div>
-              <div class="rowset" style="margin-top:10px">
-                <button class="btn-line" id="revert">Last saved</button>
-                <button class="btn-line" id="factory">config.lua</button>
-                <button class="btn-line danger" id="clearSaved">Clear saved</button>
+              <div class="rowset">
+                <button class="btn-line" id="revert"><i class="fa-solid fa-clock-rotate-left"></i>Last saved</button>
+                <button class="btn-line" id="factory"><i class="fa-solid fa-file-code"></i>config.lua</button>
+                <button class="btn-line danger" id="clearSaved"><i class="fa-solid fa-trash"></i>Clear saved</button>
               </div>
             </details>
 
@@ -149,9 +154,7 @@
                 <label class="field"><span>Price ($)</span><input id="fPrice" type="number" min="0" step="50"></label>
                 <label class="field"><span>Label</span><input id="fLabel" type="text" maxlength="64"></label>
               </div>
-              <div class="rowset" style="margin-top:10px">
-                <button class="btn-teal" id="saveStorage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save storage</button>
-              </div>
+              <div class="rowset"><button class="btn-teal" id="saveStorage"><i class="fa-solid fa-floppy-disk"></i>Save storage</button></div>
               <p class="note">Applies to bags that already exist too, the next time they're opened.</p>
             </div>
 
@@ -161,16 +164,16 @@
                 <label class="field"><span>Carry style</span><select id="fCarry"></select></label>
                 <label class="field"><span>Default pose</span><select id="fPose"></select></label>
               </div>
-              <div class="rowset" style="margin-top:10px"><button class="btn-line" id="saveCarry">Save carry style</button></div>
+              <div class="rowset"><button class="btn-line" id="saveCarry"><i class="fa-solid fa-hand"></i>Save carry style</button></div>
               <p class="note">A carry style loops an upper-body pose while the bag is worn, so players keep walking normally but hold the purse.</p>
             </div>
 
             <div class="card">
               <div class="card-h">Test animations <em>camera swings round to watch</em></div>
               <div class="rowset">
-                <button class="btn-line" data-anim="equip">Put on</button>
-                <button class="btn-line" data-anim="unequip">Take off</button>
-                <button class="btn-line" data-anim="open">Open</button>
+                <button class="btn-line" data-anim="equip"><i class="fa-solid fa-person-walking-luggage"></i>Put on</button>
+                <button class="btn-line" data-anim="unequip"><i class="fa-solid fa-person"></i>Take off</button>
+                <button class="btn-line" data-anim="open"><i class="fa-solid fa-box-open"></i>Open</button>
               </div>
             </div>
 
@@ -182,9 +185,9 @@
 
           <!-- ICON -->
           <div class="page" id="page-icon">
-            <div class="card" id="noShot">
+            <div class="card notice" id="noShot">
               <div class="card-h">screenshot-basic <em class="warn">not running</em></div>
-              <p class="note" style="margin-top:0">Start <b>screenshot-basic</b> to capture. You can still frame shots without it.</p>
+              <p class="note">Start <b>screenshot-basic</b> to capture. You can still frame shots without it.</p>
             </div>
 
             <div class="card">
@@ -209,8 +212,8 @@
                 <button data-yaw="0" data-elev="8">Back</button>
                 <button data-yaw="200" data-elev="45">High</button>
               </div>
-              <div class="axis" style="margin-top:10px">
-                <span class="nm">z</span>
+              <div class="axis zoom">
+                <span class="nm"><i class="fa-solid fa-magnifying-glass-plus"></i></span>
                 <input type="range" id="iconZoom" min="0.4" max="3" step="0.02" value="1">
                 <input class="val" id="iconZoomVal" type="text" value="1.00">
               </div>
@@ -219,46 +222,42 @@
             <div class="card">
               <div class="card-h">Capture <em id="batchInfo"></em></div>
               <div class="rowset">
-                <button class="btn-line" id="capOne">This bag</button>
-                <button class="btn-line" id="capAll">Every bag</button>
+                <button class="btn-line" id="capOne"><i class="fa-solid fa-camera"></i>This bag</button>
+                <button class="btn-line" id="capAll"><i class="fa-solid fa-images"></i>Every bag</button>
               </div>
-              <label class="note" style="display:flex;align-items:center;gap:7px;cursor:pointer">
-                <input type="checkbox" id="capVariants" checked> include every variant (saved as item_2.png …)
+              <label class="check">
+                <input type="checkbox" id="capVariants" checked><i></i>Include every variant (saved as item_2.png …)
               </label>
               <div class="progress hide" id="batchBar"><i></i></div>
-              <div class="rowset hide" id="batchCancelRow" style="margin-top:9px"><button class="btn-line danger" id="batchCancel">Stop batch</button></div>
+              <div class="rowset hide" id="batchCancelRow"><button class="btn-line danger" id="batchCancel"><i class="fa-solid fa-stop"></i>Stop batch</button></div>
             </div>
 
             <div class="card">
               <div class="card-h">Recent <em>saved to icons/ and ox_inventory</em></div>
-              <div class="shots" id="shots"><div class="empty" style="grid-column:1/-1"><b>No captures yet</b></div></div>
+              <div class="shots" id="shots"><div class="empty" style="grid-column:1/-1"><i class="fa-solid fa-image"></i><b>No captures yet</b></div></div>
             </div>
           </div>
 
         </div>
 
         <div class="foot" id="foot">
-          <button class="btn-ghost" id="copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
-          <button class="btn-teal" id="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save fit to server</button>
+          <button class="btn-ghost" id="copy"><i class="fa-solid fa-copy"></i>Copy</button>
+          <button class="btn-teal" id="save"><i class="fa-solid fa-floppy-disk"></i>Save fit to server</button>
         </div>
-      </div>
-
-      <div class="statusbar">
-        <span><span class="key">ESC</span>close</span>
-        <span><span class="key">CTRL S</span>save</span>
-        <span><span class="key">?</span>keys</span>
       </div>
     </div>
   </div>
 
-  <div class="hints" id="hints">
-    <span><span class="key">&larr;&rarr;&uarr;&darr;</span>move</span>
-    <span><span class="key">PG UP/DN</span>up/down</span>
-    <span><span class="key">Q E</span>turn</span>
-    <span><span class="key">R F</span>tilt</span>
-    <span><span class="key">Z C</span>lean</span>
-    <span><span class="key">SHIFT</span>x5</span>
-    <span><span class="key">ALT</span>fine</span>
+  <div class="keybar" id="hints">
+    <span class="fit-only"><kbd><i class="fa-solid fa-arrows-up-down-left-right"></i></kbd>Move</span>
+    <span class="fit-only"><kbd>PG UP/DN</kbd>Height</span>
+    <span class="fit-only"><kbd>Q E</kbd>Turn</span>
+    <span class="fit-only"><kbd>R F</kbd>Tilt</span>
+    <span class="fit-only"><kbd>Z C</kbd>Lean</span>
+    <span class="fit-only"><kbd>Shift</kbd>x5</span>
+    <span class="fit-only"><kbd>Alt</kbd>Fine</span>
+    <span><kbd class="main">Ctrl S</kbd>Save</span>
+    <span><kbd>Esc</kbd>Close</span>
   </div>
 </div>
 
@@ -270,13 +269,14 @@
   <div id="spin"></div>
 
   <div class="s-top">
-    <div class="s-brand"><div class="mark"></div><b id="shopTitle">Bag Store</b></div>
+    <div class="s-brand"><span class="mark"></span><b id="shopTitle">Bag Store</b></div>
     <div class="s-chips" id="themeChips"></div>
   </div>
 
   <div class="s-corner">
     <div class="s-wallet">Cash <b id="wallet">$0</b></div>
-    <button class="pill-close" id="shopClose">Leave</button>
+    <span class="ver">v1.0.3</span>
+    <button class="pill-close" id="shopClose">Close</button>
   </div>
 
   <div class="s-label" id="label">
@@ -286,21 +286,21 @@
     <div class="l-tags" id="lTags"></div>
   </div>
 
-  <button class="s-arrow l" id="prev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <button class="s-arrow r" id="next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button class="s-arrow l" id="prev"><i class="fa-solid fa-chevron-left"></i></button>
+  <button class="s-arrow r" id="next"><i class="fa-solid fa-chevron-right"></i></button>
 
   <div class="s-toast" id="toast"></div>
 
   <div class="s-bottom">
-    <div class="s-chips" id="catChips"></div>
+    <div class="s-chips cat" id="catChips"></div>
     <div class="s-swatches" id="swatches"></div>
     <div class="s-actions">
-      <button class="s-btn" id="tryBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="7" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>Try on <span class="key">T</span></button>
+      <button class="s-btn" id="tryBtn"><i class="fa-solid fa-shirt"></i>Try on <span class="key">T</span></button>
       <button class="s-btn buy" id="buyBtn"></button>
     </div>
     <div class="s-dots" id="dots"></div>
-    <div class="s-meta" id="meta"></div>
     <button class="s-sell hide" id="sellBtn"></button>
+    <div class="s-meta keybar" id="meta"></div>
   </div>
 </div>
 
@@ -311,31 +311,31 @@
   <div class="ob-bag">
     <img class="ob-art" src="images/outfit/bg.png" alt="">
     <div class="ob-in">
-      <div class="bar">
-        <div class="bar-brand">
-          <div class="mark"></div>
-          <div class="ob-name"><b>Outfit Bag</b><span><i class="dot" id="obDot"></i><em id="obCount">0</em>/<em id="obMax">12</em> · <em id="obSub">Set down</em></span></div>
+      <div class="ob-top">
+        <div class="ob-total">
+          <span class="lbl">Total outfits</span><b><em id="obCount">0</em>/<em id="obMax">12</em></b>
+          <span class="ob-state"><i class="dot" id="obDot"></i><em id="obSub">Set down</em></span>
         </div>
-        <button class="ob-ib" id="obLock" title="Lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+        <button class="ob-ib" id="obLock" title="Lock"><i class="fa-solid fa-lock"></i></button>
         <button class="pill-close" id="obClose">Close</button>
       </div>
       <div class="ob-meter"><i id="obMeter"></i></div>
 
       <div class="ob-tools">
         <div class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <i class="fa-solid fa-magnifying-glass"></i>
           <input id="obSearch" type="text" placeholder="Search outfits" maxlength="30" autocomplete="off" spellcheck="false">
         </div>
-        <button class="ob-ib" id="obCodeBtn" title="Paste a share code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 14h6M12 11v6"/></svg></button>
-        <button class="ob-ib" id="obImportBtn" title="Import from your wardrobe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></button>
+        <button class="ob-ib" id="obCodeBtn" title="Paste a share code"><i class="fa-solid fa-paste"></i></button>
+        <button class="ob-ib" id="obImportBtn" title="Import from your wardrobe"><i class="fa-solid fa-file-import"></i></button>
       </div>
 
       <div class="ob-filters" id="obTags"></div>
 
       <div class="ob-form hide" id="obSaveForm">
         <input id="obSaveName" type="text" placeholder="Name this look" maxlength="30" autocomplete="off" spellcheck="false">
-        <button class="btn-teal ob-sq" id="obSaveOk" title="Save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-        <button class="btn-ghost ob-sq" id="obSaveNo" title="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="btn-teal ob-sq" id="obSaveOk" title="Save"><i class="fa-solid fa-check"></i></button>
+        <button class="btn-ghost ob-sq" id="obSaveNo" title="Cancel"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <div class="ob-body">
@@ -343,7 +343,7 @@
 
         <div class="ob-pad hide" id="obEmpty">
           <div class="empty">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 3l-5 3 2 4 2-1v11h8V9l2 1 2-4-5-3a3 3 0 0 1-6 0z"/></svg>
+            <i class="fa-solid fa-shirt"></i>
             <b id="obEmptyTitle">No outfits saved yet</b>
             <span id="obEmptyText">Put a look together, then press Save current outfit.</span>
           </div>
@@ -351,13 +351,13 @@
 
         <div class="ob-sub hide" id="obImport">
           <div class="ob-sub-h">
-            <button class="ob-ib" id="obImportBack" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <button class="ob-ib" id="obImportBack" title="Back"><i class="fa-solid fa-chevron-left"></i></button>
             <div><b>My wardrobe</b><span>Outfits saved at clothing stores</span></div>
           </div>
           <div class="ob-list" id="obImportList"></div>
           <div class="ob-pad hide" id="obImportEmpty">
             <div class="empty">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16M12 3v18M9.5 12h.01M14.5 12h.01"/></svg>
+              <i class="fa-solid fa-door-closed"></i>
               <b>No wardrobe outfits found</b>
               <span>Save outfits at a clothing store first.</span>
             </div>
@@ -366,13 +366,8 @@
       </div>
 
       <div class="foot">
-        <button class="btn-teal" id="obSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14"/></svg>Save current outfit</button>
-        <button class="btn-ghost hide" id="obUndo" title="Back to what you had on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button>
-      </div>
-      <div class="statusbar ob-keys">
-        <span><span class="key">ESC</span>Close</span>
-        <span><span class="key">1-9</span>Wear</span>
-        <span id="obHintHover"><span class="key">/</span>Search</span>
+        <button class="btn-ghost ob-sq hide" id="obUndo" title="Undo: back to what you had on"><i class="fa-solid fa-rotate-left"></i></button>
+        <button class="btn-teal" id="obSave"><i class="fa-solid fa-plus"></i>Save current outfit</button>
       </div>
 
       <div class="ob-veil hide" id="obModal">
@@ -394,6 +389,12 @@
     </div>
   </div>
 
+  <div class="keybar ob-keys">
+    <span><kbd>Esc</kbd>Close</span>
+    <span><kbd class="main">1-9</kbd>Wear</span>
+    <span id="obHintHover"><kbd>/</kbd>Search</span>
+  </div>
+
   <div class="ob-toast" id="obToast"><div class="ti" id="obToastIcon"></div><div><b id="obToastTitle"></b><p id="obToastText"></p></div></div>
 </div>
 
@@ -407,8 +408,11 @@
   <div class="frame">
     <div class="shell">
       <div class="bar">
-        <div class="bar-brand"><div class="mark"></div><span class="ver">Tag</span></div>
-        <div class="bar-mid"><span class="dot"></span><p>Name tag · <b id="teBag">Backpack</b></p></div>
+        <div class="bar-title">
+          <span class="mark"></span>
+          <div class="bar-stack"><h1>Name Tag</h1><p><b id="teBag">Backpack</b></p></div>
+        </div>
+        <span class="ver">v1.0.3</span>
         <button class="pill-close" id="teClose">Close</button>
       </div>
 
@@ -430,7 +434,7 @@
         <div class="card">
           <div class="te-row card-h"><span>Colour</span><button class="te-toggle" id="teGrad"><i></i>Gradient</button></div>
           <div class="te-swatches" id="teColors"></div>
-          <div class="te-swatches hide" id="teColors2" style="margin-top:9px"></div>
+          <div class="te-swatches hide" id="teColors2"></div>
         </div>
         <div class="card">
           <div class="card-h">Effect</div>
@@ -443,8 +447,8 @@
       </div>
 
       <div class="foot">
-        <button class="btn-ghost te-remove" id="teRemove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Remove</button>
-        <button class="btn-teal" id="teSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Save tag</button>
+        <button class="btn-red te-remove" id="teRemove"><i class="fa-solid fa-trash"></i>Remove</button>
+        <button class="btn-teal" id="teSave"><i class="fa-solid fa-check"></i>Save tag</button>
         <div class="te-cost" id="teCost"></div>
       </div>
     </div>

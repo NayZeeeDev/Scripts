@@ -4,7 +4,7 @@ lua54 'yes'
 
 author 'NayZeee Development'
 description 'Backpacks, purses & job bags for ox_inventory (ESX / Qbox / QBCore / standalone), props or bag clothing'
-version '1.0.2'
+version '1.0.3'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -70,6 +70,10 @@ files {
     'web/index.html',
     'web/css/*.css',
     'web/js/*.js',
+    'web/fonts/*.css',
+    'web/fonts/*.woff2',
+    'web/vendor/fontawesome/css/*.css',
+    'web/vendor/fontawesome/webfonts/*.woff2',
     'web/images/outfit/*.png',
     'web/sounds/*.ogg',
 }

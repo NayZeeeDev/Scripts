@@ -1,20 +1,23 @@
 /* ==========================================================
-   Key prompt: a slim dark bar of key chips + what they do,
-   bottom centre (placing a bag, using a bag, the shop door).
+   Key prompt (in the world: placing a bag, using a bag, the
+   shop door). Same key-hint bar as every window: bordered
+   keycaps, uppercase grey labels, the main action's key filled
+   teal (the first one sent).
    ========================================================== */
 #keyPrompt{
-  position:fixed;left:50%;bottom:9vh;transform:translate(-50%,8px);z-index:30;
-  display:flex;align-items:center;gap:18px;padding:9px 16px;border-radius:8px;
-  background:rgba(14,15,17,.86);box-shadow:0 6px 22px rgba(0,0,0,.35);
-  font-family:'Lexend',sans-serif;font-size:13px;font-weight:400;color:#e9eaec;
-  pointer-events:none;opacity:0;transition:opacity .16s ease,transform .16s ease;white-space:nowrap;
+  position:fixed;left:50%;bottom:calc(96 * var(--u));transform:translate(-50%,calc(8 * var(--u)));z-index:30;
+  display:flex;align-items:center;gap:calc(18 * var(--u));padding:calc(9 * var(--u)) calc(16 * var(--u));border-radius:99px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 calc(10 * var(--u)) calc(30 * var(--u)) rgba(0,0,0,.45);
+  font-family:'Lexend',sans-serif;pointer-events:none;opacity:0;white-space:nowrap;
+  transition:opacity .16s ease,transform .2s var(--ease);
 }
 #keyPrompt.on{opacity:1;transform:translate(-50%,0)}
-#keyPrompt .kp-item{display:flex;align-items:center;gap:8px}
-#keyPrompt .kp-note{color:#9ea3a8;font-size:12px}
+#keyPrompt .kp-item{display:flex;align-items:center;gap:calc(8 * var(--u));
+  font-size:calc(10 * var(--u));font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+#keyPrompt .kp-note{color:var(--text-2);letter-spacing:.08em}
 #keyPrompt kbd{
-  display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 6px;
-  border-radius:4px;background:#26282b;border:1px solid rgba(255,255,255,.16);
-  font-family:'Lexend',sans-serif;font-size:11px;font-weight:600;color:#fff;line-height:1;
-  box-shadow:inset 0 -1px 0 rgba(0,0,0,.4);
+  flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:calc(26 * var(--u));height:calc(24 * var(--u));
+  padding:0 calc(7 * var(--u));border-radius:var(--r);border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);
+  font-family:'Lexend',sans-serif;font-size:calc(10 * var(--u));font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text);line-height:1;
 }
+#keyPrompt .kp-item:first-child kbd{background:rgb(var(--a));border-color:rgb(var(--a));color:#04201d}

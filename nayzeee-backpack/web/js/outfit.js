@@ -7,23 +7,18 @@
   }).then((r) => r.json()).catch(() => null);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-
+  const fa = (n) => `<i class="fa-solid fa-${n}"></i>`;
   const I = {
-    lock: ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
-    unlock: ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'),
-    star: ic('<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>'),
-    down: ic('<path d="M6 9l6 6 6-6"/>'),
-    x: ic('<path d="M6 6l12 12M18 6L6 18"/>'),
-    refresh: ic('<path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>'),
-    pen: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
-    share: ic('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>'),
-    copy: ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
-    trash: ic('<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
-    plus: ic('<path d="M12 5v14M5 12h14"/>'),
-    alert: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),
-    paste: ic('<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 14h6M12 11v6"/>'),
-    check: ic('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    lock: fa('lock'), unlock: fa('lock-open'), star: fa('star'), down: fa('chevron-down'), x: fa('xmark'),
+    refresh: fa('rotate'), pen: fa('pen'), share: fa('share-nodes'), copy: fa('copy'), trash: fa('trash'),
+    plus: fa('plus'), alert: fa('triangle-exclamation'), paste: fa('paste'), check: fa('check'),
+  };
+
+  // Font Awesome icon for each piece
+  const PIECE_ICON = {
+    hair: 'scissors', hat: 'hat-cowboy', mask: 'masks-theater', glasses: 'glasses', ear: 'ear-listen',
+    torso2: 'vest', 't-shirt': 'shirt', vest: 'vest-patches', arms: 'hand', neck: 'user-tie',
+    badge: 'id-badge', bag: 'bag-shopping', pants: 'person', shoes: 'shoe-prints', watch: 'clock', bracelet: 'ring',
   };
 
   // the order you'd get dressed in
@@ -141,7 +136,7 @@
     box.innerHTML = '';
     const all = Object.values(S.outfits || {});
     const chips = [{ key: 'all', label: `All ${all.length}` }];
-    if (all.some((o) => o.fav)) chips.push({ key: 'fav', label: 'Pinned', color: 'var(--amber)' });
+    if (all.some((o) => o.fav)) chips.push({ key: 'fav', label: 'Pinned', color: 'rgb(var(--amber))' });
     const used = new Set(all.map((o) => o.tag).filter(Boolean));
     for (const t of S.tags || []) if (used.has(t.key)) chips.push(t);
 
@@ -213,7 +208,7 @@
       d.appendChild(el('div', 'ob-lbl', 'Wear one piece'));
       const box = el('div', 'ob-pieces');
       for (const [k, label] of pieces) {
-        const p = el('button', 'ob-piece', `<img src="images/outfit/${k}.png" alt="">${label}`);
+        const p = el('button', 'ob-piece', `${fa(PIECE_ICON[k] || 'shirt')}${label}`);
         p.onclick = (e) => { e.stopPropagation(); unpreview(); post('ob:wear', { id, which: k }); };
         box.appendChild(p);
       }

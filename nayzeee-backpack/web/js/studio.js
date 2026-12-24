@@ -5,7 +5,7 @@
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
     body: JSON.stringify(data || {})
   }).catch(() => {});
-  const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${d}</svg>`;
+  const fa = (n) => `<i class="fa-solid fa-${n}"></i>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   let S = {
@@ -70,9 +70,9 @@
     row.className = 'axis';
     row.innerHTML = `
       <span class="nm">${axis}</span>
-      <button class="step" data-d="-1">${ic('<path d="M5 12h14"/>')}</button>
+      <button class="step" data-d="-1">${fa('minus')}</button>
       <input type="range" min="${isPos ? -1.5 : -180}" max="${isPos ? 1.5 : 180}" step="${isPos ? 0.001 : 0.5}">
-      <button class="step" data-d="1">${ic('<path d="M12 5v14M5 12h14"/>')}</button>
+      <button class="step" data-d="1">${fa('plus')}</button>
       <input class="val" type="text">`;
     const range = row.querySelector('input[type=range]');
     const box = row.querySelector('.val');
@@ -115,7 +115,7 @@
     const list = S.bags.filter((b) => !q || b.label.toLowerCase().includes(q) || (b.model || '').toLowerCase().includes(q) || b.key.toLowerCase().includes(q));
     $('bagCount').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'bag' : 'bags'}`;
     if (!list.length) {
-      el.innerHTML = `<div class="empty">${ic('<path d="M3 9l2-5h14l2 5M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9M3 9h18"/>')}<b>No bags</b><span>${S.bags.length ? 'Nothing matches that search.' : 'Add entries to Config.Backpacks.'}</span></div>`;
+      el.innerHTML = `<div class="empty">${fa('bag-shopping')}<b>No bags</b><span>${S.bags.length ? 'Nothing matches that search.' : 'Add entries to Config.Backpacks.'}</span></div>`;
       return;
     }
     list.forEach((b) => {
@@ -190,7 +190,7 @@
     const b = bag();
     if (!b || !b.variants.length) {
       $('varHint').textContent = '';
-      el.innerHTML = `<div class="empty">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>')}<b>One finish</b><span>Add a variants table to this bag in Config.Backpacks.</span></div>`;
+      el.innerHTML = `<div class="empty">${fa('circle-info')}<b>One finish</b><span>Add a variants table to this bag in Config.Backpacks.</span></div>`;
       return;
     }
     $('varHint').textContent = b.variants.some((v) => v.model) ? 'separate models' : 'texture skins';
@@ -226,8 +226,8 @@
     $('noShot').classList.toggle('hide', !!st.hasScreenshot);
     $('iconSize').textContent = `${st.size || 512} × ${st.size || 512} png`;
     $('iconToggle').innerHTML = st.active
-      ? ic('<rect x="6" y="6" width="12" height="12" rx="2"/>') + 'Leave icon studio'
-      : ic('<path d="M6 4l14 8-14 8z"/>') + 'Enter icon studio';
+      ? fa('right-from-bracket') + 'Leave icon studio'
+      : fa('camera') + 'Enter icon studio';
     document.querySelectorAll('[data-chroma]').forEach((b) => b.classList.toggle('on', b.dataset.chroma === st.chroma));
     $('iconGuide').classList.toggle('hide', !st.active);
     ['capOne', 'capAll'].forEach((id) => { $(id).disabled = !st.active || !st.hasScreenshot || !!st.batch; });
@@ -320,7 +320,8 @@
       document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
       document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + tab));
       $('foot').classList.toggle('hide', tab === 'icon');
-      $('hints').classList.toggle('hide', tab !== 'fit');
+      $('hints').classList.toggle('fit-off', tab !== 'fit'); // move keys only on Fit; save / close always
+      $('pageTitle').textContent = b.textContent.trim();
     };
   });
 

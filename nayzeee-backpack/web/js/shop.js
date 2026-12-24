@@ -5,7 +5,7 @@
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' },
     body: JSON.stringify(data || {})
   }).catch(() => {});
-  const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${d}</svg>`;
+  const fa = (n) => `<i class="fa-solid fa-${n}"></i>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n) => '$' + (n || 0).toLocaleString();
 
@@ -156,7 +156,7 @@
     const buy = $('buyBtn');
     buy.disabled = !item || buying;
     buy.innerHTML = !item ? 'Nothing selected'
-      : `${ic('<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>')}
+      : `${fa('bag-shopping')}
          ${item.price === 0 ? 'Collect' : 'Buy · ' + money(item.price)} <span class="key">ENTER</span>`;
     if (item && item.price > (D.wallet || 0)) buy.disabled = true;
 
@@ -175,7 +175,7 @@
     }
 
     $('meta').innerHTML = `<span><span class="key">A</span><span class="key">D</span> browse</span>
-      <span>drag to spin</span><span><span class="key">T</span> try on</span><span><span class="key">ESC</span> leave</span>`;
+      <span>drag to spin</span><span><span class="key">T</span> try on</span><span><span class="key">ESC</span> close</span>`;
 
     $('prev').classList.toggle('hide', list.length < 2);
     $('next').classList.toggle('hide', list.length < 2);
@@ -196,8 +196,8 @@
     $('shop').classList.toggle('tryon', m === 'tryon');
     $('tryBtn').classList.toggle('on', m === 'tryon');
     $('tryBtn').innerHTML = m === 'tryon'
-      ? `${ic('<path d="M3 9l2-5h14l2 5M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9M3 9h18"/>')}Back to counter <span class="key">T</span>`
-      : `${ic('<circle cx="12" cy="7" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/>')}Try on <span class="key">T</span>`;
+      ? `${fa('store')}Back to counter <span class="key">T</span>`
+      : `${fa('shirt')}Try on <span class="key">T</span>`;
   }
 
   function toggleTry() {
