@@ -70,8 +70,8 @@ input,select,textarea{font:inherit;color:var(--text);user-select:text}
 .crumb b{font-weight:800;font-size:calc(30 * var(--u));line-height:1;letter-spacing:.04em;text-transform:uppercase;color:#fff;white-space:nowrap}
 .bar-r{margin-left:auto;display:flex;align-items:center;gap:calc(12 * var(--u))}
 .ver{height:calc(26 * var(--u));padding:0 calc(10 * var(--u));display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:calc(4 * var(--u));font-size:calc(11 * var(--u));font-weight:700;letter-spacing:.1em;color:var(--text-2);white-space:nowrap}
-.pill-close{height:calc(30 * var(--u));padding:0 calc(18 * var(--u));border-radius:calc(20 * var(--u));background:rgb(var(--danger));color:#fff;font-size:calc(11 * var(--u));font-weight:700;letter-spacing:.14em;text-transform:uppercase;transition:filter var(--fast),transform var(--fast)}
-.pill-close:hover{filter:brightness(1.1)}
+.pill-close{height:calc(26 * var(--u));padding:0 calc(14 * var(--u));border-radius:calc(99 * var(--u));background:rgb(var(--danger));color:#fff;font-size:calc(11 * var(--u));font-weight:600;letter-spacing:.03em;box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(var(--danger) / .3);transition:background var(--fast),transform var(--fast)}
+.pill-close:hover{background:#ef5a5f}
 .pill-close:active{transform:scale(.97)}
 
 /* ── body / sidebar ───────────────────────────────────────────────────── */
