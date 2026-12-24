@@ -322,16 +322,15 @@ Config.Logs = {
 Config.UI = {
     -- Every colour in the interface comes from here (hex)
     Colors = {
-        accent = '#08afa2',       -- teal
+        accent = '#08afa2',       -- teal (the UI uses it as an "R G B" triplet, any hex works)
         accentHi = '#0fd4c4',
         accentLo = '#067d74',
-        chartReceived = '#079a8e',-- weekly summary: money in (validated pair for colour-blind readers)
-        chartPaid = '#5b8def',    -- weekly summary: money out
-        danger = '#e5484d',
-        warning = '#e5a50a',
-        success = '#2fbf71',
-        background = '#08090a',
-        panel = '#0e1011',
+        chartReceived = '#08afa2',-- weekly summary: money in
+        chartPaid = '#58a6ff',    -- weekly summary: money out
+        danger = '#e5484d',       -- destructive actions only (delete, cancel, refund)
+        warning = '#f0b43c',      -- overdue, alerts
+        success = '#3dd68c',
+        background = '#07080a',
     },
     Title = 'Billing',
     Brand = 'NAYZEEE',

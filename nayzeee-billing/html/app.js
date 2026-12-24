@@ -5,8 +5,9 @@
 // ═══════════════════════════════════════════════════════════════
 'use strict';
 
-const IN_GAME = typeof GetParentResourceName === 'function';
-const RES = IN_GAME ? GetParentResourceName() : 'nayzeee-billing';
+// In game the NUI page has window.invokeNative; in a normal browser mock.js provides sample data (see index.html)
+const IN_GAME = typeof window.invokeNative === 'function';
+const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'nayzeee-billing';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -33,7 +34,7 @@ const S = {
 
 // ═══════════════ NUI ═══════════════
 async function nui(event, data = {}) {
-    if (!IN_GAME) return Mock.nui(event, data);
+    if (!IN_GAME) return window.Mock ? window.Mock.nui(event, data) : null;
     try {
         const r = await fetch(`https://${RES}/${event}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(data) });
         return await r.json();
@@ -117,16 +118,21 @@ function hexRgba(hex, a) {
     if (!m) return null;
     return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
 }
+// "#08afa2" -> "8 175 162" (the accent is used as rgb(var(--a)) / rgba(var(--a) / .2))
+function hexTriplet(hex) {
+    const m = /^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex || '');
+    return m ? `${parseInt(m[1], 16)} ${parseInt(m[2], 16)} ${parseInt(m[3], 16)}` : null;
+}
 function applyColors(c = {}) {
     const root = document.documentElement.style;
     const set = (v, val) => { if (val) root.setProperty(v, val); };
-    set('--accent', c.accent); set('--accent-hi', c.accentHi); set('--accent-lo', c.accentLo);
-    set('--accent-wash', hexRgba(c.accent, 0.12)); set('--accent-edge', hexRgba(c.accent, 0.36));
+    const a = hexTriplet(c.accent);
+    if (a) { set('--a', a); root.removeProperty('--accent'); } set('--accent-hi', c.accentHi); set('--accent-lo', c.accentLo);
     set('--danger', c.danger); set('--danger-wash', hexRgba(c.danger, 0.12)); set('--danger-edge', hexRgba(c.danger, 0.36));
     set('--warning', c.warning); set('--warning-wash', hexRgba(c.warning, 0.12)); set('--warning-edge', hexRgba(c.warning, 0.36));
     set('--success', c.success); set('--success-wash', hexRgba(c.success, 0.12)); set('--success-edge', hexRgba(c.success, 0.36));
     set('--c-received', c.chartReceived); set('--c-paid', c.chartPaid);
-    set('--base', c.background); set('--panel', c.panel);
+    set('--base', c.background);
 }
 function copyText(text) {
     const ta = document.createElement('textarea');
@@ -140,88 +146,12 @@ function copyText(text) {
 }
 
 // ═══════════════ ICONS ═══════════════
-const P = {
-    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-    inbox: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l2.5-8z"/>',
-    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
-    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
-    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.2 3.2 0 0 1 0 6.4M17.5 14a6 6 0 0 1 3.5 6"/>',
-    userkey: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 9.5-4.9"/><circle cx="17.5" cy="15.5" r="2"/><path d="M19 17l2.5 2.5M20.5 18.5l-1 1"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
-    chevron: '<path d="m6 9 6 6 6-6"/>', chevup: '<path d="m6 15 6-6 6 6"/>', chevl: '<path d="m15 6-6 6 6 6"/>', chevr: '<path d="m9 6 6 6-6 6"/>',
-    chevrons: '<path d="m7 13 5-5 5 5M7 18l5-5 5 5"/>',
-    x: '<path d="M6 6l12 12M18 6 6 18"/>', check: '<path d="M4 12.5 9 17.5 20 6.5"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/>',
-    trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', trenddown: '<path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/>',
-    wallet: '<path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><path d="M16 14.5h.01"/>',
-    receive: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15 15l2 2 3-3"/>',
-    card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
-    cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
-    building: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/>',
-    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
-    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-    printer: '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
-    ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
-    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
-    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13 7 4 4"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-    grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
-    alert: '<path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
-    checkc: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
-    arrowup: '<path d="M12 19V5M6 11l6-6 6 6"/>', arrowdown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
-    send: '<path d="M21 3 10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/>',
-    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
-    hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
-    register: '<rect x="3" y="11" width="18" height="10" rx="2"/><path d="M6 11V5h8v6M14 7h4l1 4M7 15h2M11 15h2M15 15h2"/>',
-    pin: '<path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-    crosshair: '<circle cx="12" cy="12" r="7.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2"/>',
-    teleport: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/>',
-    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
-    // template picker
-    car: '<path d="M3 13l2-5.5A2 2 0 0 1 6.9 6h10.2a2 2 0 0 1 1.9 1.5L21 13v5h-3M3 18v-5h18M6.5 18h11"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
-    sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
-    wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z"/>',
-    medkit: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3M12 11v5M9.5 13.5h5"/>',
-    badge: '<path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/>',
-    shield: '<path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3z"/>',
-    burger: '<path d="M4 11a8 6 0 0 1 16 0z"/><path d="M3 14h18M5 17h14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/>',
-    briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
-    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-    award: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13 7 21l5-3 5 3-1.5-8"/>',
-    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M13 6v12"/>',
-    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
-    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
-    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
-    bookopen: '<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
-    calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-    camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
-    truck: '<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/>',
-    home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
-    tag: '<path d="M3 12V3h9l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
-    gift: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12M12 8S10 3 7.5 4 9 8 12 8zM12 8s2-5 4.5-4S15 8 12 8z"/>',
-    coffee: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3"/>',
-    scissors: '<circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5 20 18M8 15.5 20 6"/>',
-    fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3M7 8h5"/>',
-    gavel: '<path d="m14 4 6 6M12 6l6 6M10 12l-7 7 2 2 7-7M9 9l6-6 6 6-6 6z"/>',
-    heart: '<path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/>',
-    star: '<path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1L12 17.1 6.5 20l1-6.1L3 9.5l6.3-.9z"/>',
-    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
-    cart: '<path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
-    music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
-    pill: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="m9 9 6 6"/>',
-};
+// Font Awesome 6 solid names for the UI's icon keys (fonts bundled in html/vendor/fa)
+const FA = {'grid':'table-cells-large','inbox':'inbox','file':'file-lines','copy':'copy','history':'clock-rotate-left','users':'users','userkey':'user-shield','search':'magnifying-glass','plus':'plus','minus':'minus','chevron':'chevron-down','chevup':'chevron-up','chevl':'chevron-left','chevr':'chevron-right','chevrons':'angles-up','x':'xmark','check':'check','clock':'clock','doc':'file-invoice','trend':'arrow-trend-up','trenddown':'arrow-trend-down','wallet':'wallet','receive':'hand-holding-dollar','card':'credit-card','cash':'money-bill-wave','building':'building','user':'user','eye':'eye','printer':'print','ban':'ban','filter':'filter','trash':'trash-can','edit':'pen','gear':'gear','grip':'grip-vertical','alert':'triangle-exclamation','info':'circle-info','checkc':'circle-check','arrowup':'arrow-up','arrowdown':'arrow-down','send':'paper-plane','flag':'flag','undo':'rotate-left','lock':'lock','save':'floppy-disk','hash':'hashtag','register':'cash-register','pin':'location-dot','crosshair':'crosshairs','teleport':'location-arrow','refresh':'rotate','car':'car','sparkle':'wand-magic-sparkles','wrench':'wrench','medkit':'kit-medical','badge':'id-badge','shield':'shield-halved','burger':'burger','briefcase':'briefcase','activity':'heart-pulse','award':'award','ticket':'ticket','chart':'chart-simple','bell':'bell','book':'book','bookopen':'book-open','calendar':'calendar','camera':'camera','truck':'truck','home':'house','key':'key','tag':'tag','gift':'gift','coffee':'mug-hot','scissors':'scissors','fuel':'gas-pump','gavel':'gavel','heart':'heart','star':'star','box':'box','cart':'cart-shopping','music':'music','pill':'pills'};
 const TEMPLATE_ICONS = ['file', 'car', 'sparkle', 'wrench', 'medkit', 'badge', 'shield', 'burger', 'briefcase', 'activity', 'alert', 'award', 'ticket', 'chart', 'bell', 'book',
     'bookopen', 'building', 'calendar', 'camera', 'truck', 'home', 'key', 'tag', 'gift', 'coffee', 'scissors', 'fuel', 'gavel', 'heart', 'star', 'box', 'cart', 'music', 'pill', 'users'];
 const TEMPLATE_COLORS = ['blue', 'red', 'amber', 'teal', 'cyan', 'violet', 'gray', 'rainbow'];
-const ic = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${P[n] || P.file}</svg>`;
+const ic = (n) => `<i class="ic fa-solid fa-${FA[n] || 'file-lines'}" aria-hidden="true"></i>`;
 const ticon = (icon, color, lg) => `<span class="ticon ${lg ? 'lg' : ''} c-${esc(TEMPLATE_COLORS.includes(color) ? color : 'gray')}">${ic(icon)}</span>`;
 
 // ═══════════════ TOASTS ═══════════════
@@ -323,7 +253,7 @@ function ddOptions(key, query = '') {
     if (!list.length) return `<div class="dd-empty">${esc(cfg.empty || t('label.no_results', 'No results'))}</div>`;
     return list.map((o) => `<button class="dd-opt ${String(o.value) === String(cfg.value) ? 'on' : ''}" data-act="ddPick" data-key="${esc(key)}" data-v="${esc(o.value)}">
         ${o.icon ? ticon(o.icon, o.color) : ''}${o.dot !== undefined ? `<span class="dot ${o.dot ? 'on' : ''}"></span>` : ''}
-        <span style="flex:1;min-width:0">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${String(o.value) === String(cfg.value) ? `<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${P.check}</svg>` : ''}</button>`).join('');
+        <span style="flex:1;min-width:0">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${String(o.value) === String(cfg.value) ? `<i class="ic ck fa-solid fa-check" aria-hidden="true"></i>` : ''}</button>`).join('');
 }
 
 function ctxMenu(x, y, head, items) {
@@ -363,26 +293,30 @@ function renderSide() {
     const dash = S.dash && S.dash.account === S.account ? S.dash : null;
     const tally = dash ? dash.due : 0;
     const nav = (id, icon, label, extra = '') => av[id] ? `<button class="nav ${S.page === id ? 'on' : ''}" data-act="go" data-page="${id}">${ic(icon)}<span class="nl">${esc(label)}</span>${extra}</button>` : '';
-    const grp = (label) => `<div class="grp"><span>${esc(label)}</span></div>`;
+    const grp = (label, n) => `<div class="grp"><span>${esc(label)}</span>${n ? `<em>${n}</em>` : ''}</div>`;
+    const count = (html) => (html.match(/class="nav /g) || []).length;
     const mgmt = nav('activity', 'history', t('nav.activity', 'Activity')) + nav('permissions', 'userkey', t('nav.permissions', 'Permissions'));
     const tools = nav('inspect', 'search', t('nav.inspect', 'Inspect'));
     const adminNav = nav('admin', 'shield', t('nav.admin', 'Billing Admin'));
+    const general = nav('overview', 'grid', t('nav.overview', 'Overview'));
+    const invoices = nav('received', 'inbox', t('nav.received', 'Received'), tally ? `<span class="tally hot">${tally}</span>` : '')
+        + nav('sent', 'file', t('nav.sent', 'Sent')) + nav('templates', 'copy', t('nav.templates', 'Templates'));
     const p = S.ctx.player;
     const bal = soc ? S.ctx.society.balance : p.bank;
     const sub = soc ? `${S.ctx.society.label}${S.ctx.society.group ? ' · ' + S.ctx.society.group.label : ''}` : [p.job, p.grade].filter(Boolean).join(' · ');
     $('#side').innerHTML = `
         <div class="side-top">
             <div class="who"><span class="av lg">${initials(p.name)}</span><div><b>${esc(p.name)}</b><span>${esc(sub)}</span></div></div>
+            <div class="wallets"><div><span>${t('top.cash', 'Cash')}</span><b>${money(p.cash)}</b></div>
+                <div><span>${soc ? t('top.society', 'Society') : t('top.bank', 'Bank')}</span><b class="acc">${bal === null || bal === undefined ? '—' : money(bal)}</b></div></div>
             <div class="pulse"><span id="sideClock">${esc(clockText())}</span>${sideStatus(dash)}</div>
         </div>
         <div class="nav-scroll">
-            ${grp(t('nav.general', 'General'))}${nav('overview', 'grid', t('nav.overview', 'Overview'))}
-            ${grp(t('nav.invoices', 'Invoices'))}
-            ${nav('received', 'inbox', t('nav.received', 'Received'), tally ? `<span class="tally hot">${tally}</span>` : '')}
-            ${nav('sent', 'file', t('nav.sent', 'Sent'))}${nav('templates', 'copy', t('nav.templates', 'Templates'))}
-            ${mgmt ? grp(t('nav.management', 'Management')) + mgmt : ''}
-            ${tools ? grp(t('nav.tools', 'Tools')) + tools : ''}
-            ${adminNav ? grp(t('nav.admin_group', 'Admin')) + adminNav : ''}
+            ${general ? grp(t('nav.general', 'General'), count(general)) + general : ''}
+            ${invoices ? grp(t('nav.invoices', 'Invoices'), count(invoices)) + invoices : ''}
+            ${mgmt ? grp(t('nav.management', 'Management'), count(mgmt)) + mgmt : ''}
+            ${tools ? grp(t('nav.tools', 'Tools'), count(tools)) + tools : ''}
+            ${adminNav ? grp(t('nav.admin_group', 'Admin'), count(adminNav)) + adminNav : ''}
         </div>
         <div class="side-foot">
             <div class="qa" id="acctWrap"><button class="acct" data-act="acctToggle">
@@ -400,40 +334,28 @@ function sideStatus(dash) {
     return `<span class="ps ok"><span class="dot on"></span>${t('side.clear', 'All paid up')}</span>`;
 }
 
-function renderTop() {
-    const soc = S.account === 'society' && S.ctx.society;
-    const p = S.ctx.player;
-    const bal = soc ? S.ctx.society.balance : p.bank;
-    $('#top').innerHTML = `
-        <div class="top-brand">${brandHtml(soc ? S.ctx.society.label : t('top.personal', 'Personal billing'))}</div>
-        <div class="top-bar">
-            <span class="signed"><span class="dot on"></span>${t('top.signed_in', 'Signed in as')} <b>${esc(p.name)}</b></span>
-            ${S.ctx.settings && S.ctx.settings.version ? `<span class="ver">v${esc(S.ctx.settings.version)}</span>` : ''}
-            <div class="top-right">
-                <span class="wallet"><span>${t('top.cash', 'Cash')}</span><b>${money(p.cash)}</b></span>
-                <span class="wallet"><span>${soc ? t('top.society', 'Society') : t('top.bank', 'Bank')}</span><b class="acc">${bal === null || bal === undefined ? '—' : money(bal)}</b></span>
-                <button class="pill-close" data-act="close">${t('btn.close', 'Close')}</button>
-            </div>
-        </div>`;
-}
-
-// Top-left brand: NAYZEEE | BILLING
-function brandHtml(sub, app) {
-    return `<div class="mark"></div><div class="tb"><div class="tb-name"><span class="tb-brand">${esc(S.brand)}</span><i></i><span class="tb-app">${esc(app || S.title)}</span></div><small>${esc(sub)}</small></div>`;
+function renderTop(title) {
+    $('#top').innerHTML = `<div class="mark"></div><h1>${esc(title || PAGE_TITLES()[S.page] || '')}</h1>
+        <div class="top-right">${S.ctx && S.ctx.settings && S.ctx.settings.version ? `<span class="ver">v${esc(S.ctx.settings.version)}</span>` : ''}
+            <button class="pill-close" data-act="close">${t('btn.close', 'Close')}</button></div>`;
 }
 
 function renderKeys(list) {
     const keys = list || [
         ['ESC', t('keys.close', 'Close')],
-        canCreate() && ['N', t('keys.new', 'New invoice')],
+        canCreate() && ['N', t('keys.new', 'New invoice'), true],
         S.ctx.settings.payByReference && ['R', t('keys.ref', 'Pay by reference')],
         S.ctx.society && ['S', t('keys.switch', 'Switch account')],
         ['1–9', t('keys.pages', 'Jump to page')],
     ];
-    $('#keys').innerHTML = keys.filter(Boolean).map(([k, l]) => `<span><kbd>${esc(k)}</kbd>${esc(l)}</span>`).join('')
-        + `<span class="keys-r">${esc(S.brand)} · ${esc(String(S.title).toUpperCase())}</span>`;
+    // the main action's keycap is filled teal
+    $('#keys').innerHTML = keys.filter(Boolean).map(([k, l, main]) => `<span><kbd class="${main ? 'main' : ''}">${esc(k)}</kbd>${esc(l)}</span>`).join('');
 }
 setInterval(() => { const c = $('#sideClock'); if (c) c.textContent = clockText(); }, 15000);
+
+const PAGE_TITLES = () => ({ overview: t('nav.overview', 'Overview'), received: t('nav.received', 'Received'), sent: t('nav.sent', 'Sent'),
+    templates: t('nav.templates', 'Templates'), activity: t('nav.activity', 'Activity'), permissions: t('nav.permissions', 'Permissions'),
+    inspect: t('nav.inspect', 'Inspect'), admin: t('nav.admin', 'Billing Admin') });
 
 const PAGE_META = () => {
     const soc = S.account === 'society' && S.ctx.society;
@@ -460,19 +382,19 @@ function pageActions(page) {
     return out.join('');
 }
 function phead(title, sub, actions) {
-    return `<div class="phead"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="phead-act">${actions}</div>` : ''}</div>`;
+    return `<div class="phead"><div>${title ? `<h2>${title}</h2>` : ''}${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="phead-act">${actions}</div>` : ''}</div>`;
 }
 
 function setPage(html) {
     let head = '';
     if (S.mode === 'billing' && S.page !== 'overview') {
         const m = PAGE_META()[S.page];
-        if (m) head = phead(esc(m[0]), esc(m[1]), pageActions(S.page));
+        if (m) head = phead('', esc(m[1]), pageActions(S.page));
     }
     const pg = $('#page');
     // fade the page in when you navigate to it (not on every re-render)
     pg.classList.toggle('enter', Date.now() - (S.enterAt || 0) < 700);
-    pg.innerHTML = `<div class="wm-wrap"><div class="wm"></div></div>${head}${html}`;
+    pg.innerHTML = `${head}${html}`;
 }
 
 function go(page) {
@@ -486,9 +408,10 @@ function go(page) {
 }
 
 function emptyState(icon, title, text) {
-    return `<div class="empty"><div class="eico">${ic(icon)}</div><b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}</div>`;
+    // a centred muted icon plus one short line (the longer hint stays as a tooltip)
+    return `<div class="empty"${text ? ` title="${esc(text)}"` : ''}><div class="eico">${ic(icon)}</div><b>${esc(title)}</b></div>`;
 }
-const skel = (n = 5, h = 40) => Array.from({ length: n }, () => `<div class="sk" style="height:${h}px;margin:6px 0"></div>`).join('');
+const skel = (n = 5, h = 40) => Array.from({ length: n }, () => `<div class="sk" style="height:calc(${h} * var(--u));margin:calc(6 * var(--u)) 0"></div>`).join('');
 
 // ═══════════════ OPEN / CONTEXT ═══════════════
 function open(data) {
@@ -583,8 +506,8 @@ function niceMax(v) {
 }
 
 async function pageOverview() {
-    setPage(`<div class="phead"><div><div class="sk" style="height:24px;width:280px"></div><div class="sk" style="height:12px;width:340px;margin-top:10px"></div></div></div>
-        <div class="grid-4">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="sk" style="width:42px;height:42px"></div><div style="flex:1"><div class="sk" style="height:11px;width:50%"></div><div class="sk" style="height:22px;width:70%;margin-top:8px"></div></div></div>').join('')}</div>
+    setPage(`<div class="phead"><div><div class="sk" style="height:calc(24 * var(--u));width:calc(280 * var(--u))"></div><div class="sk" style="height:calc(12 * var(--u));width:calc(340 * var(--u));margin-top:calc(10 * var(--u))"></div></div></div>
+        <div class="grid-4">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="sk" style="width:calc(42 * var(--u));height:calc(42 * var(--u))"></div><div style="flex:1"><div class="sk" style="height:calc(11 * var(--u));width:50%"></div><div class="sk" style="height:calc(22 * var(--u));width:70%;margin-top:calc(8 * var(--u))"></div></div></div>').join('')}</div>
         <div class="grid-ov"><div class="card pad">${skel(5, 34)}</div><div class="card pad">${skel(5, 34)}</div><div class="card pad">${skel(5, 34)}</div></div>`);
     if (!S.dash || S.dash.account !== S.account) {
         const d = await call('dashboard:get', { account: S.account });
@@ -613,12 +536,12 @@ async function pageOverview() {
         kpi('building', 'teal', t('dash.soc_balance', 'Society balance'), bal ?? null, esc(S.ctx.society.label)),
         kpi('receive', 'amber', t('dash.owed_to', 'Owed to {name}', { name: esc(S.ctx.society.short || S.ctx.society.label) }), d.receivable || 0, t('dash.owed_sub', 'Open invoices you issued')),
         kpi('arrowdown', 'teal', t('dash.money_in', 'Money in'), d.receivedWeek, deltaTxt(wDelta('received')), sparkline(series.map((x) => x.received), 'teal')),
-        kpi('arrowup', 'red', t('dash.to_pay', 'To pay'), d.unpaid, t('dash.open_n', '{n} open · {o} overdue', { n: d.due, o: overdueList.length }),
-            d.unpaid > 0 ? meter(outstandingPct, 'red', t('dash.pct_overdue', '{n}% overdue', { n: outstandingPct })) : '', d.unpaid > 0 ? 'hot' : ''),
+        kpi('arrowup', 'amber', t('dash.to_pay', 'To pay'), d.unpaid, t('dash.open_n', '{n} open · {o} overdue', { n: d.due, o: overdueList.length }),
+            d.unpaid > 0 ? meter(outstandingPct, 'amber', t('dash.pct_overdue', '{n}% overdue', { n: outstandingPct })) : '', d.unpaid > 0 ? 'hot' : ''),
     ] : [
         kpi('wallet', 'teal', t('dash.bank_balance', 'Bank balance'), bal ?? null, t('dash.cash_line', 'Cash {amount}', { amount: money(p.cash) })),
-        kpi('alert', 'red', t('dash.outstanding', 'Outstanding'), d.unpaid, t('dash.open_n', '{n} open · {o} overdue', { n: d.due, o: overdueList.length }),
-            d.unpaid > 0 ? meter(outstandingPct, 'red', t('dash.pct_overdue', '{n}% overdue', { n: outstandingPct })) : '', d.unpaid > 0 ? 'hot' : ''),
+        kpi('alert', 'amber', t('dash.outstanding', 'Outstanding'), d.unpaid, t('dash.open_n', '{n} open · {o} overdue', { n: d.due, o: overdueList.length }),
+            d.unpaid > 0 ? meter(outstandingPct, 'amber', t('dash.pct_overdue', '{n}% overdue', { n: outstandingPct })) : '', d.unpaid > 0 ? 'hot' : ''),
         kpi('arrowdown', 'teal', t('dash.money_in', 'Money in'), d.receivedWeek, deltaTxt(wDelta('received')), sparkline(series.map((x) => x.received), 'teal')),
         kpi('arrowup', 'blue', t('dash.money_out', 'Money out'), d.paidWeek, deltaTxt(wDelta('paid')), sparkline(series.map((x) => x.paid), 'blue')),
     ];
@@ -647,7 +570,7 @@ function pctChange(now, before) {
 function txRow(r, i = 0) {
     const map = {
         payment_in: ['arrowdown', 'teal', t('tx.payment_in', 'Payment received'), 'pos'],
-        payment_out: ['arrowup', 'red', t('tx.payment_out', 'Invoice paid'), 'neg'],
+        payment_out: ['arrowup', 'gray', t('tx.payment_out', 'Invoice paid'), 'neg'],
         created: ['send', 'blue', t('tx.created', 'Invoice sent'), ''],
         invoice_in: ['inbox', 'amber', t('tx.invoice_in', 'Invoice received'), ''],
         cancelled: ['ban', 'gray', t('tx.cancelled', 'Invoice cancelled'), 'void'],
@@ -715,7 +638,8 @@ function renderNext() {
     const due = dueIn(inv.dueDate, inv.status);
     const dueTs = toDate(inv.dueDate);
     const soon = inv.status !== 'overdue' && dueTs && dueTs.getTime() - Date.now() < 864e5;
-    const tone = sent ? 'blue' : inv.status === 'overdue' ? 'red' : soon ? 'amber' : 'teal';
+    // overdue is a warning (amber); red is kept for destructive actions
+    const tone = sent ? 'blue' : inv.status === 'overdue' ? 'amber' : 'teal';
     const tag = sent ? t('nx.owed', 'Owed to you') : inv.status === 'overdue' ? t('status.overdue', 'Overdue') : soon ? t('nx.due_soon', 'Due soon') : (STATUS_LABEL()[inv.status] || inv.status);
     const owed = num(inv.total) + num(inv.lateFee);
     const paidPct = owed > 0 ? Math.min(100, Math.round((num(inv.amountPaid) / owed) * 100)) : 0;
@@ -886,7 +810,7 @@ async function openRail(id, silent) {
     $('#rail').innerHTML = `${silent ? '' : '<div class="rail-shade" data-act="railClose"></div>'}<div class="rail" ${silent ? 'style="animation:none"' : ''}>
         <div class="rail-h"><div class="tile sm teal">${ic('doc')}</div><div><h4>${esc(inv.reason || t('paper.invoice', 'Invoice'))}</h4></div><button class="ibtn" style="margin-left:auto" data-act="railClose">${ic('x')}</button></div>
         <div class="rail-b">${paperHtml(inv)}
-            <div class="kv" style="margin-top:6px"><div><span>${t('detail.issued_by', 'Issued by')}</span><b>${esc(inv.senderName)}</b></div><div><span>${t('detail.method', 'Paid with')}</span><b>${esc(inv.method ? (inv.method === 'society' ? t('label.society_account', 'Society account') : inv.method) : '—')}</b></div>
+            <div class="kv" style="margin-top:calc(6 * var(--u))"><div><span>${t('detail.issued_by', 'Issued by')}</span><b>${esc(inv.senderName)}</b></div><div><span>${t('detail.method', 'Paid with')}</span><b>${esc(inv.method ? (inv.method === 'society' ? t('label.society_account', 'Society account') : inv.method) : '—')}</b></div>
             ${inv.paidBy ? `<div><span>${t('detail.paid_by_label', 'Paid by')}</span><b>${esc(inv.paidBy)}</b></div>` : ''}<div><span>${t('detail.due_status', 'Due')}</span><b>${esc(dueIn(inv.dueDate, inv.status).text || '—')}</b></div></div>
             ${notes}${pays}</div>
         ${acts.length ? `<div class="rail-f">${acts.join('')}</div>` : ''}</div>`;
@@ -917,7 +841,7 @@ async function payInvoice(id, preset) {
                 ${ic(k === 'cash' ? 'cash' : k === 'bank' ? 'card' : 'building')}${k === 'cash' ? t('label.cash_cap', 'Cash') : k === 'bank' ? t('label.bank_cap', 'Bank') : t('label.society_account', 'Society account')}
                 <small>${balanceOf(k) === null || balanceOf(k) === undefined ? '' : money(balanceOf(k))}</small></button>`).join('')}</div></div>
             ${partialOk ? `<div class="field"><span class="lbl">${t('pay.amount', 'Amount')}</span><div class="seg"><button class="${state.full ? 'on' : ''}" data-act="pFull" data-v="1">${t('pay.full', 'Full amount')}</button><button class="${!state.full ? 'on' : ''}" data-act="pFull" data-v="0">${t('pay.installment', 'Installment')}</button></div>
-                ${!state.full ? `<input class="input" type="number" min="${st_.minPartial}" max="${inv.remaining}" step="0.01" data-input="pAmount" value="${esc(state.amount)}" style="margin-top:8px"><span class="hint">${t('pay.min', 'Minimum {amount}', { amount: money(Math.min(st_.minPartial, inv.remaining)) })}</span>` : ''}</div>` : ''}
+                ${!state.full ? `<input class="input" type="number" min="${st_.minPartial}" max="${inv.remaining}" step="0.01" data-input="pAmount" value="${esc(state.amount)}" style="margin-top:calc(8 * var(--u))"><span class="hint">${t('pay.min', 'Minimum {amount}', { amount: money(Math.min(st_.minPartial, inv.remaining)) })}</span>` : ''}</div>` : ''}
             ${tipsOk ? `<div class="field"><span class="lbl">${t('pay.tip', 'Add a tip')}</span><div class="tips">${st_.tips.map((x) => `<button class="${state.tip === x ? 'on' : ''}" data-act="pTip" data-v="${x}">${x ? x + '%' : t('pay.no_tip', 'No tip')}</button>`).join('')}</div></div>` : ''}
             <div class="payline"><div><span>${t('pay.you_pay', 'You pay')}</span>${tip > 0 ? `<span style="display:block">${t('pay.incl_tip', 'incl. {amount} tip', { amount: money(tip) })}</span>` : ''}</div><b>${money(charge)}</b></div>`;
         const short = bal !== null && bal !== undefined && bal < charge;
@@ -963,8 +887,8 @@ async function payMany(ids, total) {
 // ═══════════════ PAY BY REFERENCE ═══════════════
 function payByReference(prefill = '') {
     const m = openModal(`<div class="modal w600">${mh(t('ref.title', 'Pay Reference'), t('ref.sub', 'Look up an invoice by its reference before paying'), 'hash')}
-        <div class="mb"><div style="display:flex;gap:8px"><input class="input mono" id="refIn" maxlength="24" placeholder="LSPD-7KQ2MZ4P" value="${esc(prefill)}" autofocus style="text-transform:uppercase">
-            <button class="ibtn" style="width:36px;height:36px" data-act="refLookup">${ic('search')}</button></div><div id="refOut"></div></div>
+        <div class="mb"><div style="display:flex;gap:calc(8 * var(--u))"><input class="input mono" id="refIn" maxlength="24" placeholder="LSPD-7KQ2MZ4P" value="${esc(prefill)}" autofocus style="text-transform:uppercase">
+            <button class="ibtn" style="width:calc(36 * var(--u));height:calc(36 * var(--u))" data-act="refLookup">${ic('search')}</button></div><div id="refOut"></div></div>
         <div class="mf"><button class="btn line" data-act="mClose">${t('btn.cancel', 'Cancel')}</button><button class="btn pri" data-act="mOk" id="refPay" disabled>${t('btn.pay_invoice', 'Pay Invoice')}</button></div></div>`);
     m.lookup = async () => {
         const ref = $('#refIn', m.el).value.trim();
@@ -973,13 +897,13 @@ function payByReference(prefill = '') {
         const out = $('#refOut', m.el);
         if (!inv) { out.innerHTML = ''; m.inv = null; $('#refPay', m.el).disabled = true; return; }
         m.inv = inv;
-        out.innerHTML = `<div class="card pad" style="background:var(--inset);display:flex;flex-direction:column;gap:12px">
-            <div class="row3"><div><span class="hint">${t('ref.issued_by', 'Issued by')}</span><div style="font-weight:600;color:var(--white);margin-top:3px">${esc(inv.sender)}</div></div>
-                <div><span class="hint">${t('ref.expires', 'Expires')}</span><div style="font-weight:600;color:var(--white);margin-top:3px">${esc(fmtDate(inv.dueDate))}</div></div>
-                <div style="text-align:right"><span class="hint">${t('table.status', 'Status')}</span><div style="margin-top:3px">${st(inv.status)}</div></div></div>
+        out.innerHTML = `<div class="card pad" style="background:var(--inset);display:flex;flex-direction:column;gap:calc(12 * var(--u))">
+            <div class="row3"><div><span class="hint">${t('ref.issued_by', 'Issued by')}</span><div style="font-weight:600;color:var(--white);margin-top:calc(3 * var(--u))">${esc(inv.sender)}</div></div>
+                <div><span class="hint">${t('ref.expires', 'Expires')}</span><div style="font-weight:600;color:var(--white);margin-top:calc(3 * var(--u))">${esc(fmtDate(inv.dueDate))}</div></div>
+                <div style="text-align:right"><span class="hint">${t('table.status', 'Status')}</span><div style="margin-top:calc(3 * var(--u))">${st(inv.status)}</div></div></div>
             <div><span class="hint">${t('ref.billed_to', 'Billed to')} · <b style="color:var(--ink)">${esc(inv.recipient)}</b></span></div>
             <div class="totals">${inv.items.map((i) => `<div><span>${esc(i.label)}${num(i.quantity, 1) > 1 ? ' ×' + esc(i.quantity) : ''}</span><b>${money(num(i.amount) * num(i.quantity, 1))}</b></div>`).join('')}
-                <div style="border-top:1px solid var(--line-soft);padding-top:6px"><span>${t('paper.subtotal', 'Subtotal')}</span><b>${money(inv.subtotal)}</b></div>
+                <div style="border-top:1px solid var(--line-soft);padding-top:calc(6 * var(--u))"><span>${t('paper.subtotal', 'Subtotal')}</span><b>${money(inv.subtotal)}</b></div>
                 <div><span>${t('paper.vat', 'VAT ({rate})', { rate: pct(inv.vatRate) })}</span><b>${money(inv.vat)}</b></div>
                 ${inv.lateFee > 0 ? `<div><span>${t('paper.late_fee', 'Late fee')}</span><b>${money(inv.lateFee)}</b></div>` : ''}
                 <div class="grand"><span>${isOpen(inv) ? t('paper.remaining_cap', 'Remaining') : t('paper.total_cap', 'Total')}</span><b>${money(isOpen(inv) ? inv.remaining : inv.total + inv.lateFee)}</b></div></div></div>`;
@@ -1021,22 +945,22 @@ async function createInvoice(recipientId) {
                         empty: state.type === 'citizen' ? t('create.nobody', 'Nobody nearby') : t('label.no_results', 'No results'), onChange: (v) => { state.recipient = v; render(); } })}</div>
             </div>
             <div class="field"><span class="lbl">${t('create.items', 'Invoice Items')}</span>
-                <div style="display:grid;grid-template-columns:1.2fr 1.2fr auto;gap:8px">
+                <div style="display:grid;grid-template-columns:1.2fr 1.2fr auto;gap:calc(8 * var(--u))">
                     ${dd('ciTpl', { value: state.template, options: templates.map((x) => ({ value: x.id, label: x.name, icon: x.icon, color: x.color })), placeholder: t('create.pick_template', 'Template'), onChange: (v) => { state.template = v; state.item = ''; render(); } })}
                     ${dd('ciItem', { value: state.item, options: (tp ? tp.items : []).map((i) => ({ value: i.id, label: i.label, sub: money(i.amount) })), placeholder: t('create.pick_item', 'Select an item'), search: true, onChange: (v) => { state.item = v; render(); } })}
                     <button class="btn soft" data-act="ciAdd" ${state.item ? '' : 'disabled'}>${ic('plus')}${t('btn.add_item', 'Add Item')}</button></div></div>
             <div class="card" style="background:var(--inset)">
-                <table class="t"><thead><tr><th>${t('create.name', 'Name')}</th><th style="width:90px">${t('create.qty', 'Qty')}</th><th class="r">${t('create.value', 'Value')}</th><th class="r" style="width:60px">${t('create.actions', 'Actions')}</th></tr></thead>
-                <tbody>${state.items.length ? state.items.map((i, idx) => `<tr style="cursor:default"><td class="b">${esc(i.label)}${i.custom ? ` <span class="badge mute" style="height:18px">${t('create.custom', 'custom')}</span>` : ''}</td>
+                <table class="t"><thead><tr><th>${t('create.name', 'Name')}</th><th style="width:calc(90 * var(--u))">${t('create.qty', 'Qty')}</th><th class="r">${t('create.value', 'Value')}</th><th class="r" style="width:calc(60 * var(--u))">${t('create.actions', 'Actions')}</th></tr></thead>
+                <tbody>${state.items.length ? state.items.map((i, idx) => `<tr style="cursor:default"><td class="b">${esc(i.label)}${i.custom ? ` <span class="badge mute" style="height:calc(18 * var(--u))">${t('create.custom', 'custom')}</span>` : ''}</td>
                     <td><div class="stepper" style="width:max-content"><button data-act="ciQty" data-i="${idx}" data-d="-1">${ic('minus')}</button><span>${i.quantity}</span><button data-act="ciQty" data-i="${idx}" data-d="1">${ic('plus')}</button></div></td>
                     <td class="amt">${money(i.amount * i.quantity)}</td><td class="r"><button class="ibtn sm danger" data-act="ciDel" data-i="${idx}">${ic('trash')}</button></td></tr>`).join('')
                     : `<tr style="cursor:default"><td colspan="4" style="height:auto">${emptyState('doc', t('create.no_items', 'No items in this invoice'), t('create.no_items_sub', 'Select an item above or add a custom item to get started'))}</td></tr>`}</tbody></table>
-                ${state.custom ? `<div style="display:grid;grid-template-columns:1fr 130px auto auto;gap:8px;padding:10px 12px;border-top:1px solid var(--line-hair)">
+                ${state.custom ? `<div style="display:grid;grid-template-columns:1fr calc(130 * var(--u)) auto auto;gap:calc(8 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u));border-top:1px solid var(--line-hair)">
                     <input class="input" id="ciCName" maxlength="60" placeholder="${t('create.custom_name', 'Reason')}" autofocus><input class="input" id="ciCAmt" type="number" min="0" step="0.01" placeholder="${t('create.custom_amount', 'Amount')}">
-                    <button class="btn pri" data-act="ciCustomAdd">${t('btn.add', 'Add')}</button><button class="ibtn" style="height:36px;width:36px" data-act="ciCustomToggle">${ic('x')}</button></div>` : ''}
-                <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line-hair)">
+                    <button class="btn pri" data-act="ciCustomAdd">${t('btn.add', 'Add')}</button><button class="ibtn" style="height:calc(36 * var(--u));width:calc(36 * var(--u))" data-act="ciCustomToggle">${ic('x')}</button></div>` : ''}
+                <div style="display:flex;align-items:center;gap:calc(10 * var(--u));padding:calc(10 * var(--u)) calc(12 * var(--u));border-top:1px solid var(--line-hair)">
                     ${allowCustom && !state.custom ? `<button class="btn soft" data-act="ciCustomToggle">${ic('plus')}${t('btn.add_custom', 'Add Custom Item')}</button>` : ''}
-                    <span style="margin-left:auto;color:var(--ink-2)">${t('create.subtotal_vat', 'Subtotal + VAT ({rate})', { rate: pct(vat) })}</span><b style="color:var(--white);font-size:15px">${money(totals + vatAmt)}</b></div>
+                    <span style="margin-left:auto;color:var(--ink-2)">${t('create.subtotal_vat', 'Subtotal + VAT ({rate})', { rate: pct(vat) })}</span><b style="color:var(--white);font-size:calc(15 * var(--u))">${money(totals + vatAmt)}</b></div>
             </div>
             <div class="row2">
                 ${S.ctx.settings.customDue ? `<div class="field"><span class="lbl">${t('create.due', 'Due in')}</span>${dd('ciDue', { value: state.due, options: [{ value: '', label: t('create.due_default', 'Default ({n} days)', { n: soc ? S.ctx.society.dueDays : S.ctx.settings.dueDays }) }]
@@ -1107,7 +1031,7 @@ function itemRow(i, editable) {
 }
 function itemEditRow(i) {
     return `<div class="irow edit"><input class="input" id="tiLabel" maxlength="60" value="${esc(i.label)}" placeholder="${t('tpl.item_name', 'Item name')}" autofocus>
-        <input class="input" id="tiAmount" type="number" min="0" step="0.01" value="${esc(i.amount)}" placeholder="${t('tpl.item_amount', 'Amount')}" style="width:140px">
+        <input class="input" id="tiAmount" type="number" min="0" step="0.01" value="${esc(i.amount)}" placeholder="${t('tpl.item_amount', 'Amount')}" style="width:calc(140 * var(--u))">
         <button class="btn pri" data-act="tplItemSave" data-id="${esc(i.id)}">${ic('check')}${t('btn.save', 'Save')}</button><button class="ibtn" data-act="tplItemCancel">${ic('x')}</button></div>`;
 }
 function templateModal(tpl) {
@@ -1121,7 +1045,7 @@ function templateModal(tpl) {
             <div class="row2"><div class="field"><span class="lbl">${t('tpl.icon', 'Icon')}</span><label class="search" style="width:100%">${ic('search')}<input data-input="tmIconQ" value="${esc(state.q)}" placeholder="${t('tpl.search_icons', 'Search icons...')}"></label>
                 <div class="icon-grid">${icons.map((n) => `<button class="${state.icon === n ? 'on' : ''}" data-act="tmIcon" data-v="${n}" title="${n}">${ic(n)}</button>`).join('')}</div></div>
             <div class="field"><span class="lbl">${t('tpl.color', 'Color')}</span><div class="swatches">${TEMPLATE_COLORS.map((c) => `<button class="c-${c} ${state.color === c ? 'on' : ''}" data-act="tmColor" data-v="${c}"></button>`).join('')}</div>
-                <span class="lbl" style="margin-top:8px">${t('tpl.preview', 'Live Preview')}</span><div><span class="preview-chip">${ticon(state.icon, state.color)}${esc(state.name || t('tpl.name_ph', 'Ex: Business Licenses'))}</span></div></div></div>`;
+                <span class="lbl" style="margin-top:calc(8 * var(--u))">${t('tpl.preview', 'Live Preview')}</span><div><span class="preview-chip">${ticon(state.icon, state.color)}${esc(state.name || t('tpl.name_ph', 'Ex: Business Licenses'))}</span></div></div></div>`;
     };
     m.tm = state; m.render = render; render();
     m.ok = async () => {
@@ -1195,7 +1119,7 @@ function renderActivity() {
     body.innerHTML = A.rows.length ? `<table class="t"><thead><tr><th>${t('act.date', 'Date')}</th><th>${t('act.user', 'User')}</th><th>${t('act.action', 'Action')}</th><th>${t('act.details', 'Details')}</th></tr></thead><tbody>
         ${A.rows.map((r, i) => { const a = acts[r.action] || ['mute', r.action, 'file']; const [title, sub] = activityText(r);
             return `<tr style="cursor:default;--i:${i}"><td><b>${esc(fmtDate(r.timestamp))}</b><span class="sub">${esc(fmtTime(r.timestamp))}</span></td><td><div class="who-c">${avatar(r.player)}<b>${esc(r.player)}</b></div></td>
-                <td><span class="badge ${BADGE_CLS[a[0]] || 'mute'}">${esc(a[1])}</span></td><td class="ell" style="max-width:360px"><b>${esc(title)}</b><span class="sub">${esc(sub)}</span></td></tr>`; }).join('')}</tbody></table>`
+                <td><span class="badge ${BADGE_CLS[a[0]] || 'mute'}">${esc(a[1])}</span></td><td class="ell" style="max-width:calc(360 * var(--u))"><b>${esc(title)}</b><span class="sub">${esc(sub)}</span></td></tr>`; }).join('')}</tbody></table>`
         : emptyState('history', t('act.empty', 'No activity yet'), t('act.empty_sub', 'Invoices, payments and changes are recorded here.'));
     const size = A.pageSize || 8; const n = Math.max(1, Math.ceil(A.total / size));
     $('#actFoot').innerHTML = `<span>${t('table.showing', 'Showing {from}–{to} of {total}', { from: A.total ? (A.page - 1) * size + 1 : 0, to: Math.min(A.total, A.page * size), total: A.total })}</span><div class="pager">${pager(A.page, n, 'actPage')}</div>`;
@@ -1385,7 +1309,7 @@ function groupModal(g) {
 function pageInspect() {
     const I = S.insp;
     const admin = S.ctx.isAdmin;
-    const tabs = `<div class="seg" style="width:230px"><button class="${I.type === 'citizen' ? 'on' : ''}" data-act="iType" data-v="citizen">${ic('user')}${t('insp.citizen', 'Citizen')}</button>
+    const tabs = `<div class="seg" style="width:calc(230 * var(--u))"><button class="${I.type === 'citizen' ? 'on' : ''}" data-act="iType" data-v="citizen">${ic('user')}${t('insp.citizen', 'Citizen')}</button>
         <button class="${I.type === 'society' ? 'on' : ''}" data-act="iType" data-v="society">${ic('building')}${t('insp.society', 'Society')}</button></div>`;
     if (I.subject) return renderProfile();
     setPage(`<div class="card tcard"><div class="tbar">${tabs}
@@ -1418,7 +1342,7 @@ function renderProfile() {
     if (!d) { setPage(`<div class="card pad">${skel(6, 44)}</div>`); loadProfile(); return; }
     const active = tb.statuses.length + (tb.due !== 'all' ? 1 : 0);
     const size = tb.pageSize || 8; const n = Math.max(1, Math.ceil(tb.total / size));
-    setPage(`<div style="display:flex;align-items:center;gap:10px"><button class="back" data-act="iBack">${ic('chevl')}${t('insp.back', 'Back to search')}</button>
+    setPage(`<div style="display:flex;align-items:center;gap:calc(10 * var(--u))"><button class="back" data-act="iBack">${ic('chevl')}${t('insp.back', 'Back to search')}</button>
             <span style="margin-left:auto" class="inspecting">${ic('eye')}${t('insp.inspecting', 'Inspecting {name}', { name: esc(d.subject.name) })}${d.subject.identifier ? ` <span class="mono" style="opacity:.75">(${esc(d.subject.identifier)})</span>` : ''}</span>
             ${d.canClear ? `<button class="btn red" data-act="iClear">${ic('trash')}${t('insp.clear', 'Clear records')}</button>` : ''}</div>
         <div class="grid-${d.subject.balance !== undefined && d.subject.balance !== null ? 4 : 3}">
@@ -1426,7 +1350,7 @@ function renderProfile() {
             <div class="card stat ${d.stats.outstanding > 0 ? 'hot' : ''}">${ic('alert')}<span>${t('insp.outstanding', 'Outstanding')}</span><b>${money(d.stats.outstanding)}</b></div>
             <div class="card stat">${ic('checkc')}<span>${t('insp.paid', 'Total Paid')}</span><b>${money(d.stats.paid)}</b></div>
             ${d.subject.balance !== undefined && d.subject.balance !== null ? `<div class="card stat">${ic('wallet')}<span>${t('acct.balance', 'Balance')}</span><b>${money(d.subject.balance)}</b></div>` : ''}</div>
-        <div class="card tcard"><div class="tbar"><h3 style="font-size:14px;font-weight:600;color:var(--white)">${t('insp.history', 'Invoice History')}</h3>${d.subject.scoped ? `<span class="badge acc">${t('insp.job_view', 'Job View')}</span>` : ''}
+        <div class="card tcard"><div class="tbar"><h3 style="font-size:calc(14 * var(--u));font-weight:600;color:var(--white)">${t('insp.history', 'Invoice History')}</h3>${d.subject.scoped ? `<span class="badge acc">${t('insp.job_view', 'Job View')}</span>` : ''}
             <div class="r"><label class="search">${ic('search')}<input data-input="iTSearch" placeholder="${t('label.search', 'Search...')}" value="${esc(tb.search)}"></label>
                 <div style="position:relative"><button class="fbtn ${active ? 'on' : ''}" data-act="iFilter">${ic('filter')}${t('filter.filters', 'Filters')}${ic('chevron')}${active ? `<span class="n">${active}</span>` : ''}</button></div></div></div>
             <div class="tscroll">${tb.rows.length ? `<table class="t"><thead><tr><th>${t('insp.type', 'Type')}</th><th>${t('insp.party', 'Sender / Recipient')}</th><th>${t('table.reason', 'Reason')}</th><th class="r">${t('table.amount', 'Amount')}</th><th>${t('table.due', 'Due Date')}</th><th class="r">${t('table.status', 'Status')}</th></tr></thead><tbody>
@@ -1463,7 +1387,7 @@ async function pageAdmin() {
             ${kpi('crosshair', 'amber', t('adm.points', 'Map tills'), regs.filter((r) => !r.model).length, t('adm.points_sub', 'Existing registers marked'))}
             ${kpi('building', 'gray', t('adm.societies', 'Societies covered'), new Set(regs.map((r) => r.society)).size, t('adm.societies_sub', 'of {n} configured', { n: socOpts.length }))}
         </div>
-        <div class="card"><div class="ch"><div><h3>${t('adm.new_register', 'New register')}</h3><p>${t('adm.new_register_sub', 'Pick how to place it, then aim and confirm in-game')}</p></div></div><div class="card-b" style="gap:14px;padding-top:14px">
+        <div class="card"><div class="ch"><div><h3>${t('adm.new_register', 'New register')}</h3><p>${t('adm.new_register_sub', 'Pick how to place it, then aim and confirm in-game')}</p></div></div><div class="card-b" style="gap:calc(14 * var(--u));padding-top:calc(14 * var(--u))">
             <div class="reg-modes">${modes.map(([m, icon, label, sub]) => `<button class="reg-mode ${I.regMode === m ? 'on' : ''}" data-act="regMode" data-v="${m}"><span class="tile ${I.regMode === m ? 'teal' : 'gray'}">${ic(icon)}</span><span><b>${label}</b><small>${sub}</small></span></button>`).join('')}</div>
             <div class="reg-form ${I.regMode === 'prop' ? 'with-prop' : ''}">
                 <div class="field"><label>${t('reg.label', 'Label')}</label><input id="rLabel" maxlength="100" placeholder="${t('reg.label_ph', 'Front counter')}" value="${esc(I.regLabel || '')}"></div>
@@ -1476,7 +1400,7 @@ async function pageAdmin() {
         <div class="card fill"><div class="ch"><div><h3>${t('adm.all_registers', 'All registers')}</h3><p>${t('adm.all_registers_sub', 'Teleport, set a waypoint, move or remove')}</p></div></div><div class="tscroll">${I.registers.length ? `<table class="t"><thead><tr><th>${t('reg.label', 'Label')}</th><th>${t('reg.society', 'Society')}</th><th>${t('reg.type', 'Type')}</th><th>${t('reg.coords', 'Coords')}</th><th>${t('reg.radius', 'Radius (m)')}</th><th>${t('reg.source', 'Source')}</th><th></th></tr></thead><tbody>
             ${I.registers.map((r) => `<tr style="cursor:default"><td class="b">${esc(r.label)}</td><td>${esc(r.societyLabel)}</td><td>${typeOf(r)}</td><td class="mono">${num(r.coords.x).toFixed(1)}, ${num(r.coords.y).toFixed(1)}, ${num(r.coords.z).toFixed(1)}</td><td>${esc(r.radius)}</td>
                 <td>${r.source === 'config' ? `<span class="badge mute">config</span>` : `<span class="badge acc">${t('reg.ingame', 'in-game')}</span>`}</td>
-                <td class="r"><span style="display:inline-flex;gap:6px"><button class="ibtn sm" data-act="regWaypoint" data-id="${esc(r.id)}" title="${t('reg.waypoint', 'Waypoint')}">${ic('pin')}</button><button class="ibtn sm" data-act="regTeleport" data-id="${esc(r.id)}" title="${t('reg.teleport', 'Teleport')}">${ic('teleport')}</button>
+                <td class="r"><span style="display:inline-flex;gap:calc(6 * var(--u))"><button class="ibtn sm" data-act="regWaypoint" data-id="${esc(r.id)}" title="${t('reg.waypoint', 'Waypoint')}">${ic('pin')}</button><button class="ibtn sm" data-act="regTeleport" data-id="${esc(r.id)}" title="${t('reg.teleport', 'Teleport')}">${ic('teleport')}</button>
                 ${r.source !== 'config' ? `<button class="ibtn sm" data-act="regMove" data-id="${esc(r.id)}" title="${t('reg.move', 'Move')}">${ic('crosshair')}</button><button class="ibtn sm danger" data-act="regDelete" data-id="${esc(r.id)}">${ic('trash')}</button>` : ''}</span></td></tr>`).join('')}</tbody></table>`
         : emptyState('register', t('reg.none', 'No registers'), t('reg.none_sub', 'Add one above or define them in config.lua'))}</div></div>`);
 }
@@ -1493,8 +1417,8 @@ function placeHud(d) {
 function showPaper(inv) {
     if (S.mode !== 'billing') S.mode = 'paper';
     S.paperInv = inv;
-    openModal(`<div class="modal w380" style="background:transparent;border:0;box-shadow:none;overflow:visible"><div style="padding:4px">${paperHtml(inv, { short: true })}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px"><button class="btn line lg" data-act="mClose">${t('paper.close', 'Close Preview')}</button>
+    openModal(`<div class="modal w380" style="background:transparent;border:0;box-shadow:none;overflow:visible"><div style="padding:calc(4 * var(--u))">${paperHtml(inv, { short: true })}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:calc(10 * var(--u));margin-top:calc(16 * var(--u))"><button class="btn line lg" data-act="mClose">${t('paper.close', 'Close Preview')}</button>
         <button class="btn pri lg" data-act="paperPay" ${inv.payOptions ? '' : 'disabled'}>${t('btn.pay_invoice', 'Pay Invoice')}</button></div></div>`,
         { onClose: () => { if (S.mode === 'paper' && !stack.length) hidePaper(); } });
 }
@@ -1508,9 +1432,7 @@ function openPos(data) {
     $('#side').innerHTML = `<div class="nav-scroll"><div class="grp"><span>${t('pos.menu', 'Menu')}</span></div>
         ${S.pos.menu.map((c) => `<button class="nav ${S.pos.cat === c.id ? 'on' : ''}" data-act="posCat" data-id="${esc(c.id)}">${ticon(c.icon, c.color)}${esc(c.name)}</button>`).join('')}</div>`;
     S.enterAt = Date.now();
-    $('#top').innerHTML = `<div class="top-brand">${brandHtml(data.register.societyLabel, 'POS')}</div>
-        <div class="top-bar"><span class="signed"><span class="dot on"></span><b>${esc(data.register.label)}</b></span><span class="ver">${t('pos.vat', 'VAT {rate}', { rate: pct(S.pos.vat) })}</span>
-        <div class="top-right"><button class="pill-close" data-act="close">${t('pos.close', 'Close register')}</button></div></div>`;
+    renderTop(data.register.label);
     renderKeys([['ESC', t('pos.close', 'Close register')]]);
     setPage(`<div class="pos-grid"><div class="card tcard"><div class="tbar"><label class="search">${ic('search')}<input data-input="posSearch" placeholder="${t('label.search', 'Search...')}"></label></div>
         <div class="card-b" style="flex:1;overflow:hidden"><div class="menu-grid" id="posMenu"></div></div></div>
@@ -1534,12 +1456,12 @@ function renderPos() {
     let html = `<div class="field"><span class="lbl" style="display:flex;justify-content:space-between">${t('pos.customer', 'Customer')}${!p.customer ? `<button class="link" data-act="posNearby" style="text-transform:none;letter-spacing:0">${t('btn.refresh', 'Refresh')}</button>` : ''}</span>`;
     html += p.customer ? `<div class="lrow"><span class="av">${initials(p.customer.name)}</span><div class="tx"><b>${esc(p.customer.name)}</b><span>${t('pos.watching', 'Watching the customer display')}</span></div></div>`
         : (p.nearby.length ? p.nearby.map((n) => `<button class="lrow click" style="width:100%;text-align:left" data-act="posAssign" data-id="${n.id}"><span class="av gray">${initials(n.name)}</span><div class="tx"><b>${esc(n.name)}</b><span>${esc(n.distance)}m</span></div></button>`).join('')
-            : `<div class="hint" style="padding:6px 2px">${t('pos.nobody', 'No customers at the counter')}</div>`);
+            : `<div class="hint" style="padding:calc(6 * var(--u)) calc(2 * var(--u))">${t('pos.nobody', 'No customers at the counter')}</div>`);
     html += `</div><div class="field"><span class="lbl">${t('pos.items', 'Items')}</span>`;
     html += p.items.length ? p.items.map((it, idx) => `<div class="line"><div class="tx"><b>${esc(it.label)}</b><span>${money(it.amount)}</span></div>
         <div class="stepper"><button data-act="posQty" data-i="${idx}" data-d="-1" ${posLocked() ? 'disabled' : ''}>${ic('minus')}</button><span>${it.quantity}</span><button data-act="posQty" data-i="${idx}" data-d="1" ${posLocked() ? 'disabled' : ''}>${ic('plus')}</button></div>
-        <span class="amt" style="font-weight:600;color:var(--white);min-width:60px;text-align:right">${money(it.amount * it.quantity)}</span></div>`).join('')
-        : `<div class="hint" style="padding:6px 2px">${t('pos.tap_items', 'Tap menu items to add them')}</div>`;
+        <span class="amt" style="font-weight:600;color:var(--white);min-width:calc(60 * var(--u));text-align:right">${money(it.amount * it.quantity)}</span></div>`).join('')
+        : `<div class="hint" style="padding:calc(6 * var(--u)) calc(2 * var(--u))">${t('pos.tap_items', 'Tap menu items to add them')}</div>`;
     body.innerHTML = html + '</div>';
     const sub = p.items.reduce((s, i) => s + i.amount * i.quantity, 0); const vat = r2(sub * p.vat);
     const line = { idle: ['', t('pos.st_idle', 'Select a customer at the counter')], viewing: ['', t('pos.st_viewing', '{name} can see the order', { name: p.customer ? p.customer.name : '' })],
@@ -1585,7 +1507,7 @@ function renderDisplay() {
         return;
     }
     const lines = (d.items || []).map((i) => `<div class="line"><div class="tx"><b>${esc(i.label)}</b><span>${money(i.amount)} × ${esc(i.quantity)}</span></div><span style="font-weight:600;color:var(--white)">${money(i.amount * i.quantity)}</span></div>`).join('')
-        || `<div class="hint" style="text-align:center;padding:20px 0">${t('disp.waiting', 'Waiting for items...')}</div>`;
+        || `<div class="hint" style="text-align:center;padding:calc(20 * var(--u)) 0">${t('disp.waiting', 'Waiting for items...')}</div>`;
     let foot;
     if (d.stage === 'checkout') {
         const inv = d.invoice; const tipsOn = inv.tipsAllowed; const tip = tipsOn ? r2(inv.total * d.tip / 100) : 0;
@@ -1593,7 +1515,7 @@ function renderDisplay() {
             ${tip ? `<div><span>${t('paper.tip', 'Tip')}</span><b>${money(tip)}</b></div>` : ''}<div class="grand"><span>${t('paper.total_cap', 'Total')}</span><b>${money(inv.total + tip)}</b></div></div>
             <div class="seg"><button class="${d.method === 'bank' ? 'on' : ''}" data-act="dMethod" data-v="bank">${ic('card')}${t('label.card', 'Card')}</button><button class="${d.method === 'cash' ? 'on' : ''}" data-act="dMethod" data-v="cash">${ic('cash')}${t('label.cash_cap', 'Cash')}</button></div>
             ${tipsOn ? `<div class="tips">${[0, 10, 15, 20].map((x) => `<button class="${d.tip === x ? 'on' : ''}" data-act="dTip" data-v="${x}">${x ? x + '%' : t('pay.no_tip', 'No tip')}</button>`).join('')}</div>` : ''}
-            <div style="display:flex;gap:8px"><button class="btn line lg" data-act="dDecline">${t('disp.not_now', 'Not now')}</button><button class="btn pri lg" style="flex:1" data-act="dPay" id="dPay">${t('btn.pay_amount', 'Pay {amount}', { amount: money(inv.total + tip) })}</button></div>`;
+            <div style="display:flex;gap:calc(8 * var(--u))"><button class="btn line lg" data-act="dDecline">${t('disp.not_now', 'Not now')}</button><button class="btn pri lg" style="flex:1" data-act="dPay" id="dPay">${t('btn.pay_amount', 'Pay {amount}', { amount: money(inv.total + tip) })}</button></div>`;
     } else {
         const tt = d.totals || {};
         foot = `<div class="totals"><div><span>${t('paper.subtotal', 'Subtotal')}</span><b>${money(tt.subtotal)}</b></div><div><span>${t('paper.vat', 'VAT ({rate})', { rate: pct(tt.vatRate) })}</span><b>${money(tt.vat)}</b></div>
@@ -2008,102 +1930,3 @@ if (IN_GAME) nui('uiReady');
 // ═══════════════════════════════════════════════════════════════
 // BROWSER PREVIEW - open html/index.html?page=overview (only outside FiveM)
 // ═══════════════════════════════════════════════════════════════
-const Mock = (() => {
-    const now = Date.now(), H = 3600000;
-    const inv = (id, o) => Object.assign({ id, ref: 'PDM-' + id + 'K7QZ', senderType: 'personal', sender: 'Joe Doe', senderName: 'Joe Doe', recipientType: 'citizen', recipient: 'Nine Films', direction: 'received',
-        reason: 'Car sale', items: [{ label: 'Car sale', amount: 5800, quantity: 1 }], subtotal: 5800, vatRate: 0.25, vat: 1450, total: 7250, lateFee: 0, amountPaid: 0, tip: 0, remaining: 7250,
-        status: 'pending', createdAt: now - 16 * H, dueDate: now + 30 * H, tipsAllowed: true }, o);
-    const received = [
-        inv(91, {}),
-        inv(90, { sender: 'Pillbox Medical Center', senderType: 'society', senderName: 'Sam Brooks', reason: 'Hospital admission', items: [{ label: 'Hospital admission', amount: 1200, quantity: 1 }], subtotal: 1200, vatRate: 0, vat: 0, total: 1200, remaining: 1200, createdAt: now - 22 * H }),
-        inv(89, { sender: 'Pillbox Medical Center', senderType: 'society', senderName: 'Maya Reyes', reason: 'Hospital admission', subtotal: 1200, vat: 0, vatRate: 0, total: 1200, remaining: 1200, createdAt: now - 23 * H, status: 'overdue', dueDate: now - 4 * H, lateFee: 120 }),
-        inv(88, { sender: 'Los Santos Customs', senderType: 'society', reason: 'Engine repair', subtotal: 740.74, vat: 59.26, vatRate: 0.08, total: 800, remaining: 800, createdAt: now - 26 * H }),
-        inv(87, { sender: 'Los Santos Police Department', senderType: 'society', reason: 'Jumping a red light', total: 380, remaining: 0, amountPaid: 380, status: 'paid', paidAt: now - 20 * H, createdAt: now - 30 * H }),
-        inv(86, { sender: 'Lucas Reed', reason: 'Gardening', total: 240, remaining: 0, amountPaid: 240, status: 'paid', createdAt: now - 31 * H }),
-        inv(85, { sender: 'Los Santos Police Department', senderType: 'society', reason: 'High speed', total: 550, remaining: 550, amountPaid: 0, status: 'disputed', createdAt: now - 33 * H }),
-    ];
-    const sent = [
-        inv(84, { direction: 'sent', recipient: 'Joe Doe', reason: 'Used Vehicle', total: 1, status: 'cancelled' }),
-        inv(83, { direction: 'sent', recipient: 'Joe Doe', reason: 'Multiple Reasons', total: 107000, remaining: 107000 }),
-        inv(82, { direction: 'sent', recipient: 'Mia Chen', reason: 'New Vehicle', total: 28000, status: 'paid' }),
-        inv(81, { direction: 'sent', recipient: 'Noah Evans', reason: 'Custom paint', total: 2200, remaining: 2200 }),
-        inv(80, { direction: 'sent', recipient: 'Mia Chen', reason: 'Down payment', total: 5000, remaining: 2500, amountPaid: 2500, status: 'partial' }),
-    ];
-    const ctx = {
-        player: { name: 'Jordan Vale', job: 'Premium Deluxe Motorsport', grade: 'Manager', cash: 3975, bank: 48210, toCollect: 0 },
-        society: { id: 'cardealer', label: 'Nine Films', short: 'NF', perms: Object.fromEntries(['view_received', 'view_sent', 'create', 'cancel', 'print', 'refund', 'disputes', 'templates_view', 'templates_create', 'templates_edit', 'templates_delete', 'overview', 'activity', 'permissions', 'pay', 'inspect', 'register'].map((k) => [k, true])),
-            group: { id: 'manager', label: 'Manager' }, balance: 335445, vatRate: 0.25, allowCustom: true, dueDays: 3 },
-        isAdmin: true,
-        societies: [{ id: 'police', label: 'Los Santos Police Department', short: 'LSPD', billable: true }, { id: 'ambulance', label: 'Pillbox Medical Center', short: 'PMC', billable: true }, { id: 'mechanic', label: 'Los Santos Customs', short: 'LSC', billable: true }],
-        settings: { version: '1.0.0', personalEnabled: true, personalCustom: true, personalSocietyRecipients: true, personalVat: 0, dueDays: 7, customDue: true, maxDueDays: 30, maxItems: 25, maxQuantity: 100, maxNote: 250,
-            methods: { bank: true, cash: true }, allowPartial: true, minPartial: 50, payByReference: true, disputes: true, tips: [0, 10, 15, 20], maxTip: 50, print: true, pageSize: 7, banking: 'nayzeee-banking', adminDelete: true, adminClear: true, registerRadius: 1,
-            registerProps: [{ model: 'prop_till_01', label: 'Till (classic)' }, { model: 'prop_till_02', label: 'Till (modern)' }, { model: 'prop_till_03', label: 'Till (compact)' }] },
-    };
-    const days = [5, 6, 0, 1, 2, 3, 4];
-    const dash = { account: 'personal', due: 3, unpaid: 2000, paidWeek: 188050, receivedWeek: 270475, delta: 44,
-        series: days.map((dow, i) => ({ key: `2026-10-${30 + i > 31 ? '0' + (i - 1) : 30 + i}`, dow, received: [42000, 28000, 21000, 46000, 61000, 38000, 34475][i], paid: [30000, 33000, 26000, 18000, 39000, 24000, 18050][i] })),
-        weeks: Array.from({ length: 12 }, (_, i) => ({ key: new Date(now - (11 - i) * 7 * 24 * H - 6 * 24 * H).toISOString().slice(0, 10),
-            received: [118000, 96000, 0, 142000, 131000, 88000, 0, 154000, 176000, 162000, 187600, 270475][i], paid: [90000, 74000, 41000, 0, 99000, 120000, 64000, 81000, 133000, 101000, 130500, 188050][i] })),
-        alerts: [inv(89, { sender: 'Pillbox Medical Center', senderType: 'society', senderName: 'Maya Reyes', reason: 'Hospital admission', total: 1200, remaining: 1320, lateFee: 120, status: 'overdue', dueDate: now - 4 * H, ref: 'PMC-7KQ2MZ4P' }),
-            inv(88, { sender: 'Los Santos Customs', senderType: 'society', senderName: 'Tyrone Banks', reason: 'Engine repair', total: 800, amountPaid: 300, remaining: 500, status: 'partial', dueDate: now + 18 * H, ref: 'LSC-A1B2C3D4' }),
-            inv(79, { sender: 'Joe Doe', remaining: 850, total: 850, reason: 'Gardening', dueDate: now + 6 * 24 * H }), inv(77, { direction: 'sent', recipient: 'Mia Chen', reason: 'Down payment', total: 5000, amountPaid: 2500, remaining: 2500, status: 'partial', dueDate: now + 7 * 24 * H })],
-        recent: [{ kind: 'payment_out', id: 1, ref: 'PDM-1A', name: 'Lucas Reed', amount: 240, at: now - 0.53 * H }, { kind: 'payment_out', id: 2, ref: 'PDM-2B', name: 'Mia Chen', amount: 300, at: now - 2 * H },
-            { kind: 'payment_in', id: 3, ref: 'PDM-3C', name: 'Noah Evans', amount: 2200, at: now - 3 * H }, { kind: 'created', id: 4, ref: 'PDM-4D', name: 'Sofia Turner', amount: 640, at: now - 4 * H }, { kind: 'invoice_in', id: 5, ref: 'LSC-A1B2C3D4', name: 'Los Santos Customs', amount: 800, at: now - 27 * H }], balance: 48210 };
-    const templates = [
-        { id: 1, name: 'Vehicle Sales', icon: 'car', color: 'blue', items: [{ id: 'a', label: 'Trade-in Adjustment', amount: 8500 }, { id: 'b', label: 'Performance Package', amount: 12000 }, { id: 'c', label: 'Used Vehicle', amount: 32000 }, { id: 'd', label: 'New Vehicle', amount: 85000 }] },
-        { id: 2, name: 'Paperwork & Fees', icon: 'file', color: 'teal', items: [{ id: 'e', label: 'Registration', amount: 1500 }] },
-        { id: 3, name: 'Extras & After-sales', icon: 'sparkle', color: 'violet', items: [{ id: 'f', label: 'Custom Paint', amount: 2200 }] },
-        { id: 'g1', name: 'Services', icon: 'briefcase', color: 'gray', items: [{ id: 'i1', label: 'Labour (1 hour)', amount: 150 }], global: true },
-    ];
-    const P = (label, ...keys) => keys.map(([key, l]) => ({ key, label: l }));
-    const perms = { society: 'Nine Films', sections: [
-        { id: 'invoices', label: 'Invoices', perms: P('', ['view_received', 'View received invoices'], ['view_sent', 'View sent invoices'], ['create', 'Create invoices'], ['cancel', 'Cancel invoices'], ['print', 'Print invoices'], ['refund', 'Refund invoices'], ['disputes', 'Resolve disputes']) },
-        { id: 'templates', label: 'Templates', perms: P('', ['templates_view', 'View templates'], ['templates_create', 'Create templates'], ['templates_edit', 'Edit templates'], ['templates_delete', 'Delete templates']) },
-        { id: 'management', label: 'Management', perms: P('', ['overview', 'View overview & balance'], ['activity', 'View activity logs'], ['permissions', 'Manage permissions'], ['pay', 'Pay invoices from the society account'], ['inspect', 'Inspect players & societies'], ['register', 'Use cash registers']) }],
-        groups: [{ id: 'manager', label: 'Manager', access: 'full', icon: 'shield', color: 'blue', perms: ctx.society.perms, builtin: true },
-            { id: 'finance', label: 'Finance', access: 'high', icon: 'chart', color: 'cyan', perms: { view_received: true, view_sent: true, create: true, cancel: true, print: true, refund: true, disputes: true, templates_view: true, overview: true, activity: true, pay: true, inspect: true, register: true }, builtin: true },
-            { id: 'sales', label: 'Business Sales', access: 'normal', icon: 'briefcase', color: 'violet', perms: { view_sent: true, create: true, print: true, templates_view: true, register: true }, builtin: true },
-            { id: 'showroom', label: 'Showroom Sales', access: 'limited', icon: 'car', color: 'amber', perms: { templates_view: true, register: true } }],
-        members: [{ identifier: 'me', name: 'Jordan Vale', grade: 4, gradeLabel: 'Owner', online: true, group: 'manager', isMe: true, locked: true },
-            { identifier: 'char1:def', name: 'Mia Chen', grade: 3, gradeLabel: 'Manager', online: false, group: 'manager', locked: true },
-            { identifier: 'char1:ghi', name: 'Tyrone Banks', grade: 2, gradeLabel: 'Accountant', online: true, group: 'finance', assigned: true },
-            { identifier: 'char1:abc', name: 'Joe Doe', grade: 1, gradeLabel: 'Salesman', online: true, group: 'sales' },
-            { identifier: 'char1:jkl', name: 'Sofia Turner', grade: 1, gradeLabel: 'Salesman', online: false, group: 'sales', assigned: true },
-            { identifier: 'char1:mno', name: 'Noah Evans', grade: 0, gradeLabel: 'Trainee', online: true, group: 'showroom', assigned: true }] };
-    const ok = (data) => ({ ok: true, data });
-    const page = (rows, p) => ({ rows: rows.slice(((p.page || 1) - 1) * 7, (p.page || 1) * 7), total: rows.length, page: p.page || 1, pageSize: 7, counts: { pending: 5, partial: 1, overdue: 1, disputed: 1, paid: 23, cancelled: 2 } });
-    const detail = (id) => { const i = [...received, ...sent, ...dash.alerts].find((x) => x.id === id) || received[0]; return Object.assign({}, i, { payOptions: isOpen(i) && i.direction === 'received' ? { bank: true, cash: true } : null, canCancel: i.direction === 'sent' && isOpen(i), canPrint: true, canDispute: i.direction === 'received' && isOpen(i), payments: i.amountPaid ? [{ payer: 'Mia Chen', amount: i.amountPaid, tip: 0, method: 'bank', kind: 'payment', createdAt: now - 3 * H }] : [] }); };
-    const rpc = {
-        getContext: () => ok(ctx), getNearby: () => ok([{ id: 12, name: 'Joe Doe1g', distance: 1.8 }, { id: 31, name: 'Mia Chen', distance: 4.2 }]),
-        'dashboard:get': () => ok(dash), 'invoices:list': (p) => ok(page(p.box === 'sent' ? sent : received, p)), 'invoices:get': (p) => ok(detail(p.id)), 'invoices:lookup': () => ok(detail(91)),
-        'templates:list': () => ok({ templates, canCreate: true, canEdit: true, canDelete: true }),
-        'activity:list': () => ok({ rows: [{ timestamp: now - 26 * H, player: 'Nine Films', action: 'template_created', data: { name: 'Extras & After-sales' } }, { timestamp: now - 26 * H, player: 'Nine Films', action: 'item_added', data: { name: "Car's Plates", template: 'Paperwork & Fees' } },
-            { timestamp: now - 27 * H, player: 'Nine Films', action: 'invoice_paid', data: { target: 'Joe Doe1g', amount: 107000 } }, { timestamp: now - 28 * H, player: 'Jordan Vale', action: 'invoice_created', data: { target: 'Mia Chen', ref: 'PDM-K2', amount: 5000 } }], total: 10, page: 1, pageSize: 7 }),
-        'perms:get': () => ok(perms),
-        'perms:assign': (p) => { const m = perms.members.find((x) => x.identifier === p.identifier); if (m) { m.group = p.group; m.assigned = true; } return ok(JSON.parse(JSON.stringify(perms))); },
-        'perms:saveGroup': (p) => { const g = perms.groups.find((x) => x.id === p.group.id); if (g) Object.assign(g, p.group); else perms.groups.push(Object.assign({}, p.group, { id: 'g' + perms.groups.length })); return ok(JSON.parse(JSON.stringify(perms))); }, 'inspect:search': () => ok([{ id: 'I6NH41BE', name: 'Joe Doe1g', online: true, serverId: 12 }]),
-        'inspect:profile': (p) => ok(Object.assign(page([...received.slice(0, 3).map((r) => Object.assign({}, r, { direction: 'received' })), ...sent.slice(1, 3)], p), { subject: { type: 'citizen', id: 'I6NH41BE', name: 'Joe Doe1g', identifier: 'I6NH41BE' }, stats: { total: 36, outstanding: 13100, paid: 122680 }, canClear: true })),
-        'admin:registers': () => ok([{ id: 'r1', label: 'PDM Front Desk', society: 'cardealer', societyLabel: 'Nine Films', coords: { x: -56.2, y: -1097.4, z: 26.4 }, radius: 2, source: 'config' },
-            { id: 'r2', label: 'Burgershot Counter 2', society: 'burgershot', societyLabel: 'Burgershot', coords: { x: 196.12, y: -852.3, z: 31.02 }, radius: 1, heading: 160, model: 'prop_till_01', source: 'db' }]),
-        'invoices:pay': () => ok({ charged: 100, status: 'paid', method: 'bank' }), 'invoices:payMany': () => ok({ paid: 2, failed: [], total: 2400 }), 'invoices:create': () => ok({ ref: 'PDM-NEW1', total: 100, recipient: 'Joe' }),
-    };
-    return {
-        nui: async (ev, data) => (ev === 'rpc' ? (rpc[data.name] || (() => ok(true)))(data.payload || {}) : 'ok'),
-        boot: () => {
-            document.body.style.background = 'radial-gradient(1100px 640px at 50% -8%,#1b2224 0%,transparent 62%),#22272b';
-            const q = new URLSearchParams(location.search);
-            if (q.get('view') === 'paper') { showPaper(detail(91)); return; }
-            if (q.get('view') === 'place') { placeHud({ keys: [{ k: 'E', l: 'Place' }, { k: 'G', l: 'Cancel' }, { k: 'Scroll', l: 'Rotate', wide: true }] }); return; }
-            if (q.get('view') === 'display') { displayOpen({ society: 'Burgershot', register: 'Front Counter', employee: 'Jordan Vale' }); displayCheckout({ invoice: Object.assign(inv(1, {}), { items: [{ label: 'Bleeder Burger', amount: 8.99, quantity: 2 }], subtotal: 17.98, vatRate: 0.08, vat: 1.44, total: 19.42 }) }); return; }
-            if (q.get('view') === 'pos') { openPos({ register: { id: 'r1', label: 'Burgershot Counter', societyLabel: 'Burgershot' }, vatRate: 0.08, menu: templates.slice(0, 3), nearby: [{ id: 3, name: 'Rafael Salas', distance: 1.2 }] }); return; }
-            S.account = q.get('account') || 'personal';
-            open({ ctx, page: q.get('page') || 'overview' });
-            if (q.get('modal') === 'create') createInvoice();
-            if (q.get('modal') === 'ref') payByReference('PDM-91K7QZ');
-            if (q.get('modal') === 'tpl') templateModal(null);
-            if (q.get('modal') === 'group') setTimeout(() => groupModal(null), 300);
-            if (q.get('rail')) openRail(+q.get('rail'));
-        },
-    };
-})();
-if (!IN_GAME) document.addEventListener('DOMContentLoaded', () => Mock.boot());

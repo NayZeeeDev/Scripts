@@ -52,6 +52,11 @@ files {
     'html/index.html',
     'html/style.css',
     'html/app.js',
+    'html/mock.js',
+    'html/vendor/fa/css/fontawesome.min.css',
+    'html/vendor/fa/css/solid.min.css',
+    'html/vendor/fa/webfonts/fa-solid-900.woff2',
+    'html/vendor/lexend/lexend-variable.woff2',
     'locales/*.json',
 }
 

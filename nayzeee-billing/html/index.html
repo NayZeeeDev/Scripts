@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NAYZEEE Billing</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <title>Billing</title>
+    <!-- everything is bundled locally: Lexend (vendor/lexend) and Font Awesome 6 solid (vendor/fa) -->
+    <link rel="stylesheet" href="vendor/fa/css/fontawesome.min.css">
+    <link rel="stylesheet" href="vendor/fa/css/solid.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,13 +19,21 @@
                     <div class="page" id="page"></div>
                     <div id="rail"></div>
                 </section>
-                <footer class="keys" id="keys"></footer>
             </div>
         </div>
+        <div class="keys" id="keys"></div>
     </div>
     <div id="display" class="hidden"></div>
     <div id="modals"></div>
     <div id="placeHud" class="phud hidden"></div>
     <script src="app.js"></script>
+    <script>
+        // Browser preview only: in game window.invokeNative exists and mock.js is never loaded
+        if (typeof window.invokeNative !== 'function') {
+            var mock = document.createElement('script');
+            mock.src = 'mock.js';
+            document.body.appendChild(mock);
+        }
+    </script>
 </body>
 </html>

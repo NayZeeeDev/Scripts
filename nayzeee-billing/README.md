@@ -1,7 +1,7 @@
 # NAYZEEE Billing 1.0.0
 
 Personal and society billing, invoice templates, group permissions, pay by reference, physical invoices and cash registers for FiveM.
-Works on **ESX, QBCore and Qbox**. Built on the NAYZEEE UI v5 design system; every colour and every string is configurable.
+Works on **ESX, QBCore and Qbox**. Pause-menu style UI that scales to any resolution (one `--u` unit, 1920x1080 base), Lexend and Font Awesome 6 bundled locally; every colour and every string is configurable.
 
 Discord: discord.gg/nayzeeedev
 
@@ -193,7 +193,7 @@ nayzeee-billing:server:invoiceRefunded  (ref, amount)
 
 ## Customising
 
-- **Colours**: `Config.UI.Colors` (accent, chart colours, danger/warning/success, background, panel)
+- **Colours**: `Config.UI.Colors` (accent, chart colours, danger/warning/success, background). Any hex works; the accent becomes the `--a` triplet the UI uses. Red is only used for Close and destructive actions; warnings are amber.
 - **Text**: copy `locales/en.json` to `locales/<lang>.json`, translate it and set `Config.Locale`. Missing keys fall back to English.
 - **Framework**: `bridge/framework/esx.lua`, `qb.lua`, or implement `custom.lua` and set `Config.Framework = 'custom'`
 - **Notifications**: `Config.Notify.System` (or `custom` with your own function)
@@ -201,4 +201,4 @@ nayzeee-billing:server:invoiceRefunded  (ref, amount)
 
 ## Browser preview
 
-Open `html/index.html` in a browser to see the UI with sample data. Pages: `?page=overview|received|sent|templates|activity|permissions|inspect`, with `&account=society` for the society view, `&modal=create|ref|tpl`, `&rail=91`, or `?view=paper|pos|display`.
+Open `html/index.html` in a browser to see the UI with sample data: when `window.invokeNative` is missing (outside the game) it loads `html/mock.js`, which answers every NUI callback and opens the UI. In game `mock.js` is never loaded. Pages: `?page=overview|received|sent|templates|activity|permissions|inspect|admin`, with `&account=society` for the society view, `&modal=create|ref|tpl|group`, `&rail=91`, or `?view=paper|pos|display|place`.
