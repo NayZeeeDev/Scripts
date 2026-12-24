@@ -123,7 +123,7 @@ end
 
 function P.meta(src)
     return { version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '', framework = Config.Framework == 'qb' and 'QBCore' or 'ESX',
-        dispatch = tostring(Config.Police.dispatch and CSS.dispatchName() or 'off'), turf = CSS.turfProvider(), command = Config.Admin.command, me = src }
+        dispatch = tostring(Config.Police.dispatch and CSS.dispatchName() or 'off'), turf = CSS.turfProvider(), command = Config.Admin.command, me = src, map = Config.Map }
 end
 
 ---------------------------------------------------------------------------
@@ -553,6 +553,33 @@ reg('coolAll', function(src, what)
     end
     A.log(src, 'cooled off every ' .. (what == 'players' and 'player' or 'dealer'))
     return true, { dealers = A.dealers(), players = A.players() }
+end)
+
+---------------------------------------------------------------------------
+-- zones drawn on the map (Turf page)
+---------------------------------------------------------------------------
+reg('zoneDraw', function(src, id, points, data)
+    if type(id) ~= 'string' then id = nil end
+    local zone, err = CSS.zoneShape(id, points, type(data) == 'table' and clean(data.label, 64) or nil)
+    if not zone then return false, err end
+    if type(data) == 'table' then
+        local label = clean(data.label, 64)
+        CSS.zoneEdit(zone, { label = label ~= '' and label or nil, hotspot = data.hotspot, owner = data.owner, cut = data.cut })
+    end
+    A.log(src, ('zone %s %s on the map (%d points)'):format(zone, id and 'reshaped' or 'drawn', #points))
+    return true, { zones = CSS.zoneList(), id = zone }
+end)
+
+-- a drawn zone has no height, so the client finds the ground itself
+reg('zoneGoto', function(src, id)
+    local z = CSS.Zones[id]
+    if not z then return false, 'No such zone.' end
+    if z.points and z.coords.z == 0.0 then
+        TriggerClientEvent('cs_drugselling:client:groundTeleport', src, z.coords.x, z.coords.y)
+    else
+        SetEntityCoords(GetPlayerPed(src), z.coords.x, z.coords.y, z.coords.z + 0.5, false, false, false, false)
+    end
+    return true
 end)
 
 ---------------------------------------------------------------------------

@@ -801,8 +801,13 @@ Config.DeadDrops = {
     searchTime = 4000,
 }
 
+-- where a game position lands on the zone map (html/img/map.webp): share of the picture = x * sx + ox, and oy - y * sy.
+-- If the "you are here" marker sits a little off, nudge ox / oy. Swapping in a sharper picture of the same map just works.
+Config.Map = { sx = 0.02072 / 256, ox = 117.3 / 256, sy = 0.0206 / 256, oy = 172.8 / 256 }
+
 -- hood zones (first start copies these into the database; after that edit them in /drugpanel > Turf)
 Config.Zones = {
+    -- a circle: coords + maxRange. A drawn shape: points = { { x = , y = }, ... } instead (easier to draw in the panel).
     { id = 'vespucci', label = 'Vespucci Canals', coords = vector3(-920.1055, -742.7942, 19.9269), isHotSpot = true, maxRange = 40.0 },
     { id = 'harmony',  label = 'Harmony',         coords = vector3(361.1025, 2637.1228, 44.2289), maxRange = 50.0 },
 }

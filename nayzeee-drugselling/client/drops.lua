@@ -7,18 +7,53 @@ local Drops = {}       -- [id] = { obj, blip, target, police }
 -- hood zone blips (colour = owned or free)
 ---------------------------------------------------------------------------
 local ZoneBlips = {}
+
+-- The game has no polygon blip. A drawn zone is filled with thin rectangles lined up with its longest side,
+-- so a city block looks exact and odd shapes get slightly stepped edges.
+local STRIPS = 14
+local function polygonBlips(points, style)
+    local n, best, deg = #points, 0, 0
+    for i = 1, n do
+        local a, b = points[i], points[i % n + 1]
+        local len = (b.x - a.x) ^ 2 + (b.y - a.y) ^ 2
+        if len > best then best, deg = len, math.floor(math.deg(math.atan(b.y - a.y, b.x - a.x)) + 0.5) end
+    end
+    local c, s = math.cos(math.rad(deg)), math.sin(math.rad(deg))
+    local p, lo, hi = {}, math.huge, -math.huge
+    for i, v in ipairs(points) do      -- turn the shape so its longest side lies flat
+        p[i] = { x = v.x * c + v.y * s, y = v.y * c - v.x * s }
+        lo, hi = math.min(lo, p[i].y), math.max(hi, p[i].y)
+    end
+    local h = (hi - lo) / STRIPS
+    for k = 1, STRIPS do
+        local y, cuts = lo + (k - 0.5) * h, {}
+        for i = 1, n do
+            local a, b = p[i], p[i % n + 1]
+            if (a.y <= y) ~= (b.y <= y) then cuts[#cuts + 1] = a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x) end
+        end
+        table.sort(cuts)
+        for i = 1, #cuts - 1, 2 do
+            local x, w = (cuts[i] + cuts[i + 1]) / 2, cuts[i + 1] - cuts[i]
+            local b = AddBlipForArea(x * c - y * s, x * s + y * c, 0.0, w, h)
+            SetBlipRotation(b, deg % 360)
+            style(b)
+        end
+    end
+end
 local function drawZones(list)
     for _, b in ipairs(ZoneBlips) do RemoveBlip(b) end
     ZoneBlips = {}
     if not Config.Street.zoneBlips then return end
     local T = Config.Territory
     for _, z in ipairs(list or {}) do
-        local b = AddBlipForRadius(z.x, z.y, z.z, z.radius)
-        SetBlipHighDetail(b, true)
-        SetBlipColour(b, (T.enabled and z.owner) and T.blip.owned or T.blip.free)
-        SetBlipAlpha(b, T.blip.alpha or 140)
-        SetBlipAsShortRange(b, true)
-        ZoneBlips[#ZoneBlips + 1] = b
+        local function style(b)
+            SetBlipHighDetail(b, true)
+            SetBlipColour(b, (T.enabled and z.owner) and T.blip.owned or T.blip.free)
+            SetBlipAlpha(b, T.blip.alpha or 140)
+            SetBlipAsShortRange(b, true)
+            ZoneBlips[#ZoneBlips + 1] = b
+        end
+        if z.points then polygonBlips(z.points, style) else style(AddBlipForRadius(z.x, z.y, z.z, z.radius)) end
     end
 end
 CreateThread(function()

@@ -2,7 +2,7 @@
 // The server checks permission, validates and saves. Settings save the moment they change.
 (() => {
     const A = { open: false, data: null, tab: 'overview', player: null, dealer: null, view: {}, drafts: {}, modal: null, timer: null, ui: {} };
-    const resetUi = () => { A.ui = { who: 'online', q: '', sort: 'street', days: 14, src: 'all', bags: 'all', iq: '', ikind: 'all', sq: '', changed: false, log: 'payouts', lq: '', lkind: '', found: null,
+    const resetUi = () => { A.ui = { who: 'online', q: '', sort: 'street', days: 14, src: 'all', bags: 'all', iq: '', ikind: 'all', sq: '', changed: false, turf: 'map', zsel: null, log: 'payouts', lq: '', lkind: '', found: null,
         sim: { dealer: '', item: '', qty: 4, quality: 100, tier: 1, bag: 0, heat: 20, wit: 3, drug: '', level: 0, sheat: 20, swit: 3, turf: false, sq: 100 } }; };
 
     /* ---------- helpers ---------- */
@@ -86,12 +86,12 @@
         box.innerHTML = html;
         box.scrollTop = top;
         const m = A.data.meta || {};
-        $('adVersion').textContent = `v${m.version || '4.0.0'}`;
+        $('adVersion').textContent = `v${m.version || '1.0.0'}`;
         $('adInfo').innerHTML = [[`${o.players} online`, 'green'], [`${o.police} police`, 'blue'], [m.framework], [`Dispatch: ${m.dispatch}`], [m.turf === 'op-crime' ? 'Turf: OP Gangs' : 'Turf: built-in']].map((c) => chip(c[0] || '-', c[1])).join('');
         const p = PAGES[A.tab], g = settingsGroup(A.tab);
         $('adH1').textContent = A.tab === 'players' && A.player ? A.player.name : A.tab === 'dealers' && A.dealer ? dealerOf(A.dealer).label : p ? p.l : g ? g.label : '';
         const editing = ['items', 'turf'].includes(A.tab);
-        $('adHints').innerHTML = `${editing ? '<span><i class="key main">Ctrl</i><i class="key main">S</i><em>Save edits</em></span>' : ''}<span><i class="key${editing ? '' : ' main'}">Ctrl</i><i class="key${editing ? '' : ' main'}">K</i><em>Find</em></span><span><i class="key">R</i><em>Refresh</em></span><span><i class="key">ESC</i><em>${A.modal ? 'Back' : A.player || A.dealer ? 'Back' : 'Close'}</em></span>`;
+        $('adHints').innerHTML = `${editing ? `<span><i class="key main">Ctrl</i><i class="key main">S</i><em>${drawing() ? 'Save zone' : 'Save edits'}</em></span>` : ''}<span><i class="key${editing ? '' : ' main'}">Ctrl</i><i class="key${editing ? '' : ' main'}">K</i><em>Find</em></span><span><i class="key">R</i><em>Refresh</em></span><span><i class="key">R Shift</i><em>Hide</em></span><span><i class="key">ESC</i><em>${drawing() ? 'Cancel' : A.modal || A.player || A.dealer ? 'Back' : 'Close'}</em></span>`;
     }
 
     // a redraw between mouse down and mouse up would swallow the click, so it waits for the release
@@ -103,8 +103,11 @@
         const body = $('adBody'), top = body.scrollTop, act = document.activeElement;
         const keep = act && body.contains(act) && act.id ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
         const p = PAGES[A.tab], g = settingsGroup(A.tab);
+        const map = A.tab === 'turf' && A.ui.turf === 'map' && A.view.turf;
+        body.classList.toggle('full', !!map);
         if (p) body.innerHTML = p.fn && !A.view[A.tab] ? empty('spinner', 'Loading') : p.body(A.view[A.tab]);
         else if (g) body.innerHTML = settings(g);
+        if (map) { Object.assign(ZoneMap.S, { cal: A.data.meta.map, zones: map ? A.view.turf.zones : [], sel: A.ui.zsel, dealers: A.data.dealers.filter((d) => d.enabled) }); ZoneMap.mount($('zbox')); }
         body.scrollTop = top;
         if (keep && $(keep.id)) { const el = $(keep.id); el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (e) { /* number and select inputs have no caret */ } }
     }
@@ -118,7 +121,7 @@
         if (!A.open) return;
         if (r.ok) { A.view[tab] = r.a; if (A.tab === tab) render(); } else if (!A.view[tab]) $('adBody').innerHTML = empty('triangle-exclamation', r.b || 'Could not load this page.');
     }
-    function go(tab) { A.tab = tab; A.player = null; A.dealer = null; A.ui.found = null; A.ui.sq = ''; $('adBody').scrollTop = 0; load(); }
+    function go(tab) { if (tab !== A.tab) ZoneMap.S.draw = null; if (tab === 'turf') findMe(); A.tab = tab; A.player = null; A.dealer = null; A.ui.found = null; A.ui.sq = ''; $('adBody').scrollTop = 0; load(); }
 
     /* ---------- overview ---------- */
     function overview() {
@@ -289,17 +292,45 @@
     }
 
     /* ---------- turf ---------- */
+    const zoneSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} km²` : `${num(Math.round(n))} m²`);
     function turf(v) {
+        if (A.ui.turf === 'map') return turfMap(v);
         const op = v.provider === 'op-crime', own = v.zones.filter((z) => z.owner).length;
         const row = (z) => { const k = `zone:${z.id}`, dirty = !!A.drafts[k];
-            return `<tr class="${dirty ? 'dirty' : ''}"><td>${inp(k, 'label', z.label, 'text')}</td><td style="width:7em">${inp(k, 'radius', Math.round(z.radius))}</td><td><label class="sw"><input type="checkbox" data-row="${k}" data-k="hotspot"${draft(k, 'hotspot', z.hotspot) ? ' checked' : ''}><i></i></label></td>${op ? '' : `<td><select class="in" data-row="${k}" data-k="owner">${opts([['', 'Nobody'], ...v.groups.map((g) => [g.name, g.label])], draft(k, 'owner', z.owner || ''))}</select></td><td style="width:7em">${inp(k, 'cut', z.cut != null ? Math.round(z.cut * 100) : '', 'number', `placeholder="${Math.round(z.defaultCut * 100)}"`)}</td><td class="r">${money(z.balance)}</td>`}
-            <td><div class="acts">${btn('Save', 'zsave', [z.id], dirty ? 'sm primary' : 'sm')}${btn('Go to', 'goto', [z.x, z.y, z.z], 'sm')}${btn('Move here', 'zmove', [z.id, z.label], 'sm')}${!op && z.balance > 0 ? btn('Empty', 'zclear', [z.id, z.label, z.balance], 'sm danger') : ''}${btn('', 'zdel', [z.id, z.label], 'sm icon danger', 'trash')}</div></td></tr>`; };
-        return intro(op ? 'OP Gangs decides who owns what. Sales in its zones count for loyalty, and outsiders pay the owners a cut. The hood zones below still decide where /selldrug works.' : 'Hood zones are where /selldrug works. Give one to a crew and outsiders pay that crew a cut of every sale. They collect it from the burner phone. A hot spot gives double street XP.') +
+            return `<tr class="${dirty ? 'dirty' : ''}"><td>${inp(k, 'label', z.label, 'text')}</td><td style="width:7em">${z.points ? chip(`Drawn, ${z.points.length} points`) : inp(k, 'radius', Math.round(z.radius))}</td><td><label class="sw"><input type="checkbox" data-row="${k}" data-k="hotspot"${draft(k, 'hotspot', z.hotspot) ? ' checked' : ''}><i></i></label></td>${op ? '' : `<td><select class="in" data-row="${k}" data-k="owner">${opts([['', 'Nobody'], ...v.groups.map((g) => [g.name, g.label])], draft(k, 'owner', z.owner || ''))}</select></td><td style="width:7em">${inp(k, 'cut', z.cut != null ? Math.round(z.cut * 100) : '', 'number', `placeholder="${Math.round(z.defaultCut * 100)}"`)}</td><td class="r">${money(z.balance)}</td>`}
+            <td><div class="acts">${btn('Save', 'zsave', [z.id], dirty ? 'sm primary' : 'sm')}${btn('Map', 'zmap', [z.id], 'sm')}${btn('Go to', 'zgoto', [z.id], 'sm')}${btn('Move here', 'zmove', [z.id, z.label], 'sm')}${!op && z.balance > 0 ? btn('Empty', 'zclear', [z.id, z.label, z.balance], 'sm danger') : ''}${btn('', 'zdel', [z.id, z.label], 'sm icon danger', 'trash')}</div></td></tr>`; };
+        return `<div class="top">${seg('tview', [['map', 'Map'], ['list', 'List']], 'list')}</div>` + intro(op ? 'OP Gangs decides who owns what. Sales in its zones count for loyalty, and outsiders pay the owners a cut. The hood zones below still decide where /selldrug works.' : 'Hood zones are where /selldrug works. Give one to a crew and outsiders pay that crew a cut of every sale. They collect it from the burner phone. A hot spot gives double street XP.') +
         `<div class="tiles">${tile('Zones', v.zones.length, `${own} owned`)}${op ? '' : tile('Turf money waiting', money(v.zones.reduce((a, z) => a + z.balance, 0)), 'Until the owners collect')}${tile('Hot spots', v.zones.filter((z) => z.hotspot).length, 'Double street XP')}</div>` +
         (op ? card('OP Gangs zones', (v.opZones || []).length ? table(['Zone', 'Owner', 'Loyalty', '>Gangs in it'], v.opZones.map((z) => `<tr><td>${esc(z.label)}</td><td>${esc(z.owner || 'Nobody')}</td><td>${z.percent ? z.percent + '%' : '-'}</td><td class="r">${z.gangs}</td></tr>`)) : empty('flag', 'No turf zones in OP Gangs yet.')) : '') +
         card('Hood zones', v.zones.length ? table(['Name', 'Radius (m)', 'Hot spot', ...(op ? [] : ['Owner', 'Cut %', '>Turf money']), '>'], v.zones.map(row)) : empty('flag', 'No zones, so /selldrug works nowhere.')) +
         card('New zone where you stand', `<div class="pad row" style="flex-wrap:nowrap"><input class="in" id="zL" placeholder="Name, like Grove Street"><input class="in" id="zR" type="number" value="40" style="width:7em"><span class="dim">m</span><label class="sw"><input type="checkbox" id="zH"><i></i></label><span class="dim" style="white-space:nowrap">Hot spot</span>${btn('Add zone', 'zadd', [], 'primary', 'plus')}</div>`);
     }
+
+    /* the map: pick a zone, or draw one (html/map.js does the drawing) */
+    function turfMap(v) {
+        const op = v.provider === 'op-crime', d = ZoneMap.S.draw, z = !d && v.zones.find((x) => x.id === A.ui.zsel), crews = [['', 'Nobody'], ...v.groups.map((g) => [g.name, g.label])];
+        let box = '';
+        if (d) {
+            const n = d.points.length, bad = ZoneMap.crossed(d.points);
+            box = `<div class="z-ui z-bl"><header><span class="mark"></span><h3>${d.id ? 'Change shape' : 'New zone'}</h3><small class="dim">${n > 2 ? zoneSize(ZoneMap.area(d.points)) : `${n} of 3 points`}</small></header>
+                <p class="${bad ? 'bad' : ''}">${bad ? 'Two sides cross each other. Move a point.' : n < 3 ? 'Click the map to add points around the area.' : 'Drag a point to move it, drag a small dot to add one, right click to remove one.'}</p>
+                <div class="form"><div class="full"><label class="lab">Name</label><input class="in" id="dzL" data-dz="label" maxlength="64" placeholder="Zone name" value="${esc(d.label)}"></div>${op ? '' : `<div><label class="lab">Owner</label><select class="in" id="dzO" data-dz="owner">${opts(crews, d.owner)}</select></div><div><label class="lab">Cut %</label><input class="in" id="dzC" type="number" min="0" max="90" data-dz="cut" value="${esc(d.cut)}" placeholder="${Math.round(((v.zones[0] || {}).defaultCut ?? 0.1) * 100)}"></div>`}
+                <label class="full row"><span class="sw"><input type="checkbox" data-dz="hotspot"${d.hotspot ? ' checked' : ''}><i></i></span><span class="dim">Hot spot, double street XP</span></label></div></div>`;
+        } else if (z) {
+            const k = `zone:${z.id}`, dirty = !!A.drafts[k];
+            box = `<div class="z-ui z-bl"><header><span class="mark"></span><h3>${esc(z.label)}</h3><small class="dim">${z.points ? `${z.points.length} points, ` : `${Math.round(z.radius)} m circle, `}${zoneSize(z.area ?? Math.PI * z.radius ** 2)}</small></header>
+                <div class="form"><div class="full"><label class="lab">Name</label>${inp(k, 'label', z.label, 'text', 'maxlength="64"')}</div>${op ? '' : `<div><label class="lab">Owner</label><select class="in" data-row="${k}" data-k="owner">${opts(crews, draft(k, 'owner', z.owner || ''))}</select></div><div><label class="lab">Cut %</label>${inp(k, 'cut', z.cut != null ? Math.round(z.cut * 100) : '', 'number', `min="0" max="90" placeholder="${Math.round(z.defaultCut * 100)}"`)}</div>`}
+                <label class="full row"><span class="sw"><input type="checkbox" data-row="${k}" data-k="hotspot"${draft(k, 'hotspot', z.hotspot) ? ' checked' : ''}><i></i></span><span class="dim">Hot spot, double street XP</span></label></div>
+                ${op ? '' : `<div class="ln"><span>Turf money waiting</span><div class="acts"><b>${money(z.balance)}</b>${z.balance > 0 ? btn('Empty', 'zclear', [z.id, z.label, z.balance], 'sm danger') : ''}</div></div>`}
+                <footer>${btn('Save', 'zsave', [z.id], dirty ? 'sm primary' : 'sm')}${btn('Change shape', 'zshape', [z.id], 'sm', 'draw-polygon')}${btn('Go to', 'zgoto', [z.id], 'sm')}${btn('Show in game', 'zoutline', [z.id], 'sm')}${btn('', 'zdel', [z.id, z.label], 'sm icon danger', 'trash')}</footer></div>`;
+        }
+        return `<div class="zbox${d ? ' drawing' : ''}" id="zbox"><div class="z-ui z-tl"><div class="z-zoom">${btn('', 'zoom', [1.6], 'icon', 'plus')}${btn('', 'zoom', [0.625], 'icon', 'minus')}</div>${d ? '' : seg('tview', [['map', 'Map'], ['list', 'List']], 'map')}${btn('Find me', 'zme', [], '', 'location-crosshairs')}</div>
+            <div class="z-ui z-tr">${d ? btn('Add where I stand', 'zhere', [], '', 'person') + btn('Undo', 'zundo', [], '', 'rotate-left') + btn('Save', 'zfinish', [], 'primary', 'floppy-disk') + btn('Cancel', 'zcancel', [], 'danger', 'xmark') : btn('New zone', 'znew', [], 'primary', 'plus')}</div>${box}</div>`;
+    }
+    async function findMe() { const p = await post('adminPos'); if (p && p.x != null) { ZoneMap.S.me = p; ZoneMap.paint(); } return p; }
+    ZoneMap.S.on.change = () => render();
+    ZoneMap.S.on.pick = (id) => { if (id || A.ui.zsel) { A.ui.zsel = id; render(); } };
+    const drawing = () => A.tab === 'turf' && A.ui.turf === 'map' && ZoneMap.S.draw;
 
     /* ---------- events ---------- */
     const PRESETS = [['Double money', 'Street and dealers pay twice as much.', { street: 2, dealer: 2, xp: 1, police: 1 }], ['Double XP', 'Levels go up twice as fast.', { street: 1, dealer: 1, xp: 2, police: 1 }], ['Crackdown', 'Police get called three times as often.', { street: 1.25, dealer: 1.25, xp: 1.25, police: 3 }], ['Dry spell', 'Everything pays 30% less.', { street: 0.7, dealer: 0.7, xp: 1, police: 1 }]];
@@ -537,6 +568,27 @@
         mseg: (k) => newItem(A.modal.item, k),
         scale: () => modal({ title: 'Change all prices', text: 'Raises or lowers every price in one list. Each item can still be changed or reset after.', ok: 'Change prices', fields: [{ k: 'k', label: 'List', type: 'select', options: [['street', 'Street drugs'], ['stash', 'Stash bag items']] }, { k: 'p', label: 'Percent', type: 'number', value: 10, hint: '10 = 10% more. -10 = 10% less.' }], fn: (d) => act(call('itemScale', d.k, d.p), 'Prices changed.', setItems) }),
         // turf
+        tview: (w) => { A.ui.turf = w; $('adBody').scrollTop = 0; render(); },
+        zoom: (f) => ZoneMap.zoom(f),
+        zmap: (id) => { A.ui.turf = 'map'; A.ui.zsel = id; const z = A.view.turf.zones.find((x) => x.id === id); render(); ZoneMap.focus(z.points || ZoneMap.circle(z, 8)); },
+        zme: async () => { const p = await findMe(); if (p && p.x != null) ZoneMap.focus([p]); else say('Could not find you.', true); },
+        znew: () => { A.ui.zsel = null; ZoneMap.S.draw = { id: null, points: [], label: '', owner: '', cut: '', hotspot: false }; render(); },
+        zshape: (id) => { const z = A.view.turf.zones.find((x) => x.id === id), pts = z.points ? z.points.map((p) => ({ ...p })) : ZoneMap.circle(z, 8); delete A.drafts[`zone:${id}`]; ZoneMap.S.draw = { id, points: pts, label: z.label, owner: z.owner || '', cut: z.cut != null ? Math.round(z.cut * 100) : '', hotspot: !!z.hotspot }; render(); ZoneMap.focus(pts); },
+        zundo: () => { ZoneMap.S.draw.points.pop(); render(); },
+        zhere: async () => { const p = await findMe(), d = ZoneMap.S.draw; if (!p || p.x == null || !d) return say('Could not find you.', true); if (d.points.length >= 40) return say('A zone can have up to 40 points.', true); d.points.push({ x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }); render(); },
+        zcancel: () => { ZoneMap.S.draw = null; render(); },
+        zfinish: async () => {
+            const d = ZoneMap.S.draw;
+            if (d.points.length < 3) return say('A zone needs at least 3 points.', true);
+            if (d.busy) return;
+            d.busy = true;
+            const r = await call('zoneDraw', d.id || false, d.points, { label: d.label || `Zone ${A.view.turf.zones.length + 1}`, owner: d.owner, cut: d.cut === '' ? false : Number(d.cut) / 100, hotspot: d.hotspot });
+            d.busy = false;
+            if (!r.ok) return say(r.b || 'Could not save.', true);
+            A.view.turf.zones = r.b.zones; A.ui.zsel = r.b.id; ZoneMap.S.draw = null; say('Zone saved.'); render();
+        },
+        zgoto: async (id) => { const r = await call('zoneGoto', id); say(r.ok ? 'Teleported.' : r.b || 'Could not teleport.', !r.ok); if (r.ok) setTimeout(findMe, 3000); },
+        zoutline: (id) => { const z = A.view.turf.zones.find((x) => x.id === id); post('adminOutline', { points: z.points || ZoneMap.circle(z, 24) }); say('The edge shows in game for a minute. Right Shift hides the panel.'); },
         zsave: (id) => ACT.isave(`zone:${id}`),
         zmove: (id, n) => modal({ title: `Move ${n} here?`, text: 'The middle of the zone goes to where you are standing.', ok: 'Move it', fn: () => act(call('zoneSave', id, { moveHere: true }), 'Zone moved.', (b) => { A.view.turf.zones = b; }) }),
         zclear: (id, n, m) => ask('Empty the turf money?', `The ${money(m)} waiting in ${n} is deleted. The owners don't get it.`, 'Empty it', () => act(call('zoneSave', id, { clearBalance: true }), 'Emptied.', (b) => { A.view.turf.zones = b; })),
@@ -592,6 +644,7 @@
         const el = e.target, d = el.dataset;
         if (d.set) setValue(el);
         else if (d.chg) CHG[d.chg](el);
+        else if (d.dz && ZoneMap.S.draw) ZoneMap.S.draw[d.dz] = el.type === 'checkbox' ? el.checked : el.value;
         else if (d.row && (el.tagName === 'SELECT' || el.type === 'checkbox')) { edit(el); render(); }
         else if (d.sim && (el.tagName === 'SELECT' || el.type === 'checkbox')) { A.ui.sim[d.sim] = el.type === 'checkbox' ? el.checked : ['tier', 'bag', 'level'].includes(d.sim) ? Number(el.value) : el.value; render(); }
         else if (d.ev) A.ui.ev[d.ev] = el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value : Number(el.value);
@@ -604,9 +657,11 @@
         if (d.row && el.tagName === 'INPUT' && el.type !== 'checkbox') {
             edit(el);
             const row = el.closest('.irow, tr'), all = $('saveAll');
-            row.classList.add('dirty');
+            if (row) row.classList.add('dirty');
+            else { const b = el.closest('.z-bl').querySelector('[data-act=zsave]'); if (b) b.classList.add('primary'); }
             if (all) { all.classList.remove('hidden'); all.lastChild.textContent = `Save ${Object.keys(A.drafts).length} edits`; }
         }
+        if (d.dz && el.type !== 'checkbox' && ZoneMap.S.draw) ZoneMap.S.draw[d.dz] = el.value;
         if (d.ev && el.type !== 'checkbox') A.ui.ev[d.ev] = el.type === 'text' ? el.value : Number(el.value);
         if (d.sim && el.type === 'range') { A.ui.sim[d.sim] = Number(el.value); el.nextElementSibling.textContent = el.value; clearTimeout(typing); typing = setTimeout(() => { if (!dragging) render(); }, 60); }
         if (d.in) { A.ui[d.in] = el.value; if (d.in === 'q' && A.ui.who === 'all') { clearTimeout(typing); typing = setTimeout(search, 250); } else render(); }
@@ -624,13 +679,18 @@
 
     /* ---------- refresh, open, close, keys ---------- */
     async function refresh(force) {
-        if (!A.open || A.modal) return;
+        if (!A.open || A.modal || A.hidden) return;
+        if (A.tab === 'turf' && A.ui.turf === 'map') findMe();
         const el = document.activeElement, busy = dragging || Object.keys(A.drafts).length || (el && $('adBody').contains(el) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName));
         if (!force && (busy || A.player || !['overview', 'dealers', 'players', 'police', 'events'].includes(A.tab))) return;
         const r = await call('refresh');
         if (r.ok && A.open) { Object.assign(A.data, r.a); if (!A.modal) render(); }
     }
+    // Right Shift: step out into the game and back, with everything left as it was
+    function minimize() { A.hidden = true; root.classList.add('hidden'); document.body.classList.remove('panel-open'); post('adminMinimize'); toast({ type: 'info', icon: 'eye-slash', message: 'Panel hidden. Press Right Shift to come back.', duration: 4000 }); if (PREVIEW) setTimeout(() => window.addEventListener('keydown', (e) => { if (e.code === 'ShiftRight') restore(); }, { once: true }), 100); }
+    function restore() { if (!A.open || !A.hidden) return; A.hidden = false; root.classList.remove('hidden'); document.body.classList.add('panel-open'); if (A.tab === 'turf') findMe(); render(); }
     function open(data) {
+        A.hidden = false; ZoneMap.S.draw = null;
         A.open = true; A.data = data; A.player = null; A.dealer = null; A.view = {}; A.drafts = {}; A.modal = null; A.tab = 'overview'; resetUi();
         $('adModal').classList.add('hidden');
         document.body.classList.add('panel-open');
@@ -652,11 +712,12 @@
     $('adFind').onclick = () => modal({ kind: 'find', q: '', i: 0 });
 
     window.addEventListener('keydown', (e) => {
-        if (!A.open) return;
+        if (!A.open || A.hidden) return;
         const m = A.modal, ctrl = e.ctrlKey || e.metaKey, typingIn = ['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement || {}).tagName);
-        if (e.key === 'Escape') { if (m) closeModal(); else if (A.player || A.dealer) ACT.back(); else close(); return; }
+        if (e.key === 'Escape') { if (m) closeModal(); else if (drawing()) ACT.zcancel(); else if (A.tab === 'turf' && A.ui.turf === 'map' && A.ui.zsel) { A.ui.zsel = null; render(); } else if (A.player || A.dealer) ACT.back(); else close(); return; }
+        if (e.code === 'ShiftRight' && !typingIn && !e.repeat) { minimize(); return; }
         if (ctrl && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!m) modal({ kind: 'find', q: '', i: 0 }); return; }
-        if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); if (m) return; if (['items', 'turf'].includes(A.tab)) saveAll(); else if (typingIn) document.activeElement.blur(); return; }
+        if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); if (m) return; if (drawing()) ACT.zfinish(); else if (['items', 'turf'].includes(A.tab)) saveAll(); else if (typingIn) document.activeElement.blur(); return; }
         if (m && m.kind === 'find') {
             if (e.key === 'Enter') { e.preventDefault(); ACT.find(m.i); }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); m.i = Math.max(0, Math.min(m.list.length - 1, m.i + (e.key === 'ArrowDown' ? 1 : -1))); redraw('fQ'); const on = document.querySelector('.find.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
@@ -670,6 +731,7 @@
         handle(action, data) {
             if (action === 'admin') open(data);
             else if (action === 'adminClose') close(false);
+            else if (action === 'adminRestore') restore();
         },
     };
 })();

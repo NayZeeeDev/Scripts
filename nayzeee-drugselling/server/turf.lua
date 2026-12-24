@@ -3,28 +3,88 @@ if not CSS then return end
 -- Zones live in cs_drug_zones (seeded from Config.Zones on first start) and reach clients through GlobalState.csZones.
 local T = Config.Territory
 local now, money = CSS.now, CSS.money
-local Zones = {}          -- [id] = { id, label, coords = vec3, radius, hotspot, owner, cut, balance }
+local Zones = {}          -- [id] = { id, label, coords = vec3, radius, points, hotspot, owner, cut, balance }  (points = drawn on the map, otherwise a circle)
 local Alerted = {}        -- [src .. zone] = time
 CSS.Zones = Zones
+
+---------------------------------------------------------------------------
+-- drawn zones: { { x, y }, ... } corners in order. Height doesn't matter, a zone goes all the way up and down.
+---------------------------------------------------------------------------
+-- winding number test, from PolyZone (MIT License, Copyright (c) 2019-2021 Michael Afrin)
+local function isLeft(a, b, p) return (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) end
+local function inside(points, p)
+    local wn = 0
+    for i = 1, #points do
+        local a, b = points[i], points[i % #points + 1]
+        if a.y <= p.y then
+            if b.y > p.y and isLeft(a, b, p) > 0 then wn = wn + 1 end
+        elseif b.y <= p.y and isLeft(a, b, p) < 0 then
+            wn = wn - 1
+        end
+    end
+    return wn ~= 0
+end
+
+local function area(z)
+    if not z.points then return math.pi * z.radius ^ 2 end
+    local sum = 0
+    for i = 1, #z.points do
+        local a, b = z.points[i], z.points[i % #z.points + 1]
+        sum = sum + a.x * b.y - b.x * a.y
+    end
+    return math.abs(sum) / 2
+end
+
+local function crosses(a, b, c, d)
+    return isLeft(a, b, c) * isLeft(a, b, d) < 0 and isLeft(c, d, a) * isLeft(c, d, b) < 0
+end
+
+-- checked corners, or nil and why not
+local function cleanPoints(list)
+    if type(list) ~= 'table' or #list < 3 then return nil, 'A zone needs at least 3 points.' end
+    if #list > 40 then return nil, 'A zone can have up to 40 points.' end
+    local out = {}
+    for i, p in ipairs(list) do
+        local x, y = type(p) == 'table' and tonumber(p.x), type(p) == 'table' and tonumber(p.y)
+        if not x or not y or x ~= x or y ~= y or math.abs(x) > 9000 or math.abs(y) > 9000 then return nil, 'One of the points is off the map.' end
+        out[i] = { x = math.floor(x * 10 + 0.5) / 10, y = math.floor(y * 10 + 0.5) / 10 }
+    end
+    for i = 1, #out do
+        for j = i + 2, #out do
+            if not (i == 1 and j == #out) and crosses(out[i], out[i + 1], out[j], out[j % #out + 1]) then return nil, 'The lines cross each other. Move a point.' end
+        end
+    end
+    if area({ points = out }) < 50 then return nil, 'That zone is too small.' end
+    return out
+end
+
+-- the middle and the reach of a drawn zone (labels, teleport, blips)
+local function middle(points)
+    local x, y, r = 0, 0, 0
+    for _, p in ipairs(points) do x, y = x + p.x, y + p.y end
+    x, y = x / #points, y / #points
+    for _, p in ipairs(points) do r = math.max(r, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)) end
+    return x, y, r
+end
 
 local function publish()
     local list = {}
     for id, z in pairs(Zones) do
-        list[#list + 1] = { id = id, label = z.label, x = z.coords.x, y = z.coords.y, z = z.coords.z, radius = z.radius, hotspot = z.hotspot, owner = z.owner }
+        list[#list + 1] = { id = id, label = z.label, x = z.coords.x, y = z.coords.y, z = z.coords.z, radius = z.radius, points = z.points, hotspot = z.hotspot, owner = z.owner }
     end
     table.sort(list, function(a, b) return a.label < b.label end)
     GlobalState.csZones = list
     -- keep Config.Zones in step for anything that still reads it
     local cfg = {}
-    for _, z in ipairs(list) do cfg[#cfg + 1] = { id = z.id, label = z.label, coords = vec3(z.x, z.y, z.z), maxRange = z.radius, isHotSpot = z.hotspot } end
+    for _, z in ipairs(list) do cfg[#cfg + 1] = { id = z.id, label = z.label, coords = vec3(z.x, z.y, z.z), maxRange = z.radius, points = z.points, isHotSpot = z.hotspot } end
     Config.Zones = cfg
 end
 
 local function save(z)
-    MySQL.prepare([[INSERT INTO cs_drug_zones (id, label, x, y, z, radius, hotspot, owner, cut, balance) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    MySQL.prepare([[INSERT INTO cs_drug_zones (id, label, x, y, z, radius, hotspot, owner, cut, balance, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE label = VALUES(label), x = VALUES(x), y = VALUES(y), z = VALUES(z), radius = VALUES(radius),
-        hotspot = VALUES(hotspot), owner = VALUES(owner), cut = VALUES(cut), balance = VALUES(balance)]],
-        { z.id, z.label, z.coords.x, z.coords.y, z.coords.z, z.radius, z.hotspot and 1 or 0, z.owner, z.cut, z.balance })
+        hotspot = VALUES(hotspot), owner = VALUES(owner), cut = VALUES(cut), balance = VALUES(balance), points = VALUES(points)]],
+        { z.id, z.label, z.coords.x, z.coords.y, z.coords.z, z.radius, z.hotspot and 1 or 0, z.owner, z.cut, z.balance, z.points and json.encode(z.points) or nil })
 end
 
 CreateThread(function()
@@ -32,14 +92,17 @@ CreateThread(function()
     local rows = MySQL.query.await('SELECT * FROM cs_drug_zones') or {}
     if #rows == 0 then       -- first start: copy Config.Zones in
         for i, c in ipairs(Config.Zones) do
-            local z = { id = c.id or ('zone' .. i), label = c.label or ('Zone ' .. i), coords = vec3(c.coords.x, c.coords.y, c.coords.z),
-                radius = c.maxRange or 40.0, hotspot = c.isHotSpot == true, owner = nil, cut = nil, balance = 0 }
+            local points = c.points and cleanPoints(c.points) or nil
+            local x, y, r
+            if points then x, y, r = middle(points) else x, y, r = c.coords.x, c.coords.y, c.maxRange or 40.0 end
+            local z = { id = c.id or ('zone' .. i), label = c.label or ('Zone ' .. i), coords = vec3(x, y, c.coords and c.coords.z or 0.0),
+                radius = r, points = points, hotspot = c.isHotSpot == true, owner = nil, cut = nil, balance = 0 }
             Zones[z.id] = z
             save(z)
         end
     else
         for _, r in ipairs(rows) do
-            Zones[r.id] = { id = r.id, label = r.label, coords = vec3(r.x, r.y, r.z), radius = tonumber(r.radius) or 40.0,
+            Zones[r.id] = { id = r.id, label = r.label, coords = vec3(r.x, r.y, r.z), radius = tonumber(r.radius) or 40.0, points = r.points and json.decode(r.points) or nil,
                 hotspot = r.hotspot == 1 or r.hotspot == true, owner = r.owner, cut = tonumber(r.cut), balance = tonumber(r.balance) or 0 }
         end
     end
@@ -50,7 +113,9 @@ end)
 function CSS.zoneAt(coords)
     local best
     for _, z in pairs(Zones) do
-        if #(coords - z.coords) <= z.radius and (not best or z.radius < best.radius) then best = z end
+        local hit
+        if z.points then hit = inside(z.points, coords) else hit = #(coords - z.coords) <= z.radius end
+        if hit and (not best or area(z) < area(best)) then best = z end
     end
     if best then return { id = best.id, label = best.label, isHotSpot = best.hotspot, owner = best.owner } end
 end
@@ -235,7 +300,7 @@ end
 function CSS.zoneList()
     local out = {}
     for _, z in pairs(Zones) do
-        out[#out + 1] = { id = z.id, label = z.label, x = z.coords.x, y = z.coords.y, z = z.coords.z, radius = z.radius, hotspot = z.hotspot,
+        out[#out + 1] = { id = z.id, label = z.label, x = z.coords.x, y = z.coords.y, z = z.coords.z, radius = z.radius, points = z.points, area = math.floor(area(z)), hotspot = z.hotspot,
             owner = z.owner, ownerLabel = z.owner and groupLabel(z.owner) or nil, cut = z.cut, defaultCut = T.cut, balance = z.balance }
     end
     table.sort(out, function(a, b) return a.label < b.label end)
@@ -259,15 +324,40 @@ function CSS.zoneAdd(label, coords, radius, hotspot)
     return z.id
 end
 
+-- a zone drawn on the map: a new one, or a new shape for `id`
+function CSS.zoneShape(id, list, label)
+    local points, err = cleanPoints(list)
+    if not points then return nil, err end
+    local x, y, r = middle(points)
+    local z = id and Zones[id]
+    if id and not z then return nil, 'No such zone.' end
+    if not z then
+        z = { id = slug(label or 'zone'), label = 'Zone', hotspot = false, balance = 0 }
+        Zones[z.id] = z
+    end
+    z.points, z.radius, z.coords = points, r, vec3(x, y, 0.0)
+    save(z)
+    publish()
+    return z.id
+end
+
 function CSS.zoneEdit(id, data)
     local z = Zones[id]
     if not z then return false end
     if data.label then z.label = tostring(data.label):sub(1, 64) end
-    if data.radius then z.radius = math.max(5, math.min(500, tonumber(data.radius) or z.radius)) end
+    if data.radius and not z.points then z.radius = math.max(5, math.min(500, tonumber(data.radius) or z.radius)) end
     if data.hotspot ~= nil then z.hotspot = data.hotspot == true end
     if data.owner ~= nil then z.owner = (data.owner ~= '' and data.owner ~= false) and tostring(data.owner):sub(1, 64) or nil end
     if data.cut ~= nil then z.cut = data.cut ~= false and math.max(0, math.min(0.9, tonumber(data.cut) or T.cut)) or nil end
-    if data.move then z.coords = vec3(data.move.x, data.move.y, data.move.z) end
+    if data.move then
+        if z.points then      -- slide the whole shape over
+            local dx, dy = data.move.x - z.coords.x, data.move.y - z.coords.y
+            local moved = {}
+            for i, p in ipairs(z.points) do moved[i] = { x = math.floor((p.x + dx) * 10 + 0.5) / 10, y = math.floor((p.y + dy) * 10 + 0.5) / 10 } end
+            z.points = moved
+        end
+        z.coords = vec3(data.move.x, data.move.y, data.move.z)
+    end
     if data.clearBalance then z.balance = 0 end
     save(z)
     publish()

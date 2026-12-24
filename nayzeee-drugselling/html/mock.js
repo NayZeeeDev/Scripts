@@ -59,6 +59,7 @@
         itemScale(kind, p) { D.items[kind].forEach((i) => { ['priceMin', 'priceMax', 'value'].forEach((k) => { if (i[k]) i[k] = Math.round(i[k] * (1 + p / 100)); }); i.custom = true; }); return yes(clone(D.items)); },
         zoneSave(id, d) { const z = D.zones.zones.find((x) => x.id === id); if (d.clearBalance) z.balance = 0; else if (!d.moveHere) { Object.assign(z, d); if (d.cut === false) delete z.cut; } return yes(D.zones.zones); },
         zoneAdd(label, radius, hotspot) { D.zones.zones.push({ id: 'z' + Date.now(), label, radius, hotspot, balance: 0, defaultCut: 0.1, x: 0, y: 0, z: 0 }); return yes(D.zones.zones); },
+        zoneDraw(id, points, d) { let z = D.zones.zones.find((x) => x.id === id); if (!z) D.zones.zones.push(z = { id: 'z' + Date.now(), balance: 0, defaultCut: 0.1 }); Object.assign(z, d, { points, area: ZoneMap.area(points), x: points[0].x, y: points[0].y }); if (d.cut === false) delete z.cut; return yes({ zones: D.zones.zones, id: z.id }); }, zoneGoto: () => yes(),
         zoneRemove(id) { D.zones.zones = D.zones.zones.filter((z) => z.id !== id); return yes(D.zones.zones); },
         frontAction(id, act, m) { if (act === 'extend') { const f = D.fronts.find((x) => x.id === id); f.left = Math.max(0, f.left) + m * 60; f.status = 'open'; } else D.fronts = D.fronts.filter((f) => f.id !== id); return yes(D.fronts); },
         dropCancel(id) { D.drops.drops = D.drops.drops.filter((d) => d.id !== id); return yes(D.drops); }, dropSpotAdd(label) { D.drops.spots.push({ label, x: 0, y: 0, z: 0 }); return yes(D.drops); }, dropSpotRemove(i) { D.drops.spots.splice(i - 1, 1); return yes(D.drops); },
@@ -84,6 +85,7 @@
                 send('text', { contact: d.id, label, body: reply[d.action][0], fromMe: true, time: now });
                 setTimeout(() => send('text', { contact: d.id, label, body: reply[d.action][1], fromMe: false, time: now }), 1500);
             }
+            if (name === 'adminPos') return { x: 118, y: -1951, h: 40 };
             if (name === 'turfCollect') return { ok: true };
             if (name === 'dialogPick') { if (d.id === 'leave') send('dialogClose'); else window.Preview.dialog(); }
             if (name === 'dialogClose') send('dialogClose');

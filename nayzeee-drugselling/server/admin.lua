@@ -222,7 +222,7 @@ local function withValues(groups)
 end
 
 local function validate(field, value)
-    if field.type == 'bool' then return value == true end
+    if field.type == 'bool' then if type(value) == 'boolean' then return value end return nil end
     if field.type == 'color' then
         return type(value) == 'string' and value:match('^#%x%x%x%x%x%x$') and value:lower() or nil
     end

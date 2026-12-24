@@ -5,7 +5,7 @@ lua54 'yes'
 author 'NayZeee Development (based on svdden_drugsellingv2 by Svdden.)'
 name 'nayzeee-drugselling'
 description '/selldrug street selling, GTA VI style stash bags, dealer network (credit, dead drops), turf, burner phone and Boss Panel'
-version '4.0.0'
+version '1.0.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -48,6 +48,7 @@ files {
     'html/app.js',
     'html/phone.js',
     'html/admin-hints.js',
+    'html/map.js',
     'html/admin.js',      -- mock.js and mock-data.js are for the browser preview only, players never download them
     'html/img/*.webp',
     'html/fonts/*.woff2',

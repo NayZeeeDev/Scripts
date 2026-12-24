@@ -82,6 +82,7 @@ CreateThread(function()
         `identifier` VARCHAR(64) NOT NULL, `name` VARCHAR(64) NULL, `reason` VARCHAR(160) NULL, `by` VARCHAR(64) NULL, `time` INT NOT NULL DEFAULT 0,
         PRIMARY KEY (`identifier`)) ENGINE=InnoDB]])
     for _, r in ipairs(MySQL.query.await('SELECT * FROM cs_drug_bans') or {}) do CSS.Bans[r.identifier] = { name = r.name, reason = r.reason, by = r.by, time = tonumber(r.time) or 0 } end
+    if not hasColumn('cs_drug_zones', 'points') then MySQL.query.await('ALTER TABLE `cs_drug_zones` ADD COLUMN `points` LONGTEXT NULL') end
     if not hasColumn('cs_drug_players', 'bag_xp') then MySQL.query.await('ALTER TABLE `cs_drug_players` ADD COLUMN `bag_xp` INT NOT NULL DEFAULT 0') end
     if not hasColumn('cs_fence_rep', 'points') then MySQL.query.await('ALTER TABLE `cs_fence_rep` ADD COLUMN `points` INT NOT NULL DEFAULT 0') end
     if not hasColumn('cs_fence_texts', 'sim') then

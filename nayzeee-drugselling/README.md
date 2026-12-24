@@ -2,6 +2,9 @@
 
 `/selldrug` street selling (baggies and your own drugs) is the low tier. Stolen goods go into a GTA VI style stash bag that only dealers buy, with rep, heat, levels, dealer orders, credit, dead drops, turf (built-in or OP Gangs), laundering and a live drug panel. Everything pays dirty money. Every value, payout, bag content, cooldown and item change happens on the server.
 
+## Version
+1.0.0
+
 ## Requirements
 - `ox_lib`, `oxmysql`, `ox_inventory` and `ox_target`.
 - `es_extended` (ESX Legacy) or `qb-core`. Set `Config.Framework`.
@@ -90,7 +93,14 @@ The original street hustle, kept the way it was with three upgrades: you pick wh
 Separate from the street level. Every dollar a dealer pays you adds bag points (`Config.BagLevels`): Runner → Mover → Connect → Supplier → Cartel. Each level adds a % to every dealer deal and makes dealer cooldowns and payouts quicker.
 
 ## Territory
-Hood zones can be owned by a crew. Outsiders selling there pay the owners a cut (default 10%) and get extra heat, and the owners get a text with a map ping. Owners selling at home get +5%.
+Hood zones can be owned by a crew. Draw them on the map in the drug panel (Turf page):
+1. Press **New zone** and click around the area. 3 to 40 points.
+2. Drag a point to move it, drag a small dot between two points to add one, right click a point to remove it. **Add where I stand** uses your position.
+3. Give it a name, an owner and a cut, then **Save** (Ctrl S).
+
+**Change shape** edits a zone later, and turns an old circle into a drawn zone. **Show in game** puts walls along the edge for a minute, only for you. The server checks every sale against the shape. If your marker on the map is a little off, adjust `Config.Map`. The in-game map has no polygon blips, so drawn zones are filled with thin strips and slanted sides can look slightly stepped.
+
+ Outsiders selling there pay the owners a cut (default 10%) and get extra heat, and the owners get a text with a map ping. Owners selling at home get +5%.
 - **Built-in:** set owners in the drug panel (Turf tab). A crew is a job, a QB gang, an ESX job2 or an OP Gangs org (`Config.Territory.group`). Owners collect the turf money from the burner's Levels tab.
 - **OP Gangs (op-crime):** with `provider = 'auto'` it takes over as soon as op-crime is running. Owners come from OP's turf zones and loyalty (51%+). Every /selldrug sale inside an OP turf zone is reported with `op-crime:drugSold`, which counts for loyalty and gang EXP like OP's other drug script integrations. The owners' cut goes into the gang's dirty money (`op-crime:addOrganisationMoney`). Zones in a rivalry take no cut. /selldrug also works anywhere inside an OP turf zone (`sellInTurfZones`).
 
@@ -125,7 +135,7 @@ When wasabi_mdt is running, nayzeee-drugselling uses it with no setup. Full note
 ## Drug panel (`/drugpanel`)
 Staff with the `cs_drugselling.admin` ace or an ESX/QB admin group (`Config.Admin.groups`). The server checks permission on every action, and every change is logged with who did it.
 
-Keys: **Ctrl K** finds any page, player, dealer or setting. **Ctrl S** saves edits on Items and Turf. **R** refreshes. **ESC** goes back or closes.
+Keys: **Ctrl K** finds any page, player, dealer or setting. **Ctrl S** saves edits on Items and Turf. **R** refreshes. **Right Shift** hides the panel so you can walk around, and brings it back. **ESC** goes back or closes.
 
 | Page | What it does |
 |---|---|
@@ -138,7 +148,7 @@ Keys: **Ctrl K** finds any page, player, dealer or setting. **Ctrl S** saves edi
 | Fronts, Dead Drops, Payouts | Every debt, drop and payment on its way, with actions |
 | Stash Bags | Every bag on the server: where it is, what is inside, what it is worth |
 | Items | Prices, amounts, XP, bag space, add from ox_inventory, and change a whole list by a percentage |
-| Turf | Zones, owners, cuts and turf money. With OP Gangs it also lists its zones |
+| Turf | Draw zones on the map or use circles. Owners, cuts, hot spots and turf money. With OP Gangs it also lists its zones |
 | Events & Switches | Timed events (double money, double XP, police crackdown or your own numbers) and on/off switches for each part of the script |
 | Deal Simulator | Works out a deal step by step with your current settings |
 | Logs | Payouts and panel changes, with search and CSV copy |

@@ -1,4 +1,4 @@
--- nayzeee-drugselling 4.0 - the resource creates and upgrades every table on start.
+-- nayzeee-drugselling 1.0 - the resource creates and upgrades every table on start.
 -- Run this only if your database user can't CREATE / ALTER tables.
 
 CREATE TABLE IF NOT EXISTS `drug_selling_skills` (
@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS `cs_drug_zones` (
     `owner` VARCHAR(64) NULL,
     `cut` FLOAT NULL,
     `balance` INT NOT NULL DEFAULT 0,
+    `points` LONGTEXT NULL,
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB;
 
