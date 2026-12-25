@@ -79,16 +79,14 @@ admin('owner', { id = ID, target = V.int(0, 65535) }, { 5, 5000 }, function(ctx,
     local f = ctx.f
     if a.target == 0 then
         if not f.owner then return false, 'There is no owner' end
-        f.owner, f.ownerName, f.autopay = nil, nil, false
         Rigs.StopAll(f, false)
-        for id in pairs(f.crew) do DB.DeleteCrew(f, id) end
-        f.crew = {}
-        for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
+        Facilities.Release(f)
     else
         local id = FW.Identifier(a.target)
         if not id then return false, 'No player with this ID' end
+        if f.owner == id then return false, 'This player already owns it' end
+        Facilities.Release(f)
         f.owner, f.ownerName = id, FW.Name(a.target)
-        if f.crew[id] then f.crew[id] = nil DB.DeleteCrew(f, id) end
         f.billNext = Core.Now() + Config.Billing.reviewHours * 3600
         Core.Notify(a.target, 'success', 'Facility', ('You now own %s'):format(f.label))
     end
@@ -109,7 +107,6 @@ admin('reset', { id = ID }, { 3, 5000 }, function(ctx)
         end
     end
     f.tripped, f.pool, f.temp = false, Config.PoolOrder[1], Config.Sim.ambient
-    for _, s in pairs(Core.sessions) do if s.id == f.id then s.ui = false end end
     Rigs.Refresh(f)
     DB.SaveFacility(f)
     Facilities.Sync(f)

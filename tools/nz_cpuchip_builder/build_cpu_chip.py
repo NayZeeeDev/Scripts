@@ -835,7 +835,7 @@ def ytyp_xml(bmin, bmax, flags=0, lod_dist=50.0, hd_tex_dist=15.0):
       <textureDictionary />
       <clipDictionary />
       <drawableDictionary />
-      <physicsDictionary />
+      <physicsDictionary>{PROP_NAME}</physicsDictionary>
       <assetType>ASSET_TYPE_DRAWABLE</assetType>
       <assetName>{PROP_NAME}</assetName>
       <extensions />

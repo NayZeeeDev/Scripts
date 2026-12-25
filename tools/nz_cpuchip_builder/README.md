@@ -81,5 +81,5 @@ node render.mjs --assets ../out/preview --out ../out/renders      # iso / top / 
   volume and inertia of a solid box), material index 86 = PLASTIC, composite
   flags from Sollumz's "General (Default)" preset.
 * **Archetype**: `CBaseArchetypeDef`, `ASSET_TYPE_DRAWABLE`, empty
-  `textureDictionary` / `physicsDictionary` (both embedded), flags `0`
+  `textureDictionary` (embedded), `physicsDictionary` = the drawable (embedded collision), flags `0`
   (dynamic), `lodDist 50`, `hdTextureDist 15`.

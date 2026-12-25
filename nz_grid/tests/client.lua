@@ -24,6 +24,7 @@ P.pos = vector3(100, 200, 30)
 -- ── client environment ──────────────────────────────────────────────────────
 local C = { entities = {}, next = 10, keys = {}, nui = {}, nuicb = {}, handlers = {}, commands = {}, unknown = {}, frames = 0, zones = {}, kvp = {}, focus = false, loaded = {}, pedAttached = 0 }
 local env = {}
+env.LocalPlayer = { state = { isLoggedIn = true } }
 local natives = setmetatable({}, { __index = function(_, k) return nil end })
 local V = getmetatable(vector3(0, 0, 0))
 V.__add = function(a, b) return vector3(a.x + b.x, a.y + b.y, a.z + b.z) end
@@ -207,6 +208,17 @@ at(0, -1) aim(0, 0) ui('place', { item = 'nz_rack_10', serial = part('nz_rack_10
 Facilities.Eject(1) run(3000)
 ok(not env.Ghost.active and not env.Grid.inside and count() == 0, 'put out while placing: everything is cleaned up')
 CreateThread(function() env.Grid.Enter(1) end) run(3000)
+-- put out with the bench panel open: the mouse has to come back
+f.equipment[rack].rig.running = false at(-3, 0) CreateThread(function() env.Bench.Open(rack) end) run(600) ok(env.Bench.active and C.focus, 'bench open')
+Facilities.Eject(1) run(3000) ok(not env.Bench.active and not C.focus, 'put out at the bench: focus is released')
+CreateThread(function() env.Grid.Enter(1) end) run(3000)
+-- dies inside and wakes up in the hospital
+run(16000) P.pos = vector3(300, -580, 43) run(12000)
+ok(not env.Grid.inside and P.bucket == 0 and count() == 0 and P.pos.x == 300, 'hospital: room is cleared, player stays where they are')
+P.pos = vector3(100, 200, 30) CreateThread(function() env.Grid.Enter(1) end) run(3000) f.equipment[rack].rig.running = true Facilities.Sync(f) run(1000)
+-- a long relocation in the hall
+at(2, 1) CreateThread(function() env.Ghost.Move(gen) end) run(300) at(-7, -1) aim(-7.5, -4) run(100) C.keys[24] = 'tap' run(600)
+ok(f.equipment[gen].x > 0, 'generators stay while rigs run')
 at(0, -3) run(3000)
 C.frames = 0 run(10000)
 ok(C.frames == 0, 'no per-frame loop while idle inside: ' .. C.frames)

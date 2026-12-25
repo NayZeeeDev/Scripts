@@ -49,6 +49,7 @@ for r, coin in pairs({ [a] = 'VNT', [b] = 'ATH' }) do call(2, 'rig:boot', { rig 
 S.advance(5 * 3600000, 60000)
 for _, x in pairs(f.components) do if x.state ~= 'storage' and Config.Wear[Catalog.Items[x.item].cat] then x.cond = math.max(4, x.cond - math.random() ^ 3 * 70) end end
 f.wallet.CDR, f.wallet.MRD = 214.5071, 3.4218
+S.players[3].pos, S.players[4].pos = vector3(DOOR.x, DOOR.y, DOOR.z), vector3(DOOR.x, DOOR.y, DOOR.z)
 call(2, 'crew:invite', { target = 3, perms = { build = true, rigs = true, storage = true } }) f.crew.CID3.accepted = true
 call(2, 'crew:invite', { target = 4, perms = { rigs = true } })
 local boot = { pass = true, checks = (Rigs.Integrity(f, f.equipment[a])) }

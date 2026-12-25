@@ -114,7 +114,7 @@ bad(S.call(OWNER, 'place', { serial = serials.nz_generator_3kw[1], pos = pos(-2.
 good(S.call(OWNER, 'place', { serial = serials.nz_generator_3kw[1], pos = pos(-3.5, -1, 0, 90) }), 'place the generator')
 good(S.call(OWNER, 'place', { serial = serials.nz_storage_crate[1], pos = pos(-2, -2.8) }), 'place the crate')
 eq(Components.Capacity(f), 80 + 25, 'crate adds space')
-at(OWNER, 4, -3)
+at(OWNER, 4.2, -3.2)
 bad(S.call(OWNER, 'move', { equip = rack, pos = pos(-3, 2.5) }), 'far', 'moving from across the room')
 
 section('assembly')
@@ -211,6 +211,14 @@ ok(f.temp < 30, 'the room cools down again: ' .. f.temp)
 laptop(OWNER)
 good(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'restart after cooling')
 
+section('breaker in the simulation step')
+Config.Levels.power[1], gd.kw = 0.5, 0 S.advance(1000) S.client = {}
+S.advance(62000, 1000)
+local seen for _, c in ipairs(S.client) do if c.n == 'nz_grid:world' then for _, e in ipairs(c.a[1]) do if e.id == rack then seen = e.state end end end end
+eq(seen, 'off', 'the room is told when the breaker trips by itself')
+Config.Levels.power[1], gd.kw = cap, gkw
+good(S.call(OWNER, 'power:reset'), 'reset') good(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'on again')
+
 section('billing')
 f.bill, f.billNext = 6000, os.time() + 30
 S.advance(120000, 60000)
@@ -229,21 +237,25 @@ eq(before - S.players[OWNER].fw.PlayerData.money.bank, 1234, 'auto-pay takes the
 
 section('crew')
 laptop(OWNER)
+bad(S.call(OWNER, 'crew:invite', { target = CREW, perms = {} }), 'not at the entrance', 'nobody can be looked up from afar')
+S.players[CREW].pos = vector3(101, 200, 30)
 good(S.call(OWNER, 'crew:invite', { target = CREW, perms = { rigs = true, storage = true, build = false, sell = false, power = false } }), 'invite')
 S.players[CREW].pos = vector3(101, 200, 30)
 bad(S.call(CREW, 'enter', { id = id }), 'perm', 'an open invitation is not a key')
 good(S.call(CREW, 'invite:answer', { id = id, accept = true }), 'accept')
+local KEY = Facilities.CrewKey(f.crew.CID3)
+ok(not json.encode(Facilities.Snapshot(f, OWNER)):find('CID3'), 'pages never see identifiers')
 good(S.call(CREW, 'enter', { id = id }), 'crew enters')
 laptop(CREW)
 good(S.call(CREW, 'laptop:open'), 'crew opens the laptop')
 bad(S.call(CREW, 'wallet:sell', { coin = 'ATH', amount = 0.1 }), 'perm', 'no selling without the permission')
-bad(S.call(CREW, 'crew:perms', { id = 'CID3', perms = { sell = true } }), 'perm', 'crew can not promote itself')
+bad(S.call(CREW, 'crew:perms', { id = KEY, perms = { sell = true } }), 'perm', 'crew can not promote itself')
 bad(S.call(CREW, 'tier:upgrade'), 'perm', 'crew can not upgrade')
 bad(S.call(CREW, 'power:auto', { on = true }), 'perm', 'crew can not touch auto-pay')
 at(CREW, -2, 1)
 bad(S.call(CREW, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = gpuS }), 'perm', 'crew without build')
 laptop(OWNER)
-good(S.call(OWNER, 'crew:perms', { id = 'CID3', perms = { rigs = true, storage = true, build = true, sell = true, power = true } }), 'grant')
+good(S.call(OWNER, 'crew:perms', { id = KEY, perms = { rigs = true, storage = true, build = true, sell = true, power = true } }), 'grant')
 good(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'upgrade within the tier')
 bad(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'tier first', 'level is capped by the tier')
 
@@ -268,11 +280,62 @@ ok(not next(f.equipment[rack].busy) and not f.components[extra[1]].lock, 'a drop
 S.players[OWNER].bucket = 0
 S.players[OWNER].pos = vector3(101, 200, 30)
 good(S.call(OWNER, 'enter', { id = id }), 'owner is back')
-at(OWNER, 4, -3)
+at(OWNER, 4.2, -3.2)
 bad(S.call(OWNER, 'leave'), 'distance', 'leaving from the far corner')
 at(OWNER, 0, -3)
-laptop(OWNER) good(S.call(OWNER, 'crew:remove', { id = 'CID3' }), 'remove from crew')
+laptop(OWNER) good(S.call(OWNER, 'crew:remove', { id = KEY }), 'remove from crew')
 eq(S.players[CREW].bucket, 0, 'removed crew is put outside')
+
+section('sessions end with the visit')
+S.players[CREW].pos = vector3(101, 200, 30) bad(S.call(CREW, 'enter', { id = id }), 'perm', 'removed crew stays outside')
+S.advance(20000)
+at(OWNER, -2, 1)
+good(S.call(OWNER, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = extra[1] }), 'work on a part')
+S.players[OWNER].pos = vector3(300, -580, 43) -- hospital
+S.advance(20000)
+ok(Core.sessions[OWNER] == nil and S.players[OWNER].bucket == 0, 'dying inside: back in the normal world after a few seconds')
+ok(not f.components[extra[1]].lock and not next(f.equipment[rack].busy), 'and the reserved part is free')
+S.players[OWNER].pos = vector3(101, 200, 30)
+good(S.call(OWNER, 'enter', { id = id }), 'the way in still works')
+at(OWNER, 0, -3)
+S.advance(20000)
+S.players[OWNER].bucket = 0 -- another script moved the player out
+S.advance(5000)
+ok(Core.sessions[OWNER] == nil, 'a bucket change by another script ends the session')
+S.players[OWNER].pos = vector3(101, 200, 30)
+good(S.call(OWNER, 'enter', { id = id }), 'no lock-out')
+at(OWNER, 0, -3)
+
+section('an inventory that waits')
+laptop(OWNER)
+local realAdd, sold = Inv.Add, nil
+Inv.Add = function(...) Wait(50) return realAdd(...) end
+CreateThread(function() _G.source = OWNER S.net['nz_grid:call'][1](777001, 'storage:take', { serial = extra[1] }) end) S.pump()
+sold = S.call(OWNER, 'storage:resell', { serial = extra[1] })
+S.advance(200, 50)
+Inv.Add = realAdd
+ok(not sold.ok and Components.carried[extra[1]], 'a part can not be sold while it is being handed over')
+good(S.call(OWNER, 'storage:store', { serial = extra[1] }), 'store it back')
+
+section('updates are collected')
+S.call(OWNER, 'laptop:open') S.advance(1000) S.client = {}
+for _ = 1, 40 do S.call(OWNER, 'rig:set', { rig = rack, coin = f.equipment[rack].rig.coin }) end
+S.advance(1000)
+local pushes = 0 for _, c in ipairs(S.client) do if c.n == 'nz_grid:push' then pushes = pushes + 1 end end
+eq(pushes, 0, 'nothing changed, nothing sent')
+for i = 1, 40 do S.call(OWNER, 'rig:set', { rig = rack, coin = i % 2 == 0 and 'CDR' or 'VNT' }) end
+S.advance(1000)
+pushes = 0 for _, c in ipairs(S.client) do if c.n == 'nz_grid:push' then pushes = pushes + 1 end end
+eq(pushes, 1, 'forty changes at once make one update')
+
+section('changing hands')
+f.crew.CID3 = { identifier = 'CID3', name = 'Cleo', perms = { sell = true }, accepted = true }
+f.autopay, f.bill = true, 4000
+good(S.call(ADMIN, 'admin:owner', { id = id, target = THIEF }), 'admin assigns a new owner')
+ok(next(f.crew) == nil and not f.autopay and f.bill == 0 and not f.disconnected, 'no old crew, auto-pay or debts for the new owner')
+ok(Core.sessions[OWNER] == nil, 'the old owner is outside')
+good(S.call(ADMIN, 'admin:owner', { id = id, target = OWNER }), 'and back')
+S.players[OWNER].pos = vector3(101, 200, 30) good(S.call(OWNER, 'enter', { id = id }), 'owner enters') laptop(OWNER)
 
 section('stacking')
 local g = Facilities.New({ id = 9999, label = 'Hall', shell = 'industrial', price = 1, tier = 3, max_tier = 5, entrance = json.encode(DOOR), levels = '{}' })
@@ -312,7 +375,7 @@ for _, nme in ipairs(names) do
     -- inside the owner's session but in the wrong bucket
     if Core.Callbacks[nme].opts.facility == nil then
         Core.sessions[THIEF] = { id = id }
-        r = S.call(THIEF, nme, { serial = gpuS, equip = rack, rig = rack, slot = 'gpu_05', coin = 'CDR', amount = 1, token = 1234, on = true, key = 'power', pool = 'harbor', item = 'nz_rack_10', target = 3, items = { nz_rack_10 = 1 }, perms = { sell = true }, id = 'CID3', pos = pos(1, 1) })
+        r = S.call(THIEF, nme, { serial = gpuS, equip = rack, rig = rack, slot = 'gpu_05', coin = 'CDR', amount = 1, token = 1234, on = true, key = 'power', pool = 'harbor', item = 'nz_rack_10', target = 3, items = { nz_rack_10 = 1 }, perms = { sell = true }, id = 'MBR-ABCDEFGHJ', pos = pos(1, 1) })
         ok(not r.ok and r.code == 'bucket', nme .. ' needs the right bucket')
         Core.sessions[THIEF] = nil
     end

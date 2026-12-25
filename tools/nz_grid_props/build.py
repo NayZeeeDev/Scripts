@@ -174,11 +174,10 @@ def ytyp_xml(name, items):
     rows = []
     for n, mn, mx, c, r, _ in items:
         d = props.P[n]
-        phys = n if d['boxes'] else ''
-        del phys
+        phys = n if d['boxes'] else ''        # collision is embedded in the drawable
         rows.append(f'<Item type="CBaseArchetypeDef"><lodDist value="{d["lod"]}" /><flags value="32" /><specialAttribute value="0" /><bbMin {v3(mn)} /><bbMax {v3(mx)} />'
                     f'<bsCentre {v3(c)} /><bsRadius value="{f6(r)}" /><hdTextureDist value="{f6(min(20, d["lod"] * .4))}" /><name>{n}</name><textureDictionary>{d["txd"]}</textureDictionary>'
-                    f'<clipDictionary /><drawableDictionary /><physicsDictionary /><assetType>ASSET_TYPE_DRAWABLE</assetType><assetName>{n}</assetName><extensions /></Item>')
+                    f'<clipDictionary /><drawableDictionary /><physicsDictionary>{phys}</physicsDictionary><assetType>ASSET_TYPE_DRAWABLE</assetType><assetName>{n}</assetName><extensions /></Item>')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<CMapTypes><extensions /><archetypes>' + '\n'.join(rows) +
             f'</archetypes><name>{name}</name><dependencies /><compositeEntityTypes /></CMapTypes>\n')
 

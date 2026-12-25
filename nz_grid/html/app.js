@@ -346,7 +346,7 @@ function facility() {
   const crew = snap.crew.map((m) => `<div class="tr" style="grid-template-columns:calc(36 * var(--u)) minmax(0,1fr) calc(470 * var(--u)) calc(100 * var(--u));height:calc(60 * var(--u))"><span class="tile off">${ic('user')}</span><span class="cut"><b>${esc(m.name)}</b><br><span class="mute">${m.accepted ? 'Member' : 'Invitation sent'}</span></span>${permSet(obj(m.perms), `data-act="perm" data-v="${esc(m.id)}"`, !own)}<span style="text-align:right"><button class="btn sm dan" data-act="kick" data-v="${esc(m.id)}" ${own ? '' : 'disabled'}>Remove</button></span></div>`).join('');
   return `${tabs}<div class="split" style="grid-template-columns:minmax(0,1fr) calc(400 * var(--u))">
     <div class="card col" style="gap:0"><header><span class="lab">Crew</span><span class="r">${chip(`${snap.crew.length} of ${f.crewMax} seats`)}</span></header><div class="tr" style="grid-template-columns:calc(36 * var(--u)) minmax(0,1fr) auto;height:calc(60 * var(--u))"><span class="tile">${ic('crown')}</span><span><b>${esc(f.owner || 'No owner')}</b><br><span class="mute">Owner</span></span>${chip('Full access', 't')}</div><div class="scroll grow" style="display:flex;flex-direction:column" data-scroll="crew">${crew || empty('user-plus', 'Nobody else has access yet')}</div></div>
-    <div class="card pad col" style="align-self:start;gap:calc(16 * var(--u))"><span class="lab">Invite somebody</span><div class="fld"><span class="lab">Player ID</span><input class="in" inputmode="numeric" data-key="inv" data-inv="1" placeholder="Server ID" value="${esc(ui.invite.target)}" ${own ? '' : 'disabled'}></div><div class="fld"><span class="lab">Permissions</span>${permSet(ui.invite.perms, 'data-act="inv-perm"', !own)}</div><button class="btn pri wide" data-act="invite" ${own ? '' : 'disabled'}>${ic('paper-plane')}Send invitation</button><div class="issue">${ic('circle-info', 'mute')}<span>They answer at the entrance of the facility.</span></div></div></div>`;
+    <div class="card pad col" style="align-self:start;gap:calc(16 * var(--u))"><span class="lab">Invite somebody</span><div class="fld"><span class="lab">Player ID</span><input class="in" inputmode="numeric" data-key="inv" data-inv="1" placeholder="Server ID" value="${esc(ui.invite.target)}" ${own ? '' : 'disabled'}></div><div class="fld"><span class="lab">Permissions</span>${permSet(ui.invite.perms, 'data-act="inv-perm"', !own)}</div><button class="btn pri wide" data-act="invite" ${own ? '' : 'disabled'}>${ic('paper-plane')}Send invitation</button><div class="issue">${ic('circle-info', 'mute')}<span>They have to stand at the entrance, and answer there.</span></div></div></div>`;
 }
 const VIEW = { planner, market, storage, rigs, power, wallet, facility };
 
@@ -393,7 +393,7 @@ async function adminDo(name, args, done) {
 // ── bench panel ───────────────────────────────────────────────────────────
 const STEP_HELP = { mobo: 'Lower the board onto the stand-offs and fasten all four corners.', cpu: 'Set the processor into the socket.', ram: 'Press both modules into their slots.', m2: 'Slide the drive in and fasten it.', psu: 'Push both supplies in and fasten the flanges.', cooling: 'Hang the cooling bank behind the cards and fasten it.', gpu: 'Seat the card in the riser.' };
 const gslot = (i) => 'gpu_' + String(i).padStart(2, '0');
-const nextGpu = () => { for (let i = 1; i <= bench.slots; i++) if (!bench.mounted[gslot(i)]) return gslot(i); return null; };
+const nextGpu = () => { for (let i = 1; i <= bench.slots; i++) if (!bench.mounted[gslot(i)] && !bench.busy[gslot(i)]) return gslot(i); return null; };
 function benchNext() { for (const s of D.steps) { if (s === 'gpu') return bench.gpus < bench.slots ? 'gpu' : null; if (!bench.mounted[s]) return s; } return null; }
 function drawBench(first) {
   if (!bench) { benchEl.innerHTML = ''; return; }
@@ -427,7 +427,7 @@ async function benchInstall(serial, item) {
   drawBench();
   // keep going with the same card model until the rack is full
   if (r && r.ok && bench && lastPick && auto && nextGpu()) {
-    const n = bench.stock.find((c) => c.item === lastPick);
+    const n = bench.stock.filter((c) => c.item === lastPick && c.cond >= D.minCondition).sort((x, y) => y.cond - x.cond)[0];
     if (n) setTimeout(() => { if (bench && !benchStep) benchInstall(n.serial, n.item); }, 250);
   }
 }
@@ -568,7 +568,7 @@ const MSG = {
   bench(m) {
     const first = !bench;
     if (!m.data) { bench = null; benchSlot = null; benchStep = null; drawBench(); return; }
-    bench = m.data; bench.mounted = obj(bench.mounted); bench.stock = Array.isArray(bench.stock) ? bench.stock : [];
+    bench = m.data; bench.mounted = obj(bench.mounted); bench.busy = obj(bench.busy); bench.stock = Array.isArray(bench.stock) ? bench.stock : [];
     if (first) benchStep = null;
     drawBench(first);
   },

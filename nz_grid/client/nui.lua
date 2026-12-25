@@ -18,7 +18,7 @@ local function static()
         profiles = Config.Profiles, profileOrder = Config.ProfileOrder, infra = Config.Infrastructure, infraOrder = Config.InfraOrder,
         levels = Config.Levels, factor = Config.UpgradeFactor, maxTier = Config.MaxTier, shells = shells,
         sim = { warn = Config.Sim.warn, throttle = Config.Sim.throttle, fault = Config.Sim.fault },
-        delivery = Config.Delivery, resell = Config.ResellRate, sellFee = Config.Market.sellFee,
+        minCondition = Config.Bench.minCondition, delivery = Config.Delivery, resell = Config.ResellRate, sellFee = Config.Market.sellFee,
         version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0),
     }
 end

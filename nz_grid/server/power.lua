@@ -11,7 +11,7 @@ local function reconnect(f)
     end
 end
 
---- Bill review. Runs from the simulation step.
+--- Bill review. Runs from the simulation step. Returns true when the supply was cut or restored.
 function Power.Review(f)
     local now = Core.Now()
     if f.billNext == 0 then f.billNext = now + Config.Billing.reviewHours * 3600 return end
@@ -27,8 +27,9 @@ function Power.Review(f)
             f.bill = math.max(0, f.bill - due)
             DB.Ledger(f, f.owner, 'power', -due, 'auto-pay')
             Core.Notify(src, 'success', f.label, ('Electricity bill of $%d was paid'):format(due))
+            local back = f.disconnected
             reconnect(f)
-            return
+            return back
         end
         Core.Notify(src, 'warning', f.label, 'Auto-pay failed: not enough money in the bank')
     end
@@ -36,7 +37,7 @@ function Power.Review(f)
         f.disconnected = true
         Rigs.StopAll(f, true)
         Rigs.Tell(f, 'error', 'Supply disconnected', ('The open bill of $%d was not paid'):format(due))
-        Facilities.Sync(f)
+        return true
     end
 end
 

@@ -198,6 +198,7 @@ Core.Register('rig:set', { args = { rig = V.serial, profile = V.optional(V.key(C
     local f, e = ctx.f, rack(ctx, a)
     if not e then return false, 'Rig not found' end
     local r = e.rig
+    if (a.profile or r.profile) == r.profile and (a.coin or r.coin) == r.coin then return true end
     if a.profile then
         local s = Sim.Rig(rigParts(f, e), a.profile, 1, Config.Sim.ambient)
         if s.watts > s.supply and s.gpus > 0 then return false, 'The power supply is too small for this profile' end
@@ -211,6 +212,7 @@ Core.Register('rig:set', { args = { rig = V.serial, profile = V.optional(V.key(C
 end)
 
 Core.Register('pool:set', { args = { pool = V.key(Config.Pools) }, where = 'laptop', perm = 'rigs', limit = { 6, 5000 } }, function(ctx, a)
+    if ctx.f.pool == a.pool then return true end
     ctx.f.pool = a.pool
     DB.SaveFacility(ctx.f)
     Facilities.Sync(ctx.f, false)
@@ -287,11 +289,11 @@ function Rigs.Step(f, dt)
         DB.SaveWallet(f, coin)
     end
 
-    Rigs.CheckLoad(f)
-    Power.Review(f)
+    local tripped = Rigs.CheckLoad(f)
+    local switched = Power.Review(f)
     DB.SaveFacility(f)
     local warnChanged = (before >= S.warn) ~= (f.temp >= S.warn)
-    Facilities.Sync(f, stopped or warnChanged)
+    Facilities.Sync(f, stopped or warnChanged or tripped or switched == true)
 end
 
 function Rigs.SaveWear(f)

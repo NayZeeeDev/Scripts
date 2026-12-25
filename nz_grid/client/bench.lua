@@ -13,6 +13,8 @@ function Bench.Abort()
     abort = true
     if Bench.active then
         Bench.active = nil
+        SetNuiFocus(false, false)
+        ClearPedTasks(PlayerPedId())
         SendNUIMessage({ action = 'bench' })
     end
     if cam then RenderScriptCams(false, true, 400, true, false) DestroyCam(cam, false) cam = nil end
@@ -75,8 +77,6 @@ end
 function Bench.Close()
     if not Bench.active then return end
     Bench.Abort()
-    SetNuiFocus(false, false)
-    ClearPedTasks(PlayerPedId())
     CreateThread(function() Grid.Call('bench:cancel') end)
 end
 
@@ -175,7 +175,7 @@ function Bench.Install(slot, serial, item)
     working, abort = true, false
     local id = Bench.active
     local r = Grid.Call('bench:begin', { equip = id, slot = slot, serial = serial })
-    if not r.ok then working = false Grid.Toast('error', nil, r.err) return false end
+    if not r.ok then working = false Grid.Toast('error', nil, r.err) if Bench.active then send() end return false end
     local cat = Catalog.SlotCategory(slot)
     local def = Catalog.Items[item]
     local screws, front = Props.Screws[cat] or {}, Props.ScrewAxis[cat] == 'front'
@@ -231,6 +231,17 @@ function Bench.Install(slot, serial, item)
         if not send() then Bench.Close() end
     end
     return ok
+end
+
+--- Somebody else changed the room, or a delivery arrived: refresh an open, idle panel
+local queued
+function Bench.Refresh()
+    if queued or not Bench.active then return end
+    queued = true
+    SetTimeout(900, function()
+        queued = false
+        if Bench.active and not working and not send() then Bench.Close() end
+    end)
 end
 
 function Bench.Remove(slot)

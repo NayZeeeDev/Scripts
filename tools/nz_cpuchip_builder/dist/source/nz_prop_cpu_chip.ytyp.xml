@@ -15,7 +15,7 @@
       <textureDictionary />
       <clipDictionary />
       <drawableDictionary />
-      <physicsDictionary />
+      <physicsDictionary>nz_prop_cpu_chip</physicsDictionary>
       <assetType>ASSET_TYPE_DRAWABLE</assetType>
       <assetName>nz_prop_cpu_chip</assetName>
       <extensions />

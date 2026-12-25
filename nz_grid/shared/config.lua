@@ -30,7 +30,7 @@ Config.Admin = {
 -- Shells are spawned per player at `origin`; every facility has its own routing bucket.
 -- All positions below are relative to the shell origin (floor centre).
 Config.Interior = {
-    origin = { x = -2200.0, y = -3400.0, z = -150.0 },   -- empty sea bed, far away from players
+    origin = { x = 1200.0, y = 2700.0, z = -60.0 },      -- under the desert. Never below the sea: the game would let players swim in the room
     bucketBase = 48000,                                   -- facility id is added to this
 }
 
@@ -40,11 +40,12 @@ Config.Shells = {
         model = 'nz_shell_compact',                       -- from the nz_grid_shells resource
         size = { w = 9.0, d = 7.0, h = 2.95 },            -- usable room: width x, depth y, height
         door = { x = 0.0, y = -3.0, z = 0.0, h = 0.0 },   -- where you stand after entering
-        laptop = { x = 3.50, y = 0.6, z = 0.90, h = 270.0 },
-        seat = { x = 2.70, y = 0.6 },                     -- where you stand to use the laptop
+        laptop = { x = 4.03, y = 0.6, z = 0.90, h = 270.0 },
+        seat = { x = 3.23, y = 0.6 },                     -- where you stand to use the laptop
         blocked = {                                       -- floor that has to stay free: centre x, y, width, depth
             { 0.0, -2.60, 1.80, 1.80 },                   -- door
-            { 3.35, 0.6, 2.10, 1.80 },                    -- bench
+            { 3.88, 0.6, 2.10, 1.80 },                    -- bench
+            { -3.0, 3.38, 0.70, 0.24 },                   -- breaker panel
         },
     },
     industrial = {
@@ -52,11 +53,12 @@ Config.Shells = {
         model = 'nz_shell_industrial',
         size = { w = 18.0, d = 13.0, h = 5.10 },
         door = { x = 0.0, y = -6.0, z = 0.0, h = 0.0 },
-        laptop = { x = 7.95, y = 0.0, z = 0.90, h = 270.0 },
-        seat = { x = 7.15, y = 0.0 },
+        laptop = { x = 8.53, y = 0.0, z = 0.90, h = 270.0 },
+        seat = { x = 7.73, y = 0.0 },
         blocked = {
             { 0.0, -5.60, 1.80, 1.80 },
-            { 7.80, 0.0, 2.10, 1.80 },
+            { 8.38, 0.0, 2.10, 1.80 },
+            { -6.0, 6.38, 0.70, 0.24 },
         },
     },
 }
@@ -68,6 +70,7 @@ Config.Distance = {
     laptop = 2.6,
     equipment = 3.6,
     place = 7.0,
+    invite = 10.0,              -- a new crew member has to stand this close to the entrance (or be inside)
 }
 
 -- ── Request limits (per player) ─────────────────────────────────────────────

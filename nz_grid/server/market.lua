@@ -63,7 +63,7 @@ function Market.CheckDeliveries()
         for i = #f.orders, 1, -1 do
             if f.orders[i].ready <= now then Market.Deliver(f, f.orders[i]) hit = true end
         end
-        if hit then Facilities.Sync(f, false) end
+        if hit then Facilities.Sync(f) end -- open benches look at the stock too
     end
 end
 

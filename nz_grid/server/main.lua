@@ -20,6 +20,9 @@ CreateThread(function()
         while true do Wait(Config.Sim.tick * 1000) Rigs.Tick() end
     end)
     CreateThread(function()
+        while true do Wait(4000) Core.Watch() end
+    end)
+    CreateThread(function()
         while true do Wait(5000) Market.CheckDeliveries() end
     end)
     CreateThread(function()

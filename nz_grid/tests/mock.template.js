@@ -42,7 +42,7 @@ const REQ = {
   'storage:take': (a) => { comp(a.serial).state = 'inventory'; return ok(); }, 'storage:store': (a) => { comp(a.serial).state = 'storage'; return ok(); },
   'storage:resell': (a) => { const c = comp(a.serial); S.components = S.components.filter((x) => x !== c); return ok({ price: Math.floor(D.items[c.item].price * D.resell * c.cond / 100) }); },
   'crew:perms': (a) => { S.crew.find((m) => m.id === a.id).perms = a.perms; return ok(); }, 'crew:remove': (a) => { S.crew = S.crew.filter((m) => m.id !== a.id); return ok(); },
-  'crew:invite': (a) => { S.crew.push({ id: 'P' + a.target, name: 'Player ' + a.target, perms: { ...a.perms }, accepted: false }); return ok(); },
+  'crew:invite': (a) => { S.crew.push({ id: 'MBR-' + a.target, name: 'Player ' + a.target, perms: { ...a.perms }, accepted: false }); return ok(); },
   'infra:upgrade': (a) => { S.facility.levels[a.key]++; return ok(); }, 'tier:upgrade': () => { S.facility.tier++; return ok(); }, buy: () => ok(), 'invite:answer': () => ok(),
   'admin:save': (a) => { Object.assign(DATA.admin.find((f) => f.id === a.id), a); return ok({ id: a.id, list: DATA.admin }); },
   'admin:create': (a) => { const id = Math.max(...DATA.admin.map((f) => f.id)) + 1; DATA.admin.push({ ...a, id, equipment: 0, crew: 0, inside: 0, online: 0, rigs: 0 }); return ok({ id, list: DATA.admin }); },

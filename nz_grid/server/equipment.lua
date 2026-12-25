@@ -10,23 +10,14 @@ function Equipment.Level(f, e)
     return n
 end
 
---- Parts mounted in a rack, slot -> component
+--- Parts mounted in a rack, slot -> component (the live table: read only)
 function Equipment.Parts(f, id)
-    local out = {}
-    for _, c in pairs(f.components) do if c.equip == id and c.state == 'installed' then out[c.slot] = c end end
-    return out
+    return f.partsOf[id] or {}
 end
 
 --- What a client needs to draw the room
 function Equipment.World(f)
     local out = {}
-    local bySlot = {}
-    for _, c in pairs(f.components) do
-        if c.state == 'installed' then
-            bySlot[c.equip] = bySlot[c.equip] or {}
-            bySlot[c.equip][c.slot] = c.item
-        end
-    end
     local powered = not f.tripped and not f.disconnected
     for id, e in pairs(f.equipment) do
         local r = e.rig
@@ -34,7 +25,9 @@ function Equipment.World(f)
         if r then
             if r.fault then state = 'fault' elseif r.running then state = f.temp >= Config.Sim.warn and 'warn' or 'on' end
         elseif powered then state = 'on' end
-        out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = bySlot[id] or {}, state = state, name = r and r.name }
+        local parts = {}
+        for slot, c in pairs(Equipment.Parts(f, id)) do parts[slot] = c.item end
+        out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = parts, state = state, name = r and r.name }
     end
     return out
 end
@@ -82,17 +75,18 @@ Core.Register('place', { args = { serial = V.serial, pos = V.obj(POS) }, where =
     if n >= Config.Placement.maxEquipment then return false, 'The facility is full' end
     local ok, level, parent = Placement.Check(f.shell, f.equipment, c.item, pos)
     if not ok then return false, level end
-    if carried and not Inv.Remove(ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
+    if carried and not Components.Locked(c, ctx.src, Inv.Remove, ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
     Components.Put(f, c, 'placed', c.serial)
     local e = { id = c.serial, item = c.item, x = pos.x, y = pos.y, z = pos.z, h = pos.h, parent = parent, level = level }
     if d.cat == 'rack' then
-        local num = 1
-        for _, o in pairs(f.equipment) do if o.rig then num = num + 1 end end
+        local used, num = {}, 1
+        for _, o in pairs(f.equipment) do if o.rig then used[o.rig.name] = true end end
+        while used[('Rig %02d'):format(num)] do num = num + 1 end
         e.rig = { name = ('Rig %02d'):format(num), booted = false, running = false, profile = 'balanced', coin = Config.CoinOrder[1] }
     end
     f.equipment[e.id] = e
     DB.SaveEquipment(f, e)
-    Rigs.Refresh(f)
+    Rigs.CheckLoad(f)
     Facilities.Sync(f)
     return true
 end)
@@ -100,7 +94,10 @@ end)
 Core.Register('move', { args = { equip = V.serial, pos = V.obj(POS) }, where = 'inside', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
     local f, e, pos = ctx.f, ctx.f.equipment[a.equip], snap(a.pos)
     if not e then return false, 'Not found' end
-    if not reach(ctx, pos) or not reach(ctx, e) then return false, 'You are too far away' end
+    -- in a big hall the old spot can be far away by now: being cleared at the old spot counts for two minutes
+    local s = Core.sessions[ctx.src]
+    local cleared = s.moving and s.moving.id == e.id and GetGameTimer() - s.moving.at < 120000
+    if not reach(ctx, pos) or not (cleared or reach(ctx, e)) then return false, 'You are too far away' end
     local free, why = movable(f, e)
     if not free then return false, why end
     local ok, level, parent = Placement.Check(f.shell, f.equipment, e.item, pos, e.id)
@@ -113,7 +110,9 @@ end)
 
 -- asked before the ghost appears, so nobody lines up a rack that may not move
 Core.Register('move:check', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 8, 5000 } }, function(ctx)
-    return movable(ctx.f, ctx.e)
+    local ok, why = movable(ctx.f, ctx.e)
+    if ok then Core.sessions[ctx.src].moving = { id = ctx.e.id, at = GetGameTimer() } end
+    return ok, why
 end)
 
 Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx)

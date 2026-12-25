@@ -29,7 +29,7 @@ function Facilities.New(row)
         autopay = row.autopay == 1 or row.autopay == true, bill = tonumber(row.bill) or 0, kwh = tonumber(row.kwh) or 0,
         billNext = tonumber(row.bill_next) or 0, disconnected = row.disconnected == 1 or row.disconnected == true,
         tripped = row.tripped == 1 or row.tripped == true, temp = tonumber(row.temp) or Config.Sim.ambient,
-        crew = {}, components = {}, equipment = {}, orders = {}, wallet = {}, live = nil,
+        crew = {}, components = {}, partsOf = {}, equipment = {}, orders = {}, wallet = {}, live = nil,
     }
     f.levels = Facilities.CleanLevels(decode(row.levels, {}), f.tier)
     for _, c in ipairs(Config.CoinOrder) do f.wallet[c] = 0 end
@@ -88,37 +88,82 @@ function Facilities.SendPublic(target)
 end
 
 --- Everybody inside (and at the laptop) gets the new state
+--- Changes are collected for a moment, so many requests cost one update instead of one each.
 function Facilities.Sync(f, worldToo)
-    for src, s in pairs(Core.sessions) do
-        if s.id == f.id then
-            if worldToo ~= false then TriggerClientEvent('nz_grid:world', src, Equipment.World(f)) end
-            if s.ui then TriggerClientEvent('nz_grid:push', src, Facilities.Snapshot(f, src)) end
+    if worldToo ~= false then f.syncWorld = true end
+    if f.syncing then return end
+    f.syncing = true
+    CreateThread(function()
+        Wait(300)
+        local world, base = f.syncWorld and Equipment.World(f)
+        f.syncing, f.syncWorld = false, false
+        if Facilities.list[f.id] ~= f then return end
+        for src, s in pairs(Core.sessions) do
+            if s.id == f.id then
+                if world then TriggerClientEvent('nz_grid:world', src, world) end
+                if s.ui then
+                    local snap
+                    snap, base = Facilities.Snapshot(f, src, base)
+                    TriggerClientEvent('nz_grid:push', src, snap)
+                end
+            end
         end
-    end
+    end)
+end
+
+--- Pages never see framework identifiers, only a key that means nothing outside this list
+function Facilities.CrewKey(m)
+    if not m.key then m.key = Core.Serial('crew') end
+    return m.key
+end
+
+local function byKey(f, key)
+    for _, m in pairs(f.crew) do if m.key == key then return m end end
+end
+
+--- A facility that changes hands starts clean: no crew, no auto-pay on a stranger's bank, no old debts
+function Facilities.Release(f)
+    for id in pairs(f.crew) do DB.DeleteCrew(f, id) end
+    f.crew = {}
+    f.owner, f.ownerName, f.autopay, f.bill, f.disconnected = nil, nil, false, 0, false
+    for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
 end
 
 -- ── the laptop's view ───────────────────────────────────────────────────────
-function Facilities.Snapshot(f, src)
-    local id = FW.Identifier(src)
-    local role = Core.Role(f, id)
-    local perms = {}
-    for _, p in ipairs(Core.PermOrder) do perms[p] = Core.Can(f, id, p) end
+--- The part that is the same for everybody looking at this facility
+local function shared(f)
     local live = f.live or Rigs.Refresh(f)
     local crew = {}
-    for _, m in pairs(f.crew) do crew[#crew + 1] = { id = m.identifier, name = m.name, perms = m.perms, accepted = m.accepted } end
+    for _, m in pairs(f.crew) do crew[#crew + 1] = { id = Facilities.CrewKey(m), name = m.name, perms = m.perms, accepted = m.accepted } end
     table.sort(crew, function(a, b) return a.name < b.name end)
     return {
-        now = Core.Now(), role = role == 'owner' and 'owner' or role and 'crew' or 'admin', perms = perms,
         facility = { id = f.id, label = f.label, shell = f.shell, shellLabel = Config.Shells[f.shell].label, tier = f.tier, maxTier = f.maxTier, levels = f.levels,
             owner = f.ownerName, pool = f.pool, crewMax = Sim.Level('security', f.levels.security),
             tierPrice = f.tier < f.maxTier and Config.TierPrice[f.tier + 1] or nil },
         power = { load = live.load, capacity = live.capacity, grid = live.grid, generators = live.generators, tripped = f.tripped, disconnected = f.disconnected,
             online = live.online, rigs = live.rigs, cooling = live.cooling, heat = live.heat, temp = Sim.Round(f.temp, 1), target = live.target,
             bill = Sim.Round(f.bill, 2), kwh = Sim.Round(f.kwh, 2), rate = Config.Billing.rate, next = f.billNext, floor = Config.Billing.floor, autopay = f.autopay },
-        rigs = Rigs.View(f), components = Components.View(f, src), capacity = Components.Capacity(f), used = Components.Used(f),
+        rigs = Rigs.View(f), components = Components.View(f), capacity = Components.Capacity(f), used = Components.Used(f),
         orders = Market.View(f), wallet = f.wallet, prices = Market.PriceView(), crew = crew,
         network = Sim.Level('network', f.levels.network),
     }
+end
+
+--- base = result of an earlier call for the same facility, so several viewers cost little more than one
+function Facilities.Snapshot(f, src, base)
+    base = base or shared(f)
+    local id = FW.Identifier(src)
+    local role = Core.Role(f, id)
+    local out, perms = {}, {}
+    for k, v in pairs(base) do out[k] = v end
+    for _, p in ipairs(Core.PermOrder) do perms[p] = Core.Can(f, id, p) end
+    out.now, out.role, out.perms = Core.Now(), role == 'owner' and 'owner' or role and 'crew' or 'admin', perms
+    local mine = Components.Pockets(src)
+    if #mine > 0 then
+        out.components = table.move(base.components, 1, #base.components, 1, {})
+        table.move(mine, 1, #mine, #out.components + 1, out.components)
+    end
+    return out, base
 end
 
 -- ── entering and leaving ────────────────────────────────────────────────────
@@ -130,7 +175,7 @@ end
 Facilities.Gate = gate
 
 function Facilities.Put(src, f)
-    Core.sessions[src] = { id = f.id, ui = false }
+    Core.sessions[src] = { id = f.id, ui = false, at = GetGameTimer() }
     SetPlayerRoutingBucket(src, Config.Interior.bucketBase + f.id)
 end
 
@@ -167,6 +212,7 @@ Core.Register('buy', { facility = 'arg', args = { id = V.int(1, 1e9) }, where = 
     if not FW.Charge(ctx.src, f.price, 'facility-purchase') then f.owner = nil return false, 'You can not afford this' end
     f.ownerName = FW.Name(ctx.src)
     f.billNext = Core.Now() + Config.Billing.reviewHours * 3600
+    f.autopay, f.bill, f.disconnected = false, 0, false
     f.crew[ctx.id] = nil
     DB.SaveFacility(f)
     DB.DeleteCrew(f, ctx.id)
@@ -258,7 +304,10 @@ Core.Register('crew:invite', { args = { target = V.int(1, 65535), perms = PERMS 
     local f = ctx.f
     if a.target == ctx.src then return false, 'You already own this place' end
     local id = FW.Identifier(a.target)
-    if not id then return false, 'No player with this ID' end
+    -- they answer at the door anyway; without this an owner could look up every player on the server
+    local s, p, e = Core.sessions[a.target], Core.PlayerPos(a.target), f.entrance
+    local close = s and s.id == f.id or p and GetPlayerRoutingBucket(a.target) == 0 and #(p - vector3(e.x, e.y, e.z)) <= Config.Distance.invite
+    if not id or not close then return false, 'This player is not at the entrance' end
     if f.crew[id] then return false, 'Already in your crew or invited' end
     local n = 0
     for _ in pairs(f.crew) do n = n + 1 end
@@ -270,8 +319,8 @@ Core.Register('crew:invite', { args = { target = V.int(1, 65535), perms = PERMS 
     return true
 end)
 
-Core.Register('crew:perms', { args = { id = V.str(80), perms = PERMS }, where = 'laptop', perm = 'owner', limit = { 15, 5000 } }, function(ctx, a)
-    local m = ctx.f.crew[a.id]
+Core.Register('crew:perms', { args = { id = V.serial, perms = PERMS }, where = 'laptop', perm = 'owner', limit = { 15, 5000 } }, function(ctx, a)
+    local m = byKey(ctx.f, a.id)
     if not m then return false, 'Not in your crew' end
     m.perms = a.perms
     DB.SaveCrew(ctx.f, m)
@@ -279,12 +328,12 @@ Core.Register('crew:perms', { args = { id = V.str(80), perms = PERMS }, where = 
     return true
 end)
 
-Core.Register('crew:remove', { args = { id = V.str(80) }, where = 'laptop', perm = 'owner', limit = { 6, 5000 } }, function(ctx, a)
-    local f, m = ctx.f, ctx.f.crew[a.id]
+Core.Register('crew:remove', { args = { id = V.serial }, where = 'laptop', perm = 'owner', limit = { 6, 5000 } }, function(ctx, a)
+    local f, m = ctx.f, byKey(ctx.f, a.id)
     if not m then return false, 'Not in your crew' end
-    f.crew[a.id] = nil
-    DB.DeleteCrew(f, a.id)
-    local src = FW.Source(a.id)
+    f.crew[m.identifier] = nil
+    DB.DeleteCrew(f, m.identifier)
+    local src = FW.Source(m.identifier)
     if src then
         if Core.sessions[src] and Core.sessions[src].id == f.id then Facilities.Eject(src) end
         Core.Notify(src, 'warning', 'Crew', ('You are no longer part of %s'):format(f.label))

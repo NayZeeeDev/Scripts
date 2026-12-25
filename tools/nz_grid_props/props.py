@@ -21,9 +21,9 @@ MB = (-0.36, -0.02, 0.105)                   # motherboard tray seat inside the 
 MOBO_W, MOBO_D = 0.305, 0.245
 SCREWS = [(-0.136, -0.106), (0.136, -0.106), (0.136, 0.106), (-0.136, 0.106)]
 SCREW_Z = 0.0145
-CPU_AT, RAM_AT, M2_AT = (-0.035, 0.035, 0.0205), (0.062, 0.035, 0.0165), (-0.03, -0.055, 0.0165)
+CPU_AT, RAM_AT, M2_AT = (-0.035, 0.035, 0.0162), (0.062, 0.035, 0.0165), (-0.03, -0.055, 0.0165)
 PSU = [(0.10, -0.03, 0.083), (0.33, -0.03, 0.083)]
-PSU_SCREWS = [(-0.066, -0.094, 0.043), (0.066, -0.094, 0.043)]   # flange holes, relative to a PSU
+PSU_SCREWS = [(-0.066, -0.0955, 0.035), (0.066, -0.0955, 0.035)]   # flange holes, relative to a PSU
 COOL = (0.0, 0.205, BAY + 0.035)
 COOL_SCREWS = [(-0.555, -0.031, 0.105), (0.555, -0.031, 0.105)]
 RAIL_Z = 0.03                                # riser top above the tier rails
@@ -484,7 +484,7 @@ def generator(kind):
         # armoured conduit outlet, down the right side of the front
         cx, cz = W / 2 - .085, bz + .085
         b.cyl('nickel', (cx, fy - .012, cz), .030, .024, 'y', 16)
-        pts = [(cx, fy - .02, cz), (cx, fy - .06, cz - .006), (cx, fy - .09, cz - .034), (cx, fy - .10, .030)]
+        pts = [(cx, fy - .010, cz), (cx, fy - .021, cz - .012), (cx, fy - .025, cz - .034), (cx, fy - .025, .006)]
         if b.mid:
             for p, q in zip(pts[:-1], pts[1:]):
                 _tube(b, 'rubber', p, q, .019, 12)
@@ -615,8 +615,8 @@ def screw(b):
 
 # ── companion shells ───────────────────────────────────────────────────────
 SHELLS = {
-    'compact': dict(w=9.0, d=7.0, h=3.4, lights=(3, 2), bench=(3.55, 0.6, 90), panel=(-3.0, 3.44)),
-    'industrial': dict(w=18.0, d=13.0, h=5.6, lights=(4, 3), bench=(8.0, 0.0, 90), panel=(-6.0, 6.44)),
+    'compact': dict(w=9.0, d=7.0, h=3.4, lights=(3, 2), bench=(4.08, 0.6, 90), panel=(-3.0, 3.44)),
+    'industrial': dict(w=18.0, d=13.0, h=5.6, lights=(4, 4), bench=(8.58, 0.0, 90), panel=(-6.0, 6.44)),
 }
 DOOR_W, DOOR_H = 1.30, 2.30
 BENCH = (1.70, .75, .90)       # length, depth, top height

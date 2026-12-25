@@ -20,7 +20,9 @@ function Bridge.OnLoaded(cb)
     -- the resource was started while the character is already playing
     CreateThread(function()
         Wait(1500)
-        if NetworkIsPlayerActive(PlayerId()) and GetEntityModel(PlayerPedId()) ~= 0 then cb() end
+        local playing
+        if fw == 'esx' then playing = exports['es_extended']:getSharedObject().IsPlayerLoaded() else playing = LocalPlayer.state.isLoggedIn end
+        if playing then cb() end -- not during character selection: the event above comes later
     end)
 end
 

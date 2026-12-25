@@ -136,11 +136,13 @@ Core.Register('bench:open', { args = { equip = V.serial }, where = 'equipment', 
     local parts, gpus = filled(f, e.id)
     local mounted, stock = {}, {}
     for slot, c in pairs(parts) do mounted[slot] = { serial = c.serial, item = c.item, cond = Sim.Round(c.cond, 1) } end
-    for _, c in ipairs(Components.View(f, ctx.src)) do
-        local cat = Catalog.Items[c.item].cat
-        if (c.state == 'storage' or c.state == 'inventory') and Config.Bench.seconds[cat] then stock[#stock + 1] = c end
+    for _, list in ipairs({ Components.View(f), Components.Pockets(ctx.src) }) do
+        for _, c in ipairs(list) do
+            if (c.state == 'storage' or c.state == 'inventory') and Config.Bench.seconds[Catalog.Items[c.item].cat] then stock[#stock + 1] = c end
+        end
     end
-    local ms = {}
+    local busy, ms = {}, {}
+    for slot, who in pairs(e.busy or {}) do if who ~= ctx.src then busy[slot] = true end end
     for cat in pairs(Config.Bench.seconds) do ms[cat] = Bench.Duration(f, cat) end
-    return { id = e.id, item = e.item, name = e.rig.name, slots = Catalog.Items[e.item].slots, gpus = gpus, mounted = mounted, stock = stock, ms = ms, booted = e.rig.booted }
+    return { id = e.id, item = e.item, name = e.rig.name, slots = Catalog.Items[e.item].slots, gpus = gpus, mounted = mounted, stock = stock, ms = ms, booted = e.rig.booted, busy = busy }
 end)

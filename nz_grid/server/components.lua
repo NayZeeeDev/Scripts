@@ -10,6 +10,21 @@
 
 Components = { carried = {} }
 
+-- f.partsOf[rack][slot] = part, kept in step with every state change
+local function index(f, c)
+    if c.state ~= 'installed' then return end
+    f.partsOf[c.equip] = f.partsOf[c.equip] or {}
+    f.partsOf[c.equip][c.slot] = c
+end
+
+local function unindex(f, c)
+    local t = f and c.equip and f.partsOf[c.equip]
+    if t and t[c.slot] == c then
+        t[c.slot] = nil
+        if not next(t) then f.partsOf[c.equip] = nil end
+    end
+end
+
 function Components.Track(c)
     if c.state == 'inventory' or not c.facility then
         c.facility, c.state = nil, 'inventory'
@@ -17,7 +32,7 @@ function Components.Track(c)
         return c
     end
     local f = Facilities.Get(c.facility)
-    if f then f.components[c.serial] = c end
+    if f then f.components[c.serial] = c index(f, c) end
     return c
 end
 
@@ -38,7 +53,8 @@ function Components.HeldBy(identifier)
 end
 
 function Components.Delete(c)
-    if c.facility and Facilities.Get(c.facility) then Facilities.Get(c.facility).components[c.serial] = nil end
+    local f = c.facility and Facilities.Get(c.facility)
+    if f then unindex(f, c) f.components[c.serial] = nil end
     Components.carried[c.serial] = nil
     DB.DeleteComponent(c.serial)
 end
@@ -46,14 +62,16 @@ end
 --- Moves a part into a facility store or slot
 function Components.Put(f, c, state, equip, slot)
     Components.carried[c.serial] = nil
+    if c.facility then unindex(Facilities.Get(c.facility), c) end
     c.facility, c.state, c.holder, c.equip, c.slot = f.id, state, nil, equip, slot
     f.components[c.serial] = c
+    index(f, c)
     DB.SaveComponent(c)
 end
 
 function Components.Carry(c, identifier)
     local f = c.facility and Facilities.Get(c.facility)
-    if f then f.components[c.serial] = nil end
+    if f then unindex(f, c) f.components[c.serial] = nil end
     c.facility, c.state, c.holder, c.equip, c.slot = nil, 'inventory', identifier, nil, nil
     Components.carried[c.serial] = c
     DB.SaveComponent(c)
@@ -89,11 +107,17 @@ function Components.Available(f, src, serial)
     return c, true
 end
 
-function Components.View(f, src)
+function Components.View(f)
     local out = {}
     for _, c in pairs(f.components) do
         out[#out + 1] = { serial = c.serial, item = c.item, cond = Sim.Round(c.cond, 1), state = c.state, equip = c.equip, slot = c.slot }
     end
+    return out
+end
+
+--- Parts the player carries
+function Components.Pockets(src)
+    local out = {}
     for _, s in ipairs(Inv.List(src)) do
         local c = Components.carried[s.serial]
         if c and c.item == s.item then out[#out + 1] = { serial = c.serial, item = c.item, cond = Sim.Round(c.cond, 1), state = 'inventory' } end
@@ -105,11 +129,22 @@ function Components.ResellPrice(c)
     return math.floor(Catalog.Items[c.item].price * Config.ResellRate * c.cond / 100)
 end
 
+--- Runs an inventory call with the part reserved: an inventory that waits in between can not be used
+--- to sell or take the same part a second time.
+function Components.Locked(c, src, fn, ...)
+    if c.lock then return false end
+    c.lock = src
+    local ok, r = pcall(fn, ...)
+    c.lock = nil
+    if not ok then Core.Log('error', 'inventory call failed: ' .. tostring(r)) end
+    return ok and r
+end
+
 -- ── requests ────────────────────────────────────────────────────────────────
 Core.Register('storage:take', { args = { serial = V.serial }, where = 'laptop', perm = 'storage', limit = { 12, 5000 } }, function(ctx, a)
     local c = ctx.f.components[a.serial]
     if not c or c.state ~= 'storage' or c.lock then return false, 'This part is not in storage' end
-    if not Inv.Add(ctx.src, c.item, c.serial, c.cond) then return false, 'You can not carry this' end
+    if not Components.Locked(c, ctx.src, Inv.Add, ctx.src, c.item, c.serial, c.cond) then return false, 'You can not carry this' end
     Components.Carry(c, ctx.id)
     Facilities.Sync(ctx.f, false)
     return true
@@ -119,7 +154,7 @@ Core.Register('storage:store', { args = { serial = V.serial }, where = 'laptop',
     local c = Components.carried[a.serial]
     if not c or c.lock then return false, 'You do not have this part' end
     if not Components.HasSpace(ctx.f) then return false, 'The storage is full' end
-    if not Inv.Has(ctx.src, c.item, c.serial) or not Inv.Remove(ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
+    if not Inv.Has(ctx.src, c.item, c.serial) or not Components.Locked(c, ctx.src, Inv.Remove, ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
     Components.Put(ctx.f, c, 'storage')
     Facilities.Sync(ctx.f, false)
     return true

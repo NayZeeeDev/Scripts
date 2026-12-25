@@ -156,7 +156,7 @@ function Grid.Enter(id)
     local d = Grid.Try('enter', { id = id })
     if not d then Grid.moving = false return end
     fade(true)
-    -- if the game closes in here, the next login starts at the entrance instead of on the sea bed
+    -- if the game closes in here, the next login starts at the entrance instead of under the map
     SetResourceKvp('nz_grid:back', json.encode(d.back))
     FreezeEntityPosition(PlayerPedId(), true)
     Grid.inside = { id = id, shell = d.shell, label = d.label }
@@ -193,7 +193,7 @@ local function outside(back)
     Ghost.Cancel()
     Bench.Abort()
     Grid.moving = true
-    fade(true)
+    if back then fade(true) end
     Grid.inside = nil
     clearRoom()
     if back then goTo(back) end
@@ -209,11 +209,13 @@ function Grid.Leave()
     if d then outside(d.back) end
 end
 
--- the server put us out (removed from the crew, facility deleted ...)
+-- the server put us out: removed from the crew, facility deleted, or (without a position) we are already somewhere else
 RegisterNetEvent('nz_grid:leave', function(back) outside(back) end)
 
 RegisterNetEvent('nz_grid:world', function(list)
-    if Grid.inside then World.Apply(list) end
+    if not Grid.inside then return end
+    World.Apply(list)
+    Bench.Refresh()
 end)
 
 RegisterNetEvent('nz_grid:useItem', function(item, serial)
@@ -242,9 +244,10 @@ Bridge.OnLoaded(function()
     greeted = true
     TriggerServerEvent('nz_grid:hello')
     local back = GetResourceKvpString('nz_grid:back')
-    if back and not Grid.inside then
+    -- only used when the character really stands under the map; the next visit overwrites it
+    if back and not Grid.inside and #(GetEntityCoords(PlayerPedId()) - origin()) < 80.0 then
+        goTo(json.decode(back))
         DeleteResourceKvp('nz_grid:back')
-        if #(GetEntityCoords(PlayerPedId()) - origin()) < 200.0 then goTo(json.decode(back)) end
     end
 end)
 

@@ -274,9 +274,37 @@ function Core.Forget(src)
     hits[src], strikes[src] = nil, nil
 end
 
+-- ── session watchdog ────────────────────────────────────────────────────────
+-- Death and hospital, jail, /bring, a teleport: whoever is no longer in the room loses the session,
+-- the private routing bucket and any part they had reserved.
+function Core.Watch()
+    local now, list = GetGameTimer(), {}
+    for src, s in pairs(Core.sessions) do list[#list + 1] = { src, s } end
+    for _, x in ipairs(list) do
+        local src, s = x[1], x[2]
+        local f, bucket = Facilities.Get(s.id), GetPlayerRoutingBucket(src)
+        local mine = Config.Interior.bucketBase + s.id
+        local gone = not f or bucket ~= mine
+        if not gone and now - s.at > 15000 then
+            local p = Core.LocalPos(src, f, 10.0)
+            s.misses = p and 0 or (s.misses or 0) + 1
+            gone = s.misses >= 2
+            local l = Config.Shells[f.shell].laptop
+            if p and s.ui and not near2d(p, l, Config.Distance.laptop + 1.5) then s.ui = false end
+        end
+        if gone and Core.sessions[src] == s then
+            Core.sessions[src] = nil
+            Bench.Drop(src)
+            if bucket == mine then SetPlayerRoutingBucket(src, 0) end
+            TriggerClientEvent('nz_grid:leave', src) -- clears the room, no teleport
+        end
+    end
+    for src, job in pairs(Bench.jobs) do if now > job.stop then Bench.Drop(src) end end
+end
+
 -- ── ids ─────────────────────────────────────────────────────────────────────
 local CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', gpu = 'GPU', storage = 'STU', order = 'ORD' }
+local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', gpu = 'GPU', storage = 'STU', order = 'ORD', crew = 'MBR' }
 
 function Core.Serial(kind)
     local out = {}
