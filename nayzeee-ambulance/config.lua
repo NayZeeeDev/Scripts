@@ -148,6 +148,8 @@ Config.Downed = {
     crawlTurn    = 70.0,        -- degrees per second while turning
     callEms      = { key = 'G', cooldown = 60 },
     giveUp       = { key = 'E', hold = 3000, after = 60 },   -- hold time (ms); only after this many seconds down
+    helpUpMax    = 2,           -- a stabilised patient can be helped up on scene when nothing is worse than this severity;
+                                -- anything worse has to be treated first
     respawnAfter = 120,         -- seconds dead before you can respawn at the hospital
     respawnFee   = 500,
     respawns     = {            -- used when no department has a recovery bed placed
@@ -261,10 +263,25 @@ Config.Cpr = {
     clockAfter    = 120,                -- seconds on the bleed-out clock after a pulse comes back
 }
 
+Config.Stretcher = {
+    perVehicle = 1,             -- stretchers one ambulance can have out
+    reach      = 2.6,           -- metres from the back doors
+    find       = 5.0,           -- 'Lift onto the stretcher' finds a free one this close
+    abandon    = 1200,          -- an empty stretcher nobody touched for this many seconds is removed
+    slideMs    = 1400,
+}
+
+Config.Dispatch = {
+    respondKey = 'J',           -- medics: accept the newest call
+    showFor    = 25,            -- seconds the call card stays
+    blip       = { sprite = 153, colour = 1, scale = 1.0 },
+}
+
 Config.Transfusion = {
     seconds      = 45,          -- one bag
     clockPerBag  = 180,         -- seconds added to the bleed-out clock
     distance     = 3.0,
+    needClock    = 0.95,        -- only offered while the clock is under this share of Config.Downed.clock
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -480,22 +497,26 @@ Config.Attach = {
         kitcase_closed = { bone = 57005, pos = vector3(0.38, 0.0, 0.0), rot = vector3(0.0, -90.0, 90.0) },
         defib        = { bone = 57005, pos = vector3(0.32, 0.0, 0.0), rot = vector3(0.0, -90.0, 90.0) },
     },
-    -- the medic pushing: the cot sits in front of the medic, both hands on the bar
-    stretcherPush = { bone = 0, pos = vector3(0.0, 1.55, -0.98), rot = vector3(0.0, 0.0, 180.0) },
-    -- a patient on a surface: from the prop's origin to the pelvis, heading relative to the prop
+    -- the medic pushing: the cot sits in front, the foot-end bar in the hands
+    stretcherPush = { bone = 0, pos = vector3(0.0, 1.42, -0.97), rot = vector3(0.0, 0.0, 0.0) },
+    -- where a patient lies: pos = middle of the mattress / table TOP from the prop's origin, heading relative to
+    -- the prop. The script measures the body once per animation and lifts it so the back rests on that surface.
     lie = {
-        stretcher       = { pos = vector3(0.0, 0.0, 0.98), heading = 0.0 },
-        stretcher_low   = { pos = vector3(0.0, 0.0, 0.52), heading = 0.0 },
-        exam_bed        = { pos = vector3(0.0, 0.0, 0.88), heading = 0.0 },
-        xray_table      = { pos = vector3(0.0, 0.0, 0.86), heading = 0.0 },
-        procedure_table = { pos = vector3(0.0, 0.0, 0.92), heading = 0.0 },
-        donation_chair  = { pos = vector3(0.0, 0.0, 0.62), heading = 0.0 },
+        stretcher       = { pos = vector3(0.0, 0.05, 0.885), heading = 180.0 },
+        stretcher_low   = { pos = vector3(0.0, 0.05, 0.465), heading = 180.0 },
+        exam            = { pos = vector3(0.0, 0.0, 0.720), heading = 0.0 },
+        xray            = { pos = vector3(0.0, 0.0, 0.825), heading = 0.0 },
+        procedure       = { pos = vector3(0.0, 0.0, 0.900), heading = 0.0 },
+        donation        = { pos = vector3(0.0, -0.08, 0.500), heading = 0.0, sit = true },
     },
-    -- the cot in the back of each vehicle, from the vehicle's origin; door = rear door ids; bay = where the medic works
+    -- vehicles that carry a stretcher (key = spawn name), offsets from the vehicle's origin.
+    -- cot = the stretcher inside · doors = rear door ids · stand = the IV pole · cam = the medic's view of the patient
     vehicles = {
-        ambulance = { cot = vector3(0.0, -2.35, 0.32), rot = vector3(0.0, 0.0, 0.0), rear = vector3(0.0, -4.6, 0.0),
-                      doors = { 2, 3 }, iv = vector3(0.55, -1.9, 1.05), cam = vector3(-0.55, -3.6, 1.35) },
+        ambulance = { cot = vector3(-0.18, -1.62, -0.36), heading = 0.0, doors = { 2, 3 },
+                      stand = vector3(0.42, -0.95, -0.36), cam = vector3(0.75, -3.0, 1.15) },
     },
+    lieLift  = 0.95,            -- first guess of the body height before it has been measured
+    lieBack  = 0.11,            -- how far the pelvis bone sits above the mattress
     ivBag = { pos = vector3(0.0, -0.06, 1.86), rot = vector3(0.0, 0.0, 0.0) },   -- bag hook on nz_amb_ivstand
     kneel = { cpr = vector3(0.62, 0.08, 0.0) },                                   -- the medic beside the chest
 }
