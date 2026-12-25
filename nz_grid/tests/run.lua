@@ -1,0 +1,381 @@
+--[[ Headless server test. lua5.4 tests/run.lua <resource dir>
+     NZ_GRID_DB="socket;database;user" also runs every statement on a real MariaDB and restarts the server half way. ]]
+local ROOT = arg[1] or '.'
+package.path = ROOT .. '/tests/?.lua;' .. package.path
+local S = require('stubs')
+local pass, fail = 0, 0
+local function ok(c, msg) if c then pass = pass + 1 else fail = fail + 1 S.print('  FAIL ' .. msg) end end
+local function eq(a, b, msg) ok(a == b, ('%s (got %s, want %s)'):format(msg, tostring(a), tostring(b))) end
+local function section(t) S.print('== ' .. t) end
+
+local FILES = { 'shared/config.lua', 'shared/catalog.lua', 'shared/props.lua', 'shared/sim.lua', 'shared/placement.lua', 'bridge/server.lua', 'server/db.lua', 'server/core.lua',
+    'server/facilities.lua', 'server/components.lua', 'server/equipment.lua', 'server/bench.lua', 'server/rigs.lua', 'server/power.lua', 'server/market.lua', 'server/admin.lua', 'server/main.lua' }
+local function boot()
+    S.net, S.threads, S.client = {}, {}, {}
+    for _, f in ipairs(FILES) do assert(loadfile(ROOT .. '/' .. f))() end
+    Config.Limits.burst = 1e9 -- the play-through is faster than a person; limits have their own section
+    S.pump()
+    for _, c in pairs(Core.Callbacks) do c.opts.realLimit = c.opts.limit c.opts.limit = { 1e9, 1 } end
+end
+if S.sql then for _, t in ipairs({ 'ledger', 'prices', 'wallets', 'orders', 'equipment', 'components', 'crew', 'facilities' }) do S.sql('DELETE FROM nz_grid_' .. t) end end
+boot()
+math.randomseed(11)
+
+local O = Config.Interior.origin
+local function at(src, x, y, z) S.players[src].pos = vector3(O.x + x, O.y + y, O.z + (z or 1)) end
+local function good(r, msg) ok(r.ok, msg .. (r.ok and '' or ': ' .. tostring(r.err))) return r.data end
+local function bad(r, code, msg) ok(not r.ok and (code == nil or tostring(r.code):find(code, 1, true) or tostring(r.err):find(code, 1, true)), msg .. (' (got ok=%s code=%s err=%s)'):format(tostring(r.ok), tostring(r.code), tostring(r.err))) end
+
+local ADMIN, OWNER, CREW, THIEF = 1, 2, 3, 4
+S.join(ADMIN, 'Ada', 0, { admin = true })
+S.join(OWNER, 'Otto', 400000)
+S.join(CREW, 'Cleo', 50000)
+S.join(THIEF, 'Theo', 900000)
+local DOOR = { x = 100.0, y = 200.0, z = 30.0, h = 90.0 }
+local LV = { power = 1, cooling = 1, workbench = 1, network = 1, storage = 2, security = 1, automation = 1 }
+local function spec(o) local t = { label = 'Dock 7', shell = 'compact', price = 60000, tier = 2, maxTier = 4, entrance = DOOR, job = '', gang = '', levels = LV } for k, v in pairs(o or {}) do t[k] = v end return t end
+
+section('registry')
+bad(S.call(OWNER, 'admin:create', spec()), 'admin', 'players can not create facilities')
+local id = good(S.call(ADMIN, 'admin:create', spec()), 'admin creates a facility').id
+local f = Facilities.Get(id)
+ok(f and f.levels.storage == 2 and f.tier == 2, 'facility has its levels')
+bad(S.call(ADMIN, 'admin:create', spec({ entrance = { x = 0 / 0, y = 1, z = 1, h = 0 } })), 'args', 'NaN coordinates are refused')
+bad(S.call(ADMIN, 'admin:create', spec({ label = '<img src=x>' })), 'args', 'markup in a label is refused')
+
+section('buying and entering')
+S.players[OWNER].pos = vector3(130, 200, 30)
+bad(S.call(OWNER, 'buy', { id = id }), 'distance', 'buying from 30 m away')
+S.players[OWNER].pos = vector3(101, 200, 30)
+good(S.call(OWNER, 'buy', { id = id }), 'owner buys')
+eq(S.players[OWNER].fw.PlayerData.money.bank, 340000, 'price was charged')
+S.players[THIEF].pos = vector3(101, 200, 30)
+bad(S.call(THIEF, 'buy', { id = id }), 'already has', 'second buyer')
+eq(S.players[THIEF].fw.PlayerData.money.bank, 900000, 'second buyer keeps the money')
+bad(S.call(THIEF, 'enter', { id = id }), 'perm', 'strangers can not enter')
+good(S.call(OWNER, 'enter', { id = id }), 'owner enters')
+eq(S.players[OWNER].bucket, Config.Interior.bucketBase + id, 'own routing bucket')
+
+section('market and delivery')
+at(OWNER, 0, -3)
+bad(S.call(OWNER, 'market:order', { items = { nz_rack_10 = 1 } }), 'distance', 'ordering without being at the laptop')
+local seat = Config.Shells.compact.seat
+local function laptop(src) at(src, seat.x, seat.y) end
+laptop(OWNER)
+good(S.call(OWNER, 'laptop:open'), 'laptop opens')
+bad(S.call(OWNER, 'market:order', { items = { nz_rack_30 = 1 } }), 'tier 3', 'tier gate on orders')
+bad(S.call(OWNER, 'market:order', { items = { nz_rack_10 = -4 } }), 'args', 'negative quantity')
+bad(S.call(OWNER, 'market:order', { items = { nz_rack_10 = 1.5 } }), 'args', 'fractional quantity')
+bad(S.call(OWNER, 'market:order', { items = { money = 1 } }), 'args', 'unknown item')
+bad(S.call(OWNER, 'market:order', { items = { nz_gpu_f100 = 30, nz_gpu_f140 = 30, nz_mobo_v2 = 1 } }), 'at most', 'order size')
+local before = S.players[OWNER].fw.PlayerData.money.bank
+good(S.call(OWNER, 'market:order', { items = { nz_rack_10 = 1, nz_generator_3kw = 1, nz_storage_crate = 1, nz_cooling_bank = 1 }, kits = { starter = 1 } }), 'order parts and a kit')
+local want = 1400 + 6500 + 750 + 900 + Catalog.KitPrice(Catalog.Kits[1])
+eq(before - S.players[OWNER].fw.PlayerData.money.bank, want, 'server priced the order')
+S.advance(60000)
+eq(Components.Used(f), 4 + 11, 'pending order reserves space')
+local n = 0 for _ in pairs(f.components) do n = n + 1 end
+eq(n, 0, 'nothing arrives early')
+S.advance(300000)
+n = 0 for _ in pairs(f.components) do n = n + 1 end
+eq(n, 15, 'delivery puts every part in storage')
+local serials = {}
+for s, c in pairs(f.components) do ok(s:match('^%u%u%u%-%w+$') and c.cond == 100, 'serial and condition') serials[c.item] = serials[c.item] or {} table.insert(serials[c.item], s) end
+eq(#serials.nz_gpu_f100, 4, 'four cards')
+
+section('storage')
+local gpuS = serials.nz_gpu_f100[1]
+good(S.call(OWNER, 'storage:take', { serial = gpuS }), 'take a part')
+eq(#Inv.List(OWNER), 1, 'item is in the pockets')
+ok(f.components[gpuS] == nil and Components.carried[gpuS].holder == 'CID2', 'part left the facility')
+bad(S.call(OWNER, 'storage:take', { serial = gpuS }), 'not in storage', 'no second copy')
+good(S.call(OWNER, 'storage:store', { serial = gpuS }), 'store it again')
+eq(#Inv.List(OWNER), 0, 'item is gone from the pockets')
+S.players[OWNER].full = true
+bad(S.call(OWNER, 'storage:take', { serial = gpuS }), 'carry', 'full pockets')
+S.players[OWNER].full = nil
+ok(f.components[gpuS].state == 'storage', 'part stays in storage when it can not be carried')
+before = S.players[OWNER].fw.PlayerData.money.bank
+local spare = serials.nz_rack_10[2]
+good(S.call(OWNER, 'storage:resell', { serial = spare }), 'resell')
+eq(S.players[OWNER].fw.PlayerData.money.bank - before, math.floor(1400 * Config.ResellRate), 'resale value')
+bad(S.call(OWNER, 'storage:resell', { serial = spare }), 'not in storage', 'no double sale')
+
+section('placement')
+at(OWNER, -1, 1)
+local rack = serials.nz_rack_10[1]
+local function pos(x, y, z, h, p) return { x = x, y = y, z = z or 0, h = h or 0, parent = p } end
+bad(S.call(OWNER, 'place', { serial = rack, pos = pos(-4.2, 1) }), 'wall', 'through the wall')
+bad(S.call(OWNER, 'place', { serial = rack, pos = pos(0, -2.5) }), 'free', 'in front of the door')
+bad(S.call(OWNER, 'place', { serial = rack, pos = pos(-1, 1, 1.5) }), 'floor', 'floating')
+bad(S.call(OWNER, 'place', { serial = gpuS, pos = pos(-1, 1) }), 'can not be placed', 'cards are not furniture')
+good(S.call(OWNER, 'place', { serial = rack, pos = pos(-2, 2, 0, 0) }), 'place the rack')
+bad(S.call(OWNER, 'place', { serial = serials.nz_generator_3kw[1], pos = pos(-2.2, 2.1) }), 'in the way', 'overlap')
+good(S.call(OWNER, 'place', { serial = serials.nz_generator_3kw[1], pos = pos(-3.5, -1, 0, 90) }), 'place the generator')
+good(S.call(OWNER, 'place', { serial = serials.nz_storage_crate[1], pos = pos(-2, -2.8) }), 'place the crate')
+eq(Components.Capacity(f), 80 + 25, 'crate adds space')
+at(OWNER, 4, -3)
+bad(S.call(OWNER, 'move', { equip = rack, pos = pos(-3, 2.5) }), 'far', 'moving from across the room')
+
+section('assembly')
+at(OWNER, -2, 1)
+local function mount(src, slot, serial, early)
+    local r = S.call(src, 'bench:begin', { equip = rack, slot = slot, serial = serial })
+    if not r.ok then return r end
+    if early then return S.call(src, 'bench:finish', { token = r.data.token, equip = rack }) end
+    S.advance(r.data.ms, 500)
+    return S.call(src, 'bench:finish', { token = r.data.token, equip = rack })
+end
+bad(mount(OWNER, 'cpu', serials.nz_cpu_c4[1]), 'motherboard first', 'step order')
+bad(mount(OWNER, 'mobo', serials.nz_cpu_c4[1]), 'does not fit', 'wrong part in a slot')
+bad(mount(OWNER, 'mobo', serials.nz_mobo_lite[1], true), 'too quick', 'finishing instantly')
+bad(S.call(OWNER, 'bench:finish', { token = 5, equip = rack }), 'again', 'made-up token')
+good(mount(OWNER, 'mobo', serials.nz_mobo_lite[1]), 'motherboard')
+good(mount(OWNER, 'cpu', serials.nz_cpu_c4[1]), 'cpu')
+good(mount(OWNER, 'ram', serials.nz_ram_16[1]), 'ram')
+good(mount(OWNER, 'm2', serials.nz_m2_512[1]), 'drive')
+good(mount(OWNER, 'psu', serials.nz_psu_dual_3k[1]), 'power supply')
+good(mount(OWNER, 'cooling', serials.nz_cooling_bank[1]), 'cooling')
+for i = 1, 3 do good(mount(OWNER, Catalog.GpuSlot(i), serials.nz_gpu_f100[i]), 'card ' .. i) end
+bad(mount(OWNER, 'gpu_11', serials.nz_gpu_f100[4]), 'no such slot', 'slot outside the rack')
+bad(mount(OWNER, 'gpu_02', serials.nz_gpu_f100[4]), 'already', 'occupied slot')
+laptop(OWNER) good(S.call(OWNER, 'storage:take', { serial = serials.nz_gpu_f100[4] }), 'carry the last card') at(OWNER, -2, 1)
+good(mount(OWNER, 'gpu_04', serials.nz_gpu_f100[4]), 'fit a card from the pockets')
+eq(#Inv.List(OWNER), 0, 'carried card left the pockets')
+bad(S.call(OWNER, 'bench:remove', { equip = rack, slot = 'mobo' }), 'off the board', 'board under load')
+bad(S.call(OWNER, 'pack', { equip = rack }), 'parts first', 'packing a full rack')
+
+section('running')
+laptop(OWNER)
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'first boot', 'no start before the boot check')
+local boot_ = good(S.call(OWNER, 'rig:boot', { rig = rack }), 'boot check')
+ok(boot_.pass and #boot_.checks == 9, 'all nine checks pass')
+good(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'start')
+ok(math.abs(f.live.load - (0.72 + 0.035 + 0.045 + 0.008 + 0.005 + 0.11 + 0.15)) < 0.002, 'load adds up: ' .. f.live.load)
+at(OWNER, -2, 1)
+bad(S.call(OWNER, 'move', { equip = rack, pos = pos(-2, 1.5) }), 'Stop the rig', 'powered rigs stay put')
+bad(S.call(OWNER, 'bench:remove', { equip = rack, slot = 'gpu_01' }), 'Stop the rig', 'no parts out of a running rig')
+local w0, c0 = f.wallet.CDR, f.components[gpuS].cond
+S.advance(3600000, 60000)
+local mined = f.wallet.CDR - w0
+local expect = Sim.CoinsPerHour('CDR', 4 * 38) * (1 - Config.Pools.harbor.fee)
+ok(math.abs(mined - expect) / expect < 0.03, ('one hour of coins: %.3f, expected %.3f'):format(mined, expect))
+ok(f.components[gpuS].cond < c0 and f.components[gpuS].cond > 98, 'cards wear a little: ' .. f.components[gpuS].cond)
+ok(math.abs(f.kwh - f.live.load * (S.ms - 0) / 3.6e6) < 1.2 and f.kwh > 1, 'energy is recorded: ' .. f.kwh)
+ok(f.bill > 20 and f.bill < 80, 'bill grows: ' .. f.bill)
+laptop(OWNER)
+good(S.call(OWNER, 'rig:set', { rig = rack, profile = 'performance', coin = 'ATH' }), 'profile and coin')
+bad(S.call(OWNER, 'rig:set', { rig = rack, profile = 'turbo' }), 'args', 'unknown profile')
+
+section('wallet')
+bad(S.call(OWNER, 'wallet:sell', { coin = 'CDR', amount = f.wallet.CDR + 5 }), 'Not enough', 'selling more than there is')
+bad(S.call(OWNER, 'wallet:sell', { coin = 'CDR', amount = -5 }), 'args', 'negative sale')
+bad(S.call(OWNER, 'wallet:sell', { coin = 'CDR', amount = 1 / 0 }), 'args', 'infinite sale')
+bad(S.call(OWNER, 'wallet:sell', { coin = 'CDR', amount = 0.000002 }), 'less than', 'dust sale')
+before = S.players[OWNER].fw.PlayerData.money.bank
+local bal, price = f.wallet.CDR, Market.prices.CDR.price
+good(S.call(OWNER, 'wallet:sell', { coin = 'CDR', amount = bal }), 'sell everything')
+eq(S.players[OWNER].fw.PlayerData.money.bank - before, math.floor(bal * price * (1 - Config.Market.sellFee)), 'payout at the server price')
+eq(f.wallet.CDR, 0, 'balance is empty')
+
+section('breaker')
+f.levels.power = 1
+local cap = Config.Levels.power[1]
+Config.Levels.power[1] = 0.5
+f.equipment[serials.nz_generator_3kw[1]].off = true
+local gd = Catalog.Items.nz_generator_3kw local gkw = gd.kw gd.kw = 0
+good(S.call(OWNER, 'rig:power', { rig = rack, on = false }), 'stop')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'tripped', 'overload trips the breaker')
+ok(f.tripped and not f.equipment[rack].rig.running, 'everything is off')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'Reset the breaker', 'no start on a tripped breaker')
+Config.Levels.power[1], gd.kw = cap, gkw
+good(S.call(OWNER, 'power:reset'), 'reset')
+ok(not f.equipment[rack].rig.running, 'without automation the rig stays off')
+f.levels.automation = 3 f.tripped, f.equipment[rack].rig.resume = true, true
+good(S.call(OWNER, 'power:reset'), 'reset with automation')
+ok(f.equipment[rack].rig.running, 'automation brings the rig back')
+
+section('heat')
+local cool = Config.Sim.degreesPerKw
+Config.Sim.degreesPerKw, Config.Levels.cooling[1] = 400, 0
+local cb = Catalog.Items.nz_cooling_bank.cool Catalog.Items.nz_cooling_bank.cool = 0
+f.levels.automation = 2
+S.advance(120000, 60000)
+eq(f.equipment[rack].rig.profile, 'eco', 'automation drops to Eco')
+f.levels.automation = 1
+S.advance(900000, 60000)
+eq(f.equipment[rack].rig.fault, 'overheat', 'rigs shut down when the room overheats')
+Config.Sim.degreesPerKw, Config.Levels.cooling[1] = cool, 2.0 Catalog.Items.nz_cooling_bank.cool = cb
+S.advance(1800000, 60000)
+ok(f.temp < 30, 'the room cools down again: ' .. f.temp)
+laptop(OWNER)
+good(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'restart after cooling')
+
+section('billing')
+f.bill, f.billNext = 6000, os.time() + 30
+S.advance(120000, 60000)
+ok(f.disconnected and not f.equipment[rack].rig.running, 'unpaid bill above the floor cuts the supply')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'disconnected', 'no start without supply')
+before = S.players[OWNER].fw.PlayerData.money.bank
+local due = math.ceil(f.bill)
+good(S.call(OWNER, 'power:pay'), 'pay')
+eq(before - S.players[OWNER].fw.PlayerData.money.bank, due, 'exact amount')
+ok(not f.disconnected and f.bill == 0, 'supply is back')
+good(S.call(OWNER, 'power:auto', { on = true }), 'auto-pay on')
+f.bill, f.billNext = 1234.5, os.time() + 30
+before = S.players[OWNER].fw.PlayerData.money.bank
+S.advance(120000, 60000)
+eq(before - S.players[OWNER].fw.PlayerData.money.bank, 1234, 'auto-pay takes the bill')
+
+section('crew')
+laptop(OWNER)
+good(S.call(OWNER, 'crew:invite', { target = CREW, perms = { rigs = true, storage = true, build = false, sell = false, power = false } }), 'invite')
+S.players[CREW].pos = vector3(101, 200, 30)
+bad(S.call(CREW, 'enter', { id = id }), 'perm', 'an open invitation is not a key')
+good(S.call(CREW, 'invite:answer', { id = id, accept = true }), 'accept')
+good(S.call(CREW, 'enter', { id = id }), 'crew enters')
+laptop(CREW)
+good(S.call(CREW, 'laptop:open'), 'crew opens the laptop')
+bad(S.call(CREW, 'wallet:sell', { coin = 'ATH', amount = 0.1 }), 'perm', 'no selling without the permission')
+bad(S.call(CREW, 'crew:perms', { id = 'CID3', perms = { sell = true } }), 'perm', 'crew can not promote itself')
+bad(S.call(CREW, 'tier:upgrade'), 'perm', 'crew can not upgrade')
+bad(S.call(CREW, 'power:auto', { on = true }), 'perm', 'crew can not touch auto-pay')
+at(CREW, -2, 1)
+bad(S.call(CREW, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = gpuS }), 'perm', 'crew without build')
+laptop(OWNER)
+good(S.call(OWNER, 'crew:perms', { id = 'CID3', perms = { rigs = true, storage = true, build = true, sell = true, power = true } }), 'grant')
+good(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'upgrade within the tier')
+bad(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'tier first', 'level is capped by the tier')
+
+section('race: two people, one part, one slot')
+laptop(OWNER)
+S.call(OWNER, 'rig:power', { rig = rack, on = false })
+S.call(OWNER, 'market:order', { items = { nz_gpu_f140 = 2 } })
+S.advance(400000)
+local extra = {}
+for s, c in pairs(f.components) do if c.item == 'nz_gpu_f140' then extra[#extra + 1] = s end end
+at(OWNER, -2, 1) at(CREW, -2, 1)
+local r1 = S.call(OWNER, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = extra[1] })
+good(r1, 'first builder reserves the part')
+bad(S.call(CREW, 'bench:begin', { equip = rack, slot = 'gpu_06', serial = extra[1] }), 'using', 'same part')
+bad(S.call(CREW, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = extra[2] }), 'already working', 'same slot')
+laptop(CREW)
+bad(S.call(CREW, 'storage:take', { serial = extra[1] }), 'not in storage', 'reserved part can not be taken')
+bad(S.call(CREW, 'storage:resell', { serial = extra[1] }), 'not in storage', 'reserved part can not be sold')
+S.net.playerDropped[1] = S.net.playerDropped[1]
+S.fire(OWNER, 'playerDropped')
+ok(not next(f.equipment[rack].busy) and not f.components[extra[1]].lock, 'a dropped player frees the part and the slot')
+S.players[OWNER].bucket = 0
+S.players[OWNER].pos = vector3(101, 200, 30)
+good(S.call(OWNER, 'enter', { id = id }), 'owner is back')
+at(OWNER, 4, -3)
+bad(S.call(OWNER, 'leave'), 'distance', 'leaving from the far corner')
+at(OWNER, 0, -3)
+laptop(OWNER) good(S.call(OWNER, 'crew:remove', { id = 'CID3' }), 'remove from crew')
+eq(S.players[CREW].bucket, 0, 'removed crew is put outside')
+
+section('stacking')
+local g = Facilities.New({ id = 9999, label = 'Hall', shell = 'industrial', price = 1, tier = 3, max_tier = 5, entrance = json.encode(DOOR), levels = '{}' })
+local list = {}
+local function put(sid, item, p) local a, l, par = Placement.Check('industrial', list, item, p) if a then list[sid] = { id = sid, item = item, x = p.x, y = p.y, z = p.z, h = p.h, parent = par, level = l } end return a, l end
+ok(put('A', 'nz_rack_30', pos(0, 0)), 'base')
+for i, s in ipairs({ 'B', 'C' }) do
+    local base = list[i == 1 and 'A' or 'B']
+    local st = Placement.StackOn(base)
+    ok(put(s, 'nz_rack_30', st), 'level ' .. (i + 1))
+end
+local top = Placement.StackOn(list.C)
+local a, why = put('D', 'nz_rack_10', top)
+ok(not a and why:find('3 high'), 'a fourth level is refused')
+a, why = put('E', 'nz_rack_10', Placement.StackOn(list.A))
+ok(not a and why:find('already a rack on top'), 'one rack per rack')
+a, why = Placement.Check('industrial', list, 'nz_generator_3kw', Placement.StackOn(list.C))
+ok(not a, 'generators do not stack')
+Facilities.list[9999] = nil
+
+section('attack matrix: every callback')
+local names = {} for k in pairs(Core.Callbacks) do names[#names + 1] = k end table.sort(names)
+local junk = { nil, false, 'x', 7, {}, { id = 'a' }, { id = id, serial = {}, equip = 4, rig = true, slot = 'gpu_99', coin = 'BTC', amount = 'all', token = {}, items = { 1, 2 }, pos = 'here' },
+    { id = id, serial = "GPU-1'; DROP TABLE x;--", equip = '../..', rig = '%s%s', target = 1e300, perms = { root = true } } }
+local money0 = S.players[THIEF].fw.PlayerData.money.bank
+S.players[THIEF].pos = vector3(5000, 5000, 5000)
+local errs0 = #S.printed
+for _, nme in ipairs(names) do
+    for i = 1, 8 do
+        local r = S.call(THIEF, nme, junk[i])
+        ok(not r.ok, nme .. ' refused for a stranger with junk ' .. i)
+    end
+    -- a stranger with well-formed arguments, no session, from far away
+    local r = S.call(THIEF, nme, { id = id, serial = gpuS, equip = rack, rig = rack, slot = 'gpu_05', coin = 'CDR', amount = 1, token = 1234, on = true, accept = true, key = 'power', pool = 'harbor', item = 'nz_rack_10', target = 3, items = { nz_rack_10 = 1 }, perms = { sell = true }, pos = pos(1, 1),
+        label = 'Mine', shell = 'compact', price = 0, tier = 1, maxTier = 5, entrance = DOOR, levels = LV })
+    ok(not r.ok, nme .. ' refused for a stranger with valid arguments: ' .. tostring(r.code))
+    -- inside the owner's session but in the wrong bucket
+    if Core.Callbacks[nme].opts.facility == nil then
+        Core.sessions[THIEF] = { id = id }
+        r = S.call(THIEF, nme, { serial = gpuS, equip = rack, rig = rack, slot = 'gpu_05', coin = 'CDR', amount = 1, token = 1234, on = true, key = 'power', pool = 'harbor', item = 'nz_rack_10', target = 3, items = { nz_rack_10 = 1 }, perms = { sell = true }, id = 'CID3', pos = pos(1, 1) })
+        ok(not r.ok and r.code == 'bucket', nme .. ' needs the right bucket')
+        Core.sessions[THIEF] = nil
+    end
+end
+for i = errs0 + 1, #S.printed do ok(not S.printed[i]:find('failed:'), 'no handler crashed: ' .. S.printed[i]) end
+eq(S.players[THIEF].fw.PlayerData.money.bank, money0, 'nobody got paid')
+bad(S.call(THIEF, 'toString', {}), 'unknown', 'unknown callback')
+bad(S.call(THIEF, { 1 }, {}), 'unknown', 'name is not a string')
+for _, nme in ipairs(names) do
+    local o = Core.Callbacks[nme].opts
+    ok(o.realLimit and o.realLimit[1] <= 15, nme .. ' has its own rate limit')
+    ok(o.admin or o.where or o.facility == nil and (nme == 'laptop:close' or nme == 'bench:cancel'), nme .. ' has a distance check, is admin only, or only ends something')
+end
+
+section('rate limits')
+Config.Limits.burst = 30
+Core.Callbacks['power:pay'].opts.limit = { 3, 5000 }
+laptop(OWNER) S.advance(6000)
+local last
+for _ = 1, 4 do last = S.call(OWNER, 'power:pay') end
+eq(last.code, 'rate', 'fourth request in five seconds')
+S.advance(6000)
+ok(S.call(OWNER, 'power:pay').code ~= 'rate', 'allowed again later')
+for _ = 1, 40 do last = S.call(THIEF, 'entrance', { id = id }) end
+eq(last.code, 'rate', 'all requests together are limited')
+Config.Limits.burst = 1e9
+
+if S.sql then
+    section('restart on the real database')
+    S.advance(6000)
+    laptop(OWNER)
+    S.call(OWNER, 'market:order', { items = { nz_gpu_f180 = 2 } })
+    S.call(OWNER, 'rig:boot', { rig = rack }) S.call(OWNER, 'rig:power', { rig = rack, on = true })
+    good(S.call(OWNER, 'storage:take', { serial = extra[2] }), 'carry a card over the restart')
+    S.advance(60000)
+    local snap = { bill = f.bill, bank = f.wallet.ATH, orders = #f.orders, cond = f.components[gpuS].cond, run = f.equipment[rack].rig.running, x = f.equipment[rack].x, price = Market.prices.ATH.price, used = Components.Used(f) }
+    S.fire(nil, 'onResourceStop', 'nz_grid') S.pump()
+    eq(S.players[OWNER].bucket, 0, 'stopping the resource puts players back in the world')
+    boot()
+    f = Facilities.Get(id)
+    ok(f ~= nil and f.owner == 'CID2' and f.levels.network == 2, 'facility, owner and levels survive')
+    ok(math.abs(f.bill - snap.bill) < 0.01, 'bill survives')
+    ok(math.abs(f.wallet.ATH - snap.bank) < 1e-5, 'wallet survives')
+    eq(#f.orders, snap.orders, 'open orders survive')
+    ok(math.abs(f.components[gpuS].cond - snap.cond) < 0.002, 'condition survives')
+    ok(snap.run and f.equipment[rack].rig.running and f.equipment[rack].x == snap.x, 'rack position and running state survive')
+    ok(math.abs(Market.prices.ATH.price - snap.price) < 0.001, 'coin prices survive')
+    eq(Components.Used(f), snap.used, 'storage survives')
+    ok(Components.carried[extra[2]] and Components.carried[extra[2]].holder == 'CID2', 'carried part survives')
+    S.pump()
+    eq(tonumber(S.sql('SELECT COUNT(*) AS n FROM nz_grid_ledger')[1].n) > 5, true, 'ledger is written')
+    Config.Limits.burst = 1e9
+end
+
+section('admin clean-up')
+good(S.call(ADMIN, 'admin:reset', { id = id }), 'computer reset')
+ok(not f.equipment[rack].rig.booted, 'rigs need a first boot again')
+good(S.call(ADMIN, 'admin:owner', { id = id, target = 0 }), 'remove the owner')
+ok(f.owner == nil and next(f.crew) == nil, 'owner and crew are gone')
+good(S.call(ADMIN, 'admin:delete', { id = id }), 'delete')
+ok(Facilities.Get(id) == nil, 'facility is gone')
+S.pump()
+if S.sql then for _, t in ipairs({ 'components', 'equipment', 'orders', 'wallets', 'crew' }) do eq(tonumber(S.sql('SELECT COUNT(*) AS n FROM nz_grid_' .. t .. ' WHERE facility_id IS NOT NULL')[1].n), 0, t .. ' rows are gone too') end end
+for _, l in ipairs(S.printed) do if l:find('^%^1') then ok(false, 'console error: ' .. l) end end
+S.print(('\n%d passed, %d failed, %d statements'):format(pass, fail, S.writes))
+os.exit(fail == 0 and 0 or 1)

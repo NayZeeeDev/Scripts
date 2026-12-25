@@ -1,0 +1,294 @@
+--[[
+    nz_grid - facilities: loading, entering and leaving, buying, upgrades, crew
+]]
+
+Facilities = { list = {}, ready = false }
+
+local function decode(s, fallback)
+    local ok, v = pcall(json.decode, s or '')
+    if ok and type(v) == 'table' then return v end
+    return fallback
+end
+
+function Facilities.Get(id) return Facilities.list[id] end
+
+function Facilities.CleanLevels(levels, tier)
+    local out = {}
+    for _, k in ipairs(Config.InfraOrder) do
+        out[k] = math.max(1, math.min(tier, math.floor(tonumber(levels and levels[k]) or 1)))
+    end
+    return out
+end
+
+function Facilities.New(row)
+    local f = {
+        id = row.id, label = row.label, shell = Config.Shells[row.shell] and row.shell or 'compact', price = tonumber(row.price) or 0,
+        tier = row.tier, maxTier = row.max_tier, entrance = decode(row.entrance, { x = 0.0, y = 0.0, z = 0.0, h = 0.0 }),
+        job = row.job, gang = row.gang, owner = row.owner, ownerName = row.owner_name,
+        pool = Config.Pools[row.pool] and row.pool or Config.PoolOrder[1],
+        autopay = row.autopay == 1 or row.autopay == true, bill = tonumber(row.bill) or 0, kwh = tonumber(row.kwh) or 0,
+        billNext = tonumber(row.bill_next) or 0, disconnected = row.disconnected == 1 or row.disconnected == true,
+        tripped = row.tripped == 1 or row.tripped == true, temp = tonumber(row.temp) or Config.Sim.ambient,
+        crew = {}, components = {}, equipment = {}, orders = {}, wallet = {}, live = nil,
+    }
+    f.levels = Facilities.CleanLevels(decode(row.levels, {}), f.tier)
+    for _, c in ipairs(Config.CoinOrder) do f.wallet[c] = 0 end
+    Facilities.list[f.id] = f
+    return f
+end
+
+function Facilities.Load()
+    for _, row in ipairs(DB.Query('SELECT * FROM nz_grid_facilities')) do Facilities.New(row) end
+    for _, r in ipairs(DB.Query('SELECT * FROM nz_grid_crew')) do
+        local f = Facilities.list[r.facility_id]
+        if f then f.crew[r.identifier] = { identifier = r.identifier, name = r.name, perms = decode(r.perms, {}), accepted = r.accepted == 1 or r.accepted == true } end
+    end
+    for _, r in ipairs(DB.Query('SELECT * FROM nz_grid_components')) do
+        local d = Catalog.Items[r.item]
+        if d then Components.Track({ serial = r.serial, facility = r.facility_id, item = r.item, cond = tonumber(r.cond) or 0, state = r.state, holder = r.holder, equip = r.equip_id, slot = r.slot }) end
+    end
+    for _, r in ipairs(DB.Query('SELECT * FROM nz_grid_equipment')) do
+        local f = Facilities.list[r.facility_id]
+        local comp = f and f.components[r.id]
+        if comp then
+            local e = { id = r.id, item = r.item, x = tonumber(r.x), y = tonumber(r.y), z = tonumber(r.z), h = tonumber(r.h), parent = r.parent }
+            if Catalog.Items[r.item].cat == 'rack' then
+                local g = decode(r.rig, {})
+                e.rig = { name = g.name or 'Rig', booted = g.booted == true, running = g.running == true, profile = Config.Profiles[g.profile] and g.profile or 'balanced',
+                    coin = Config.Coins[g.coin] and g.coin or Config.CoinOrder[1], fault = g.fault, resume = g.resume == true }
+            end
+            f.equipment[e.id] = e
+        end
+    end
+    for _, r in ipairs(DB.Query('SELECT * FROM nz_grid_orders ORDER BY ready_at')) do
+        local f = Facilities.list[r.facility_id]
+        if f then f.orders[#f.orders + 1] = { id = r.id, items = decode(r.items, {}), total = r.total, buyer = r.buyer, at = r.ordered_at, ready = r.ready_at } end
+    end
+    for _, r in ipairs(DB.Query('SELECT * FROM nz_grid_wallets')) do
+        local f = Facilities.list[r.facility_id]
+        if f and f.wallet[r.coin] then f.wallet[r.coin] = tonumber(r.balance) or 0 end
+    end
+    for _, f in pairs(Facilities.list) do
+        for _, e in pairs(f.equipment) do e.level = Equipment.Level(f, e) end
+        Rigs.Refresh(f)
+    end
+    Facilities.ready = true
+end
+
+-- ── what clients may know about facilities they are not inside ─────────────
+function Facilities.Public(f)
+    return { id = f.id, label = f.label, entrance = f.entrance, sale = f.owner == nil, price = f.owner == nil and f.price or nil }
+end
+
+function Facilities.SendPublic(target)
+    local out = {}
+    for _, f in pairs(Facilities.list) do out[#out + 1] = Facilities.Public(f) end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    TriggerClientEvent('nz_grid:facilities', target or -1, out)
+end
+
+--- Everybody inside (and at the laptop) gets the new state
+function Facilities.Sync(f, worldToo)
+    for src, s in pairs(Core.sessions) do
+        if s.id == f.id then
+            if worldToo ~= false then TriggerClientEvent('nz_grid:world', src, Equipment.World(f)) end
+            if s.ui then TriggerClientEvent('nz_grid:push', src, Facilities.Snapshot(f, src)) end
+        end
+    end
+end
+
+-- ── the laptop's view ───────────────────────────────────────────────────────
+function Facilities.Snapshot(f, src)
+    local id = FW.Identifier(src)
+    local role = Core.Role(f, id)
+    local perms = {}
+    for _, p in ipairs(Core.PermOrder) do perms[p] = Core.Can(f, id, p) end
+    local live = f.live or Rigs.Refresh(f)
+    local crew = {}
+    for _, m in pairs(f.crew) do crew[#crew + 1] = { id = m.identifier, name = m.name, perms = m.perms, accepted = m.accepted } end
+    table.sort(crew, function(a, b) return a.name < b.name end)
+    return {
+        now = Core.Now(), role = role == 'owner' and 'owner' or role and 'crew' or 'admin', perms = perms,
+        facility = { id = f.id, label = f.label, shell = f.shell, shellLabel = Config.Shells[f.shell].label, tier = f.tier, maxTier = f.maxTier, levels = f.levels,
+            owner = f.ownerName, pool = f.pool, crewMax = Sim.Level('security', f.levels.security),
+            tierPrice = f.tier < f.maxTier and Config.TierPrice[f.tier + 1] or nil },
+        power = { load = live.load, capacity = live.capacity, grid = live.grid, generators = live.generators, tripped = f.tripped, disconnected = f.disconnected,
+            online = live.online, rigs = live.rigs, cooling = live.cooling, heat = live.heat, temp = Sim.Round(f.temp, 1), target = live.target,
+            bill = Sim.Round(f.bill, 2), kwh = Sim.Round(f.kwh, 2), rate = Config.Billing.rate, next = f.billNext, floor = Config.Billing.floor, autopay = f.autopay },
+        rigs = Rigs.View(f), components = Components.View(f, src), capacity = Components.Capacity(f), used = Components.Used(f),
+        orders = Market.View(f), wallet = f.wallet, prices = Market.PriceView(), crew = crew,
+        network = Sim.Level('network', f.levels.network),
+    }
+end
+
+-- ── entering and leaving ────────────────────────────────────────────────────
+local function gate(f, src)
+    if f.job and FW.Job(src) ~= f.job then return false, 'Only for ' .. f.job end
+    if f.gang and FW.Gang(src) ~= f.gang then return false, 'Only for ' .. f.gang end
+    return true
+end
+Facilities.Gate = gate
+
+function Facilities.Put(src, f)
+    Core.sessions[src] = { id = f.id, ui = false }
+    SetPlayerRoutingBucket(src, Config.Interior.bucketBase + f.id)
+end
+
+function Facilities.Eject(src, quiet)
+    local s = Core.sessions[src]
+    if not s then return end
+    Core.sessions[src] = nil
+    Bench.Drop(src)
+    SetPlayerRoutingBucket(src, 0)
+    local f = Facilities.list[s.id]
+    TriggerClientEvent('nz_grid:leave', src, f and f.entrance or nil)
+    if not quiet then Core.Notify(src, 'info', nil, 'You were taken back to the entrance') end
+end
+
+Core.Register('entrance', { facility = 'arg', args = { id = V.int(1, 1e9) }, where = 'entrance', limit = { 6, 5000 } }, function(ctx)
+    local f = ctx.f
+    local role = Core.Role(f, ctx.id)
+    local mine = f.crew[ctx.id]
+    local pass, why = gate(f, ctx.src)
+    return {
+        id = f.id, label = f.label, shell = Config.Shells[f.shell].label, tier = f.tier, maxTier = f.maxTier, price = f.price, sale = f.owner == nil,
+        role = role == 'owner' and 'owner' or role and 'crew' or nil, invited = mine ~= nil and not mine.accepted, blocked = not pass and why or nil,
+        funds = FW.Balance(ctx.src, Config.Money.account), levels = f.levels, power = Sim.Level('power', f.levels.power), storage = Sim.Level('storage', f.levels.storage),
+        crew = Sim.Level('security', f.levels.security),
+    }
+end)
+
+Core.Register('buy', { facility = 'arg', args = { id = V.int(1, 1e9) }, where = 'entrance', limit = { 2, 5000 } }, function(ctx)
+    local f = ctx.f
+    if f.owner then return false, 'This facility already has an owner' end
+    local pass, why = gate(f, ctx.src)
+    if not pass then return false, why end
+    f.owner = ctx.id -- taken before the money call, so two buyers can never both pay
+    if not FW.Charge(ctx.src, f.price, 'facility-purchase') then f.owner = nil return false, 'You can not afford this' end
+    f.ownerName = FW.Name(ctx.src)
+    f.billNext = Core.Now() + Config.Billing.reviewHours * 3600
+    f.crew[ctx.id] = nil
+    DB.SaveFacility(f)
+    DB.DeleteCrew(f, ctx.id)
+    DB.Ledger(f, ctx.id, 'purchase', -f.price)
+    Facilities.SendPublic()
+    return true
+end)
+
+Core.Register('enter', { facility = 'arg', args = { id = V.int(1, 1e9) }, where = 'entrance', perm = 'member', adminBypass = true, limit = { 3, 5000 } }, function(ctx)
+    local f = ctx.f
+    if Core.sessions[ctx.src] then return false, 'You are already inside a facility' end
+    local pass, why = gate(f, ctx.src)
+    if not pass and not FW.IsAdmin(ctx.src) then return false, why end
+    Facilities.Put(ctx.src, f)
+    return { shell = f.shell, world = Equipment.World(f), label = f.label, back = f.entrance }
+end)
+
+Core.Register('leave', { where = 'exit', limit = { 4, 5000 } }, function(ctx)
+    local f = ctx.f
+    Core.sessions[ctx.src] = nil
+    Bench.Drop(ctx.src)
+    SetPlayerRoutingBucket(ctx.src, 0)
+    return { back = f.entrance }
+end)
+
+Core.Register('invite:answer', { facility = 'arg', args = { id = V.int(1, 1e9), accept = V.bool }, where = 'entrance', limit = { 3, 5000 } }, function(ctx, a)
+    local m = ctx.f.crew[ctx.id]
+    if not m or m.accepted then return false, 'There is no open invitation' end
+    if a.accept then
+        m.accepted, m.name = true, FW.Name(ctx.src)
+        DB.SaveCrew(ctx.f, m)
+        Core.Notify(FW.Source(ctx.f.owner), 'success', 'Crew', m.name .. ' joined your crew')
+    else
+        ctx.f.crew[ctx.id] = nil
+        DB.DeleteCrew(ctx.f, ctx.id)
+    end
+    Facilities.Sync(ctx.f, false)
+    return true
+end)
+
+-- ── laptop session ──────────────────────────────────────────────────────────
+Core.Register('laptop:open', { where = 'laptop', perm = 'member', adminBypass = true, limit = { 5, 5000 } }, function(ctx)
+    Core.sessions[ctx.src].ui = true
+    return Facilities.Snapshot(ctx.f, ctx.src)
+end)
+
+Core.Register('laptop:close', { limit = { 10, 5000 } }, function(ctx)
+    Core.sessions[ctx.src].ui = false
+    return true
+end)
+
+-- ── upgrades (owner) ────────────────────────────────────────────────────────
+function Facilities.InfraPrice(key, level)
+    return math.floor(Config.Infrastructure[key].price * Config.UpgradeFactor ^ (level - 1))
+end
+
+Core.Register('infra:upgrade', { args = { key = V.key(Config.Infrastructure) }, where = 'laptop', perm = 'owner', limit = { 4, 5000 } }, function(ctx, a)
+    local f = ctx.f
+    local lvl = f.levels[a.key]
+    if lvl >= Config.MaxTier then return false, 'Already at the highest level' end
+    if lvl >= f.tier then return false, 'Upgrade the facility tier first' end
+    local price = Facilities.InfraPrice(a.key, lvl)
+    if not FW.Charge(ctx.src, price, 'facility-upgrade') then return false, 'You can not afford this' end
+    f.levels[a.key] = lvl + 1
+    DB.SaveFacility(f)
+    DB.Ledger(f, ctx.id, 'upgrade', -price, a.key)
+    Rigs.Refresh(f)
+    Facilities.Sync(f, false)
+    return true
+end)
+
+Core.Register('tier:upgrade', { where = 'laptop', perm = 'owner', limit = { 3, 5000 } }, function(ctx)
+    local f = ctx.f
+    if f.tier >= f.maxTier then return false, 'This building can not grow any further' end
+    local price = Config.TierPrice[f.tier + 1]
+    if not price then return false, 'Not available' end
+    if not FW.Charge(ctx.src, price, 'facility-tier') then return false, 'You can not afford this' end
+    f.tier = f.tier + 1
+    DB.SaveFacility(f)
+    DB.Ledger(f, ctx.id, 'tier', -price, 'tier ' .. f.tier)
+    Facilities.Sync(f, false)
+    return true
+end)
+
+-- ── crew (owner) ────────────────────────────────────────────────────────────
+local PERMS = V.map(V.key(Core.Perms), V.bool, 8)
+
+Core.Register('crew:invite', { args = { target = V.int(1, 65535), perms = PERMS }, where = 'laptop', perm = 'owner', limit = { 4, 10000 } }, function(ctx, a)
+    local f = ctx.f
+    if a.target == ctx.src then return false, 'You already own this place' end
+    local id = FW.Identifier(a.target)
+    if not id then return false, 'No player with this ID' end
+    if f.crew[id] then return false, 'Already in your crew or invited' end
+    local n = 0
+    for _ in pairs(f.crew) do n = n + 1 end
+    if n >= Sim.Level('security', f.levels.security) then return false, 'All crew seats are taken' end
+    f.crew[id] = { identifier = id, name = FW.Name(a.target), perms = a.perms, accepted = false }
+    DB.SaveCrew(f, f.crew[id])
+    Core.Notify(a.target, 'info', 'Crew invitation', ('You are invited to %s. Go to the entrance to answer.'):format(f.label), 9000)
+    Facilities.Sync(f, false)
+    return true
+end)
+
+Core.Register('crew:perms', { args = { id = V.str(80), perms = PERMS }, where = 'laptop', perm = 'owner', limit = { 15, 5000 } }, function(ctx, a)
+    local m = ctx.f.crew[a.id]
+    if not m then return false, 'Not in your crew' end
+    m.perms = a.perms
+    DB.SaveCrew(ctx.f, m)
+    Facilities.Sync(ctx.f, false)
+    return true
+end)
+
+Core.Register('crew:remove', { args = { id = V.str(80) }, where = 'laptop', perm = 'owner', limit = { 6, 5000 } }, function(ctx, a)
+    local f, m = ctx.f, ctx.f.crew[a.id]
+    if not m then return false, 'Not in your crew' end
+    f.crew[a.id] = nil
+    DB.DeleteCrew(f, a.id)
+    local src = FW.Source(a.id)
+    if src then
+        if Core.sessions[src] and Core.sessions[src].id == f.id then Facilities.Eject(src) end
+        Core.Notify(src, 'warning', 'Crew', ('You are no longer part of %s'):format(f.label))
+    end
+    Facilities.Sync(f, false)
+    return true
+end)

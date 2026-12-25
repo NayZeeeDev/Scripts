@@ -20,6 +20,7 @@ static class Program
                 case "ydr": return BuildYdr(args[1], args[2], args[3]);
                 case "ytd": return BuildYtd(args[1], args[2], args[3]);
                 case "ytyp": return BuildYtyp(args[1], args[2]);
+                case "batch": return Batch(args[1], args[2]);
                 case "inspect": return Inspect(args[1], args.Length > 2 ? args[2] : null);
                 default: return Usage();
             }
@@ -33,7 +34,7 @@ static class Program
 
     static int Usage()
     {
-        Console.WriteLine("usage:\n  cwtool ydr  <in.ydr.xml>  <ddsFolder> <out.ydr>\n  cwtool ytd  <in.ytd.xml>  <ddsFolder> <out.ytd>\n  cwtool ytyp <in.ytyp.xml> <out.ytyp>\n  cwtool inspect <file.ydr|.ytd|.ytyp> [reexport.xml]");
+        Console.WriteLine("usage:\n  cwtool ydr  <in.ydr.xml>  <ddsFolder> <out.ydr>\n  cwtool ytd  <in.ytd.xml>  <ddsFolder> <out.ytd>\n  cwtool ytyp <in.ytyp.xml> <out.ytyp>\n  cwtool batch <xmlFolder> <outFolder>   (converts every ydr/ytd/ytyp xml, reloads and checks the result)\n  cwtool inspect <file.ydr|.ytd|.ytyp> [reexport.xml]");
         return 1;
     }
 
@@ -71,6 +72,53 @@ static class Program
         File.WriteAllBytes(outPath, data);
         Console.WriteLine($"wrote {outPath} ({data.Length} bytes)");
         return 0;
+    }
+
+    // Converts a whole folder, then loads every binary back: textures must resolve, lods, bones, bounds and lights must survive.
+    static int Batch(string inDir, string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        int bad = 0;
+        foreach (var path in Directory.GetFiles(inDir, "*.xml").OrderBy(p => p))
+        {
+            var name = Path.GetFileNameWithoutExtension(path); // strip .xml
+            var dds = Path.Combine(inDir, Path.GetFileNameWithoutExtension(name));
+            var o = Path.Combine(outDir, name);
+            if (name.EndsWith(".ydr")) File.WriteAllBytes(o, XmlYdr.GetYdr(LoadDoc(path), dds).Save());
+            else if (name.EndsWith(".ytd")) File.WriteAllBytes(o, XmlYtd.GetYtd(LoadDoc(path), dds).Save());
+            else if (name.EndsWith(".ytyp")) File.WriteAllBytes(o, XmlMeta.GetRSCData(LoadDoc(path)));
+        }
+        var textures = new System.Collections.Generic.Dictionary<string, string>();
+        foreach (var p in Directory.GetFiles(outDir, "*.ytd"))
+        {
+            var ytd = new YtdFile(); ytd.Load(File.ReadAllBytes(p));
+            foreach (var t in ytd.TextureDict.Textures.data_items) textures[t.Name.ToLowerInvariant()] = Path.GetFileNameWithoutExtension(p);
+            Console.WriteLine($"{Path.GetFileName(p)}: {ytd.TextureDict.Textures.data_items.Length} textures, {new FileInfo(p).Length / 1024} KB");
+        }
+        var arch = new System.Collections.Generic.Dictionary<uint, uint>();
+        foreach (var p in Directory.GetFiles(outDir, "*.ytyp"))
+        {
+            var ytyp = new YtypFile(); ytyp.Load(File.ReadAllBytes(p));
+            foreach (var a in ytyp.AllArchetypes) arch[(uint)a.Hash] = (uint)a.TextureDict;
+            Console.WriteLine($"{Path.GetFileName(p)}: {ytyp.AllArchetypes.Length} archetypes");
+        }
+        foreach (var p in Directory.GetFiles(outDir, "*.ydr").OrderBy(p => p))
+        {
+            var name = Path.GetFileNameWithoutExtension(p);
+            var ydr = new YdrFile(); ydr.Load(File.ReadAllBytes(p));
+            var d = ydr.Drawable;
+            var err = "";
+            if (!arch.TryGetValue(JenkHash.GenHash(name), out var txd)) err += " NO_ARCHETYPE";
+            foreach (var sh in d.ShaderGroup.Shaders.data_items)
+                foreach (var pr in sh.ParametersList.Parameters)
+                    if (pr.Data is TextureBase tb && (!textures.TryGetValue(tb.Name.ToLowerInvariant(), out var own) || JenkHash.GenHash(own) != txd)) err += " MISSING_TEX:" + tb.Name;
+            int lods = (d.DrawableModels.High != null ? 1 : 0) + (d.DrawableModels.Med != null ? 1 : 0) + (d.DrawableModels.Low != null ? 1 : 0);
+            int kids = (d.Bound as BoundComposite)?.Children?.data_items?.Length ?? 0;
+            if (err != "") bad++;
+            Console.WriteLine($"{name,-26} {new FileInfo(p).Length / 1024,4} KB  lods {lods}  shaders {d.ShaderGroup.Shaders.data_items.Length,2}  bones {d.Skeleton?.Bones?.Items?.Length ?? 0,2}  bounds {kids,2}  lights {d.LightAttributes?.data_items?.Length ?? 0,2}{err}");
+        }
+        Console.WriteLine(bad == 0 ? "ALL OK" : $"{bad} PROBLEM(S)");
+        return bad == 0 ? 0 : 3;
     }
 
     static int Inspect(string path, string reexport)

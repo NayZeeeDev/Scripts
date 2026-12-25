@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Builds the nz_grid props: textures, CodeWalker XML (3 LODs, bones, box collision),
+ytyp archetypes, preview JSON and shared/props.lua.
+
+    pip install numpy pillow
+    python3 build.py --out <folder>            everything
+    python3 build.py --out <folder> --no-tex   geometry only (textures already built)
+
+Convert <folder>/xml to binaries with ../cwtool or CodeWalker, see README.md."""
+import argparse
+import json
+import math
+import os
+from concurrent.futures import ProcessPoolExecutor
+
+import numpy as np
+
+import props
+import textures
+from meshlib import Builder
+
+f6 = lambda v: '0' if abs(v) < 5e-7 else ('%.6f' % v).rstrip('0').rstrip('.')  # noqa: E731
+v3 = lambda v: 'x="%s" y="%s" z="%s"' % tuple(f6(float(q)) for q in v)  # noqa: E731
+
+
+def bone_tag(name):
+    h = 0
+    for ch in name.upper():
+        h = ((h << 4) + ord(ch)) & 0xFFFFFFFF
+        x = h & 0xF0000000
+        if x:
+            h ^= x >> 24
+        h &= ~x & 0xFFFFFFFF
+    return h % 0xFE8F + 0x170
+
+
+def shader_xml(mat):
+    m = textures.MATS[mat]
+    base = textures.P + m['tex']
+
+    def tex(n, t):
+        return f'<Item name="{n}" type="Texture"><Name>{t}</Name></Item>'
+
+    def vec(n, *v):
+        v = list(v) + [0] * (4 - len(v))
+        return f'<Item name="{n}" type="Vector" x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}" w="{f6(v[3])}" />'
+    if 'em' in m:
+        p = [tex('DiffuseSampler', base + '_d'), vec('matMaterialColorScale', 1, 0, 0, 1), vec('HardAlphaBlend', 1), vec('useTessellation', 0),
+             vec('emissiveMultiplier', m['em']), vec('globalAnimUV1', 0, 1, 0), vec('globalAnimUV0', 1, 0, 0)]
+        name = 'emissivestrong'
+    else:
+        p = [tex('DiffuseSampler', base + '_d'), tex('BumpSampler', base + '_n'), tex('SpecSampler', base + '_s'), vec('HardAlphaBlend', 1),
+             vec('useTessellation', 0), vec('wetnessMultiplier', 0), vec('bumpiness', m['bump']), vec('specMapIntMask', 1, 0, 0),
+             vec('specularIntensityMult', m['spec']), vec('specularFalloffMult', m['fall']), vec('specularFresnel', .85)]
+        name = 'normal_spec'
+    return f'<Item><Name>{name}</Name><FileName>{name}.sps</FileName><RenderBucket value="0" /><Parameters>{"".join(p)}</Parameters></Item>'
+
+
+def geometry_xml(mat, g, idx):
+    P = np.asarray(g.p)
+    em = 'em' in textures.MATS[mat]
+    rows = []
+    for p, n, uv, t, c in zip(g.p, g.n, g.uv, g.t, g.c):
+        r = '%s %s %s   %s %s %s   %d %d %d %d   %s %s' % (*map(f6, p), *map(f6, n), *c, *map(f6, uv))
+        rows.append(r if em else r + '   %s %s %s %s' % tuple(map(f6, t)))
+    lay = '<Position /><Normal /><Colour0 /><TexCoord0 />' + ('' if em else '<Tangent />')
+    return (f'<Item><ShaderIndex value="{idx}" /><BoundingBoxMin {v3(P.min(0))} w="0" /><BoundingBoxMax {v3(P.max(0))} w="0" />'
+            f'<VertexBuffer><Flags value="0" /><Layout type="GTAV1">{lay}</Layout><Data>\n' + '\n'.join(rows) + '\n</Data></VertexBuffer>'
+            f'<IndexBuffer><Data>{" ".join(map(str, g.i))}</Data></IndexBuffer></Item>')
+
+
+def skeleton_xml(name, bones):
+    items = [(name, 0, -1, -1, (0, 0, 0), True)]
+    n = len(bones)
+    for i, (b, pos) in enumerate(bones.items()):
+        items.append((b, bone_tag(b), 0, i + 2 if i + 1 < n else -1, pos, False))
+    tags = [q[1] for q in items]
+    assert len(set(tags)) == len(tags), 'bone tag clash in ' + name
+    out = []
+    for i, (b, tag, par, sib, pos, root) in enumerate(items):
+        out.append(f'<Item><Name>{b}</Name><Tag value="{tag}" /><Index value="{i}" /><ParentIndex value="{par}" /><SiblingIndex value="{sib}" />'
+                   f'<Flags>{"Unk0" if root else "None"}</Flags><Translation {v3(pos)} /><Rotation x="0" y="0" z="0" w="1" /><Scale x="1" y="1" z="1" />'
+                   f'<TransformUnk x="0" y="4" z="-3" w="0" /></Item>')
+    return ('<Skeleton><Unknown1C value="16777216" /><Unknown50 value="567032952" /><Unknown54 value="2134582703" /><Unknown58 value="2503907467" />'
+            f'<Bones>{"".join(out)}</Bones></Skeleton>')
+
+
+F1 = 'MAP_WEAPON, MAP_DYNAMIC, MAP_ANIMAL, MAP_COVER, MAP_VEHICLE'
+F2 = ('VEHICLE_NOT_BVH, VEHICLE_BVH, PED, RAGDOLL, ANIMAL, ANIMAL_RAGDOLL, OBJECT, PLANT, PROJECTILE, EXPLOSION, FORKLIFT_FORKS, '
+      'TEST_WEAPON, TEST_CAMERA, TEST_AI, TEST_SCRIPT, TEST_VEHICLE_WHEEL, GLASS')
+
+
+def bound_fields(mn, mx, margin, vol, inertia, mat):
+    c = (mn + mx) / 2
+    return (f'<BoxMin {v3(mn)} /><BoxMax {v3(mx)} /><BoxCenter {v3(c)} /><SphereCenter {v3(c)} /><SphereRadius value="{f6(np.linalg.norm(mx - c))}" />'
+            f'<Margin value="{f6(margin)}" /><Volume value="{vol:.9f}" /><Inertia {v3(inertia)} /><MaterialIndex value="{mat}" /><MaterialColourIndex value="0" />'
+            '<ProceduralID value="0" /><RoomID value="0" /><PedDensity value="0" /><UnkFlags value="0" /><PolyFlags value="0" /><UnkType value="1" />')
+
+
+def bounds_xml(boxes, mat):
+    B = [(np.subtract(c, np.multiply(s, .5)), np.add(c, np.multiply(s, .5))) for c, s in boxes]
+    mn, mx = np.min([b[0] for b in B], 0), np.max([b[1] for b in B], 0)
+    kids, tot = [], 0
+    ine = lambda e: ((e[1] ** 2 + e[2] ** 2) / 12, (e[0] ** 2 + e[2] ** 2) / 12, (e[0] ** 2 + e[1] ** 2) / 12)  # noqa: E731
+    for a, b in B:
+        e = b - a
+        vol = float(np.prod(e))
+        tot += vol
+        kids.append(f'<Item type="Box">{bound_fields(a, b, min(.04, e.min() / 8), vol, ine(e), mat)}<CompositeTransform>\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n</CompositeTransform>'
+                    f'<CompositeFlags1>{F1}</CompositeFlags1><CompositeFlags2>{F2}</CompositeFlags2></Item>')
+    return f'<Bounds type="Composite">{bound_fields(mn, mx, 0, tot, ine(mx - mn), 0)}<Children>{"".join(kids)}</Children></Bounds>'
+
+
+def lights_xml(pts):
+    out = []
+    for p in pts:
+        z = lambda n, v=0: f'<{n} value="{v}" />'  # noqa: E731
+        out.append(f'<Item><Position {v3(p)} /><Colour r="236" g="244" b="246" />{z("Flashiness")}{z("Intensity", 6)}{z("Flags")}{z("BoneId")}<Type>Point</Type>'
+                   f'{z("GroupId")}{z("TimeFlags", 16777215)}{z("Falloff", 8.5)}{z("FalloffExponent", 8)}<CullingPlaneNormal x="0" y="0" z="0" />{z("CullingPlaneOffset")}'
+                   f'{z("Unknown45")}{z("Unknown46")}{z("VolumeIntensity")}{z("VolumeSizeScale", 1)}<VolumeOuterColour r="255" g="255" b="255" />{z("LightHash")}'
+                   f'{z("VolumeOuterIntensity")}{z("CoronaSize")}{z("VolumeOuterExponent", 1)}{z("LightFadeDistance")}{z("ShadowBlur")}{z("ShadowFadeDistance")}'
+                   f'{z("SpecularFadeDistance")}{z("VolumetricFadeDistance")}{z("ShadowNearClip", 0.01)}{z("CoronaIntensity")}{z("CoronaZBias", 0.1)}'
+                   f'<Direction x="0" y="0" z="-1" /><Tangent x="1" y="0" z="0" />{z("ConeInnerAngle", 5)}{z("ConeOuterAngle", 60)}<Extent x="1" y="1" z="1" /><ProjectedTextureHash /></Item>')
+    return f'<Lights>{"".join(out)}</Lights>'
+
+
+def make(job):
+    name, out = job
+    d = props.P[name]
+    lods = []
+    for lod in range(3):
+        b = Builder(lod, textures.MATS, textures.ATLAS)
+        d['fn'](b)
+        lods.append(b.geo)
+    mats = []
+    for g in lods:
+        for m in g:
+            if m not in mats:
+                mats.append(m)
+    pts = np.concatenate([np.asarray(g.p) for g in lods[0].values()])
+    mn, mx = pts.min(0), pts.max(0)
+    c = (mn + mx) / 2
+    r = float(np.linalg.norm(pts - c, axis=1).max())
+    size = float((mx - mn).max())
+    hi = min(d['lod'] * .4, max(6, size * 11))
+    dist = (hi, max(hi * 2.2, d['lod'] * .6), d['lod'] * 1.2) if d['lod'] < 300 else (300, 300, 300)
+    use = lods if d['lod'] < 300 else lods[:1]
+    models = ''
+    for tag, geo in zip(('High', 'Medium', 'Low'), use):
+        gs = ''.join(geometry_xml(m, g, mats.index(m)) for m, g in geo.items())
+        models += (f'<DrawableModels{tag}><Item><RenderMask value="255" /><Flags value="0" /><HasSkin value="0" /><BoneIndex value="0" /><Unknown1 value="0" />'
+                   f'<Geometries>{gs}</Geometries></Item></DrawableModels{tag}>')
+    n = len(use)
+    xml = (f'<?xml version="1.0" encoding="UTF-8"?>\n<Drawable><Name>{name}</Name><BoundingSphereCenter {v3(c)} /><BoundingSphereRadius value="{f6(r)}" />'
+           f'<BoundingBoxMin {v3(mn)} /><BoundingBoxMax {v3(mx)} /><LodDistHigh value="{f6(dist[0])}" /><LodDistMed value="{f6(dist[1])}" /><LodDistLow value="{f6(dist[2])}" />'
+           f'<LodDistVlow value="{f6(dist[2])}" /><FlagsHigh value="1" /><FlagsMed value="{int(n > 1)}" /><FlagsLow value="{int(n > 2)}" /><FlagsVlow value="0" />'
+           f'<ShaderGroup><Shaders>{"".join(shader_xml(m) for m in mats)}</Shaders></ShaderGroup>'
+           + (skeleton_xml(name, d['bones']) if d['bones'] else '') + models
+           + (bounds_xml(d['boxes'], d['mat']) if d['boxes'] else '') + (lights_xml(d['lights']) if d['lights'] else '') + '</Drawable>\n')
+    with open(os.path.join(out, 'xml', name + '.ydr.xml'), 'w') as f:
+        f.write(xml)
+    # preview: high + a lod check
+    pv = {'name': name, 'min': mn.tolist(), 'max': mx.tolist(), 'lods': []}
+    for geo in lods:
+        pv['lods'].append([dict(mat=m, tex=textures.MATS[m]['tex'], em=textures.MATS[m].get('em', 0), p=np.round(g.p, 5).ravel().tolist(), n=np.round(g.n, 4).ravel().tolist(),
+                                uv=np.round(g.uv, 5).ravel().tolist(), t=np.round(g.t, 4).ravel().tolist(), i=g.i) for m, g in geo.items()])
+    with open(os.path.join(out, 'preview', name + '.json'), 'w') as f:
+        json.dump(pv, f)
+    tris = [sum(len(g.i) for g in geo.values()) // 3 for geo in lods]
+    return name, mn.tolist(), mx.tolist(), c.tolist(), r, tris
+
+
+def ytyp_xml(name, items):
+    rows = []
+    for n, mn, mx, c, r, _ in items:
+        d = props.P[n]
+        phys = n if d['boxes'] else ''
+        del phys
+        rows.append(f'<Item type="CBaseArchetypeDef"><lodDist value="{d["lod"]}" /><flags value="32" /><specialAttribute value="0" /><bbMin {v3(mn)} /><bbMax {v3(mx)} />'
+                    f'<bsCentre {v3(c)} /><bsRadius value="{f6(r)}" /><hdTextureDist value="{f6(min(20, d["lod"] * .4))}" /><name>{n}</name><textureDictionary>{d["txd"]}</textureDictionary>'
+                    f'<clipDictionary /><drawableDictionary /><physicsDictionary /><assetType>ASSET_TYPE_DRAWABLE</assetType><assetName>{n}</assetName><extensions /></Item>')
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<CMapTypes><extensions /><archetypes>' + '\n'.join(rows) +
+            f'</archetypes><name>{name}</name><dependencies /><compositeEntityTypes /></CMapTypes>\n')
+
+
+def ytd_xml(items):
+    out = []
+    for n, usage, w, h, mips, fmt in items:
+        out.append(f'<Item><Name>{n}</Name><Unk32 value="0" /><Usage>{usage}</Usage><UsageFlags>UNK24</UsageFlags><ExtraFlags value="0" /><Width value="{w}" /><Height value="{h}" />'
+                   f'<MipLevels value="{mips}" /><Format>D3DFMT_{fmt}</Format><FileName>{n}.dds</FileName></Item>')
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>' + '\n'.join(out) + '</TextureDictionary>\n'
+
+
+def lua_props(res):
+    """shared/props.lua: sizes and seats, generated so scripts and models never disagree."""
+    n3 = lambda v: '{ %s, %s, %s }' % tuple(f6(float(q)) for q in v)  # noqa: E731
+    L = ['--[[', '    nz_grid - prop model mapping (GENERATED by tools/nz_grid_props/build.py)', '',
+         '    Props.Size    footprint of every placeable or mountable model: width (x), depth (y), height (z)',
+         '    Props.Mounts  seats on the racks, in rack space. The same seats exist as bones on the models',
+         "                  (mb_slot, psu_slot_1, psu_slot_2, cool_slot, gpu_slot_01.., screw_01.., cpu_slot, ram_slot, m2_slot)",
+         '    To use your own models change the names in shared/catalog.lua and the numbers here.', ']]', '', 'Props = {}', '', 'Props.Size = {']
+    for n, mn, mx, *_ in res:
+        s = np.subtract(mx, mn)
+        if n.startswith('nz_rack_') and n[8:].isdigit():
+            s = (props.RACK_W, props.RACK_D, props.rack_height(int(n[8:])))
+        elif n.startswith('nz_generator_'):
+            s = props.GENS[n[13:]]
+        elif n == 'nz_storage_crate':
+            s = (.92, .60, .56)
+        L.append(f'    {n} = {n3(s)},')
+    L += ['}', '', 'Props.Mounts = {']
+    for g in (10, 20, 30):
+        b = props.rack_bones(g)
+        L.append(f'    nz_rack_{g} = {{')
+        L += [f'        {k} = {n3(v)},' for k, v in b.items()]
+        L.append('    },')
+    L += ['}', '', '-- screws that hold a part down: relative to that part\'s own seat', 'Props.Screws = {',
+          '    mobo = { %s },' % ', '.join(n3((x, y, props.SCREW_Z)) for x, y in props.SCREWS),
+          '    m2 = { %s },' % n3((.0395, 0, .004)),
+          '    psu = { %s },' % ', '.join(n3(v) for v in props.PSU_SCREWS),
+          '    cooling = { %s },' % ', '.join(n3(v) for v in props.COOL_SCREWS), '}', '',
+          '-- which way the screw head looks: up for boards, towards the player for the front flanges',
+          "Props.ScrewAxis = { mobo = 'up', m2 = 'up', psu = 'front', cooling = 'front' }", '']
+    return '\n'.join(L)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--out', default='out')
+    ap.add_argument('--no-tex', action='store_true')
+    ap.add_argument('--only', default='')
+    a = ap.parse_args()
+    for s in ('xml', 'preview', 'png'):
+        os.makedirs(os.path.join(a.out, s), exist_ok=True)
+    if not a.no_tex:
+        for txd, items in textures.build(a.out).items():
+            with open(os.path.join(a.out, 'xml', txd + '.ytd.xml'), 'w') as f:
+                f.write(ytd_xml(items))
+    names = [n for n in props.P if not a.only or a.only in n]
+    with ProcessPoolExecutor(4) as ex:
+        res = list(ex.map(make, [(n, a.out) for n in names]))
+    for n, mn, mx, c, r, tris in res:
+        print('%-24s %5d %5d %5d tris   %s' % (n, *tris, ' x '.join('%.3f' % v for v in np.subtract(mx, mn))))
+    if a.only:
+        return
+    main_, shells = [q for q in res if props.P[q[0]]['lod'] < 300], [q for q in res if props.P[q[0]]['lod'] >= 300]
+    for name, items in (('nz_grid_props', main_), ('nz_grid_shells', shells)):
+        with open(os.path.join(a.out, 'xml', name + '.ytyp.xml'), 'w') as f:
+            f.write(ytyp_xml(name, items))
+    with open(os.path.join(a.out, 'props.lua'), 'w') as f:
+        f.write(lua_props(main_))
+
+
+if __name__ == '__main__':
+    main()

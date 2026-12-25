@@ -1,0 +1,82 @@
+--[[
+    nz_grid - start-up, loops, player lifecycle, exports
+]]
+
+local function ready()
+    Market.Load()
+    Facilities.Load()
+    Facilities.SendPublic()
+    local n = 0
+    for _ in pairs(Facilities.list) do n = n + 1 end
+    Core.Log('info', ('ready: %d facilities, framework %s, inventory %s'):format(n, FW.name, Inv.name))
+end
+
+CreateThread(function()
+    math.randomseed(os.time() + GetGameTimer())
+    local ok, err = pcall(ready)
+    if not ok then Core.Log('error', 'could not load the database. Did you run sql/install.sql?  ' .. tostring(err)) return end
+
+    CreateThread(function()
+        while true do Wait(Config.Sim.tick * 1000) Rigs.Tick() end
+    end)
+    CreateThread(function()
+        while true do Wait(5000) Market.CheckDeliveries() end
+    end)
+    CreateThread(function()
+        while true do Wait(Config.Market.priceMinutes * 60000) Market.Move() end
+    end)
+end)
+
+-- the entrances are the only thing a client may know without being let in
+RegisterNetEvent('nz_grid:hello', function()
+    local src = source
+    if Core.Hello(src) and Facilities.ready then Facilities.SendPublic(src) end
+end)
+
+AddEventHandler('playerDropped', function()
+    local src = source
+    Bench.Drop(src)
+    Core.sessions[src] = nil
+    Core.Forget(src)
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    for src in pairs(Core.sessions) do SetPlayerRoutingBucket(src, 0) end
+    for _, f in pairs(Facilities.list) do Rigs.SaveWear(f) end
+    DB.Flush()
+end)
+
+-- a character that logs out inside loses the session; the client puts them back at the entrance
+local function unloaded(src)
+    src = src or source
+    if Core.sessions[src] then Facilities.Eject(src, true) end
+end
+AddEventHandler('QBCore:Server:OnPlayerUnload', unloaded)
+AddEventHandler('esx:playerLogout', unloaded)
+
+CreateThread(function()
+    Wait(1000)
+    for item, d in pairs(Catalog.Items) do
+        if Catalog.Cat[d.cat].place then
+            Inv.Usable(item, function(src, serial) TriggerClientEvent('nz_grid:useItem', src, item, serial) end)
+        end
+    end
+end)
+
+-- placing from the pockets with an inventory that has no metadata: which serial is it?
+Core.Register('carried', { args = { item = V.key(Catalog.Items) }, where = 'inside', perm = 'build', limit = { 5, 5000 } }, function(ctx, a)
+    for _, s in ipairs(Inv.List(ctx.src)) do if s.item == a.item then return { serial = s.serial } end end
+    return false, 'You do not have this part'
+end)
+
+-- ── exports for other server scripts ────────────────────────────────────────
+exports('GetFacilities', function()
+    local out = {}
+    for _, f in pairs(Facilities.list) do
+        out[#out + 1] = { id = f.id, label = f.label, owner = f.owner, tier = f.tier, online = f.live and f.live.online or 0, load = f.live and f.live.load or 0 }
+    end
+    return out
+end)
+exports('GetPlayerFacility', function(src) return Core.sessions[src] and Core.sessions[src].id or nil end)
+exports('GetCoinPrice', function(coin) return Market.prices[coin] and Market.prices[coin].price or nil end)

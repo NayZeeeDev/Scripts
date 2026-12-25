@@ -1,0 +1,288 @@
+--[[
+    nz_grid - request gate
+
+    There is exactly one way for a client to ask the server for something: a named callback.
+    Before a handler runs, the gate checks, in this order:
+      1. rate limits (all requests together, then the limit of this callback)
+      2. the arguments, against a schema: unknown fields are dropped, wrong types are refused
+      3. the player is a loaded character
+      4. the facility session: which interior the player was let into, and the routing bucket
+      5. ownership or crew permission
+      6. distance, measured on the server between the ped and the thing being used
+    Handlers only see the cleaned arguments and never trust prices, amounts, names or
+    positions that a client could make up.
+]]
+
+Core = { sessions = {} }
+
+local callbacks = {}
+local hits, strikes = {}, {}
+
+function Core.Now() return os.time() end
+
+function Core.Log(level, msg)
+    local c = level == 'warn' and '^3' or level == 'error' and '^1' or '^5'
+    print(('%s[nz_grid]^0 %s'):format(c, msg))
+end
+
+function Core.Notify(src, kind, title, msg, ms)
+    if src then TriggerClientEvent('nz_grid:toast', src, { kind = kind, title = title, msg = msg, life = ms }) end
+end
+
+-- ── argument schemas ────────────────────────────────────────────────────────
+-- A validator returns the cleaned value, or nil when it is not acceptable.
+V = {}
+
+function V.int(lo, hi)
+    return function(v)
+        if type(v) ~= 'number' or v ~= v or v < lo or v > hi or v ~= math.floor(v) then return nil end
+        return math.floor(v)
+    end
+end
+
+function V.num(lo, hi)
+    return function(v)
+        if type(v) ~= 'number' or v ~= v or v < lo or v > hi then return nil end
+        return v + 0.0
+    end
+end
+
+function V.str(maxLen, pattern, minLen)
+    return function(v)
+        if type(v) ~= 'string' or #v > maxLen or #v < (minLen or 1) or v:find('[%c<>]') then return nil end
+        if pattern and not v:match(pattern) then return nil end
+        return v
+    end
+end
+
+function V.bool(v) if type(v) == 'boolean' then return v end return nil end
+
+function V.key(tbl) return function(v) if type(v) == 'string' and tbl[v] ~= nil then return v end return nil end end
+
+function V.optional(fn)
+    return { optional = true, fn = fn }
+end
+
+function V.obj(schema)
+    return function(v)
+        if type(v) ~= 'table' then return nil end
+        return (V.clean(schema, v))
+    end
+end
+
+-- { [key] = value } with at most n entries
+function V.map(keyFn, valFn, n)
+    return function(v)
+        if type(v) ~= 'table' then return nil end
+        local out, c = {}, 0
+        for k, x in pairs(v) do
+            c = c + 1
+            local kk, vv = keyFn(k), valFn(x)
+            if c > n or kk == nil or vv == nil then return nil end
+            out[kk] = vv
+        end
+        return out
+    end
+end
+
+V.serial = V.str(24, '^%u%u%u%-%w+$')
+V.slot = function(v) if Catalog.SlotCategory(v) then return v end return nil end
+
+function V.clean(schema, args)
+    local out = {}
+    for k, rule in pairs(schema) do
+        local optional = type(rule) == 'table'
+        local fn = optional and rule.fn or rule
+        local v = args[k]
+        if v == nil then
+            if not optional then return nil, k end
+        else
+            v = fn(v)
+            if v == nil then return nil, k end
+            out[k] = v
+        end
+    end
+    return out
+end
+
+-- ── rate limits ─────────────────────────────────────────────────────────────
+local function allowed(src, key, n, window)
+    local now = GetGameTimer()
+    local mine = hits[src]
+    if not mine then mine = {} hits[src] = mine end
+    local b = mine[key]
+    if not b or now - b.t >= window then mine[key] = { t = now, n = 1 } return true end
+    if b.n >= n then return false end
+    b.n = b.n + 1
+    return true
+end
+
+local function strike(src, name, why)
+    local s = (strikes[src] or 0) + 1
+    strikes[src] = s
+    if Config.Debug then Core.Log('warn', ('%s refused for %s: %s'):format(name, src, why)) end
+    if s == Config.Limits.strikes then
+        Core.Log('warn', ('player %s (%s) had %d refused requests, last: %s (%s)'):format(src, GetPlayerName(src) or '?', s, name, why))
+        if Config.Limits.kick then DropPlayer(src, 'Too many invalid requests') end
+    end
+end
+
+-- ── distances ───────────────────────────────────────────────────────────────
+function Core.PlayerPos(src)
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then return nil end
+    return GetEntityCoords(ped)
+end
+
+--- Position inside the interior, relative to the shell origin. nil when the ped is not in the room.
+function Core.LocalPos(src, f, loose)
+    local p = Core.PlayerPos(src)
+    if not p then return nil end
+    local o, s = Config.Interior.origin, Config.Shells[f.shell].size
+    local x, y, z = p.x - o.x, p.y - o.y, p.z - o.z
+    local m = loose or 1.5
+    if math.abs(x) > s.w / 2 + m or math.abs(y) > s.d / 2 + m or z < -m or z > s.h + 2 then return nil end
+    return { x = x, y = y, z = z }
+end
+
+local function near2d(p, q, d) return ((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2) ^ 0.5 <= d end
+
+local where = {}
+
+function where.inside(src, ctx) return Core.LocalPos(src, ctx.f) ~= nil end
+
+function where.laptop(src, ctx)
+    local p = Core.LocalPos(src, ctx.f)
+    return p ~= nil and near2d(p, Config.Shells[ctx.f.shell].laptop, Config.Distance.laptop)
+end
+
+function where.equipment(src, ctx, args)
+    local p = Core.LocalPos(src, ctx.f)
+    local e = ctx.f.equipment[args.equip]
+    if not p or not e then return false end
+    ctx.e = e
+    return Placement.Distance(e, p.x, p.y) <= Config.Distance.equipment
+end
+
+function where.exit(src, ctx)
+    local p = Core.LocalPos(src, ctx.f)
+    -- somebody who fell out of the shell may always leave
+    return p == nil or near2d(p, Config.Shells[ctx.f.shell].door, Config.Distance.exit)
+end
+
+function where.entrance(src, ctx)
+    local p, e = Core.PlayerPos(src), ctx.f.entrance
+    return p ~= nil and GetPlayerRoutingBucket(src) == 0 and #(p - vector3(e.x, e.y, e.z)) <= Config.Distance.entrance
+end
+
+-- ── sessions and permissions ────────────────────────────────────────────────
+Core.Perms = {
+    build = 'Build and place', rigs = 'Control rigs', storage = 'Storage and orders', sell = 'Sell coins', power = 'Pay power',
+}
+Core.PermOrder = { 'build', 'rigs', 'storage', 'sell', 'power' }
+
+--- 'owner', the crew entry, or nil
+function Core.Role(f, identifier)
+    if not identifier then return nil end
+    if f.owner == identifier then return 'owner' end
+    local m = f.crew[identifier]
+    return m and m.accepted and m or nil
+end
+
+function Core.Can(f, identifier, perm)
+    local r = Core.Role(f, identifier)
+    if r == 'owner' then return true end
+    return r ~= nil and perm ~= 'owner' and r.perms[perm] == true
+end
+
+function Core.Session(src) return Core.sessions[src] end
+
+--- opts = {
+---   args = schema, limit = { n, ms }, where = one of the checks above,
+---   facility = 'session' (default) | 'arg' (args.id) | false, perm = permission or 'owner' or 'member', admin = bool }
+function Core.Register(name, opts, handler)
+    assert(not callbacks[name], 'duplicate callback ' .. name)
+    opts.args = opts.args or {}
+    opts.limit = opts.limit or { 10, 5000 }
+    callbacks[name] = { opts = opts, handler = handler }
+end
+
+Core.Callbacks = callbacks
+
+local function refuse(src, name, why, text, quiet)
+    if not quiet then strike(src, name, why) end
+    return { ok = false, err = text, code = why }
+end
+
+--- Runs the gate and the handler. Returns the reply table.
+function Core.Call(src, name, args)
+    if not allowed(src, '*', Config.Limits.burst, Config.Limits.window) then return refuse(src, tostring(name):sub(1, 40), 'rate', 'Slow down a little') end
+    local cb = type(name) == 'string' and callbacks[name]
+    if not cb then return refuse(src, tostring(name):sub(1, 40), 'unknown', 'Unknown request') end
+    local o = cb.opts
+    if not allowed(src, name, o.limit[1], o.limit[2]) then return refuse(src, name, 'rate', 'Slow down a little') end
+    if args == nil then args = {} end
+    if type(args) ~= 'table' then return refuse(src, name, 'args', 'Invalid request') end
+    local clean, bad = V.clean(o.args, args)
+    if not clean then return refuse(src, name, 'args:' .. tostring(bad), 'Invalid input') end
+
+    local ctx = { src = src, id = FW.Identifier(src) }
+    if not ctx.id then return refuse(src, name, 'player', 'Your character is still loading', true) end
+
+    if o.admin and not FW.IsAdmin(src) then return refuse(src, name, 'admin', 'Admins only') end
+
+    if o.facility ~= false then
+        if o.facility == 'arg' then
+            ctx.f = Facilities.Get(clean.id)
+        else
+            local s = Core.sessions[src]
+            ctx.f = s and Facilities.Get(s.id)
+            if ctx.f and GetPlayerRoutingBucket(src) ~= Config.Interior.bucketBase + ctx.f.id then return refuse(src, name, 'bucket', 'You are not inside this facility') end
+        end
+        if not ctx.f then return refuse(src, name, 'session', 'You are not inside a facility') end
+    end
+
+    if o.perm then
+        ctx.role = Core.Role(ctx.f, ctx.id)
+        local pass = o.perm == 'member' and ctx.role ~= nil or Core.Can(ctx.f, ctx.id, o.perm)
+        if not pass and not (o.adminBypass and FW.IsAdmin(src)) then
+            return refuse(src, name, 'perm', o.perm == 'owner' and 'Only the owner can do this' or 'You are not allowed to do this')
+        end
+    end
+
+    if o.where and not where[o.where](src, ctx, clean) then return refuse(src, name, 'distance', 'You are too far away') end
+
+    local ok, a, b = pcall(cb.handler, ctx, clean)
+    if not ok then
+        Core.Log('error', ('%s failed: %s'):format(name, a))
+        return { ok = false, err = 'Something went wrong' }
+    end
+    if a == false or a == nil then return { ok = false, err = b or 'Not possible right now' } end
+    return { ok = true, data = a ~= true and a or nil }
+end
+
+RegisterNetEvent('nz_grid:call', function(id, name, args)
+    local src = source
+    if type(id) ~= 'number' or id ~= id then return end
+    TriggerClientEvent('nz_grid:reply', src, id, Core.Call(src, name, args))
+end)
+
+--- The one event outside the gate (a client asking for the public entrance list) is limited too
+function Core.Hello(src) return allowed(src, 'hello', 3, 10000) end
+
+function Core.Forget(src)
+    hits[src], strikes[src] = nil, nil
+end
+
+-- ── ids ─────────────────────────────────────────────────────────────────────
+local CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', gpu = 'GPU', storage = 'STU', order = 'ORD' }
+
+function Core.Serial(kind)
+    local out = {}
+    for i = 1, 9 do
+        local n = math.random(#CHARS)
+        out[i] = CHARS:sub(n, n)
+    end
+    return (PREFIX[kind] or 'PRT') .. '-' .. table.concat(out)
+end

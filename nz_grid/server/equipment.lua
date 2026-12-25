@@ -1,0 +1,133 @@
+--[[
+    nz_grid - equipment standing in the room: racks, generators, cooling banks, storage units
+]]
+
+Equipment = {}
+
+function Equipment.Level(f, e)
+    local n, p = 1, e.parent
+    while p and f.equipment[p] and n < 10 do n = n + 1 p = f.equipment[p].parent end
+    return n
+end
+
+--- Parts mounted in a rack, slot -> component
+function Equipment.Parts(f, id)
+    local out = {}
+    for _, c in pairs(f.components) do if c.equip == id and c.state == 'installed' then out[c.slot] = c end end
+    return out
+end
+
+--- What a client needs to draw the room
+function Equipment.World(f)
+    local out = {}
+    local bySlot = {}
+    for _, c in pairs(f.components) do
+        if c.state == 'installed' then
+            bySlot[c.equip] = bySlot[c.equip] or {}
+            bySlot[c.equip][c.slot] = c.item
+        end
+    end
+    local powered = not f.tripped and not f.disconnected
+    for id, e in pairs(f.equipment) do
+        local r = e.rig
+        local state = 'off'
+        if r then
+            if r.fault then state = 'fault' elseif r.running then state = f.temp >= Config.Sim.warn and 'warn' or 'on' end
+        elseif powered then state = 'on' end
+        out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = bySlot[id] or {}, state = state, name = r and r.name }
+    end
+    return out
+end
+
+local function anyRunning(f)
+    for _, e in pairs(f.equipment) do if e.rig and e.rig.running then return true end end
+    return false
+end
+
+--- Equipment that is switched on, or that running rigs depend on, stays where it is
+local function movable(f, e)
+    if Placement.Child(f.equipment, e.id) then return false, 'Take the rack on top away first' end
+    if e.busy and next(e.busy) then return false, 'Somebody is working on this' end
+    if e.rig then
+        if e.rig.running then return false, 'Stop the rig first' end
+    elseif Catalog.Items[e.item].cat ~= 'storage' and anyRunning(f) then
+        return false, 'Stop every rig first'
+    end
+    return true
+end
+
+local POS = { x = V.num(-40, 40), y = V.num(-40, 40), z = V.num(-1, 20), h = V.num(-720, 720), parent = V.optional(V.serial) }
+
+--- The player has to stand near the spot
+local function reach(ctx, pos)
+    local p = Core.LocalPos(ctx.src, ctx.f)
+    return p ~= nil and ((p.x - pos.x) ^ 2 + (p.y - pos.y) ^ 2) ^ 0.5 <= Config.Distance.place
+end
+
+local function snap(pos)
+    pos.x, pos.y, pos.z, pos.h = Sim.Round(pos.x, 3), Sim.Round(pos.y, 3), Sim.Round(pos.z, 3), Sim.Round(pos.h % 360, 2)
+    return pos
+end
+
+Core.Register('place', { args = { serial = V.serial, pos = V.obj(POS) }, where = 'inside', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
+    local f, pos = ctx.f, snap(a.pos)
+    if not reach(ctx, pos) then return false, 'You are too far away' end
+    local c, carried = Components.Available(f, ctx.src, a.serial)
+    if not c then return false, carried end
+    local d = Catalog.Items[c.item]
+    if not Catalog.IsPlaceable(c.item) then return false, 'This can not be placed' end
+    if d.tier > f.tier then return false, ('Needs a tier %d facility'):format(d.tier) end
+    local n = 0
+    for _ in pairs(f.equipment) do n = n + 1 end
+    if n >= Config.Placement.maxEquipment then return false, 'The facility is full' end
+    local ok, level, parent = Placement.Check(f.shell, f.equipment, c.item, pos)
+    if not ok then return false, level end
+    if carried and not Inv.Remove(ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
+    Components.Put(f, c, 'placed', c.serial)
+    local e = { id = c.serial, item = c.item, x = pos.x, y = pos.y, z = pos.z, h = pos.h, parent = parent, level = level }
+    if d.cat == 'rack' then
+        local num = 1
+        for _, o in pairs(f.equipment) do if o.rig then num = num + 1 end end
+        e.rig = { name = ('Rig %02d'):format(num), booted = false, running = false, profile = 'balanced', coin = Config.CoinOrder[1] }
+    end
+    f.equipment[e.id] = e
+    DB.SaveEquipment(f, e)
+    Rigs.Refresh(f)
+    Facilities.Sync(f)
+    return true
+end)
+
+Core.Register('move', { args = { equip = V.serial, pos = V.obj(POS) }, where = 'inside', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
+    local f, e, pos = ctx.f, ctx.f.equipment[a.equip], snap(a.pos)
+    if not e then return false, 'Not found' end
+    if not reach(ctx, pos) or not reach(ctx, e) then return false, 'You are too far away' end
+    local free, why = movable(f, e)
+    if not free then return false, why end
+    local ok, level, parent = Placement.Check(f.shell, f.equipment, e.item, pos, e.id)
+    if not ok then return false, level end
+    e.x, e.y, e.z, e.h, e.parent, e.level = pos.x, pos.y, pos.z, pos.h, parent, level
+    DB.SaveEquipment(f, e)
+    Facilities.Sync(f)
+    return true
+end)
+
+-- asked before the ghost appears, so nobody lines up a rack that may not move
+Core.Register('move:check', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 8, 5000 } }, function(ctx)
+    return movable(ctx.f, ctx.e)
+end)
+
+Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx)
+    local f, e = ctx.f, ctx.e
+    local free, why = movable(f, e)
+    if not free then return false, why end
+    if next(Equipment.Parts(f, e.id)) then return false, 'Remove the parts first' end
+    local c = f.components[e.id]
+    -- packing a storage unit also takes its own space away
+    if Components.Used(f) + 1 > Components.Capacity(f) - (Catalog.Items[e.item].space or 0) then return false, 'The storage is full' end
+    f.equipment[e.id] = nil
+    DB.DeleteEquipment(e.id)
+    Components.Put(f, c, 'storage')
+    Rigs.Refresh(f)
+    Facilities.Sync(f)
+    return true
+end)
