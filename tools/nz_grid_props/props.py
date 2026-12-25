@@ -137,8 +137,8 @@ def mobo(b):
     b.poly('pcb', [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)], rect='full')
     T = z
     for sx, sy in SCREWS:
-        b.ring('nickel', (sx, sy, T + .0004), .0028, .0075, seg=14)
-        b.disc('black_alu', (sx, sy, T + .0002), .003, seg=8)
+        b.ring('nickel', (sx, sy, T + .0010), .0028, .0075, seg=14)
+        b.disc('black_alu', (sx, sy, T + .0008), .003, seg=8)
     # CPU socket and bracket
     cx, cy = CPU_AT[0], CPU_AT[1]
     b.box('plastic', (cx, cy, T + .002), (.062, .062, .004), faces={'u': ('atlas', 'socket')})
@@ -220,7 +220,7 @@ def ram(b):
         x = k * .0065
         b.box('pcb', (x, 0, .017), (.0014, .133, .030), skip='d')
         for s in (-1, 1):
-            q = [(x + s * .00075, -s * .062, .0004), (x + s * .00075, s * .062, .0004), (x + s * .00075, s * .062, .005), (x + s * .00075, -s * .062, .005)]
+            q = [(x + s * .0012, -s * .062, .0004), (x + s * .0012, s * .062, .0004), (x + s * .0012, s * .062, .005), (x + s * .0012, -s * .062, .005)]
             b.poly('atlas', q, rect='fingers')
         # chamfered heat spreader
         prof = [(-.0040, .006), (.0040, .006), (.0040, .034), (.0026, .0385), (-.0026, .0385), (-.0040, .034)]
@@ -235,7 +235,7 @@ def ram(b):
             for s in (-1, 1):
                 for j in range(5):
                     b.box('black_alu', (x + s * .0041, -.045 + j * .0225, .021), (.0006, .013, .018), .0002)
-                b.poly('atlas', [(x + s * .0045, -s * .032, .0285), (x + s * .0045, s * .032, .0285), (x + s * .0045, s * .032, .0335), (x + s * .0045, -s * .032, .0335)], rect='dimm_label')
+                b.poly('atlas', [(x + s * .0051, -s * .032, .0285), (x + s * .0051, s * .032, .0285), (x + s * .0051, s * .032, .0335), (x + s * .0051, -s * .032, .0335)], rect='dimm_label')
             b.box('em_teal', (x, 0, .0386), (.0022, .120, .0006), skip='d')
 
 
@@ -260,7 +260,7 @@ def psu(b):
     w, d, h = .150, .170, .086
     b.box('charcoal', (0, 0, h / 2), (w, d, h), .003, faces={'b': ('hex', None)})
     # honeycomb exhaust grille with fan on the top, recessed AC inlet, rocker switch, port bank
-    y = -d / 2 - .0006
+    y = -d / 2 - .0014
     b.poly('atlas', [(-.066, y, .012), (.004, y, .012), (.004, y, .046), (-.066, y, .046)], rect='psu_ports')
     b.box('atlas', (.042, -d / 2 + .001, .030), (.050, .008, .036), skip='b', faces={k: ('plastic', None) for k in 'lrud'} | {'f': ('atlas', 'ac_in')})
     b.box('plastic', (.042, -d / 2 - .002, .064), (.018, .006, .022), .001, faces={'f': ('atlas', 'switch')})
@@ -273,12 +273,12 @@ def psu(b):
             for q in range(4):
                 with b.at(rz=q * 45):
                     b.box('nickel', (0, 0, .0030), (.118, .0022, .0010))
-            b.disc('atlas', (0, 0, .0023), .060, seg=26, rect='fan_off')
-            b.disc('atlas', (0, 0, .0042), .014, seg=14, rect='hub')
+            b.disc('atlas', (0, 0, .0029), .060, seg=26, rect='fan_off')
+            b.disc('atlas', (0, 0, .0048), .014, seg=14, rect='hub')
         else:
-            b.disc('atlas', (0, 0, .0023), .060, seg=26, rect='fan_off')
+            b.disc('atlas', (0, 0, .0029), .060, seg=26, rect='fan_off')
     for s in (-1, 1):
-        x = s * (w / 2 + .0005)
+        x = s * (w / 2 + .0012)
         b.poly('atlas', [(x, -s * .058, .020), (x, s * .058, .020), (x, s * .058, .068), (x, -s * .058, .068)], rect='spec_psu')
         # mounting flange tabs
         b.box('charcoal', (s * .066, -d / 2 - .0075, h / 2 + 0), (.018, .015, .003), .0005)
@@ -359,8 +359,8 @@ def gpu(kind, on=False):
         sh, frame = 'dark_alu', 'nickel' if kind == 'f180' else 'black_alu'
         b.box('pcb', (T / 2 - .010, 0, .006), (.0018, .086, .012))
         for s in (-1, 1):
-            q = [(T / 2 - .010 + s * .001, -s * .042, .0002), (T / 2 - .010 + s * .001, s * .042, .0002),
-                 (T / 2 - .010 + s * .001, s * .042, .008), (T / 2 - .010 + s * .001, -s * .042, .008)]
+            q = [(T / 2 - .010 + s * .0015, -s * .042, .0002), (T / 2 - .010 + s * .0015, s * .042, .0002),
+                 (T / 2 - .010 + s * .0015, s * .042, .008), (T / 2 - .010 + s * .0015, -s * .042, .008)]
             b.poly('atlas', q, rect='fingers')
         # fin stack, shroud face with openings, chamfered top and bottom rails
         b.box('fins', (.002, 0, zc), (T - .016, L - .012, H - .016), skip='lr')
@@ -385,9 +385,9 @@ def gpu(kind, on=False):
         b.box('nickel', (bx, 0, zc), (.003, L, H), .0008)
         if b.mid:
             for y0 in ((L / 2 - .058,) if n == 2 else (L / 2 - .058, -.012)):
-                q = [(bx + .0018, y0 - .030, zc - .034), (bx + .0018, y0 + .030, zc - .034), (bx + .0018, y0 + .030, zc + .034), (bx + .0018, y0 - .030, zc + .034)]
+                q = [(bx + .0026, y0 - .030, zc - .034), (bx + .0026, y0 + .030, zc - .034), (bx + .0026, y0 + .030, zc + .034), (bx + .0026, y0 - .030, zc + .034)]
                 b.poly('atlas', q, rect='vent')
-            q = [(bx + .0018, -L / 2 + .014, zc + .018), (bx + .0018, -L / 2 + .078, zc + .018), (bx + .0018, -L / 2 + .078, zc + .034), (bx + .0018, -L / 2 + .014, zc + .034)]
+            q = [(bx + .0026, -L / 2 + .014, zc + .018), (bx + .0026, -L / 2 + .078, zc + .018), (bx + .0026, -L / 2 + .078, zc + .034), (bx + .0026, -L / 2 + .014, zc + .034)]
             b.poly('atlas', q, rect='tag_' + kind)
         if b.hi:
             for sy in (-1, 1):
@@ -455,11 +455,11 @@ def generator(kind):
         rw = min(.30, W * .30)
         rx, rz = W / 2 - .07 - rw / 2, H - .055 - rw * .5625 / 2 - .01
         b.box('black_alu', (rx, fy - .006, rz), (rw + .024, .016, rw * .5625 + .024), .004)
-        y = fy - .0145
+        y = fy - .0158
         def decal(cx, cz, w, h, r, yy=y):  # noqa: E306
             b.poly('atlas', [(cx - w / 2, yy, cz - h / 2), (cx + w / 2, yy, cz - h / 2), (cx + w / 2, yy, cz + h / 2), (cx - w / 2, yy, cz + h / 2)], rect=r)
         decal(rx, rz, rw, rw * .5625, 'gen_readout')
-        y2 = fy - .0008
+        y2 = fy - .0022
         z2 = rz - rw * .28 - .02
         sw = min(rw, .26)
         decal(rx, z2 - sw * .4 / 2 - .005, sw, sw * .4, 'stencil' + kind[:-2], y2)
@@ -544,7 +544,7 @@ def crate(b):
                 b.cyl('nickel', (x + s * .024, fy - .0135, zs - .004), .010, .005, 'y', 12)
             b.box('nickel', (x, fy - .010, zs + .032), (.030, .006, .020), .002)
     # stencilled serial area
-    b.poly('atlas', [(-.15, fy + .0002, z0 + .095), (.15, fy + .0002, z0 + .095), (.15, fy + .0002, z0 + .095 + .1154), (-.15, fy + .0002, z0 + .095 + .1154)], rect='crate_label')
+    b.poly('atlas', [(-.15, fy - .0004, z0 + .095), (.15, fy - .0004, z0 + .095), (.15, fy - .0004, z0 + .095 + .1154), (-.15, fy - .0004, z0 + .095 + .1154)], rect='crate_label')
     # side grab handles
     for sx in (-1, 1):
         x = sx * (W / 2 - .008)
@@ -562,7 +562,7 @@ def laptop(b):
     for sx in (-1, 1):
         for sy in (-1, 1):
             b.box('rubber', (sx * (W / 2 - .04), sy * (D / 2 - .025), .001), (.04, .010, .002))
-    z = T + .0023
+    z = T + .0030
     b.poly('atlas', [(-.150, -.022, z), (.150, -.022, z), (.150, .100, z), (-.150, .100, z)], rect='keyboard')
     b.poly('atlas', [(-.060, -.108, z), (.060, -.108, z), (.060, -.032, z), (-.060, -.032, z)], rect='touch')
     if b.hi:
@@ -574,7 +574,7 @@ def laptop(b):
         h = .232
         b.box('dark_alu', (0, .0035, h / 2), (W, .007, h), .003)
         b.box('black_alu', (0, -.0004, h / 2), (W - .006, .0012, h - .006))
-        b.poly('em_screen', [(-W / 2 + .010, -.0012, .018), (W / 2 - .010, -.0012, .018), (W / 2 - .010, -.0012, h - .010), (-W / 2 + .010, -.0012, h - .010)], rect='screen')
+        b.poly('em_screen', [(-W / 2 + .010, -.0020, .018), (W / 2 - .010, -.0020, .018), (W / 2 - .010, -.0020, h - .010), (-W / 2 + .010, -.0020, h - .010)], rect='screen')
         b.box('em_teal', (0, .0072, h * .55), (.060, .0008, .0025), skip='f')
 
 

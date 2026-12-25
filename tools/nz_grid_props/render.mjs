@@ -17,7 +17,7 @@ window.render=async(name,view,lod,bg)=>{ const d=await(await fetch('/build/previ
  sc.add(grp); const box=new T.Box3(new T.Vector3(...d.min),new T.Vector3(...d.max)), c=box.getCenter(new T.Vector3()), R=box.getSize(new T.Vector3()).length()/2;
  const k=new T.DirectionalLight(0xffffff,2.4); k.position.set(c.x-1,c.y-1.6,c.z+2.4); k.target=grp; sc.add(k); const f=new T.DirectionalLight(0xbfe8ff,.9); f.position.set(2,-1,.6); sc.add(f);
  const cam=new T.PerspectiveCamera(26,1,.001,200); cam.up.set(0,0,1); const V={iso:[-.62,-.95,.55],right:[.8,-.8,.5],back:[.6,1,.5],top:[0,-.35,1],front:[0,-1,.12],inside:[-.9,-.8,.1]}[view]; const v=new T.Vector3(...V).normalize();
- if(view==='inside'){ cam.fov=70; cam.updateProjectionMatrix(); cam.position.set(d.min[0]*.82,d.min[1]*.72,2.1); cam.lookAt(d.max[0]*.6,d.max[1]*.5,1.1);} else { cam.position.copy(c).addScaledVector(v,R/Math.sin(13*Math.PI/180)*.98); cam.lookAt(c);} r.render(sc,cam); return r.domElement.toDataURL('image/png'); };
+ if(view==='inside'){ cam.fov=70; cam.updateProjectionMatrix(); cam.position.set(d.min[0]*.82,d.min[1]*.72,2.1); cam.lookAt(d.max[0]*.6,d.max[1]*.5,1.1);} else { cam.position.copy(c).addScaledVector(v,R/Math.sin(13*Math.PI/180)*.98); cam.lookAt(c);} r.toneMappingExposure=!bg&&/rack/.test(name)?3.4:!bg?1.5:1.15; r.render(sc,cam); return r.domElement.toDataURL('image/png'); };
 window.ready=true;</script>`;
 const types = { '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
 const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') { s.setHeader('content-type', 'text/html'); return s.end(html); }

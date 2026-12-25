@@ -152,7 +152,7 @@ Core.Register('entrance', { facility = 'arg', args = { id = V.int(1, 1e9) }, whe
     local pass, why = gate(f, ctx.src)
     return {
         id = f.id, label = f.label, shell = Config.Shells[f.shell].label, tier = f.tier, maxTier = f.maxTier, price = f.price, sale = f.owner == nil,
-        role = role == 'owner' and 'owner' or role and 'crew' or nil, invited = mine ~= nil and not mine.accepted, blocked = not pass and why or nil,
+        role = role == 'owner' and 'owner' or role and 'crew' or nil, invited = mine ~= nil and not mine.accepted, admin = role == nil and FW.IsAdmin(ctx.src) or nil, blocked = not pass and why or nil,
         funds = FW.Balance(ctx.src, Config.Money.account), levels = f.levels, power = Sim.Level('power', f.levels.power), storage = Sim.Level('storage', f.levels.storage),
         crew = Sim.Level('security', f.levels.security),
     }

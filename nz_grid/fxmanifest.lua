@@ -1,0 +1,63 @@
+fx_version 'cerulean'
+game 'gta5'
+lua54 'yes'
+
+name 'nz_grid'
+author 'NAYZEEE Development'
+description 'Mining facilities: placeable racks, step by step rig assembly, power, cooling, coins and crew'
+version '1.0.0'
+
+shared_scripts {
+    'shared/config.lua',
+    'shared/catalog.lua',
+    'shared/props.lua',
+    'shared/sim.lua',
+    'shared/placement.lua',
+}
+
+client_scripts {
+    'bridge/client.lua',
+    'client/main.lua',
+    'client/nui.lua',
+    'client/world.lua',
+    'client/ghost.lua',
+    'client/bench.lua',
+}
+
+server_scripts {
+    '@oxmysql/lib/MySQL.lua',
+    'bridge/server.lua',
+    'server/db.lua',
+    'server/core.lua',
+    'server/facilities.lua',
+    'server/components.lua',
+    'server/equipment.lua',
+    'server/bench.lua',
+    'server/rigs.lua',
+    'server/power.lua',
+    'server/market.lua',
+    'server/admin.lua',
+    'server/main.lua',
+}
+
+ui_page 'html/index.html'
+
+files {
+    'html/index.html',
+    'html/style.css',
+    'html/app.js',
+    'html/mock.js',
+    'html/vendor/fa/css/fontawesome.min.css',
+    'html/vendor/fa/css/solid.min.css',
+    'html/vendor/fa/webfonts/fa-solid-900.woff2',
+    'html/vendor/lexend/lexend-variable.woff2',
+    'html/img/*.png',
+    'stream/nz_grid_props.ytyp',
+}
+
+data_file 'DLC_ITYP_REQUEST' 'stream/nz_grid_props.ytyp'
+
+dependencies {
+    '/onesync',
+    'oxmysql',
+}

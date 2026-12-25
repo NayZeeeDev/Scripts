@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Facility</title>
+    <!-- everything is bundled locally: Lexend (vendor/lexend) and Font Awesome 6 solid (vendor/fa) -->
+    <link rel="stylesheet" href="vendor/fa/css/fontawesome.min.css">
+    <link rel="stylesheet" href="vendor/fa/css/solid.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="root"></div>
+    <div id="bench"></div>
+    <div id="modal"></div>
+    <div id="toasts"></div>
+    <div id="prompt" class="keys"></div>
+    <div id="hints" class="hints"></div>
+    <script src="app.js"></script>
+    <script>
+        // Browser preview only: in game window.invokeNative exists and mock.js is never loaded
+        if (typeof window.invokeNative !== 'function') {
+            var mock = document.createElement('script');
+            mock.src = 'mock.js';
+            document.body.appendChild(mock);
+        }
+    </script>
+</body>
+</html>
