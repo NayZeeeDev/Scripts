@@ -165,15 +165,36 @@ Config.Radio = {
     provider = 'auto',             -- 'auto' | 'nayzeee-radio' | 'pma-voice' | 'none'
     channels = {
         police = {
-            { freq = 1.0, label = 'PRIMARY' },
-            { freq = 2.0, label = 'TAC-1' },
-            { freq = 3.0, label = 'TAC-2' }
+            { freq = 100.0, label = 'PRIMARY' },
+            { freq = 101.0, label = 'TAC-1' },
+            { freq = 102.0, label = 'TAC-2' }
         },
         ems = {
             { freq = 5.0, label = 'EMS Primary' },
             { freq = 6.0, label = 'EMS Operations' },
             { freq = 7.0, label = 'Hospital' },
             { freq = 8.0, label = 'EMS Tactical' }
+        }
+    }
+}
+
+-- ═══════════════════════════════════════════════════════════
+--  TEAM CHAT   'main' is the one on the home screen, keep it.
+--  grade = lowest rank that can read and write there, bosses always can
+-- ═══════════════════════════════════════════════════════════
+Config.Chat = {
+    channels = {
+        police = {
+            { id = 'main',       label = 'Department', icon = 'building-shield' },
+            { id = 'patrol',     label = 'Patrol',     icon = 'car-side' },
+            { id = 'detectives', label = 'Detectives', icon = 'magnifying-glass' },
+            { id = 'command',    label = 'Command',    icon = 'star', grade = 3 }
+        },
+        ems = {
+            { id = 'main',     label = 'Department', icon = 'star-of-life' },
+            { id = 'field',    label = 'Field crews', icon = 'truck-medical' },
+            { id = 'hospital', label = 'Hospital',   icon = 'hospital' },
+            { id = 'command',  label = 'Command',    icon = 'star', grade = 3 }
         }
     }
 }
@@ -234,6 +255,7 @@ Config.ALPR = {
     range     = 32.0,              -- metres in front of and behind the car
     width     = 7.0,               -- how wide it looks
     interval  = 250,               -- ms between scans (only while the reader is on)
+    lockHits  = 20,                -- seconds a wanted plate stays locked in its slot, 0 = never
     relog     = 45,                -- seconds before the same plate is logged again
     keepDays  = 14,                -- plate log
     makeCall  = true,              -- a BOLO hit also creates a dispatch call

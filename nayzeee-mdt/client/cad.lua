@@ -67,6 +67,14 @@ RegisterCommand(K.command, function()
 end, false)
 if K.key then RegisterKeyMapping(K.command, 'Open the in-vehicle CAD', 'keyboard', K.key) end
 
+RegisterNUICallback('engine', function(_, cb)
+    local _, veh = CAD.InSeat()
+    if not veh then return cb({ ok = false, error = 'Get into a patrol car first.' }) end
+    if GetPedInVehicleSeat(veh, -1) ~= PlayerPedId() then return cb({ ok = false, error = 'Only the driver can do that.' }) end
+    local on = not GetIsVehicleEngineRunning(veh)
+    SetVehicleEngineOn(veh, on, false, true)
+    cb({ ok = true, on = on })
+end)
 RegisterNUICallback('vehicle', function(_, cb) cb(CAD.Info() or false) end)
 
 -- move the laptop in this car, then copy the printed line into config.lua > CAD.prop.perModel

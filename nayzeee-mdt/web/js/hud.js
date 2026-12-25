@@ -61,11 +61,13 @@ const Alpr = {
 
         if (!d) { el.classList.add('hidden'); el.textContent = ''; this.locked = false; this.shape = null; return; }
         el.classList.toggle('hidden', !!d.hidden);
-        if (!el.firstChild) { el.className = d.position; el.innerHTML = `<div class="data"></div><div class="mini"><img class="mapimg" src="img/map-tactical.webp" alt=""><i class="fa-solid fa-location-arrow"></i><span class="lock"></span></div><div class="why hidden"></div>`; }
-        const read = (l, r) => `<div class="read"><div><span class="lab">${l}</span><b>${r ? r.speed : '--'}</b></div><span class="plate ${r ? r.hit ? 'hit' : '' : 'none'}">${esc(r?.plate || '')}</span></div>`;
+        if (!el.firstChild) { el.className = d.position; el.innerHTML = `<div class="data"></div><div class="mini"><img class="mapimg" src="img/map-tactical.webp" alt=""><div class="marks"></div><i class="fa-solid fa-location-arrow"></i><span class="lock"></span></div><div class="why hidden"></div>`; }
+        const read = (l, r) => `<div class="read"><div><span class="lab">${l}</span><b>${r ? r.speed : '--'}</b></div><span class="plate sa ${r ? r.hit ? 'hit' : '' : 'none'}"><small>San Andreas</small>${esc(r?.plate || '')}${r?.locked ? '<i class="fa-solid fa-lock"></i>' : ''}</span></div>`;
         $('.data', el).innerHTML = `<div class="sp"><div><span class="lab">Patrol</span><b class="${d.speed > d.limit ? 'over' : ''}">${d.speed}</b></div><div><span class="lab">Limit ${esc(d.unit)}</span><b>${d.limit}</b></div></div>${read('Front', d.front)}${read('Rear', d.rear)}`;
         const m = S.cfg.map || Alpr.map, size = 3600 * U() * (this.own().scale || 1), box = $('.mini', el);
         if (m) $('.mapimg', el).style.cssText = `width:${size}px;height:${size}px;max-width:none;left:0;top:0;transform:translate(${box.clientWidth / 2 - (d.x * m.sx + m.ox) * size}px,${box.clientHeight / 2 - (m.oy - d.y * m.sy) * size}px)`;
+        // places where any unit just read a wanted plate
+        $('.marks', el).innerHTML = m ? arr(d.pins).map(p => `<b style="left:${box.clientWidth / 2 + (p.x - d.x) * m.sx * size}px;top:${box.clientHeight / 2 - (p.y - d.y) * m.sy * size}px"></b>`).join('') : '';
         $('.mini i', el).style.transform = `translate(-50%,-50%) rotate(${-45 - d.heading}deg)`;
         const hit = d.front?.hit || d.rear?.hit, why = $('.why', el);
         const shape = d.hidden + '|' + !!hit; why.classList.toggle('hidden', !hit); why.textContent = hit || '';
@@ -117,14 +119,22 @@ const Camera = {
     set(d) {
         const el = $('#camera'), back = $(S.service && '#tablet');
         if (!d) { this.view?.stop(); this.view = null; el.classList.add('hidden'); el.textContent = ''; hints(false); if (S.open) back.classList.remove('hidden'); const f = this.done; this.done = null; f?.(null); return; }
-        back.classList.add('hidden'); this.d = d; el.classList.remove('hidden');
-        el.innerHTML = `<div class="device"><div class="lens"><canvas width="${d.width}" height="${Math.round(d.width * 9 / 16)}"></canvas><h2>${esc(d.label)}</h2><div class="zooms">${arr(d.zooms).map(z => `<span data-z="${z}">${z}x</span>`).join('')}</div><div class="bar"><i></i></div><div class="flash"></div></div></div>`;
-        this.view = new GameView($('canvas', el)); this.view.run(); this.zoom(d.zoom); mainHint([['LMB', 'Take photo'], ['WHEEL', 'Zoom'], ['BACK', 'Back']], 0);
+        this.cursor = false; back.classList.add('hidden'); this.d = d; el.classList.remove('hidden');
+        el.innerHTML = `<div class="device"><div class="lens"><canvas width="${d.width}" height="${Math.round(d.width * 9 / 16)}"></canvas><h2>${esc(d.label)}</h2><div class="zooms">${arr(d.zooms).map(z => `<span data-z="${z}">${z}x</span>`).join('')}</div><button type="button" class="back" data-cam="stop" title="Back"><i class="fa-solid fa-arrow-left"></i></button><div class="bar"><button type="button" class="side" data-cam="mode"><i class="fa-solid fa-image"></i><span>Photo</span></button><button type="button" class="shut" data-cam="shoot" title="Take photo"></button><button type="button" class="side" data-cam="flip"><i class="fa-solid fa-camera-rotate"></i><span>Flip</span></button></div><div class="flash"></div></div></div>`;
+        this.view = new GameView($('canvas', el)); this.view.run(); this.zoom(d.zoom); this.keys();
+        el.onclick = e => { const k = e.target.closest('[data-cam]')?.dataset.cam; if (k === 'shoot') this.shoot(); else if (k) native('camera' + k); };
     },
     zoom(z) { if (this.view) this.view.zoom = z; $$('#camera .zooms span').forEach(s => s.classList.toggle('on', +s.dataset.z === z)); },
+    keys() { mainHint(this.cursor ? [['CLICK', 'Use the buttons'], ['ALT', 'Back to aiming']] : [['LMB', 'Take photo'], ['WHEEL', 'Zoom'], ['E', 'Flip'], ['Q', 'Mode'], ['ALT', 'Mouse'], ['BACK', 'Back']], 0); },
+    state(d) {
+        const b = $('#camera [data-cam=mode]'); if (!b) return;
+        const M = { photo: ['image', 'Photo'], flash: ['bolt', 'Flash'], night: ['moon', 'Night'] }[d.mode] || ['image', 'Photo'];
+        b.innerHTML = `<i class="fa-solid fa-${M[0]}"></i><span>${M[1]}</span>`; b.classList.toggle('on', d.mode !== 'photo');
+        $('#camera [data-cam=flip]').classList.toggle('on', !!d.front); this.cursor = d.cursor; this.keys();
+    },
     async shoot() {
         if (!this.view || this.busy) return;
-        this.busy = true; $('#camera .flash').classList.add('go'); $('#camera .bar').classList.add('busy');
+        this.busy = true; await native('cameraflash'); if (!this.view) { this.busy = false; return; } $('#camera .flash').classList.add('go'); $('#camera .bar').classList.add('busy');
         const id = await upload(this.view.shot(this.d.quality)); this.busy = false;
         $('#camera .bar')?.classList.remove('busy'); $('#camera .flash')?.classList.remove('go');
         if (id) { toast('success', null, 'Photo captured.'); const f = this.done; this.done = null; native('camerastop'); f?.(id); }
@@ -135,19 +145,19 @@ const Feed = {
     set(d) {
         const el = $('#feed');
         if (!d) { el.classList.add('hidden'); el.textContent = ''; hints(false); if (S.open) $('#tablet').classList.remove('hidden'); return; }
-        this.d = d; $('#tablet').classList.add('hidden'); el.classList.remove('hidden');
+        this.d = d; this.flags = {}; $('#tablet').classList.add('hidden'); el.classList.remove('hidden');
         el.innerHTML = `<div class="tags"></div><div class="cross"></div><div class="info"><div class="live"><span class="dot"></span><span class="lab" style="margin:0">Live, ${esc(d.id)}</span></div><h2>${esc(d.label)}</h2><div class="row"><span data-t></span></div></div><div class="scan hidden"></div>`;
         mainHint([['E', 'Scan plates'], ['MOUSE', 'Look'], ['WHEEL', 'Zoom'], ['F', 'Snapshot'], ['BACK', 'Exit']], 0);
     },
     tags(d) {
         const el = $('#feed .tags'); if (!el) return;
-        el.innerHTML = arr(d.tags).map(t => `<div class="tag" style="left:${t.x * 100}%;top:${t.y * 100}%"><span>${esc(t.plate)}</span><span class="sec">${t.speed} ${esc(S.cfg.unit)}</span></div>`).join('');
+        el.innerHTML = arr(d.tags).map(t => `<div class="tag ${this.flags?.[t.plate] ? 'hit' : ''}" style="left:${t.x * 100}%;top:${t.y * 100}%"><span class="plate">${esc(t.plate)}</span><span class="num">${t.speed} ${esc(S.cfg.unit)}</span></div>`).join('');
         $('#feed [data-t]').textContent = `${d.clock}   ${d.zoom.toFixed(1)}x   ${['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d.heading / 45) % 8]} ${d.heading}`;
     },
     scan(d) {
         const el = $('#feed .scan'); if (!el) return;
         if (d.error) return toast('warning', null, d.error);
-        const l = arr(d); el.classList.remove('hidden');
+        const l = arr(d); this.flags = Object.fromEntries(l.filter(v => v.flag).map(v => [v.plate, true])); el.classList.remove('hidden');
         el.innerHTML = `<header class="row"><h3 class="h3 grow">Vehicle scan</h3><span class="count">${l.length}</span></header>${l.map(v => `<div class="item"><span class="plate">${esc(v.plate)}</span><span class="grow"><b>${esc(v.model)}</b><span class="sub ${v.flag ? 'amber' : ''}">${esc(v.flag || v.ownerName || 'No owner on file')}</span></span><span class="small sec num">${v.speed}</span></div>`).join('') || '<div class="item muted">No vehicles in view.</div>'}`;
         clearTimeout(this.t); this.t = setTimeout(() => el.classList.add('hidden'), 9000);
     },

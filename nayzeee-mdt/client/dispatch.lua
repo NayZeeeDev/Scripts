@@ -85,6 +85,7 @@ RegisterNetEvent('nzm:live', function(event, payload)
         if callBlips[payload.id] then label(callBlips[payload.id].blip, (payload.code ~= '' and payload.code .. ' ' or '') .. payload.title) end
     elseif event == 'alpr:hit' then
         beep(1)
+        ALPRPin(payload.x, payload.y)
         Toast('warning', 'ALPR hit ' .. payload.plate, payload.reason .. (payload.street ~= '' and '. ' .. payload.street or ''))
     elseif event == 'bolo:new' and not MDT.open then
         Toast('info', 'New BOLO', (payload.plate or payload.name or '') .. ', ' .. payload.title)

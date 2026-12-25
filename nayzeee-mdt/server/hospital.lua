@@ -16,7 +16,7 @@ Action('hospital:board', { ems = 'hospital.view' }, function()
         queue[q.hospital] = queue[q.hospital] or {}
         table.insert(queue[q.hospital], q)
     end
-    local out, medics = {}, #Units('ems', true)
+    local out, team = {}, Units('ems', true)
     for _, h in ipairs(Config.EMS.hospitals) do
         local item = { id = h.id, label = h.label, sub = h.sub, x = h.coords.x, y = h.coords.y, beds = {}, waiting = {}, incoming = {}, tickets = tickets(h) }
         for i = 1, h.beds do
@@ -26,7 +26,7 @@ Action('hospital:board', { ems = 'hospital.view' }, function()
         for _, q in ipairs(queue[h.id] or {}) do table.insert(q.kind == 'incoming' and item.incoming or item.waiting, q) end
         out[#out + 1] = item
     end
-    return { hospitals = out, medics = medics }
+    return { hospitals = out, medics = #team, team = team }
 end)
 
 local function changed() Push('refresh', 'hospital', { service = 'ems' }) end

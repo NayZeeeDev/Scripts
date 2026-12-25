@@ -59,6 +59,13 @@ Action('citizens:get', 'records.view', function(me, d)
     local e = extra(id)
     local tag = '%"' .. id:gsub('([\\%%_])', '\\%1') .. '"%'
     if not Cooldown(('view:%s:%s'):format(me.id, id), 60) then Log(me, 'Viewed citizen', p.name, id) end
+    -- the story behind each report, only for ranks that may open reports and evidence
+    local full = Can(me, 'reports.view')
+    local reports = MySQL.query.await('SELECT id, type, title, status, author, created' .. (full and ', location, LEFT(body, 700) AS body, officers, citizens, photos' or '') .. ' FROM nzm_reports WHERE citizens LIKE ? ORDER BY id DESC LIMIT 30', { tag }) or {}
+    if full then for _, r in ipairs(reports) do r.officers, r.citizens, r.photos = Decode(r.officers), Decode(r.citizens), Decode(r.photos) end end
+    local evidence = Can(me, 'evidence.view') and MySQL.query.await([[SELECT e.id, e.label, e.type, e.status, e.photos, e.created FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id
+        WHERE r.citizens LIKE ? ORDER BY e.id DESC LIMIT 12]], { tag }) or {}
+    for _, x in ipairs(evidence) do x.photos = Decode(x.photos) end
     local vehicles = Bridge.VehiclesOf(id)
     for _, v in ipairs(vehicles) do v.model = ModelName(v.model) end
     local convictions = MySQL.query.await('SELECT * FROM nzm_convictions WHERE identifier = ? ORDER BY id DESC LIMIT 60', { id }) or {}
@@ -67,7 +74,7 @@ Action('citizens:get', 'records.view', function(me, d)
         id = p.id, name = p.name, dob = p.dob, sex = p.sex, phone = p.phone, job = p.jobName, nationality = p.nationality, online = Bridge.SourceOf(id) ~= nil,
         photo = e.photo, notes = e.notes, tags = Decode(e.tags), wanted = e.wanted == 1 or e.wanted == true, licences = Bridge.Licences(id), vehicles = vehicles, convictions = convictions,
         warrants = MySQL.query.await('SELECT id, title, status, officer, created, expires FROM nzm_warrants WHERE identifier = ? ORDER BY id DESC LIMIT 30', { id }),
-        reports = MySQL.query.await('SELECT id, type, title, status, author, created FROM nzm_reports WHERE citizens LIKE ? ORDER BY id DESC LIMIT 30', { tag }),
+        reports = reports, evidence = evidence,
         bolos = MySQL.query.await('SELECT id, title, status, created FROM nzm_bolos WHERE identifier = ? ORDER BY id DESC LIMIT 10', { id }),
         exhibits = MySQL.scalar.await('SELECT COUNT(*) FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id WHERE r.citizens LIKE ?', { tag })
     }

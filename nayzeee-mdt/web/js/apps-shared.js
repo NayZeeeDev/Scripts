@@ -24,17 +24,22 @@ const callList = (f, on, list) => filterCalls(f, list).map(c => callRow(c, c.id 
 const callPins = (on, click) => [...S.calls.map(c => callPin(c, c.id === on, () => click?.(c))), ...S.units.filter(u => u.x).map(u => unitPin(u, u.id === S.me.id))];
 const chatBubble = m => {
     const own = m.author_id === S.me.id, d = m.data || {};
-    const body = m.kind === 'photo' ? thumbs([d.photo]) : m.kind === 'location' ? `<button type="button" class="btn sm" data-a="gps" data-v="${d.x},${d.y}"><i class="fa-solid fa-location-dot"></i>${esc(d.street || 'Shared location')}</button>` : `<p class="prose">${esc(m.body)}</p>`;
+    const body = m.kind === 'photo' ? thumbs([d.photo]) : m.kind === 'location' ? locCard(d) : `<p class="prose">${esc(m.body)}</p>`;
     return `<div class="msg ${own ? 'own' : ''}" data-id="${m.id}">${own ? '' : avatar(null, m.author, 'sm')}<div class="bub"><div class="row"><b>${own ? 'You' : esc(m.author)}</b><time>${ago(m.created)}</time>${own || can('chat.moderate') ? `<button type="button" data-a="unsend" data-v="${m.id}" title="Delete"><i class="fa-solid fa-xmark"></i></button>` : ''}</div>${body}</div></div>`;
+};
+const locCard = d => {
+    const [px, py] = GMap.share(d.x, d.y), W = 2600;
+    return `<div class="loccard"><span class="mm"><img src="img/map-tactical.webp" alt="" style="width:calc(${W}*var(--u));height:calc(${W}*var(--u));left:calc(50% - ${(px * W).toFixed(1)}*var(--u));top:calc(50% - ${(py * W).toFixed(1)}*var(--u))"><i class="fa-solid fa-location-dot"></i></span><div class="row"><span class="grow"><span class="lab">Shared location</span><b>${esc(d.street || 'On the map')}</b></span>${btn('gps', 'Waypoint', 'location-arrow', 'sm primary', d.x + ',' + d.y)}</div></div>`;
 };
 const chatInput = extra => `<div class="chatbar">${extra || ''}<input class="in" data-msg data-enter="send" placeholder="Message the department" maxlength="500">${btn('send', '', 'paper-plane', 'primary')}</div>`;
 async function sendChat(w) {
     const el = $('[data-msg]', w.body), text = el.value.trim();
     if (!text) return;
     el.value = '';
-    if (!await api('chat:send', { text })) el.value = text;
+    if (!await api('chat:send', { text, channel: w.s.chan })) el.value = text;
 }
 function chatLive(w, event, p, list, box) {
+    if (event === 'chat' && (p.channel || 'main') !== (w.s.chan || 'main')) return;
     if (event === 'chat') list.push(p); else { const i = list.findIndex(m => m.id === p); if (i >= 0) list.splice(i, 1); }
     draw(w, list.map(chatBubble).join('') || empty('comments', 'No messages yet.'), box);
     const el = $(`[data-p="${box}"]`, w.body); if (el) el.scrollTop = el.scrollHeight;
@@ -64,7 +69,8 @@ app('dispatch', {
             draw(w, `<div class="grid fill" style="grid-template-columns:calc(330*var(--u)) minmax(0,1fr) calc(290*var(--u))">
                 <section class="panel"><header><h3>Calls</h3><span class="count" data-p="n"></span><span class="grow"></span><span data-p="seg"></span></header><div class="scroll" data-p="list"></div></section>
                 <div class="panel" style="position:relative"><div data-map style="flex:1"></div><div class="mapbar">${can('dispatch.create') ? btn('new', 'New call', 'plus', 'primary') : ''}</div></div>
-                <div data-p="side" class="stackv fill"></div></div>`);
+                <div class="stackv fill"><div data-p="side" class="stackv" style="flex:1"></div>${can('radio.use') ? '<div data-p="radio" class="quickradio"></div>' : ''}</div></div>`);
+            this.radio(w);
             s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map'), onPick: (x, y) => s.placing && (s.placing = false, newCall({ x, y })) });
         }
         const r = await api('dispatch:board');
@@ -75,6 +81,7 @@ app('dispatch', {
         const c = S.calls.find(x => x.id === s.id);
         if (c && a.call) s.map.go(c.x, c.y, 9);
     },
+    async radio(w) { if (!can('radio.use')) return; const r = await api('radio:board', {}, true); if (r) draw(w, panel('Radio', `<div class="scroll">${channelRows(r)}</div>`, { right: chip(r.mine ? freq(r.mine) + ' MHz' : 'Off air', r.mine ? 'green' : '') }), 'radio'); },
     paint(w) {
         const s = w.s;
         const c = S.calls.find(x => x.id === s.id);
@@ -101,6 +108,7 @@ app('dispatch', {
     leave(w) { w.s.map?.destroy(); },
     live(w, e) {
         if (!w.s.map) return;
+        if (e === 'radio') return this.radio(w);
         if (e === 'pos') w.s.map.set(callPins(w.s.id, c => { w.s.id = c.id; this.paint(w); }));
         else if (/^call|^units/.test(e) && !w.body.querySelector('input:focus')) this.paint(w);
     },
@@ -109,6 +117,7 @@ app('dispatch', {
         call(w, v) { w.s.id = +v || null; w.app.paint(w); const c = S.calls.find(x => x.id === w.s.id); if (c) w.s.map.go(c.x, c.y); },
         new(w) { w.s.placing = true; toast('info', 'New call', 'Click the map where it is happening.'); },
         async respond(w, id) { if (await api('dispatch:respond', { id: +id })) w.app.paint(w); },
+        async tune(w, f) { if (await api('radio:set', { freq: +f })) setTimeout(() => w.app.radio(w), 320); },
         leave: () => api('dispatch:leave'),
         assign(w, unit) { if (unit) api('dispatch:assign', { id: w.s.id, unit }); },
         async note(w) { const el = $('[data-note]', w.body); if (await api('dispatch:note', { id: w.s.id, text: el.value })) { el.blur(); w.app.paint(w); } },
@@ -120,19 +129,27 @@ app('dispatch', {
 app('chat', {
     title: 'Team chat', sub: 'Department messages', icon: 'comments', group: 'Operations', perm: 'chat.use',
     async load(w) {
-        const r = await api('chat:history');
-        if (!r) return;
-        w.s.list = arr(r.messages);
-        draw(w, `<div class="grid fill" style="grid-template-columns:calc(260*var(--u)) minmax(0,1fr)">${panel('On duty', `<div class="scroll">${arr(r.online).map(u => item({ tag: 'div', lead: avatar(u.photo, u.name, 'sm'), title: esc(u.name), sub: esc(u.grade), end: `<span class="dot ${statusOf(u.status).tone}"></span>` })).join('') || empty('users', 'Nobody is on duty.')}</div>`, { count: arr(r.online).length })}
-            <section class="panel"><header><h3>Department</h3><span class="grow"></span><span class="small muted">Everyone in your service can read this</span></header><div class="scroll chat" data-p="msgs">${w.s.list.map(chatBubble).join('') || empty('comments', 'No messages yet.')}</div>
+        const s = w.s, r = await api('chat:history', { channel: s.chan || 'main' });
+        if (!r) { if (s.chan && s.chan !== 'main') { s.chan = 'main'; return this.load(w); } return; }
+        s.chan = r.channel || 'main'; s.chans = arr(r.channels); s.list = arr(r.messages); s.online = arr(r.online); (s.unread = s.unread || {})[s.chan] = 0;
+        const ch = s.chans.find(c => c.id === s.chan) || { label: 'Department' };
+        draw(w, `<div class="grid fill" style="grid-template-columns:calc(260*var(--u)) minmax(0,1fr)"><div class="stackv"><section class="panel" style="flex:none"><header><h3>Channels</h3></header><div data-p="chans" style="padding-bottom:calc(2*var(--u))"></div></section>${panel('On shift', `<div class="scroll">${s.online.map(u => item({ tag: 'div', lead: avatar(u.photo, u.name, 'sm'), title: esc(u.name), sub: esc(u.grade), end: `<span class="dot ${statusOf(u.status).tone}"></span>` })).join('') || empty('users', 'Nobody is on duty.')}</div>`, { count: s.online.length, cls: 'grow' })}</div>
+            <section class="panel"><header><h3>${esc(ch.label)}</h3><span class="grow"></span><span class="small muted">${ch.grade ? `Rank ${ch.grade} and up` : 'Everyone in your service can read this'}</span></header><div class="scroll chat" data-p="msgs">${s.list.map(chatBubble).join('') || empty('comments', 'No messages yet.')}</div>
             ${chatInput(Env.remote ? '' : btn('snap', '', 'camera') + btn('loc', '', 'location-dot'))}</section></div>`);
-        toBottom(w, 'msgs');
+        this.chans(w); toBottom(w, 'msgs');
     },
-    live(w, e, p) { if ((e === 'chat' || e === 'chat:delete') && w.s.list) chatLive(w, e, p, w.s.list, 'msgs'); },
+    chans(w) { draw(w, w.s.chans.map(c => item({ act: 'chan', v: c.id, on: c.id === w.s.chan, lead: `<span class="tile"><i class="fa-solid fa-${esc(c.icon || 'hashtag')}"></i></span>`, title: esc(c.label), end: (w.s.unread[c.id] ? `<em class="count hot">${w.s.unread[c.id]}</em>` : '') + (c.grade ? '<i class="fa-solid fa-lock muted small"></i>' : '') })).join(''), 'chans'); },
+    live(w, e, p) {
+        if (!w.s.list || (e !== 'chat' && e !== 'chat:delete')) return;
+        const ch = p?.channel || 'main';
+        if (e === 'chat' && ch !== w.s.chan) { w.s.unread[ch] = (w.s.unread[ch] || 0) + 1; return this.chans(w); }
+        chatLive(w, e, p, w.s.list, 'msgs');
+    },
     on: {
         send: sendChat,
-        async snap() { const p = await pickPhoto('Chat photo'); if (p) api('chat:send', { photo: p }); },
-        async loc() { const p = await native('where'); if (p?.street !== undefined) api('chat:send', { location: true, street: p.street }); }
+        chan(w, id) { w.s.chan = id; w.app.load(w); },
+        async snap(w) { const chan = w.s.chan, p = await pickPhoto('Chat photo'); if (p) api('chat:send', { photo: p, channel: chan }); },
+        async loc(w) { const p = await native('where'); if (p?.street !== undefined) api('chat:send', { location: true, street: p.street, channel: w.s.chan }); }
     }
 });
 

@@ -27,9 +27,10 @@ function Remote.Drop(id)
     for code, c in pairs(codes) do if c.id == id then codes[code] = nil end end
 end
 
-function Remote.Queue(event, payload, service)
+function Remote.Queue(event, payload, service, only)
     for _, s in pairs(sessions) do
-        if not service or service == 'all' or s.service == service then
+        local me = only and StaffById(s.id)
+        if (not service or service == 'all' or s.service == service) and (not only or (me and only(me))) then
             s.seq = s.seq + 1
             s.events[#s.events + 1] = { s.seq, event, payload }
             if #s.events > 120 then table.remove(s.events, 1) end

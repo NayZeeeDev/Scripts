@@ -96,6 +96,18 @@ Start both and they link by themselves. There is nothing to set.
 
 The job names in `Config.Departments` must match the jobs of your nayzeee-police departments.
 
+## Good to know
+
+- **Radio:** police channels are 100.0, 101.0 and 102.0 in `Config.Radio`. Any other script that puts officers on a channel must use the same numbers, or they show as off air.
+- **Team chat channels:** `Config.Chat`. `grade` limits a channel to that rank and up, checked on the server.
+- **Database:** `nzm_chat` gets one new column, `channel`. It is added by itself on start and old messages stay in Department.
+- **Tablet camera:** left click takes the photo, E flips to selfie, Q switches Photo, Flash and Night, left Alt frees the mouse for the on-screen buttons.
+- **Plate reader:** a wanted plate stays locked in its slot for `Config.ALPR.lockHits` seconds and marks the small map for five minutes.
+- **Bill calculator:** services and prices in `Config.EMS.fees`. It only works out the amount.
+- **Pharmacy:** products with `needs` only show while that script runs.
+- **Speed in km/h:** set `Config.SpeedUnit = 'kmh'` and change `Config.ALPR.limits` to km/h too.
+- Numbers use JetBrains Mono (SIL Open Font License, `web/fonts/OFL-JetBrainsMono.txt`).
+
 ## Look
 
 Police is teal, EMS is red. Change either in `Config.Accent`; every card, button and glow follows that colour. `Config.Accent.ems = '#08afa2'` makes both teal.

@@ -42,7 +42,7 @@ local T = {
     KEY author_id (author_id), KEY created (created))]],
 [[CREATE TABLE IF NOT EXISTS nzm_chat (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8) NOT NULL, author VARCHAR(80), author_id VARCHAR(80), kind VARCHAR(10) DEFAULT 'text', body TEXT, data TEXT, created INT,
-    KEY service (service, id))]],
+    channel VARCHAR(16) NOT NULL DEFAULT 'main', KEY service (service, id))]],
 [[CREATE TABLE IF NOT EXISTS nzm_care (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identifier VARCHAR(80) NOT NULL, name VARCHAR(80), title VARCHAR(120), narrative MEDIUMTEXT, vitals TEXT, treatment TEXT,
     disposition VARCHAR(40), location VARCHAR(120), photos TEXT, status VARCHAR(8) DEFAULT 'draft', author VARCHAR(80), author_id VARCHAR(80),
@@ -72,6 +72,11 @@ CreateThread(function()
     for _, sql in ipairs(T) do
         local ok, err = pcall(MySQL.query.await, sql .. ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
         if not ok then print('^1[nayzeee-mdt] Could not create a table, run sql/install.sql yourself: ' .. tostring(err) .. '^7') end
+    end
+    -- columns added after a table was first made
+    if (MySQL.scalar.await('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "nzm_chat" AND COLUMN_NAME = "channel"') or 0) == 0 then
+        local ok, err = pcall(MySQL.query.await, "ALTER TABLE nzm_chat ADD COLUMN channel VARCHAR(16) NOT NULL DEFAULT 'main'")
+        if not ok then print('^1[nayzeee-mdt] Could not add nzm_chat.channel: ' .. tostring(err) .. '^7') end
     end
     if (MySQL.scalar.await('SELECT COUNT(*) FROM nzm_protocols') or 0) == 0 then
         for _, p in ipairs(Config.EMS.protocols or {}) do

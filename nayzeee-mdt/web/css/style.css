@@ -2,6 +2,9 @@
 @font-face { font-family: 'Lexend'; font-weight: 100 900; font-display: block; src: url('../fonts/lexend.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: 'Lexend'; font-weight: 100 900; font-display: block; src: url('../fonts/lexend-ext.woff2') format('woff2'); unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0; }
 
+@font-face { font-family: 'Mono'; font-weight: 500; font-display: block; src: url('../fonts/mono-500.woff2') format('woff2'); }
+@font-face { font-family: 'Mono'; font-weight: 700; font-display: block; src: url('../fonts/mono-700.woff2') format('woff2'); }
+
 :root {
     --u: min(calc(100vw / 1920), calc(100vh / 1080));
     --a: 8 175 162; --al: 77 197 188;
@@ -22,7 +25,7 @@ body.preview { background: #1b1f24 radial-gradient(circle at 50% 30%, #2b3138, #
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; cursor: pointer; text-align: left; }
 img { display: block; }
-.num { font-variant-numeric: tabular-nums; }
+.num, .plate, .code, .stat b, .freq b, .nums b, .top .clock b, #alpr .sp b, #alpr .read b { font-family: 'Mono', 'Lexend', monospace; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
 ::-webkit-scrollbar { width: calc(5 * var(--u)); height: calc(5 * var(--u)); }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: calc(99 * var(--u)); }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -191,3 +194,6 @@ div.item.muted { background: none; box-shadow: none; border-style: dashed; }
 .fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(15 * var(--u)); } .fields > * { grid-column: span 6; } .fields > .f3 { grid-column: span 3; } .fields > .f2 { grid-column: span 2; } .fields > .f4 { grid-column: span 4; }
 .pickbox { border: 1px solid var(--line); border-radius: calc(4 * var(--u)); background: #08090b; overflow: hidden; } .pickbox .item { width: 100%; min-height: calc(42 * var(--u)); margin: 0; border-width: 0 0 1px; border-radius: 0; background: none; box-shadow: none; } .pickbox button.item:hover { background: rgba(var(--a) / .12); } .pickbox .list { max-height: calc(220 * var(--u)); overflow-y: auto; }
 .viewer { position: absolute; inset: 0; z-index: 9500; display: grid; place-items: center; background: rgba(4, 5, 7, .88); cursor: zoom-out; animation: fade .15s; } .viewer img { max-width: 88%; max-height: 84%; border-radius: calc(6 * var(--u)); } .viewer p { position: absolute; bottom: calc(22 * var(--u)); color: var(--sec); }
+
+.signal { color: rgb(var(--green)); font-size: calc(13 * var(--u)); } .signal.bad { color: rgb(var(--amber)); animation: blink 1.2s infinite; }
+.btn.faved { color: rgb(var(--amber)); border-color: rgba(var(--amber) / .5); }

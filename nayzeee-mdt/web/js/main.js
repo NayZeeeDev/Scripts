@@ -102,7 +102,7 @@ const Msg = {
     alert: d => Alerts.show(d), alertdone: id => Alerts.done(id),
     alpr: d => Alpr.draw(d), alprlock: d => Alpr.lock(d), alpredit: d => Alpr.edit(d),
     feed: d => Feed.set(d), feedtags: d => Feed.tags(d), feedscan: d => Feed.scan(d), feedshot: d => Feed.shot(d),
-    camera: d => Camera.set(d), camerazoom: d => Camera.zoom(d), shutter: () => Camera.shoot()
+    camera: d => Camera.set(d), camerazoom: d => Camera.zoom(d), camerastate: d => Camera.state(d), shutter: () => Camera.shoot()
 };
 // The siren panel lives in its own frame. It lets the mouse through unless the player is using it.
 const SirenUI = {
@@ -126,6 +126,7 @@ addEventListener('wheel', e => { const s = e.target.closest?.('.strip'); if (s &
 
 addEventListener('keydown', e => {
     if (!S.open) return;
+    if (Camera.cursor && (e.key === 'Alt' || e.key === 'Escape')) { e.preventDefault(); return native('cameraaim'); }
     if (e.key === 'Escape') {
         const v = $$('.viewer').pop() || $$('.veil').pop();
         if (v) return v.close ? v.close() : v.remove();

@@ -178,11 +178,11 @@ end
 function Push(event, payload, opts)
     opts = opts or {}
     for src, s in pairs(Staff) do
-        if (not opts.service or opts.service == 'all' or s.service == opts.service) and (Viewers[src] or (opts.everyone and s.onDuty)) then
+        if (not opts.service or opts.service == 'all' or s.service == opts.service) and (not opts.only or opts.only(s)) and (Viewers[src] or (opts.everyone and s.onDuty)) then
             TriggerClientEvent('nzm:live', src, event, payload)
         end
     end
-    if Remote then Remote.Queue(event, payload, opts.service) end
+    if Remote then Remote.Queue(event, payload, opts.service, opts.only) end
 end
 
 function Notify(src, kind, title, message)
@@ -331,12 +331,13 @@ Action('boot', nil, function(me)
         cfg = {
             accent = Config.Accent[me.service], currency = Config.Currency, unit = Config.SpeedUnit, statuses = Config.Statuses, map = Config.Map, codes = Config.Codes,
             photos = { enabled = Config.Photos.enabled, links = Config.Photos.allowLinks }, remote = Config.Remote.enabled, radio = Services.RadioName(),
+            cctv = me.service == 'police' and { range = Config.CCTV.scanRange, pan = Config.CCTV.pan, fov = Config.CCTV.fov.max } or nil,
             police = me.service == 'police' and {
                 reportTypes = Config.Police.reportTypes, roles = Config.Police.roles, tags = Config.Police.tags, evidenceTypes = Config.Police.evidenceTypes,
                 lockers = Config.Police.lockers, maxReduction = Config.Police.maxReduction, charges = Config.Charges, jail = Services.JailName()
             } or nil,
             ems = me.service == 'ems' and {
-                dispositions = Config.EMS.dispositions, xray = Config.EMS.xray, fee = Config.EMS.serviceFee, plans = Config.EMS.plans, pharmacy = Config.EMS.pharmacy
+                dispositions = Config.EMS.dispositions, xray = Config.EMS.xray, fee = Config.EMS.serviceFee, fees = Config.EMS.fees or {}, plans = Config.EMS.plans, pharmacy = Catalogue()
             } or nil,
             jobs = me.service == 'police' and Can(me, 'cctv.manage') and (function()
                 local out = {}

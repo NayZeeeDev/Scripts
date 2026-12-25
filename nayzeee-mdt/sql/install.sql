@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS nzm_photos (
 
 CREATE TABLE IF NOT EXISTS nzm_chat (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8) NOT NULL, author VARCHAR(80), author_id VARCHAR(80), kind VARCHAR(10) DEFAULT 'text', body TEXT, data TEXT, created INT,
-    KEY service (service, id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    channel VARCHAR(16) NOT NULL DEFAULT 'main', KEY service (service, id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_care (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identifier VARCHAR(80) NOT NULL, name VARCHAR(80), title VARCHAR(120), narrative MEDIUMTEXT, vitals TEXT, treatment TEXT,

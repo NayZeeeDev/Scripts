@@ -187,6 +187,7 @@ Action('bolos:get', 'bolos.view', function(_, d)
     if r.plate then
         local v = Bridge.VehicleByPlate(r.plate)
         r.model, r.ownerName, r.ownerId = v and ModelName(v.model) or 'Not registered', v and v.ownerName, v and v.ownerId
+        if #r.photos == 0 then r.carPhoto = MySQL.scalar.await('SELECT photo FROM nzm_vehicles WHERE plate = ?', { r.plate }) end
     end
     return r
 end)

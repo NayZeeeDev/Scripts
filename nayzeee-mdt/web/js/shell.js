@@ -17,7 +17,7 @@ const Shell = {
             <div class="top"><span class="crest"><i class="fa-solid fa-${S.service === 'ems' ? 'star-of-life' : 'shield-halved'}"></i></span><div class="dept"><b>${esc(S.dept.short)} <em>MDT</em></b><span>${esc(S.dept.label)}</span></div>
                 <button type="button" class="tbtn" data-t="grid" title="All apps"><i class="fa-solid fa-grip"></i></button>
                 <div class="clock"><b></b><span></span></div>
-                <div class="right"><span data-callchip></span><button type="button" class="tbtn" data-t="bell" title="Alerts"><i class="fa-solid fa-bell"></i><em class="hidden"></em></button><button type="button" class="ubtn" data-t="user"></button>
+                <div class="right"><span data-callchip></span><span class="signal" title="Connected"><i class="fa-solid fa-signal"></i></span><button type="button" class="tbtn" data-t="bell" title="Alerts"><i class="fa-solid fa-bell"></i><em class="hidden"></em></button><button type="button" class="ubtn" data-t="user"></button>
                 ${Env.remote ? '<button type="button" class="btn sm" data-signout>Sign out</button>' : '<button type="button" class="close-btn" data-close>Close</button>'}</div></div>
             <div class="wall"></div><main class="desk"></main><nav class="icons"></nav>
             <div class="bar"><button type="button" class="tbtn" data-t="desktop" title="Show desktop"><i class="fa-solid fa-display"></i></button><div class="tasks"></div></div><div class="drop"></div></div></div>`;
@@ -48,7 +48,7 @@ const Shell = {
 
     /* desktop icons are the player's own pins, changed in the app grid */
     pins() {
-        const d = S.service === 'ems' ? ['dispatch', 'chat', 'patients', 'care', 'hospital', 'xray', 'radio', 'staff'] : ['dispatch', 'chat', 'citizens', 'vehicles', 'reports', 'cctv', 'radio', 'staff'];
+        const d = S.service === 'ems' ? ['dispatch', 'chat', 'patients', 'care', 'hospital', 'xray', 'radio', 'staff'] : ['dispatch', 'chat', 'citizens', 'reports', 'evidence', 'charges', 'codes', 'staff'];
         return Prefs.get('pins-' + S.service, d).filter(id => this.allowed(Apps[id]));
     },
     pin(id) {
@@ -70,6 +70,8 @@ const Shell = {
         else { const back = this.wins.filter(w => (this.away || []).includes(w.id)); back.forEach(w => { w.min = false; w.el.classList.remove('min'); }); if (back.length) this.focus(back[back.length - 1]); }
     },
     note(icon, title, text, call) { this.notes = [{ icon, title, text, call, at: now() }, ...(this.notes || [])].slice(0, 20); this.unread = (this.unread || 0) + 1; this.bell(); if (this.dropped === 'bell') this.drop('bell'); },
+    // turns amber when the server stops answering
+    signal(ok) { const e = $('.top .signal'); if (e) { e.classList.toggle('bad', !ok); e.title = ok ? 'Connected' : 'The server is not answering'; } },
     bell() { const e = $('[data-t=bell] em'); if (e) { e.textContent = this.unread; e.classList.toggle('hidden', !this.unread); } },
     drop(kind) {
         const el = $('.drop'); if (!el) return;
@@ -182,7 +184,7 @@ const Shell = {
         if (event === 'call:new') this.note(payload.panic ? 'triangle-exclamation' : 'tower-broadcast', payload.title, payload.street || payload.message, payload.id);
         if (event === 'alpr:hit') this.note('camera', 'ALPR hit ' + payload.plate, payload.reason);
         if (event === 'bolo:new') this.note('car-on', 'New BOLO', payload.title);
-        if (event === 'chat' && payload.author_id !== S.me.id && this.front?.id !== 'chat') this.note('comments', payload.author, payload.body || 'Shared something in the chat');
+        if (event === 'chat' && payload.author_id !== S.me.id && this.front?.id !== 'chat') this.note('comments', payload.author + (payload.channel && payload.channel !== 'main' ? ', ' + payload.channelLabel : ''), payload.body || 'Shared something in the chat');
         if (event === 'refresh') { this.wins.forEach(w => w.app.refresh === payload && !w.min && w.app.live?.(w, 'refresh', payload)); return this.nav(); }
         this.wins.forEach(w => w.app.live?.(w, event, payload));
         this.nav();

@@ -44,6 +44,7 @@ async function api(action, data, quiet) {
             if (/^Signed out/.test(r.error || '')) { Remote.signOut(r.error); return null; }
         } else r = await Mock.api(action, data || {});
     } catch { r = { ok: false, error: 'No connection to the server.' }; }
+    Shell.signal(!/did not answer|No connection/.test(r.error || ''));
     if (r.ok) return r.data;
     if (!quiet) toast('warning', null, r.error);
     return null;
@@ -111,5 +112,7 @@ const stat = (label, n, sub) => `<div class="stat"><span class="lab">${esc(label
 const kv = o => `<div class="kv">${Object.entries(o).filter(([, v]) => has(v)).map(([k, v]) => `<div><span class="lab">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</div>`;
 const TONE = { active: 'amber', open: 'teal', draft: 'amber', signed: 'green', served: 'green', closed: '', resolved: 'green', cancelled: '', expired: '', issued: 'blue', completed: 'teal', reviewed: 'green', stored: 'teal', out: 'amber', paid: 'green', billed: 'teal', unpaid: 'amber', recorded: '', available: 'green', occupied: 'amber', reserved: 'blue' };
 const state = s => chip(s === 'out' ? 'Checked out' : cap(s), TONE[s] || '');
+const freq = f => (+f).toFixed(1);
+const channelRows = r => arr(r.channels).map(c => { const on = Math.abs(c.freq - r.mine) < .01, n = arr(c.members).length; return item({ tag: 'div', on, lead: `<span class="code">${freq(c.freq)}</span>`, title: esc(c.label), sub: `${n} on air`, end: on ? btn('tune', 'Leave', '', 'sm', 0) : btn('tune', 'Join', '', 'sm primary', c.freq) }); }).join('') || empty('walkie-talkie', 'No channels in the config.');
 const statusOf = id => arr(S.cfg.statuses).find(s => s.id === id) || { label: id || 'Off duty', tone: 'muted', code: '' };
 const item = ({ act, v, on, lead = '', title, sub, end = '', tag = 'button' }) => `<${tag} class="item ${on ? 'on' : ''}" ${act ? `data-a="${act}" data-v="${esc(v)}"` : ''} ${tag === 'button' ? 'type="button"' : ''}>${lead}<span class="grow"><b>${title}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</span>${end}</${tag}>`;

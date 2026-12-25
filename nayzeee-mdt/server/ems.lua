@@ -7,6 +7,13 @@ local function optional(sql, params)       -- tables of nayzeee-ambulance, empty
     return ok and rows or {}
 end
 
+-- the pharmacy list without items that belong to a script this server does not run
+function Catalogue()
+    local out = {}
+    for _, p in ipairs(E.pharmacy) do if not p.needs or Started(p.needs) then out[#out + 1] = p end end
+    return out
+end
+
 function Policy(id)
     local r = optional('SELECT plan, expires, serial FROM nza_insurance WHERE identifier = ? AND expires > ?', { id, os.time() })[1]
     if not r then return nil end
@@ -154,6 +161,7 @@ end)
 Action('xray:get', { ems = 'xray.view' }, function(_, d)
     local r = MySQL.single.await('SELECT x.*, c.title AS care_title FROM nzm_xray x LEFT JOIN nzm_care c ON c.id = x.care_id WHERE x.id = ?', { Int(d.id) })
     if not r then return Fail('That study does not exist.') end
+    r.others = MySQL.query.await('SELECT id, region, side, view, finding, severity, status, created FROM nzm_xray WHERE identifier = ? AND id <> ? ORDER BY id DESC LIMIT 8', { r.identifier, r.id })
     r.cases = MySQL.query.await('SELECT id, title, status FROM nzm_care WHERE identifier = ? ORDER BY id DESC LIMIT 10', { r.identifier })
     return r
 end)
@@ -194,7 +202,7 @@ end)
 -- ═══════════════════════════════════════════════════════════
 Action('pharmacy:dispense', { ems = 'pharmacy.dispense' }, function(me, d)
     local item
-    for _, p in ipairs(E.pharmacy) do if p.item == d.item then item = p end end
+    for _, p in ipairs(Catalogue()) do if p.item == d.item then item = p end end
     if not item then return Fail('That product is not in the catalogue.') end
     local id = Str(d.identifier, 80)
     local target = Bridge.SourceOf(id)
