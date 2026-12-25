@@ -14,9 +14,7 @@ end
 
 --- Milliseconds the player needs for a step in this facility
 function Bench.Duration(f, cat)
-    local screws = Props.Screws[cat] and #Props.Screws[cat] or 0
-    local m = Sim.Level('workbench', f.levels.workbench)
-    return math.floor((Config.Bench.seconds[cat] + screws * Config.Bench.screwSeconds) * m * 1000)
+    return math.floor(Assembly.Seconds(cat) * Sim.Level('workbench', f.levels.workbench) * 1000)
 end
 
 --- Is this part allowed in this slot right now?
@@ -74,7 +72,7 @@ Core.Register('bench:begin', { args = { equip = V.serial, slot = V.slot, serial 
     e.busy = e.busy or {}
     e.busy[a.slot] = ctx.src
     c.lock = ctx.src
-    Bench.jobs[ctx.src] = { token = token, f = f.id, e = e.id, slot = a.slot, c = c, carried = carried, ready = GetGameTimer() + math.floor(ms * 0.9), stop = GetGameTimer() + ms * 6 + 30000 }
+    Bench.jobs[ctx.src] = { token = token, f = f.id, e = e.id, slot = a.slot, c = c, carried = carried, ready = GetGameTimer() + math.floor(ms * 0.9), stop = GetGameTimer() + ms * 6 + 60000 }
     return { token = token, ms = ms }
 end)
 

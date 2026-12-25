@@ -73,9 +73,11 @@ function N.SendNUIMessage(m) assert(type(m.action) == 'string') json.encode(m) C
 function N.RegisterNUICallback(n, fn) C.nuicb[n] = fn end
 function N.RegisterCommand(n, fn) C.commands[n] = fn end
 function N.SetTimeout(ms, fn) CreateThread(function() Wait(ms) fn() end) end
-for _, n in ipairs({ 'FreezeEntityPosition', 'SetEntityCollision', 'SetEntityAlpha', 'ResetEntityAlpha', 'SetEntityDrawOutline', 'SetEntityDrawOutlineColor', 'DisableControlAction', 'TaskPlayAnim', 'StopAnimTask', 'TaskTurnPedToFaceEntity', 'ClearPedTasks', 'RequestAnimDict',
+for _, n in ipairs({ 'FreezeEntityPosition', 'SetEntityCollision', 'SetEntityVisible', 'SetEntityLocallyInvisible', 'SetEntityAlpha', 'ResetEntityAlpha', 'SetEntityDrawOutline', 'SetEntityDrawOutlineColor', 'DisableControlAction', 'TaskPlayAnim', 'StopAnimTask', 'TaskTurnPedToFaceEntity', 'ClearPedTasks', 'RequestAnimDict',
     'DoScreenFadeOut', 'DoScreenFadeIn', 'SetGameplayCamRelativeHeading', 'RequestCollisionAtCoord', 'RenderScriptCams', 'DestroyCam', 'PointCamAtCoord', 'SetCamActive', 'SetCamActiveWithInterp', 'PlaySoundFrontend', 'SetBlipSprite', 'SetBlipColour', 'SetBlipScale', 'SetBlipAsShortRange',
     'BeginTextCommandSetBlipName', 'AddTextComponentSubstringPlayerName', 'EndTextCommandSetBlipName', 'RemoveBlip', 'RegisterKeyMapping' }) do N[n] = function() end end
+function N.DrawPoly(...) assert(select('#', ...) == 13) C.lines = (C.lines or 0) + 1 end
+function N.DrawLine(...) assert(select('#', ...) == 10) C.lines = (C.lines or 0) + 1 end
 function N.Wait(ms) if (ms or 0) == 0 then C.frames = C.frames + 1 coroutine.yield(16) else coroutine.yield(ms) end end
 N.Citizen = { Await = function(p) while not p.done do coroutine.yield(16) end return p.value end }
 N.promise = { new = function() return { resolve = function(self, v) self.done, self.value = true, v end } end }
@@ -147,6 +149,7 @@ local function place(item, x, y, z, rotate)
     at(x, y - 2.2) aim(x, y, z)
     ui('place', { item = item, serial = part(item) }) run(300)
     ok(env.Ghost.active, 'ghost is shown')
+    ok((C.lines or 0) > 0, 'alignment guides are drawn') C.lines = 0
     for _ = 1, rotate or 0 do C.keys[241] = 'tap' run(50) end
     C.keys[24] = 'tap' run(800)
     ok(not env.Ghost.active, 'ghost is gone')
@@ -176,11 +179,14 @@ local function install(slot, item, screws)
     for _ = 1, 2600 do if r then break end if C.keys[38] == nil then C.keys[38] = 'tap' end run(16) end
     C.keys[38] = nil
     ok(r and r.ok, slot .. ' installed') run(900)
+    local cat, seen = Catalog.SlotCategory(slot), {}
+    for _, m in ipairs(C.nui) do if m.action == 'benchStep' and m.cat == cat and m.ms then seen[m.i] = true end end
+    ok(#seen == #Assembly.Steps(cat), ('%s: every move was played (%d)'):format(slot, #seen))
 end
 local before = count()
 install('mobo', 'nz_mobo_lite') install('cpu', 'nz_cpu_c4') install('ram', 'nz_ram_16') install('m2', 'nz_m2_512') install('psu', 'nz_psu_dual_3k') install('cooling', 'nz_cooling_bank') install('gpu_01', 'nz_gpu_f100') install('gpu_02', 'nz_gpu_f100')
 run(1500)
-ok(count() - before == 9, ('nine parts are drawn, no leftovers (%d)'):format(count() - before))
+ok(count() - before == 12, ('nine parts, two pairs of clips and the cooler are drawn, no leftovers (%d)'):format(count() - before))
 local bad = 0
 local seats = Props.Mounts.nz_rack_10
 for _, e in pairs(C.entities) do if e.to == env.World.Entity(rack) then local hit for _, m in pairs(seats) do if math.abs(m[1] - e.at[1]) + math.abs(m[2] - e.at[2]) + math.abs(m[3] - e.at[3]) < 1e-6 then hit = true end end if not hit then bad = bad + 1 end end end

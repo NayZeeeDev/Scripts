@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nz_grid'
 author 'NAYZEEE Development'
 description 'Mining facilities: placeable racks, step by step rig assembly, power, cooling, coins and crew'
-version '1.0.0'
+version '1.1.0'
 
 shared_scripts {
     'shared/config.lua',
@@ -13,6 +13,8 @@ shared_scripts {
     'shared/props.lua',
     'shared/sim.lua',
     'shared/placement.lua',
+    'shared/assembly.lua',
+    'shared/economy.lua',
 }
 
 client_scripts {
@@ -51,6 +53,7 @@ files {
     'html/vendor/fa/css/solid.min.css',
     'html/vendor/fa/webfonts/fa-solid-900.woff2',
     'html/vendor/lexend/lexend-variable.woff2',
+    'html/vendor/mono/*.woff2',
     'html/img/*.png',
     'stream/nz_grid_props.ytyp',
 }

@@ -3,6 +3,9 @@
 ]]
 
 local function ready()
+    -- values from the Server economy panel, on top of the config files
+    local ok, saved = pcall(json.decode, GetResourceKvpString('economy') or '')
+    if ok and type(saved) == 'table' then Economy.Apply(Economy.Clean(saved)) end
     Market.Load()
     Facilities.Load()
     Facilities.SendPublic()
@@ -33,7 +36,10 @@ end)
 -- the entrances are the only thing a client may know without being let in
 RegisterNetEvent('nz_grid:hello', function()
     local src = source
-    if Core.Hello(src) and Facilities.ready then Facilities.SendPublic(src) end
+    if Core.Hello(src) and Facilities.ready then
+        TriggerClientEvent('nz_grid:economy', src, Economy.Get())
+        Facilities.SendPublic(src)
+    end
 end)
 
 AddEventHandler('playerDropped', function()
@@ -46,7 +52,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     for src in pairs(Core.sessions) do SetPlayerRoutingBucket(src, 0) end
-    for _, f in pairs(Facilities.list) do Rigs.SaveWear(f) end
+    for _, f in pairs(Facilities.list) do Rigs.SaveWear(f) History.Save(f) end
     DB.Flush()
 end)
 
@@ -82,4 +88,7 @@ exports('GetFacilities', function()
     return out
 end)
 exports('GetPlayerFacility', function(src) return Core.sessions[src] and Core.sessions[src].id or nil end)
-exports('GetCoinPrice', function(coin) return Market.prices[coin] and Market.prices[coin].price or nil end)
+exports('GetCoinPrice', function(coin)
+    for id, c in pairs(Config.Coins) do if c.ticker == coin then coin = id end end -- old id or shown ticker
+    return Market.prices[coin] and Market.prices[coin].price or nil
+end)

@@ -19,7 +19,14 @@ Catalog.Categories = {
     { id = 'psu',       label = 'Dual Power Supply',  icon = 'plug' },
     { id = 'cooling',   label = 'Cooling Bank',       icon = 'fan',            place = true },
     { id = 'gpu',       label = 'Graphics Card',      icon = 'layer-group' },
+    { id = 'aircon',    label = 'Air Cooler',         icon = 'wind',           place = true },
     { id = 'storage',   label = 'Storage Unit',       icon = 'box',            place = true },
+}
+
+-- Filter tabs in the market and in storage
+Catalog.Tabs = {
+    { id = 'rack', label = 'Frames' }, { id = 'generator', label = 'Generators' }, { id = 'mobo', label = 'Boards' }, { id = 'cpu', label = 'CPUs' }, { id = 'ram', label = 'RAM' },
+    { id = 'm2', label = 'M.2' }, { id = 'psu', label = 'PSUs' }, { id = 'cooling', label = 'Rig Fans' }, { id = 'gpu', label = 'GPUs' }, { id = 'aircon', label = 'Cooling' }, { id = 'storage', label = 'Units' },
 }
 
 Catalog.Items = {
@@ -34,9 +41,11 @@ Catalog.Items = {
     -- boards
     nz_mobo_lite = { cat = 'mobo', label = 'Tray Board M10', model = 'nz_mobo_v2', price = 520,  tier = 1, weight = 1500, watts = 35, maxGpus = 10 },
     nz_mobo_v2   = { cat = 'mobo', label = 'Tray Board V2',  model = 'nz_mobo_v2', price = 1250, tier = 1, weight = 1800, watts = 50, maxGpus = 30 },
-    -- processors
+    -- processors: the cooler is in the box. sync = hashrate multiplier
     nz_cpu_c4 = { cat = 'cpu', label = 'C4 Processor', model = 'nz_cpu_chip', price = 240, tier = 1, weight = 60, watts = 45, maxGpus = 10 },
     nz_cpu_c8 = { cat = 'cpu', label = 'C8 Processor', model = 'nz_cpu_chip', price = 680, tier = 1, weight = 60, watts = 80, maxGpus = 30 },
+    nz_cpu_c12 = { cat = 'cpu', label = 'C12 Processor', model = 'nz_cpu_chip', price = 1650, tier = 3, weight = 60, watts = 95, maxGpus = 30, sync = 1.02 },
+    nz_cpu_c16 = { cat = 'cpu', label = 'C16 Processor', model = 'nz_cpu_chip', price = 3900, tier = 5, weight = 60, watts = 120, maxGpus = 30, sync = 1.045 },
     -- memory
     nz_ram_16 = { cat = 'ram', label = 'RAM Pair 16 GB', model = 'nz_ram_pair', price = 160, tier = 1, weight = 120, watts = 8,  maxGpus = 10 },
     nz_ram_32 = { cat = 'ram', label = 'RAM Pair 32 GB', model = 'nz_ram_pair', price = 340, tier = 1, weight = 120, watts = 12, maxGpus = 30 },
@@ -54,6 +63,10 @@ Catalog.Items = {
     nz_gpu_f100 = { cat = 'gpu', label = 'F100 Graphics', model = 'nz_gpu_f100', onModel = 'nz_gpu_f100_on', price = 950,  tier = 1, weight = 900,  watts = 180, hash = { CDR = 38, VNT = 30, MRD = 25, ATH = 20 } },
     nz_gpu_f140 = { cat = 'gpu', label = 'F140 Graphics', model = 'nz_gpu_f140', onModel = 'nz_gpu_f140_on', price = 2100, tier = 1, weight = 1300, watts = 260, hash = { CDR = 57, VNT = 66, MRD = 54, ATH = 47 } },
     nz_gpu_f180 = { cat = 'gpu', label = 'F180 Graphics', model = 'nz_gpu_f180', onModel = 'nz_gpu_f180_on', price = 4600, tier = 2, weight = 1700, watts = 340, hash = { CDR = 78, VNT = 90, MRD = 101, ATH = 108 } },
+    nz_gpu_f220 = { cat = 'gpu', label = 'F220 Graphics', model = 'nz_gpu_f180', onModel = 'nz_gpu_f180_on', price = 9400, tier = 4, weight = 1900, watts = 430, hash = { CDR = 121, VNT = 136, MRD = 158, ATH = 163 } },
+    -- air coolers: stand on the floor and only draw what the room needs right now
+    nz_aircon_portable   = { cat = 'aircon', label = 'Portable Air Cooler',   model = 'nz_aircon_portable',   onModel = 'nz_aircon_portable_on',   price = 1900, tier = 1, weight = 28000, watts = 650,  cool = 4.5 },
+    nz_aircon_industrial = { cat = 'aircon', label = 'Industrial Air Cooler', model = 'nz_aircon_industrial', onModel = 'nz_aircon_industrial_on', price = 9800, tier = 3, weight = 95000, watts = 2400, cool = 18.0 },
     -- storage units: extra component space
     nz_storage_crate = { cat = 'storage', label = 'Storage Crate', model = 'nz_storage_crate', price = 750, tier = 1, weight = 25000, space = 25 },
 }
@@ -61,9 +74,9 @@ Catalog.Items = {
 -- Order in the shop and planner
 Catalog.Order = {
     'nz_rack_10', 'nz_rack_20', 'nz_rack_30', 'nz_generator_3kw', 'nz_generator_7kw', 'nz_generator_12kw',
-    'nz_mobo_lite', 'nz_mobo_v2', 'nz_cpu_c4', 'nz_cpu_c8', 'nz_ram_16', 'nz_ram_32', 'nz_m2_512', 'nz_m2_1tb',
+    'nz_mobo_lite', 'nz_mobo_v2', 'nz_cpu_c4', 'nz_cpu_c8', 'nz_cpu_c12', 'nz_cpu_c16', 'nz_ram_16', 'nz_ram_32', 'nz_m2_512', 'nz_m2_1tb',
     'nz_psu_dual_3k', 'nz_psu_dual_6k', 'nz_psu_dual_14k', 'nz_cooling_bank', 'nz_cooling_bank_pro',
-    'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_storage_crate',
+    'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_gpu_f220', 'nz_aircon_portable', 'nz_aircon_industrial', 'nz_storage_crate',
 }
 
 -- Ready-made bundles in the market (price = sum of the parts minus the discount)

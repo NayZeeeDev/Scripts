@@ -84,6 +84,8 @@ Config.Limits = {
 
 -- ── Facility tiers and infrastructure ───────────────────────────────────────
 Config.MaxTier = 5
+-- racks a facility may hold per tier (racks that already stand stay where they are)
+Config.TierRacks = { 6, 14, 26, 44, 60 }
 Config.TierPrice = { [2] = 45000, [3] = 110000, [4] = 240000, [5] = 480000 }
 
 -- An infrastructure level can never be higher than the facility tier.
@@ -126,10 +128,11 @@ Config.Placement = {
 Config.Bench = {
     seconds = { mobo = 5.0, cpu = 3.5, ram = 3.0, m2 = 3.0, psu = 4.0, cooling = 4.0, gpu = 2.6 },
     screwSeconds = 1.3,         -- per screw
+    actionSeconds = 0.9,        -- opening or closing the socket latch and the memory clips
+    coolerSeconds = 2.0,        -- putting the processor cooler on
     minCondition = 5.0,         -- parts below this will not pass the first boot check
-    screwdriver = {             -- how the prop sits in the right hand
-        model = 'nz_prop_screwdriver', bone = 57005,
-        pos = { 0.13, 0.04, -0.02 }, rot = { -80.0, 0.0, 10.0 },
+    screwdriver = {             -- the prop that turns the screws, and what other players see you doing
+        model = 'nz_prop_screwdriver',
         dict = 'mini@repair', anim = 'fixing_a_ped',
     },
 }
@@ -148,6 +151,17 @@ Config.Sim = {
     baseDraw = 0.15,            -- kW used by lights, laptop and network
 }
 
+-- Bands on the Cooling page. Hot starts at `warn`, critical at `throttle`.
+Config.Sim.warm = 30.0
+Config.Sim.historyPoints = 120  -- samples kept for the charts (one per simulation step)
+
+-- Server-wide multipliers, also in the Server economy panel
+Config.Balance = {
+    output = 1.0,               -- coins mined
+    wear = 1.0,                 -- wear of all hardware
+    heat = 1.0,                 -- how much missing cooling warms the room
+}
+
 Config.Profiles = {
     eco         = { label = 'Eco',         hash = 0.82, watts = 0.68, wear = 0.60 },
     balanced    = { label = 'Balanced',    hash = 1.00, watts = 1.00, wear = 1.00 },
@@ -156,19 +170,20 @@ Config.Profiles = {
 Config.ProfileOrder = { 'eco', 'balanced', 'performance' }
 
 Config.Wear = {                 -- percent of condition per running hour at Balanced and normal temperature
-    gpu = 0.45, psu = 0.20, cooling = 0.22, mobo = 0.10, cpu = 0.10, ram = 0.06, m2 = 0.12, generator = 0.18,
+    gpu = 0.45, psu = 0.20, cooling = 0.22, aircon = 0.20, mobo = 0.10, cpu = 0.10, ram = 0.06, m2 = 0.12, generator = 0.18,
     hot = 2.5,                  -- multiplier when the room is above Config.Sim.warn
 }
 
 -- ── Coins and pools (all fictional) ─────────────────────────────────────────
+-- The key is what the database stores and must not change; `ticker` is what players see.
 -- yield = coins per 1 000 MH/s per hour. With the default numbers every coin is worth the
 -- same per MH/s at its base price, so the best coin is the one your cards mine fastest,
 -- shifted by whatever the market is doing.
 Config.Coins = {
-    CDR = { name = 'Cinder',   price = 12.0,   yield = 208.0, min = 5.0,   max = 34.0,   swing = 0.045 },
-    VNT = { name = 'Vanta',    price = 85.0,   yield = 29.4,  min = 34.0,  max = 230.0,  swing = 0.035 },
-    MRD = { name = 'Meridian', price = 340.0,  yield = 7.35,  min = 150.0, max = 820.0,  swing = 0.028 },
-    ATH = { name = 'Aether',   price = 1250.0, yield = 2.0,   min = 610.0, max = 2900.0, swing = 0.022 },
+    CDR = { ticker = 'CDN', name = 'Cinder',   price = 12.0,   yield = 208.0, min = 5.0,   max = 34.0,   swing = 0.045 },
+    VNT = { ticker = 'VNT', name = 'Vanta',    price = 85.0,   yield = 29.4,  min = 34.0,  max = 230.0,  swing = 0.035 },
+    MRD = { ticker = 'MRD', name = 'Meridian', price = 340.0,  yield = 7.35,  min = 150.0, max = 820.0,  swing = 0.028 },
+    ATH = { ticker = 'AET', name = 'Aether',   price = 1250.0, yield = 2.0,   min = 610.0, max = 2900.0, swing = 0.022 },
 }
 Config.CoinOrder = { 'CDR', 'VNT', 'MRD', 'ATH' }
 

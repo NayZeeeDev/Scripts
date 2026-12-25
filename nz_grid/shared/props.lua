@@ -3,7 +3,8 @@
 
     Props.Size    footprint of every placeable or mountable model: width (x), depth (y), height (z)
     Props.Mounts  seats on the racks, in rack space. The same seats exist as bones on the models
-                  (mb_slot, psu_slot_1, psu_slot_2, cool_slot, gpu_slot_01.., screw_01.., cpu_slot, ram_slot, m2_slot)
+                  (mb_slot, psu_slot_1, psu_slot_2, cool_slot, gpu_slot_01.., screw_01.., cpu_slot, ram_slot, m2_slot,
+                  cooler_slot, latch_slot, clip_slot_1, clip_slot_2)
     To use your own models change the names in shared/catalog.lua and the numbers here.
 ]]
 
@@ -36,6 +37,14 @@ Props.Size = {
     nz_control_laptop = { 0.3608, 0.318422, 0.239718 },
     nz_prop_screwdriver = { 0.029, 0.029, 0.2395 },
     nz_rack_screw = { 0.0104, 0.010139, 0.0106 },
+    nz_cpu_latch = { 0.0775, 0.08, 0.0042 },
+    nz_ram_clips = { 0.0186, 0.0079, 0.0146 },
+    nz_cpu_cooler = { 0.101133, 0.101133, 0.0505 },
+    nz_aircon_portable = { 0.48, 0.44, 0.98 },
+    nz_aircon_industrial = { 1.24, 0.76, 1.62 },
+    nz_cpu_cooler_on = { 0.101133, 0.101133, 0.0505 },
+    nz_aircon_portable_on = { 0.48, 0.44, 0.98 },
+    nz_aircon_industrial_on = { 1.24, 0.76, 1.62 },
 }
 
 Props.Mounts = {
@@ -61,6 +70,10 @@ Props.Mounts = {
         cpu_slot = { -0.395, 0.015, 0.1212 },
         ram_slot = { -0.298, 0.015, 0.1215 },
         m2_slot = { -0.39, -0.075, 0.1215 },
+        cooler_slot = { -0.395, 0.015, 0.1264 },
+        latch_slot = { -0.395, 0.051, 0.1238 },
+        clip_slot_1 = { -0.298, -0.0575, 0.1185 },
+        clip_slot_2 = { -0.298, 0.0875, 0.1185 },
         stack_top = { 0, 0, 0.64 },
     },
     nz_rack_20 = {
@@ -95,6 +108,10 @@ Props.Mounts = {
         cpu_slot = { -0.395, 0.015, 0.1212 },
         ram_slot = { -0.298, 0.015, 0.1215 },
         m2_slot = { -0.39, -0.075, 0.1215 },
+        cooler_slot = { -0.395, 0.015, 0.1264 },
+        latch_slot = { -0.395, 0.051, 0.1238 },
+        clip_slot_1 = { -0.298, -0.0575, 0.1185 },
+        clip_slot_2 = { -0.298, 0.0875, 0.1185 },
         stack_top = { 0, 0, 0.92 },
     },
     nz_rack_30 = {
@@ -139,6 +156,10 @@ Props.Mounts = {
         cpu_slot = { -0.395, 0.015, 0.1212 },
         ram_slot = { -0.298, 0.015, 0.1215 },
         m2_slot = { -0.39, -0.075, 0.1215 },
+        cooler_slot = { -0.395, 0.015, 0.1264 },
+        latch_slot = { -0.395, 0.051, 0.1238 },
+        clip_slot_1 = { -0.298, -0.0575, 0.1185 },
+        clip_slot_2 = { -0.298, 0.0875, 0.1185 },
         stack_top = { 0, 0, 1.2 },
     },
 }
@@ -148,8 +169,9 @@ Props.Screws = {
     mobo = { { -0.136, -0.106, 0.0145 }, { 0.136, -0.106, 0.0145 }, { 0.136, 0.106, 0.0145 }, { -0.136, 0.106, 0.0145 } },
     m2 = { { 0.0395, 0, 0.004 } },
     psu = { { -0.066, -0.0955, 0.035 }, { 0.066, -0.0955, 0.035 } },
+    cooler = { { -0.044, -0.044, 0.004 }, { 0.044, 0.044, 0.004 }, { 0.044, -0.044, 0.004 }, { -0.044, 0.044, 0.004 } },
     cooling = { { -0.555, -0.031, 0.105 }, { 0.555, -0.031, 0.105 } },
 }
 
 -- which way the screw head looks: up for boards, towards the player for the front flanges
-Props.ScrewAxis = { mobo = 'up', m2 = 'up', psu = 'front', cooling = 'front' }
+Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }

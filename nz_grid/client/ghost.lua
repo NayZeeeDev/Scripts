@@ -5,7 +5,7 @@
 
 Ghost = { active = false }
 
-local floor, abs, rad, sin, cos, sqrt = math.floor, math.abs, math.rad, math.sin, math.cos, math.sqrt
+local floor, abs, rad, sin, cos, sqrt, max = math.floor, math.abs, math.rad, math.sin, math.cos, math.sqrt, math.max
 local cancelled
 
 function Ghost.Cancel() cancelled = true end
@@ -38,6 +38,52 @@ local function aimedColumn(cam, dir, o, ignore)
     end
 end
 
+-- ── alignment guides ─────────────────────────────────────────────────────────
+local function tri(a, b, c, r, g, bl, al)
+    DrawPoly(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, r, g, bl, al)
+    DrawPoly(c.x, c.y, c.z, b.x, b.y, b.z, a.x, a.y, a.z, r, g, bl, al)
+end
+
+--- A glowing upright line that always faces the camera
+local function beam(x, y, z0, z1, cam, col, strong)
+    local dx, dy = x - cam.x, y - cam.y
+    local len = max(0.01, sqrt(dx * dx + dy * dy))
+    local px, py = -dy / len, dx / len
+    for _, w in ipairs(strong and { { 0.030, 45 }, { 0.007, 190 } } or { { 0.020, 26 }, { 0.004, 120 } }) do
+        local a, b = vector3(x - px * w[1], y - py * w[1], z0), vector3(x + px * w[1], y + py * w[1], z0)
+        local c, d = vector3(x + px * w[1], y + py * w[1], z1), vector3(x - px * w[1], y - py * w[1], z1)
+        tri(a, b, c, col[1], col[2], col[3], w[2])
+        tri(a, c, d, col[1], col[2], col[3], w[2])
+    end
+end
+
+--- Equipment on the same level whose centre line matches: { entry, from x, y, to x, y }
+local function aligned(pos, ignore)
+    local out = {}
+    for id, e in pairs(World.list) do
+        if id ~= ignore and abs(e.z - pos.z) < 0.05 and (abs(e.x - pos.x) < 0.015 or abs(e.y - pos.y) < 0.015) and (abs(e.x - pos.x) + abs(e.y - pos.y)) > 0.2 then out[#out + 1] = e end
+    end
+    -- the two closest are enough
+    table.sort(out, function(a, b) return abs(a.x - pos.x) + abs(a.y - pos.y) < abs(b.x - pos.x) + abs(b.y - pos.y) end)
+    return { out[1], out[2] }
+end
+
+local TEAL, RED = { 8, 175, 162 }, { 229, 72, 77 }
+
+local function guides(o, pos, box, top, near, cam, ok)
+    local col = ok and TEAL or RED
+    for i = 1, 4 do
+        local c, n = box[i], box[i % 4 + 1]
+        beam(o.x + c[1], o.y + c[2], o.z + pos.z, o.z + top, cam, col, pos.parent ~= nil)
+        DrawLine(o.x + c[1], o.y + c[2], o.z + pos.z + 0.01, o.x + n[1], o.y + n[2], o.z + pos.z + 0.01, col[1], col[2], col[3], 220)
+    end
+    for i = 1, #near do
+        local e = near[i]
+        DrawLine(o.x + pos.x, o.y + pos.y, o.z + pos.z + 0.02, o.x + e.x, o.y + e.y, o.z + pos.z + 0.02, 8, 175, 162, 230)
+        beam(o.x + e.x, o.y + e.y, o.z + e.z, o.z + top, cam, TEAL, true)
+    end
+end
+
 local BLOCK = { 24, 25, 36, 14, 15, 16, 17, 22, 37, 44, 45, 140, 141, 142, 143, 199, 200, 257, 263, 264, 241, 242, 177, 191, 201, 202 }
 
 --- Runs the preview. Returns the confirmed position or nil.
@@ -57,6 +103,9 @@ local function run(item, start, ignore)
     local own = ignore and World.Entity(ignore)
     if own then SetEntityAlpha(own, 60, false) end
     local heading, pos, valid, why, shown = start or 0.0, nil, false, nil, nil
+    local w, d, h = Placement.Size(item)
+    local room = Config.Shells[Grid.inside.shell].size.h
+    local last, box, near, top
     SendNUIMessage({ action = 'hints', keys = { { 'LMB', 'Place', true }, { 'Scroll', 'Rotate' }, { 'Ctrl', 'Free placement' }, { 'RMB', 'Cancel' } }, title = def.label })
     local result
     while not cancelled do
@@ -88,7 +137,14 @@ local function run(item, start, ignore)
         SetEntityCoordsNoOffset(ent, o.x + pos.x, o.y + pos.y, o.z + pos.z, false, false, false)
         SetEntityHeading(ent, pos.h)
         valid, why = Placement.Check(Grid.inside.shell, World.list, item, pos, ignore)
-        if valid then SetEntityDrawOutlineColor(8, 175, 162, 255) why = pos.parent and 'Stacked on ' .. (base.name or 'rack') or nil else SetEntityDrawOutlineColor(229, 72, 77, 255) end
+        -- corners and neighbours only change when the preview does
+        local key = ('%.3f|%.3f|%.3f|%.1f'):format(pos.x, pos.y, pos.z, pos.h)
+        if key ~= last then
+            last, box, near = key, Placement.Corners(pos.x, pos.y, w, d, pos.h), aligned(pos, ignore)
+            top = math.min(room, def.cat == 'rack' and max(pos.z + h, h * 3) or pos.z + h + 0.6)
+        end
+        guides(o, pos, box, top, near, cam, valid == true)
+        if valid then SetEntityDrawOutlineColor(8, 175, 162, 255) why = pos.parent and 'Stacked on ' .. (base.name or 'rack') or near[1] and 'In line with ' .. (near[1].name or Catalog.Items[near[1].item].label) or nil else SetEntityDrawOutlineColor(229, 72, 77, 255) end
         local line = (valid and '1' or '0') .. (why or '')
         if line ~= shown then shown = line SendNUIMessage({ action = 'hintState', ok = valid == true, text = why }) end
 

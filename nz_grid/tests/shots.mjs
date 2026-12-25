@@ -5,7 +5,7 @@ const html = path.join(path.dirname(fileURLToPath(import.meta.url)), '../html'),
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(html, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[path.extname(f)] || 'text/plain'); fs.createReadStream(f).pipe(s); }).listen(0);
 await new Promise((r) => srv.once('listening', r)); const url = `http://127.0.0.1:${srv.address().port}/`;
-const views = (process.env.VIEWS || 'planner,market,storage,rigs,power,wallet,facility,infra,entrance,sale,invited,admin,bench,placing,prompt,toasts').split(',');
+const views = (process.env.VIEWS || 'planner,picker,gpumix,market,storage,rigs,power,cooling,wallet,facility,infra,entrance,sale,invited,admin,gear,economy,coins,prices,bench,benchwork,placing,prompt,toasts').split(',');
 const br = await chromium.launch(); let bad = 0;
 const jobs = [[1920, 1080], [1280, 720]].flatMap(([w, h]) => views.map((v) => [v, w, h]));
 await Promise.all([0, 1, 2].map(async () => {

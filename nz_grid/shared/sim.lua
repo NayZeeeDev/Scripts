@@ -48,7 +48,7 @@ function Sim.Rig(parts, profile, network, temp)
                 baseW = baseW + (d.watts or 0)
                 if d.supply then out.supply = out.supply + d.supply end
                 if d.cool then out.cool = out.cool + d.cool end
-                if d.sync then sync = d.sync end
+                if d.sync then sync = sync * d.sync end
                 if d.maxGpus then limit = min(limit, d.maxGpus) end
                 if d.slots then limit = min(limit, d.slots) end
             end
@@ -62,12 +62,24 @@ function Sim.Rig(parts, profile, network, temp)
 end
 
 -- Coins mined per hour for a hashrate, before the pool
-function Sim.CoinsPerHour(coin, mhs) return mhs / 1000 * Config.Coins[coin].yield end
+function Sim.CoinsPerHour(coin, mhs) return mhs / 1000 * Config.Coins[coin].yield * Config.Balance.output end
 
 -- Room temperature the facility settles at
 function Sim.TargetTemp(heatKw, coolKw, shell)
-    local per = Config.Sim.degreesPerKw * (shell == 'industrial' and Config.Sim.industrialFactor or 1)
+    local per = Config.Sim.degreesPerKw * Config.Balance.heat * (shell == 'industrial' and Config.Sim.industrialFactor or 1)
     return min(90, Config.Sim.ambient + heatKw * 0.25 + max(0, heatKw - coolKw) * per)
+end
+
+-- 1 optimal, 2 warm, 3 hot, 4 critical
+function Sim.Zone(temp)
+    local s = Config.Sim
+    return temp >= s.throttle and 4 or temp >= s.warn and 3 or temp >= s.warm and 2 or 1
+end
+
+--- Air coolers follow the demand: share of full power needed to remove the heat nothing else removes
+function Sim.AirDuty(heatKw, passiveKw, airKw)
+    if airKw <= 0 then return 0 end
+    return max(0.08, min(1, (heatKw - passiveKw) / airKw))
 end
 
 function Sim.BestCoin(hash)
@@ -108,7 +120,7 @@ function Sim.Project(build, now, prices)
     local out = {
         cost = cost, watts = Sim.Round(rig.watts), supply = rig.supply, gpus = rig.gpus, maxGpus = rig.maxGpus,
         load = Sim.Round(load, 2), capacity = Sim.Round(cap, 1), temp = Sim.Round(temp, 1), cooling = Sim.Round(cool, 1),
-        coins = {}, best = Sim.BestCoin(rig.hash), issues = {},
+        coins = {}, best = Sim.BestCoin(rig.hash), issues = {}, hourly = Sim.Round(rig.watts / 1000 * Config.Billing.rate, 2),
     }
     for _, c in ipairs(Config.CoinOrder) do
         local perHour = Sim.CoinsPerHour(c, rig.hash[c])

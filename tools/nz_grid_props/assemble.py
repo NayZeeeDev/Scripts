@@ -26,6 +26,7 @@ def rig(rack, z, cards, on=True, parts=True):
     add('nz_rack_%d' % rack, (0, 0, z))
     if parts:
         add('nz_mobo_v2', p('mb_slot')); add('nz_cpu_chip', p('cpu_slot')); add('nz_ram_pair', p('ram_slot')); add('nz_m2_drive', p('m2_slot'))
+        add('nz_cpu_cooler' + ('_on' if on else ''), p('cooler_slot')); add('nz_cpu_latch', p('latch_slot')); add('nz_ram_clips', p('clip_slot_1'))
         add('nz_psu_unit', p('psu_slot_1')); add('nz_psu_unit', p('psu_slot_2')); add('nz_cooling_bank' + ('_on' if on else ''), p('cool_slot'))
         for i in range(4):
             add('nz_rack_screw', p('screw_%02d' % (i + 1)))

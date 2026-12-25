@@ -33,6 +33,7 @@ function Facilities.New(row)
     }
     f.levels = Facilities.CleanLevels(decode(row.levels, {}), f.tier)
     for _, c in ipairs(Config.CoinOrder) do f.wallet[c] = 0 end
+    f.history = { t = {}, temp = {}, load = {}, cost = {} }
     Facilities.list[f.id] = f
     return f
 end
@@ -52,8 +53,10 @@ function Facilities.Load()
         local comp = f and f.components[r.id]
         if comp then
             local e = { id = r.id, item = r.item, x = tonumber(r.x), y = tonumber(r.y), z = tonumber(r.z), h = tonumber(r.h), parent = r.parent }
-            if Catalog.Items[r.item].cat == 'rack' then
-                local g = decode(r.rig, {})
+            local g = decode(r.rig, {})
+            if Catalog.Items[r.item].cat ~= 'rack' then
+                e.off = g.off == true or nil
+            else
                 e.rig = { name = g.name or 'Rig', booted = g.booted == true, running = g.running == true, profile = Config.Profiles[g.profile] and g.profile or 'balanced',
                     coin = Config.Coins[g.coin] and g.coin or Config.CoinOrder[1], fault = g.fault, resume = g.resume == true }
             end
@@ -70,6 +73,7 @@ function Facilities.Load()
     end
     for _, f in pairs(Facilities.list) do
         for _, e in pairs(f.equipment) do e.level = Equipment.Level(f, e) end
+        History.Load(f)
         Rigs.Refresh(f)
     end
     Facilities.ready = true
@@ -142,7 +146,10 @@ local function shared(f)
             tierPrice = f.tier < f.maxTier and Config.TierPrice[f.tier + 1] or nil },
         power = { load = live.load, capacity = live.capacity, grid = live.grid, generators = live.generators, tripped = f.tripped, disconnected = f.disconnected,
             online = live.online, rigs = live.rigs, cooling = live.cooling, heat = live.heat, temp = Sim.Round(f.temp, 1), target = live.target,
-            bill = Sim.Round(f.bill, 2), kwh = Sim.Round(f.kwh, 2), rate = Config.Billing.rate, next = f.billNext, floor = Config.Billing.floor, autopay = f.autopay },
+            bill = Sim.Round(f.bill, 2), kwh = Sim.Round(f.kwh, 2), rate = Config.Billing.rate, next = f.billNext, floor = Config.Billing.floor, autopay = f.autopay, cost = live.cost },
+        cooling = { temp = Sim.Round(f.temp, 1), ambient = Config.Sim.ambient, target = live.target, zone = Sim.Zone(f.temp), heat = live.heat, building = Sim.Level('cooling', f.levels.cooling),
+            fans = live.fans, air = live.air, capacity = live.cooling, reserve = Sim.Round(live.cooling - live.heat, 2), airDraw = live.airDraw, airMax = live.airMax, duty = live.duty },
+        units = Equipment.Units(f), history = f.history,
         rigs = Rigs.View(f), components = Components.View(f), capacity = Components.Capacity(f), used = Components.Used(f),
         orders = Market.View(f), wallet = f.wallet, prices = Market.PriceView(), crew = crew,
         network = Sim.Level('network', f.levels.network),

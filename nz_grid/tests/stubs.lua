@@ -63,10 +63,15 @@ function GetPlayerPed(src) return S.players[src] and src or 0 end
 function GetEntityCoords(ped) return S.players[ped].pos end
 function GetPlayerRoutingBucket(src) return S.players[src].bucket end
 function SetPlayerRoutingBucket(src, b) S.players[src].bucket = b end
+S.kvp = {}
+function GetResourceKvpString(k) return S.kvp[k] end
+function SetResourceKvp(k, v) S.kvp[k] = v end
+function DeleteResourceKvp(k) S.kvp[k] = nil end
 local realPrint = print
 S.print = realPrint
 function print(...) S.printed[#S.printed + 1] = table.concat({ ... }, ' ') end
-exports = setmetatable({}, { __index = function(_, k) return S.exports[k] end, __call = function() end })
+S.out = {} -- what the resource exports
+exports = setmetatable({}, { __index = function(_, k) return S.exports[k] end, __call = function(_, n, fn) S.out[n] = fn end })
 
 -- framework: a small QBCore with item metadata
 S.res['qb-core'] = 'started'

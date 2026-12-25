@@ -16,15 +16,18 @@ function Rigs.Refresh(f)
     local net = Sim.Level('network', f.levels.network)
     local powered = not f.tripped and not f.disconnected
     local grid, gen, cool, load = Sim.Level('power', f.levels.power), 0, 0, 0
+    local fans, air, airMax = 0, 0, 0
     local live = { rigs = 0, online = 0, stats = {} }
     for id, e in pairs(f.equipment) do
         local d = Catalog.Items[e.item]
         local c = f.components[id]
-        local alive = c ~= nil and c.cond > 0
+        local alive = c ~= nil and c.cond > 0 and not e.off
         if d.cat == 'generator' then
             if alive then gen = gen + d.kw end
         elseif d.cat == 'cooling' then
-            if powered and alive then cool = cool + d.cool load = load + d.watts / 1000 end
+            if powered and alive then fans = fans + d.cool load = load + d.watts / 1000 end
+        elseif d.cat == 'aircon' then
+            if powered and alive then air = air + d.cool airMax = airMax + d.watts / 1000 end
         elseif e.rig then
             local s = Sim.Rig(rigParts(f, e), e.rig.profile, net, f.temp)
             live.stats[id] = s
@@ -32,14 +35,22 @@ function Rigs.Refresh(f)
             if e.rig.running then
                 live.online = live.online + 1
                 load = load + s.watts / 1000
-                cool = cool + s.cool
+                fans = fans + s.cool
             end
         end
     end
     if powered then load = load + Config.Sim.baseDraw cool = cool + Sim.Level('cooling', f.levels.cooling) end
+    cool = cool + fans
+    local heat = load                                    -- every watt inside becomes heat, air coolers blow theirs outside
+    live.duty = powered and Sim.AirDuty(heat, cool, air) or 0
+    live.airDraw, live.airMax = Sim.Round(airMax * live.duty, 3), Sim.Round(airMax, 2)
+    load, cool = load + airMax * live.duty, cool + air
+    live.fans, live.air = Sim.Round(fans, 2), Sim.Round(air, 2)
+    local own = math.min(load, gen)
+    live.cost = powered and Sim.Round(((load - own) + own * Config.Billing.generatorFactor) * Config.Billing.rate, 2) or 0
     live.load, live.grid, live.generators = Sim.Round(load, 3), grid, gen
-    live.capacity, live.cooling, live.heat = Sim.Round(grid + gen, 2), Sim.Round(cool, 2), Sim.Round(load, 2)
-    live.target = Sim.Round(Sim.TargetTemp(load, cool, f.shell), 1)
+    live.capacity, live.cooling, live.heat = Sim.Round(grid + gen, 2), Sim.Round(cool, 2), Sim.Round(heat, 2)
+    live.target = Sim.Round(Sim.TargetTemp(heat, cool, f.shell), 1)
     f.live = live
     return live
 end
@@ -253,7 +264,7 @@ function Rigs.Step(f, dt)
 
     local dirty = f.dirty or {}
     f.dirty = dirty
-    local mult = Sim.Level('automation', f.levels.automation) * (f.temp >= S.warn and Config.Wear.hot or 1)
+    local mult = Config.Balance.wear * Sim.Level('automation', f.levels.automation) * (f.temp >= S.warn and Config.Wear.hot or 1)
     local pool, mined, stopped = Config.Pools[f.pool], {}, false
     for id, e in pairs(f.equipment) do
         local r = e.rig
@@ -275,9 +286,9 @@ function Rigs.Step(f, dt)
                 DB.SaveEquipment(f, e)
                 tell(f, 'error', r.name, ('%s has failed'):format(Catalog.Items[dead.item].label))
             end
-        elseif not r and powered then
+        elseif not r and powered and not e.off then
             local cat = Catalog.Items[e.item].cat
-            if cat == 'cooling' or (cat == 'generator' and live.load > live.grid) then wearPart(f.components[id], cat, hours, mult, dirty) end
+            if cat == 'cooling' or cat == 'aircon' or (cat == 'generator' and live.load > live.grid) then wearPart(f.components[id], cat, hours, mult, dirty) end
         end
     end
     if stopped and f.temp >= S.fault then tell(f, 'error', 'Overheated', ('Rigs shut down at %.0f °C'):format(f.temp)) end
@@ -289,12 +300,31 @@ function Rigs.Step(f, dt)
         DB.SaveWallet(f, coin)
     end
 
+    History.Add(f, live)
     local tripped = Rigs.CheckLoad(f)
     local switched = Power.Review(f)
     DB.SaveFacility(f)
     local warnChanged = (before >= S.warn) ~= (f.temp >= S.warn)
     Facilities.Sync(f, stopped or warnChanged or tripped or switched == true)
 end
+
+-- ── history for the charts: one sample per step, kept in the key-value store ──────
+History = {}
+
+function History.Load(f)
+    local ok, h = pcall(json.decode, GetResourceKvpString('history:' .. f.id) or '')
+    f.history = ok and type(h) == 'table' and type(h.t) == 'table' and h or { t = {}, temp = {}, load = {}, cost = {} }
+end
+
+function History.Add(f, live)
+    local h = f.history
+    if not h then return end
+    local n = #h.t + 1
+    h.t[n], h.temp[n], h.load[n], h.cost[n] = Core.Now(), Sim.Round(f.temp, 1), Sim.Round(live.load, 2), live.cost
+    while #h.t > Config.Sim.historyPoints do for _, k in ipairs({ 't', 'temp', 'load', 'cost' }) do table.remove(h[k], 1) end end
+end
+
+function History.Save(f) if f.history and #f.history.t > 0 then SetResourceKvp('history:' .. f.id, json.encode(f.history)) end end
 
 function Rigs.SaveWear(f)
     if f.dirty and #f.dirty > 0 then
@@ -318,7 +348,7 @@ function Rigs.Tick()
         if f.owner and Facilities.list[f.id] == f then
             local ok, err = pcall(Rigs.Step, f, dt)
             if not ok then Core.Log('error', ('simulation of facility %d failed: %s'):format(f.id, err)) end
-            if Rigs.count % 5 == 0 then Rigs.SaveWear(f) end
+            if Rigs.count % 5 == 0 then Rigs.SaveWear(f) History.Save(f) end
         end
     end
 end

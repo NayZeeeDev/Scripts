@@ -8,7 +8,7 @@ local function ok(c, msg) if c then pass = pass + 1 else fail = fail + 1 S.print
 local function eq(a, b, msg) ok(a == b, ('%s (got %s, want %s)'):format(msg, tostring(a), tostring(b))) end
 local function section(t) S.print('== ' .. t) end
 
-local FILES = { 'shared/config.lua', 'shared/catalog.lua', 'shared/props.lua', 'shared/sim.lua', 'shared/placement.lua', 'bridge/server.lua', 'server/db.lua', 'server/core.lua',
+local FILES = { 'shared/config.lua', 'shared/catalog.lua', 'shared/props.lua', 'shared/sim.lua', 'shared/placement.lua', 'shared/assembly.lua', 'shared/economy.lua', 'bridge/server.lua', 'server/db.lua', 'server/core.lua',
     'server/facilities.lua', 'server/components.lua', 'server/equipment.lua', 'server/bench.lua', 'server/rigs.lua', 'server/power.lua', 'server/market.lua', 'server/admin.lua', 'server/main.lua' }
 local function boot()
     S.net, S.threads, S.client = {}, {}, {}
@@ -403,6 +403,87 @@ for _ = 1, 40 do last = S.call(THIEF, 'entrance', { id = id }) end
 eq(last.code, 'rate', 'all requests together are limited')
 Config.Limits.burst = 1e9
 
+section('cooling, unit switches and economy')
+local id2 = good(S.call(ADMIN, 'admin:create', spec({ label = 'Hall 2', shell = 'industrial', tier = 3, levels = { power = 1, cooling = 1, workbench = 1, network = 1, storage = 3, security = 1, automation = 1 } })), 'second facility').id
+good(S.call(ADMIN, 'admin:owner', { id = id2, target = CREW }), 'owner of the second')
+local g, unitSeat = Facilities.Get(id2), Config.Shells.industrial.seat
+S.call(CREW, 'leave') if Core.sessions[CREW] then Facilities.Eject(CREW) end
+S.players[CREW].pos = vector3(DOOR.x, DOOR.y, DOOR.z)
+S.players[CREW].fw.PlayerData.money.bank = 900000
+good(S.call(CREW, 'enter', { id = id2 }), 'enter')
+local function desk() at(CREW, unitSeat.x, unitSeat.y) end
+desk()
+good(S.call(CREW, 'market:order', { items = { nz_aircon_portable = 1, nz_aircon_industrial = 1, nz_generator_3kw = 1, nz_rack_10 = 2 } }), 'order air coolers')
+S.advance(900000, 10000)
+local function own(item) for sn, c in pairs(g.components) do if c.item == item and c.state == 'storage' then return sn end end end
+local ac, gen2 = own('nz_aircon_portable'), own('nz_generator_3kw')
+at(CREW, -3, 1) good(S.call(CREW, 'place', { serial = ac, pos = pos(-3, 3) }), 'an air cooler stands on the floor')
+good(S.call(CREW, 'place', { serial = gen2, pos = pos(-5, 3) }), 'generator placed')
+desk()
+eq(#Equipment.Units(g), 2, 'both units are listed')
+local live = Rigs.Refresh(g)
+ok(live.air == 4.5 and live.airDraw > 0 and live.airDraw < 0.65, 'an idle room only needs a little air conditioning (' .. live.airDraw .. ')')
+ok(Sim.AirDuty(20, 5, 4.5) == 1 and Sim.AirDuty(8, 5, 6) == 0.5 and Sim.AirDuty(5, 9, 0) == 0, 'air coolers follow the demand')
+bad(S.call(THIEF, 'equip:toggle', { equip = ac, on = false }), nil, 'strangers can not switch units')
+at(CREW, -3, 1) bad(S.call(CREW, 'equip:toggle', { equip = ac, on = false }), 'distance', 'units are switched at the laptop') desk()
+bad(S.call(CREW, 'equip:toggle', { equip = ac, on = 'no' }), 'args', 'switch position has to be a boolean')
+good(S.call(CREW, 'equip:toggle', { equip = ac, on = false }), 'air cooler off')
+eq(Rigs.Refresh(g).air, 0, 'a unit that is off does not cool')
+local cap = Rigs.Refresh(g).capacity
+good(S.call(CREW, 'equip:toggle', { equip = gen2, on = false }), 'generator off')
+eq(Rigs.Refresh(g).capacity, cap - 3, 'its supply is gone')
+good(S.call(CREW, 'equip:toggle', { equip = gen2, on = true }), 'generator on')
+do  -- a rig that needs the generator
+    local real = Rigs.Refresh
+    function Rigs.Refresh(x) local l = real(x) if x == g then l.online, l.load = 1, l.grid + 1 end return l end
+    bad(S.call(CREW, 'equip:toggle', { equip = gen2, on = false }), 'need this supply', 'a generator under load stays on')
+    Rigs.Refresh = real
+    ok(not g.equipment[gen2].off, 'and is still switched on') Rigs.Refresh(g)
+end
+good(S.call(CREW, 'equip:store', { equip = gen2 }), 'return to storage from the laptop')
+ok(not g.equipment[gen2] and g.components[gen2].state == 'storage', 'generator is in storage')
+at(CREW, 0, 0) local racks = {} for sn, c in pairs(g.components) do if c.item == 'nz_rack_10' then racks[#racks + 1] = sn end end
+local keep = Config.TierRacks[3] Config.TierRacks[3] = 1
+good(S.call(CREW, 'place', { serial = racks[1], pos = pos(0, 2) }), 'first rack')
+bad(S.call(CREW, 'place', { serial = racks[2], pos = pos(0, 4) }), 'holds 1 racks', 'rack limit of the tier')
+Config.TierRacks[3] = keep desk()
+bad(S.call(CREW, 'equip:store', { equip = racks[1] }), 'Not found', 'racks are not packed from the laptop')
+S.advance(600000, 10000)
+ok(#g.history.t >= 9 and #g.history.temp == #g.history.t and #g.history.cost == #g.history.t, 'history is recorded')
+ok(S.kvp['history:' .. id2] ~= nil, 'and kept in the key-value store')
+local shot = Facilities.Snapshot(g, CREW)
+ok(shot.cooling.zone == 1 and shot.cooling.reserve and shot.history == g.history and shot.units[1].on == false, 'the laptop gets cooling, units and history')
+
+bad(S.call(CREW, 'admin:economy'), 'admin', 'players can not read the economy panel')
+bad(S.call(CREW, 'admin:economy:save', { data = {} }), 'admin', 'or change it')
+bad(S.call(CREW, 'admin:gear', { id = id2 }), 'admin', 'or look into facilities')
+local eco = json.decode(json.encode(good(S.call(ADMIN, 'admin:economy'), 'admin reads the economy')))
+ok(eco.now.items.nz_rack_10 == 1400 and #eco.now.tiers == Config.MaxTier and eco.quotes.CDR, 'every value is in there')
+local function save(change) local d = json.decode(json.encode(eco.now)) change(d) return S.call(ADMIN, 'admin:economy:save', { data = d }) end
+bad(save(function(d) d.general.rate = -1 end), 'args', 'negative rate')
+bad(save(function(d) d.items.nz_rack_10 = 0 / 0 end), 'args', 'NaN price')
+bad(save(function(d) d.general.sellFee = 3 end), 'args', 'fee above the limit')
+bad(save(function(d) d.coins.CDR.min = 1e6 end), 'args', 'lowest price above the highest')
+bad(save(function(d) d.tiers[2].racks = 0 end), 'args', 'no racks at all')
+eq(Catalog.Items.nz_rack_10.price, 1400, 'refused values change nothing')
+good(save(function(d) d.items.nz_rack_10 = 1111 d.general.rate = 50 d.coins.CDR.max = 9 d.coins.CDR.price = 8 d.coins.CDR.min = 6 d.items.bogus = 5 end), 'valid values are saved')
+ok(Catalog.Items.nz_rack_10.price == 1111 and Config.Billing.rate == 50 and Market.prices.CDR.price <= 9 and Catalog.Items.bogus == nil, 'and used right away')
+local cash = S.players[CREW].fw.PlayerData.money.bank
+good(S.call(CREW, 'market:order', { items = { nz_rack_10 = 1 } }), 'order at the new price')
+eq(cash - S.players[CREW].fw.PlayerData.money.bank, 1111, 'the new price is charged')
+ok(S.kvp.economy ~= nil, 'the economy is kept for the next start')
+do  -- a broken or old save never stops the resource
+    local before = Catalog.Items.nz_rack_10.price
+    Economy.Apply(Economy.Clean({ general = { rate = 'x', heat = 99 }, items = { gone_item = 3 }, tiers = 'no' }))
+    ok(Catalog.Items.nz_rack_10.price == before and Config.Billing.rate == 50 and Config.Balance.heat == 1, 'unknown or broken saved values are skipped')
+end
+good(S.call(ADMIN, 'admin:economy:reset'), 'back to config')
+ok(Catalog.Items.nz_rack_10.price == 1400 and Config.Coins.CDR.max == eco.now.coins.CDR.max and S.kvp.economy == nil, 'config values are back')
+local gear = good(S.call(ADMIN, 'admin:gear', { id = id2 }), 'admin sees installed gear')
+ok(#gear.gear == 2 and gear.stored == 3 and gear.gear[1].cond, ('gear list (%d, %d)'):format(#gear.gear, gear.stored))
+ok(S.out.GetCoinPrice('CDN') == Market.prices.CDR.price and S.out.GetCoinPrice('CDR') == Market.prices.CDR.price and S.out.GetCoinPrice('XXX') == nil, 'coin price export takes the old id and the shown ticker')
+local offId = ac
+
 if S.sql then
     section('restart on the real database')
     S.advance(6000)
@@ -424,6 +505,7 @@ if S.sql then
     ok(snap.run and f.equipment[rack].rig.running and f.equipment[rack].x == snap.x, 'rack position and running state survive')
     ok(math.abs(Market.prices.ATH.price - snap.price) < 0.001, 'coin prices survive')
     eq(Components.Used(f), snap.used, 'storage survives')
+    ok(Facilities.Get(id2).equipment[offId].off == true and not Facilities.Get(id2).equipment[racks[1]].off, 'a disabled unit is still disabled')
     ok(Components.carried[extra[2]] and Components.carried[extra[2]].holder == 'CID2', 'carried part survives')
     S.pump()
     eq(tonumber(S.sql('SELECT COUNT(*) AS n FROM nz_grid_ledger')[1].n) > 5, true, 'ledger is written')
@@ -437,6 +519,8 @@ good(S.call(ADMIN, 'admin:owner', { id = id, target = 0 }), 'remove the owner')
 ok(f.owner == nil and next(f.crew) == nil, 'owner and crew are gone')
 good(S.call(ADMIN, 'admin:delete', { id = id }), 'delete')
 ok(Facilities.Get(id) == nil, 'facility is gone')
+good(S.call(ADMIN, 'admin:delete', { id = id2 }), 'delete the second one')
+ok(S.kvp['history:' .. id2] == nil, 'its history goes with it')
 S.pump()
 if S.sql then for _, t in ipairs({ 'components', 'equipment', 'orders', 'wallets', 'crew' }) do eq(tonumber(S.sql('SELECT COUNT(*) AS n FROM nz_grid_' .. t .. ' WHERE facility_id IS NOT NULL')[1].n), 0, t .. ' rows are gone too') end end
 for _, l in ipairs(S.printed) do if l:find('^%^1') then ok(false, 'console error: ' .. l) end end

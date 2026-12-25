@@ -304,7 +304,7 @@ end
 
 -- ── ids ─────────────────────────────────────────────────────────────────────
 local CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', gpu = 'GPU', storage = 'STU', order = 'ORD', crew = 'MBR' }
+local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', aircon = 'AIR', gpu = 'GPU', storage = 'STU', order = 'ORD', crew = 'MBR' }
 
 function Core.Serial(kind)
     local out = {}

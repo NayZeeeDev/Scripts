@@ -117,6 +117,7 @@ admin('delete', { id = ID }, { 2, 5000 }, function(ctx)
     local f = ctx.f
     for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
     Facilities.list[f.id] = nil
+    DeleteResourceKvp('history:' .. f.id)
     DB.Write('DELETE FROM nz_grid_facilities WHERE id = ?', { f.id }) -- everything else follows through the foreign keys
     Facilities.SendPublic()
     Core.Log('info', ('%s deleted facility %d (%s)'):format(GetPlayerName(ctx.src), f.id, f.label))
@@ -126,6 +127,64 @@ end)
 admin('teleport', { id = ID }, { 4, 5000 }, function(ctx)
     if Core.sessions[ctx.src] then Facilities.Eject(ctx.src, true) end
     return { to = ctx.f.entrance }
+end)
+
+--- Everything installed in a facility, for the registry
+admin('gear', { id = ID }, { 6, 5000 }, function(_, a)
+    local f, out = Facilities.Get(a.id), {}
+    for id, e in pairs(f.equipment) do
+        local parts = {}
+        for slot, c in pairs(Equipment.Parts(f, id)) do parts[#parts + 1] = { slot = slot, item = c.item, serial = c.serial, cond = Sim.Round(c.cond, 1) } end
+        table.sort(parts, function(x, y) return x.slot < y.slot end)
+        out[#out + 1] = { id = id, item = e.item, name = e.rig and e.rig.name, running = e.rig and e.rig.running or nil, off = e.off, cond = Sim.Round(f.components[id].cond, 1), parts = parts }
+    end
+    table.sort(out, function(x, y) return x.item == y.item and x.id < y.id or x.item < y.item end)
+    local stored = 0
+    for _, c in pairs(f.components) do if c.state == 'storage' then stored = stored + 1 end end
+    return { gear = out, stored = stored }
+end)
+
+-- ── server economy ──────────────────────────────────────────────────────────
+local function economy()
+    local quotes = {}
+    for _, c in ipairs(Config.CoinOrder) do quotes[c] = Market.prices[c].price end
+    return { now = Economy.Get(), defaults = Economy.Defaults, quotes = quotes }
+end
+
+local function publish()
+    Rigs.count = Rigs.count or 0
+    TriggerClientEvent('nz_grid:economy', -1, Economy.Get())
+    for _, c in ipairs(Config.CoinOrder) do
+        local p = Market.prices[c]
+        p.price = math.max(Config.Coins[c].min, math.min(Config.Coins[c].max, p.price))
+    end
+    for _, f in pairs(Facilities.list) do Rigs.Refresh(f) Facilities.Sync(f, false) end
+end
+
+admin('economy', {}, { 5, 5000 }, function() return economy() end)
+
+admin('economy:save', { data = function(v) return Economy.Clean(v, true) end, quotes = V.optional(V.map(V.key(Config.Coins), V.num(0.0001, 10000000), 8)) }, { 3, 5000 }, function(ctx, a)
+    Economy.Apply(a.data)
+    SetResourceKvp('economy', json.encode(a.data))
+    for c, q in pairs(a.quotes or {}) do
+        local p = Market.prices[c]
+        if math.abs(p.price - q) > 0.00005 then
+            p.price = math.max(Config.Coins[c].min, math.min(Config.Coins[c].max, q))
+            p.history[#p.history + 1] = p.price
+            DB.SavePrice(c, p)
+        end
+    end
+    publish()
+    Core.Log('info', ('%s changed the server economy'):format(GetPlayerName(ctx.src)))
+    return economy()
+end)
+
+admin('economy:reset', {}, { 2, 5000 }, function(ctx)
+    Economy.Apply(Economy.Defaults)
+    DeleteResourceKvp('economy')
+    publish()
+    Core.Log('info', ('%s put the server economy back to the config files'):format(GetPlayerName(ctx.src)))
+    return economy()
 end)
 
 --- Tells the client whether to open the registry at all

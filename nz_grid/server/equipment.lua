@@ -24,7 +24,7 @@ function Equipment.World(f)
         local state = 'off'
         if r then
             if r.fault then state = 'fault' elseif r.running then state = f.temp >= Config.Sim.warn and 'warn' or 'on' end
-        elseif powered then state = 'on' end
+        elseif powered and not e.off then state = 'on' end
         local parts = {}
         for slot, c in pairs(Equipment.Parts(f, id)) do parts[slot] = c.item end
         out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = parts, state = state, name = r and r.name }
@@ -37,14 +37,27 @@ local function anyRunning(f)
     return false
 end
 
+--- Generators, fans and air coolers standing in the room, for the Power and Cooling pages
+function Equipment.Units(f)
+    local out = {}
+    for id, e in pairs(f.equipment) do
+        local cat, c = Catalog.Items[e.item].cat, f.components[id]
+        if cat == 'generator' or cat == 'cooling' or cat == 'aircon' then
+            out[#out + 1] = { id = id, item = e.item, cat = cat, cond = Sim.Round(c.cond, 1), on = not e.off }
+        end
+    end
+    table.sort(out, function(a, b) return a.item == b.item and a.id < b.id or a.item < b.item end)
+    return out
+end
+
 --- Equipment that is switched on, or that running rigs depend on, stays where it is
 local function movable(f, e)
     if Placement.Child(f.equipment, e.id) then return false, 'Take the rack on top away first' end
     if e.busy and next(e.busy) then return false, 'Somebody is working on this' end
     if e.rig then
         if e.rig.running then return false, 'Stop the rig first' end
-    elseif Catalog.Items[e.item].cat ~= 'storage' and anyRunning(f) then
-        return false, 'Stop every rig first'
+    elseif Catalog.Items[e.item].cat ~= 'storage' and not e.off and anyRunning(f) then
+        return false, 'Switch it off or stop every rig first'
     end
     return true
 end
@@ -73,6 +86,11 @@ Core.Register('place', { args = { serial = V.serial, pos = V.obj(POS) }, where =
     local n = 0
     for _ in pairs(f.equipment) do n = n + 1 end
     if n >= Config.Placement.maxEquipment then return false, 'The facility is full' end
+    if d.cat == 'rack' then
+        local racks = 0
+        for _, o in pairs(f.equipment) do if o.rig then racks = racks + 1 end end
+        if racks >= Config.TierRacks[f.tier] then return false, ('A tier %d facility holds %d racks'):format(f.tier, Config.TierRacks[f.tier]) end
+    end
     local ok, level, parent = Placement.Check(f.shell, f.equipment, c.item, pos)
     if not ok then return false, level end
     if carried and not Components.Locked(c, ctx.src, Inv.Remove, ctx.src, c.item, c.serial) then return false, 'You do not have this part' end
@@ -115,8 +133,8 @@ Core.Register('move:check', { args = { equip = V.serial }, where = 'equipment', 
     return ok, why
 end)
 
-Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx)
-    local f, e = ctx.f, ctx.e
+--- Takes a piece of equipment out of the room into storage
+local function store(f, e)
     local free, why = movable(f, e)
     if not free then return false, why end
     if next(Equipment.Parts(f, e.id)) then return false, 'Remove the parts first' end
@@ -126,7 +144,43 @@ Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm =
     f.equipment[e.id] = nil
     DB.DeleteEquipment(e.id)
     Components.Put(f, c, 'storage')
-    Rigs.Refresh(f)
+    Rigs.CheckLoad(f)
+    Facilities.Sync(f)
+    return true
+end
+
+Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx) return store(ctx.f, ctx.e) end)
+
+-- the same from the laptop, for the units on the Power and Cooling pages
+local SWITCH = { generator = true, cooling = true, aircon = true }
+
+local function unit(ctx, a)
+    local e = ctx.f.equipment[a.equip]
+    if not e or not SWITCH[Catalog.Items[e.item].cat] then return nil end
+    return e
+end
+
+Core.Register('equip:store', { args = { equip = V.serial }, where = 'laptop', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
+    local e = unit(ctx, a)
+    if not e then return false, 'Not found' end
+    return store(ctx.f, e)
+end)
+
+Core.Register('equip:toggle', { args = { equip = V.serial, on = V.bool }, where = 'laptop', perm = 'rigs', limit = { 8, 5000 } }, function(ctx, a)
+    local f, e = ctx.f, unit(ctx, a)
+    if not e then return false, 'Not found' end
+    if a.on == not e.off then return true end
+    local was = e.off
+    e.off = not a.on or nil
+    local live = Rigs.Refresh(f)
+    -- switching a generator off under load would only trip the breaker
+    if not a.on and not f.tripped and live.online > 0 and live.load > live.capacity then
+        e.off = was
+        Rigs.Refresh(f)
+        return false, 'The rigs need this supply. Stop one first'
+    end
+    DB.SaveEquipment(f, e)
+    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'The breaker tripped' end
     Facilities.Sync(f)
     return true
 end)

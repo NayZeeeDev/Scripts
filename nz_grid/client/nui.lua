@@ -13,11 +13,11 @@ local function static()
     local shells = {}
     for id, s in pairs(Config.Shells) do shells[id] = { label = s.label } end
     return {
-        categories = Catalog.Categories, items = Catalog.Items, order = Catalog.Order, steps = Catalog.Steps, kits = kits,
+        categories = Catalog.Categories, items = Catalog.Items, order = Catalog.Order, steps = Catalog.Steps, kits = kits, tabs = Catalog.Tabs, labels = Assembly.Labels(),
         coins = Config.Coins, coinOrder = Config.CoinOrder, pools = Config.Pools, poolOrder = Config.PoolOrder,
         profiles = Config.Profiles, profileOrder = Config.ProfileOrder, infra = Config.Infrastructure, infraOrder = Config.InfraOrder,
         levels = Config.Levels, factor = Config.UpgradeFactor, maxTier = Config.MaxTier, shells = shells,
-        sim = { warn = Config.Sim.warn, throttle = Config.Sim.throttle, fault = Config.Sim.fault },
+        tierRacks = Config.TierRacks, tierPrice = Config.TierPrice, sim = { warm = Config.Sim.warm, ambient = Config.Sim.ambient, warn = Config.Sim.warn, throttle = Config.Sim.throttle, fault = Config.Sim.fault },
         minCondition = Config.Bench.minCondition, delivery = Config.Delivery, resell = Config.ResellRate, sellFee = Config.Market.sellFee,
         version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0),
     }
@@ -26,6 +26,12 @@ end
 RegisterNUICallback('ready', function(_, cb)
     cb(static())
     if ready then ready:resolve(true) ready = nil end
+end)
+
+-- values from the Server economy panel, on top of the config files
+RegisterNetEvent('nz_grid:economy', function(e)
+    Economy.Apply(e)
+    SendNUIMessage({ action = 'static', data = static() })
 end)
 
 local function open(page, data)
@@ -82,8 +88,8 @@ end)
 -- requests the pages may pass on. The server checks every one of them again.
 local PASS = {}
 for _, n in ipairs({ 'buy', 'invite:answer', 'infra:upgrade', 'tier:upgrade', 'crew:invite', 'crew:perms', 'crew:remove', 'storage:take', 'storage:store', 'storage:resell',
-    'rig:boot', 'rig:power', 'rig:set', 'pool:set', 'market:order', 'wallet:sell', 'power:pay', 'power:auto', 'power:reset',
-    'admin:list', 'admin:create', 'admin:save', 'admin:owner', 'admin:reset', 'admin:delete' }) do PASS[n] = true end
+    'equip:toggle', 'equip:store', 'rig:boot', 'rig:power', 'rig:set', 'pool:set', 'market:order', 'wallet:sell', 'power:pay', 'power:auto', 'power:reset',
+    'admin:list', 'admin:create', 'admin:save', 'admin:owner', 'admin:reset', 'admin:delete', 'admin:gear', 'admin:economy', 'admin:economy:save', 'admin:economy:reset' }) do PASS[n] = true end
 
 RegisterNUICallback('request', function(d, cb)
     if type(d) ~= 'table' or not PASS[d.name] then return cb({ ok = false, err = 'Unknown request' }) end

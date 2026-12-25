@@ -89,9 +89,10 @@ end
 
 function DB.SaveEquipment(f, e)
     local r = e.rig
+    -- racks keep their rig here, other equipment only whether somebody switched it off
     DB.Write([[INSERT INTO nz_grid_equipment (id, facility_id, item, x, y, z, h, parent, rig) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))
         ON DUPLICATE KEY UPDATE x = VALUES(x), y = VALUES(y), z = VALUES(z), h = VALUES(h), parent = VALUES(parent), rig = VALUES(rig)]],
-        { e.id, f.id, e.item, e.x, e.y, e.z, e.h, e.parent or '', r and json.encode({ name = r.name, booted = r.booted, running = r.running, profile = r.profile, coin = r.coin, fault = r.fault, resume = r.resume }) or '' })
+        { e.id, f.id, e.item, e.x, e.y, e.z, e.h, e.parent or '', r and json.encode({ name = r.name, booted = r.booted, running = r.running, profile = r.profile, coin = r.coin, fault = r.fault, resume = r.resume }) or e.off and '{"off":true}' or '' })
 end
 
 function DB.DeleteEquipment(id) DB.Write('DELETE FROM nz_grid_equipment WHERE id = ?', { id }) end

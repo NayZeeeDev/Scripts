@@ -10,6 +10,8 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
 ('nz_mobo_v2', 'Tray Board V2', 1),
 ('nz_cpu_c4', 'C4 Processor', 1),
 ('nz_cpu_c8', 'C8 Processor', 1),
+('nz_cpu_c12', 'C12 Processor', 1),
+('nz_cpu_c16', 'C16 Processor', 1),
 ('nz_ram_16', 'RAM Pair 16 GB', 1),
 ('nz_ram_32', 'RAM Pair 32 GB', 1),
 ('nz_m2_512', 'M.2 Drive 512 GB', 1),
@@ -22,4 +24,7 @@ INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES
 ('nz_gpu_f100', 'F100 Graphics', 1),
 ('nz_gpu_f140', 'F140 Graphics', 1),
 ('nz_gpu_f180', 'F180 Graphics', 1),
+('nz_gpu_f220', 'F220 Graphics', 1),
+('nz_aircon_portable', 'Portable Air Cooler', 28),
+('nz_aircon_industrial', 'Industrial Air Cooler', 95),
 ('nz_storage_crate', 'Storage Crate', 25);

@@ -1,10 +1,10 @@
 """Item icons: python3 icons.py <renders made with --icons> <out folder>. One png per catalogue item."""
 import os, sys
 from PIL import Image
-MODEL = {'nz_mobo_lite': 'nz_mobo_v2', 'nz_mobo_v2': 'nz_mobo_v2', 'nz_cpu_c4': 'nz_cpu_chip', 'nz_cpu_c8': 'nz_cpu_chip', 'nz_ram_16': 'nz_ram_pair', 'nz_ram_32': 'nz_ram_pair',
+MODEL = {'nz_mobo_lite': 'nz_mobo_v2', 'nz_mobo_v2': 'nz_mobo_v2', 'nz_cpu_c4': 'nz_cpu_chip', 'nz_cpu_c8': 'nz_cpu_chip', 'nz_cpu_c12': 'nz_cpu_chip', 'nz_cpu_c16': 'nz_cpu_chip', 'nz_gpu_f220': 'nz_gpu_f180', 'nz_ram_16': 'nz_ram_pair', 'nz_ram_32': 'nz_ram_pair',
          'nz_m2_512': 'nz_m2_drive', 'nz_m2_1tb': 'nz_m2_drive', 'nz_psu_dual_3k': 'nz_psu_unit', 'nz_psu_dual_6k': 'nz_psu_unit', 'nz_psu_dual_14k': 'nz_psu_unit',
          'nz_cooling_bank': 'nz_cooling_bank', 'nz_cooling_bank_pro': 'nz_cooling_bank'}
-for m in ('nz_rack_10', 'nz_rack_20', 'nz_rack_30', 'nz_generator_3kw', 'nz_generator_7kw', 'nz_generator_12kw', 'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_storage_crate'):
+for m in ('nz_rack_10', 'nz_rack_20', 'nz_rack_30', 'nz_generator_3kw', 'nz_generator_7kw', 'nz_generator_12kw', 'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_storage_crate', 'nz_aircon_portable', 'nz_aircon_industrial'):
     MODEL[m] = m
 os.makedirs(sys.argv[2], exist_ok=True)
 for item, m in MODEL.items():

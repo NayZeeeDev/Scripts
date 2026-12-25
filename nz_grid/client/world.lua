@@ -33,6 +33,12 @@ function World.Clear()
     World.list = {}
 end
 
+--- Hides one attached part while the bench plays with its double
+function World.Show(id, key, on)
+    local p = objs[id] and objs[id].parts[key]
+    if p and DoesEntityExist(p.entity) then SetEntityVisible(p.entity, on, false) end
+end
+
 function World.Entity(id) return objs[id] and objs[id].entity end
 
 local function create(model, pos, heading)
@@ -52,6 +58,13 @@ local function wanted(e)
     if def.cat ~= 'rack' then return out end
     local mounts = Props.Mounts[def.model]
     local live = e.state == 'on' or e.state == 'warn'
+    -- moving parts of the board: the levers belong to it, the cooler comes with the processor and covers the latch
+    if e.parts.mobo then
+        out.clip1 = { model = 'nz_ram_clips', at = mounts.clip_slot_1 }
+        out.clip2 = { model = 'nz_ram_clips', at = mounts.clip_slot_2, turn = 180.0 }
+        if e.parts.cpu then out.cooler = { model = live and 'nz_cpu_cooler_on' or 'nz_cpu_cooler', at = mounts.cooler_slot }
+        else out.latch = { model = 'nz_cpu_latch', at = mounts.latch_slot } end
+    end
     for slot, item in pairs(e.parts) do
         local d = Catalog.Items[item]
         if d then
@@ -108,7 +121,7 @@ local function draw(e, mine)
             if version ~= mine then del(ent) return end
             if ent then
                 SetEntityCollision(ent, false, false)
-                AttachEntityToEntity(ent, o.entity, 0, p.at[1] + 0.0, p.at[2] + 0.0, p.at[3] + 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
+                AttachEntityToEntity(ent, o.entity, 0, p.at[1] + 0.0, p.at[2] + 0.0, p.at[3] + 0.0, 0.0, 0.0, p.turn or 0.0, false, false, false, false, 2, true)
                 o.parts[key] = { entity = ent, model = p.model }
             end
             n = n + 1

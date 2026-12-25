@@ -28,12 +28,24 @@ ensure nz_grid
 ## How it plays
 
 1. Buy the facility at its entrance and go in.
-2. On the laptop, plan a build and send it to the basket, or order the Starter Rig. Deliveries arrive in storage after a few minutes.
+2. On the laptop, plan a build and press **Order build** (or send it to the basket), or order the Starter Rig. Deliveries arrive in storage after a few minutes.
 3. In **Storage** press **Place** on the rack. Scroll rotates, `Ctrl` places freely, aiming at a rack stacks the new one on top (three high at most).
-4. **Open bench** at the rack and install the parts in order. Screws are tightened one by one with `E`.
+4. **Open bench** at the rack and install the parts in order. The camera moves in close and every move is made with `E`: mounting screws, socket latch, processor, cooler and its screws, memory clips, M.2 drive, power supplies, fans, cards.
 5. **Rig Control**: first boot check, then start. Choose profile and coin; the **Best** badge marks the coin with the highest hashrate.
-6. Watch **Power**: too much load trips the breaker, too much heat shuts rigs down, an unpaid bill cuts the supply.
+6. Watch **Power** and **Cooling**: too much load trips the breaker, too much heat shuts rigs down, an unpaid bill cuts the supply. Generators, fans and air coolers can be switched off or returned to storage there. Air coolers only draw what the room needs.
 7. Sell coins in the **Wallet**. Money goes to the seller's bank account.
+
+## Server economy panel
+
+`/gridadmin`, **Server economy**: electricity, fees, mining output, wear, heat, delivery time, tier prices and rack limits, coin prices, every hardware price and the upgrade prices. Changes apply right away and survive a restart. They lie on top of the config files in the server's key-value store, so no table is added; **Back to config** removes them. While a saved economy exists, editing the same value in `config.lua` has no effect.
+
+## Updating from 1.0
+
+1. Replace the `nz_grid` folder. The database stays as it is.
+2. Add the new items from `install/`: `nz_cpu_c12`, `nz_cpu_c16`, `nz_gpu_f220`, `nz_aircon_portable`, `nz_aircon_industrial`, and their images from `html/img`.
+3. If you keep your own `config.lua`: add `Config.TierRacks`, `Config.Balance`, `Config.Sim.warm`, `Config.Sim.historyPoints`, `Config.Bench.actionSeconds`, `Config.Bench.coolerSeconds`, `Config.Wear.aircon` and a `ticker` for each coin. If you keep your own `catalog.lua`: add `Catalog.Tabs` and the `aircon` category.
+
+Players see the tickers CDN, VNT, MRD and AET. The database keeps the old ids (`CDR`, `ATH`), and `GetCoinPrice` takes both.
 
 ## Configuration
 
@@ -62,7 +74,7 @@ Prices, payouts, hashrates, delivery times, assembly times and serial numbers on
 -- server
 exports.nz_grid:GetFacilities()          -- { { id, label, owner, tier, online, load }, ... }
 exports.nz_grid:GetPlayerFacility(src)   -- facility id the player is inside, or nil
-exports.nz_grid:GetCoinPrice('CDR')
+exports.nz_grid:GetCoinPrice('CDN')      -- shown ticker or stored id
 -- client
 exports.nz_grid:IsInside()               -- facility id or nil
 AddEventHandler('nz_grid:interior', function(inside) end)
@@ -73,11 +85,11 @@ AddEventHandler('nz_grid:interior', function(inside) end)
 - **Performance.** Objects are local to the players inside. Outside, and while standing around inside, no per-frame loop runs. The two exceptions are placing something and the assembly steps.
 - **Plain ESX inventory** has no item metadata. The database remembers which serial a player took out, so carried parts can only be used by the player who took them.
 - **Fans** switch to a powered model with motion-blurred blades instead of being rotated every frame.
-- **Spinning down a facility:** racks that run can not be moved, and generators and cooling banks can only be moved while every rig is off.
+- **Spinning down a facility:** racks that run can not be moved, and generators, fans and air coolers can only be moved when they are switched off or every rig is off.
 
 ## Preview and tests
 
-Open `html/index.html` in a browser: `mock.js` fills every page with data produced by the real server code. Add `?view=` with `planner`, `market`, `storage`, `rigs`, `power`, `wallet`, `facility`, `infra`, `entrance`, `sale`, `invited`, `admin`, `bench`, `placing`, `prompt` or `toasts`.
+Open `html/index.html` in a browser: `mock.js` fills every page with data produced by the real server code. Add `?view=` with `planner`, `picker`, `gpumix`, `market`, `storage`, `rigs`, `power`, `cooling`, `wallet`, `facility`, `infra`, `entrance`, `sale`, `invited`, `admin`, `gear`, `economy`, `coins`, `prices`, `bench`, `benchwork`, `placing`, `prompt` or `toasts`.
 
 ```bash
 tests/run.sh                                        # syntax, server test, client test in three target modes (lua5.4, lua-dkjson, node)

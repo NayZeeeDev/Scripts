@@ -23,7 +23,11 @@ SCREWS = [(-0.136, -0.106), (0.136, -0.106), (0.136, 0.106), (-0.136, 0.106)]
 SCREW_Z = 0.0145
 CPU_AT, RAM_AT, M2_AT = (-0.035, 0.035, 0.0162), (0.062, 0.035, 0.0165), (-0.03, -0.055, 0.0165)
 PSU = [(0.10, -0.03, 0.083), (0.33, -0.03, 0.083)]
-PSU_SCREWS = [(-0.066, -0.0955, 0.035), (0.066, -0.0955, 0.035)]   # flange holes, relative to a PSU
+PSU_SCREWS = [(-0.066, -0.0955, 0.035), (0.066, -0.0955, 0.035)]
+COOLER_ARM = 0.044                           # cooler screw posts around the socket centre
+COOLER_AT = (-0.035, 0.035, 0.0214)          # on top of the processor
+LATCH_AT = (-0.035, 0.071, 0.0188)           # hinge line of the socket load plate
+CLIPS_AT = [(0.062, -0.0375, 0.0135), (0.062, 0.1075, 0.0135)]   # pivots of the memory levers, front and back   # flange holes, relative to a PSU
 COOL = (0.0, 0.205, BAY + 0.035)
 COOL_SCREWS = [(-0.555, -0.031, 0.105), (0.555, -0.031, 0.105)]
 RAIL_Z = 0.03                                # riser top above the tier rails
@@ -46,6 +50,8 @@ def rack_bones(gpus):
     for i, (x, y) in enumerate(SCREWS, 1):
         b['screw_%02d' % i] = add(MB, (x, y, SCREW_Z))
     b['cpu_slot'], b['ram_slot'], b['m2_slot'] = add(MB, CPU_AT), add(MB, RAM_AT), add(MB, M2_AT)
+    b['cooler_slot'], b['latch_slot'] = add(MB, COOLER_AT), add(MB, LATCH_AT)
+    b['clip_slot_1'], b['clip_slot_2'] = add(MB, CLIPS_AT[0]), add(MB, CLIPS_AT[1])
     b['stack_top'] = (0.0, 0.0, rack_height(gpus))
     return b
 
@@ -145,10 +151,10 @@ def mobo(b):
     for k, (dx, dy, sx, sy) in enumerate(((0, -.036, .080, .010), (0, .036, .080, .010), (-.036, 0, .010, .062), (.036, 0, .010, .062))):
         b.box('nickel', (cx + dx, cy + dy, T + .0032), (sx, sy, .0064), .0012)
     if b.hi:
-        b.cyl('nickel', (cx + .046, cy, T + .005), .0012, .07, 'y', 8)
         for sx in (-1, 1):
             for sy in (-1, 1):
                 b.bolt((cx + sx * .036, cy + sy * .036, T + .0064), .003)
+                b.cyl('gold', (cx + sx * COOLER_ARM, cy + sy * COOLER_ARM, T + .003), .003, .006, seg=8)
     # VRM heatsinks with fins
     for x0, y0, sx, sy in ((cx, cy + .062, .092, .022), (cx - .064, cy + .005, .022, .092)):
         b.box('dark_alu', (x0, y0, T + .005), (sx, sy, .010), .001)
@@ -166,9 +172,6 @@ def mobo(b):
     for k in range(2):
         x0 = RAM_AT[0] + (-.0065 + k * .013)
         b.box('plastic', (x0, RAM_AT[1], T + .0022), (.007, .142, .0044), .0006)
-        if b.hi:
-            for sy in (-1, 1):
-                b.box('nickel', (x0, RAM_AT[1] + sy * .0725, T + .006), (.006, .004, .012), .001)
     # M.2 slot and stand-off
     b.box('plastic', (M2_AT[0] - .044, M2_AT[1], T + .0022), (.008, .024, .0044), .0006)
     b.cyl('gold', (M2_AT[0] + .0395, M2_AT[1], T + .002), .0028, .004, seg=8)
@@ -192,6 +195,128 @@ def mobo_bones():
     for i, (x, y) in enumerate(SCREWS, 1):
         b['screw_%02d' % i] = (x, y, SCREW_Z)
     return b
+
+
+def latch(b):
+    """Socket load plate, origin on its hinge (back edge), closed when lying flat towards -Y."""
+    c = -.036                                                  # socket centre from the hinge
+    b.cyl('nickel', (0, 0, 0), .0016, .060, 'x', 8)
+    for sx in (-1, 1):
+        b.box('nickel', (sx * .0275, c, .0006), (.011, .070, .0014), .0004)
+    b.box('nickel', (0, c + .0290, .0006), (.044, .012, .0014), .0004)
+    b.box('nickel', (0, c - .0290, .0006), (.044, .012, .0014), .0004)
+    b.box('nickel', (0, c - .0375, .0004), (.014, .007, .0014), .0004)
+    b.cyl('nickel', (.0375, c + .002, .0014), .0012, .074, 'y', 8)
+    b.box('nickel', (.0405, c - .036, .0014), (.008, .004, .0016), .0004)
+
+
+def clips(b):
+    """The two memory levers of one side, origin on the pivot, outer side -Y. Closed when upright."""
+    for k in (-1, 1):
+        x = k * .0065
+        b.box('nickel', (x, 0, .0045), (.0056, .0042, .012), .0008)
+        b.box('nickel', (x, -.0022, .0108), (.0056, .0066, .0022), .0006)
+        b.box('teal', (x, -.0050, .0116), (.0056, .0016, .0030), .0004)
+
+
+def cooler(on=False):
+    def f(b):
+        """Low profile downdraft cooler, origin on the processor lid."""
+        W = .078
+        b.box('copper', (0, 0, .0020), (.040, .040, .0040), .0006)
+        b.box('fins', (0, 0, .0170), (W - .004, W - .004, .0240), skip='ud')
+        b.box('dark_alu', (0, 0, .0052), (W, W, .0020), .0005)
+        b.box('dark_alu', (0, 0, .0292), (W, W, .0020), .0005)
+        for s in (-1, 1):
+            for k in range(3):
+                _tube(b, 'copper', (s * .040, -.020 + k * .020, .006), (s * .040, -.020 + k * .020, .026), .0028, 10)
+        # fan frame with a round opening
+        z, h, r = .0305, .0140, W / 2 * .92
+        for s in (-1, 1):
+            b.box('black_alu', (s * W / 2, 0, z + h / 2), (.002, W, h))
+            b.box('black_alu', (0, s * W / 2, z + h / 2), (W, .002, h))
+        with b.at(0, 0, z + h):
+            b.plate_holes('black_alu', 0, 0, 0, [(0, 0, r, W + .002, W + .002)], seg=24)
+        b.fan((0, 0, z + h), r, 'z', 1, on, depth=.012, blades=9)
+        # spring screws on the four mounting arms
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                x, y = sx * COOLER_ARM, sy * COOLER_ARM
+                with b.at(sx * .036, sy * .036, .0052, rz=math.degrees(math.atan2(sy, sx))):
+                    b.box('nickel', (.006, 0, 0), (.022, .008, .0020), .0004)
+                if b.hi:
+                    b.cyl('steel', (x, y, -.001), .0030, .010, seg=8, caps='')
+        if b.mid:
+            b.box('em_teal' if on else 'glass_off', (0, -W / 2 - .0016, z + h - .003), (W * .5, .0014, .0020))
+    return f
+
+
+# ── room air coolers ───────────────────────────────────────────────────────
+AIRCON = {'portable': (.48, .44, .98), 'industrial': (1.24, .76, 1.62)}
+
+
+def aircon(kind, on=False):
+    W, D, H = AIRCON[kind]
+    big = kind == 'industrial'
+
+    def f(b):
+        z0, body = .07, 'charcoal' if big else 'dark_alu'
+        zc, bh = z0 + (H - z0) / 2, H - z0
+        inset = .056 if big else .016                          # the big unit carries its fans in front of the body
+        fy = -D / 2 + inset
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                x, y = sx * (W / 2 - .07), sy * (D / 2 - .07)
+                if big:
+                    b.cyl('rubber', (x, y, .034), .040, .066, seg=14, r2=.030)
+                else:
+                    b.cyl('rubber', (x, y, .028), .028, .022, 'x', 14)
+                    b.box('nickel', (x, y, .056), (.030, .040, .026), .003)
+        b.box(body, (0, (inset - .016) / 2, zc), (W - .030, D - .016 - inset, bh), .016)
+        b.box('black_alu', (0, 0, z0 + .012), (W - .010, D - .012, .034), .006)
+        b.box('black_alu', (0, 0, H - .010), (W - .010, D - .012, .026), .006)
+        # cold air outlet: real slats under a dark opening
+        ow, oh = W * .74, bh * (.20 if big else .17)
+        oz = H - .075 - oh / 2
+        b.box('plastic', (0, fy - .002, oz), (ow + .020, .010, oh + .020), .003)
+        n = 7 if big else 5
+        if b.mid:
+            for k in range(n):
+                with b.at(0, fy - .010, oz - oh / 2 + (k + .5) * oh / n, rx=32):
+                    b.box('dark_alu', (0, 0, 0), (ow, .003, oh / n * 1.02))
+        # intake: fan(s) behind a perforated front, or a filter grille on the small unit
+        iz, ih = z0 + .05 + bh * (.24 if big else .22), bh * (.40 if big else .38)
+        if big:
+            cw = W * .84 / 2
+            r = min(cw, ih) / 2 * .90
+            front = fy - .046
+            with b.at(0, front, iz, rx=90):
+                b.plate_holes('black_alu', 0, 0, 0, [(sx * cw / 2, 0, r, cw, ih) for sx in (-1, 1)], seg=26)
+            for sx in (-1, 1):
+                b.box('black_alu', (sx * cw, fy - .0225, iz), (.008, .049, ih + .008), .002)
+                b.box('black_alu', (0, fy - .0225, iz + sx * ih / 2), (cw * 2, .049, .008), .002)
+                b.fan((sx * cw / 2, front, iz), r, 'y', -1, on, depth=.042, blades=11)
+                if b.hi:
+                    for q in (.45, .72, .98):
+                        b.ring('nickel', (sx * cw / 2, front - .003, iz), r * q - .0025, r * q + .0025, 'y', -1, 30)
+        else:
+            b.box('hex', (0, fy - .002, iz), (W * .74, .010, ih), .002)
+        # control panel with a temperature readout, status bar, handles, rear exhaust
+        pz = (oz - oh / 2 + iz + ih / 2) / 2
+        b.box('black_alu', (0, fy - .003, pz), (W * .40, .010, .062), .003)
+        b.poly('atlas', [(-W * .17, fy - .0095, pz - .020), (-W * .02, fy - .0095, pz - .020), (-W * .02, fy - .0095, pz + .020), (-W * .17, fy - .0095, pz + .020)], rect='pin24')
+        b.box('em_teal' if on else 'glass_off', (W * .09, fy - .0085, pz), (W * .14, .003, .008))
+        b.box('em_teal' if on else 'glass_off', (0, fy - .0012, z0 + .040), (W * .74, .004, .005))
+        for sx in (-1, 1):
+            b.box('plastic', (sx * (W / 2 - .014), 0, H * .72), (.006, .16, .05), .002)
+            if b.mid:
+                q = [(sx * (W / 2 - .0128), -sx * D * .28, zc - bh * .24), (sx * (W / 2 - .0128), sx * D * .28, zc - bh * .24), (sx * (W / 2 - .0128), sx * D * .28, zc + bh * .02), (sx * (W / 2 - .0128), -sx * D * .28, zc + bh * .02)]
+                b.poly('atlas', q, rect='louver')
+        b.cyl('dark_alu', (0, D / 2 - .010, H * .66), .075 if not big else .12, .028, 'y', 20)
+        b.cyl('mesh', (0, D / 2 + .0035, H * .66), .066 if not big else .11, .002, 'y', 20)
+        if big:
+            b.poly('atlas', [(W * .20, fy - .0014, z0 + .052), (W * .20 + .10, fy - .0014, z0 + .052), (W * .20 + .10, fy - .0014, z0 + .083), (W * .20, fy - .0014, z0 + .083)], rect='plate')
+    return f
 
 
 # ── small parts ────────────────────────────────────────────────────────────
@@ -759,6 +884,12 @@ prop('nz_storage_crate', crate, one((0, 0, .28), (.92, .60, .56)), PLASTIC, 90)
 prop('nz_control_laptop', laptop, [((0, 0, .010), (.36, .245, .020)), ((0, .155, .13), (.36, .07, .23))], PLASTIC, 40)
 prop('nz_prop_screwdriver', screwdriver, one((0, 0, .03), (.03, .03, .22)), PLASTIC, 25)
 prop('nz_rack_screw', screw, None, lod=12)
+prop('nz_cpu_latch', latch, None, lod=15)
+prop('nz_ram_clips', clips, None, lod=12)
+for on in (False, True):
+    prop('nz_cpu_cooler' + ('_on' if on else ''), cooler(on), one((0, 0, .022), (.090, .090, .046)), HOLLOW, 25)
+    for k, (W_, D_, H_) in AIRCON.items():
+        prop('nz_aircon_%s%s' % (k, '_on' if on else ''), aircon(k, on), one((0, 0, H_ / 2), (W_, D_, H_)), HOLLOW, 80)
 SHELL_PROPS = {}
 for k in SHELLS:
     prop('nz_shell_' + k, shell(k), _shell_boxes(k), CONCRETE, 300, txd='nz_grid_shells_txd', lights=_shell_lights(k))
