@@ -243,6 +243,11 @@ P.pos = vector3(O.x, O.y, O.z)
 for _, fn in ipairs(C.handlers['QBCore:Client:OnPlayerUnload']) do fn() end
 CreateThread(function() for _, fn in ipairs(C.handlers['QBCore:Client:OnPlayerLoaded']) do fn() end end) run(1000)
 ok(math.abs(P.pos.x - 100) < 1, 'login after a crash inside')
+C.kvp['nz_grid:back'] = json.encode({ x = 100.0, y = 200.0, z = 30.0, h = 0.0 })
+P.pos = vector3(-1035, -2730, 20) -- character selection; the framework moves the ped 20 seconds later
+for _, fn in ipairs(C.handlers['QBCore:Client:OnPlayerLoaded']) do fn() end
+run(20000) P.pos = vector3(O.x, O.y, O.z) run(1500)
+ok(math.abs(P.pos.x - 100) < 1 and not C.kvp['nz_grid:back'], 'and when the framework spawns the character late')
 for _, l in ipairs(S.printed) do if l:find('%^1') then ok(false, l) end end
 S.print(('%s: %d passed, %d failed'):format(MODE, pass, fail))
 os.exit(fail == 0 and 0 or 1)

@@ -238,17 +238,35 @@ end)
 exports('IsInside', function() return Grid.inside and Grid.inside.id or nil end)
 
 -- ── lifecycle ───────────────────────────────────────────────────────────────
-local greeted
+local greeted, recoverUntil
+
+-- Quit or crashed inside: the framework saved a position under the map. It may still be moving the
+-- character when it reports "loaded" (or the player sits in character selection), so keep looking for a while.
+local function recover()
+    local running = recoverUntil ~= nil
+    recoverUntil = GetGameTimer() + 60000
+    if running then return end
+    CreateThread(function()
+        while GetGameTimer() < recoverUntil and not Grid.inside do
+            local back = GetResourceKvpString('nz_grid:back')
+            if not back then break end
+            if #(GetEntityCoords(PlayerPedId()) - origin()) < 80.0 then
+                goTo(json.decode(back))
+                DeleteResourceKvp('nz_grid:back')
+                break
+            end
+            Wait(500)
+        end
+        recoverUntil = nil
+    end)
+end
+
 Bridge.OnLoaded(function()
-    if greeted then return end
-    greeted = true
-    TriggerServerEvent('nz_grid:hello')
-    local back = GetResourceKvpString('nz_grid:back')
-    -- only used when the character really stands under the map; the next visit overwrites it
-    if back and not Grid.inside and #(GetEntityCoords(PlayerPedId()) - origin()) < 80.0 then
-        goTo(json.decode(back))
-        DeleteResourceKvp('nz_grid:back')
+    if not greeted then
+        greeted = true
+        TriggerServerEvent('nz_grid:hello')
     end
+    recover()
 end)
 
 Bridge.OnUnload(function()

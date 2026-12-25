@@ -580,7 +580,7 @@ const MSG = {
 window.addEventListener('message', (e) => { const m = e.data; if (m && MSG[m.action] && (D || m.action === 'toast')) MSG[m.action](m); });
 
 async function start() {
-  D = await post('ready');
+  do { D = await post('ready'); if (!D || !D.categories) await new Promise((r) => setTimeout(r, 500)); } while (!D || !D.categories);
   if (!Array.isArray(D.kits)) D.kits = [];
   window.dispatchEvent(new Event('nz-ready'));
 }
