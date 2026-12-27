@@ -30,7 +30,7 @@ Config.Keys = { use = 'E', alt = 'G', back = 'F' }
 Config.MLO = {
     enabled = true,
     x = -1336.0, y = -3044.0, z = 12.99, w = 0.0,   -- open tarmac at LSIA
-    rooms = { main = 'nz_salon_main', stock = 'nz_salon_stock' },
+    rooms = { main = 'nz_salon_main', stock = 'nz_salon_stock', wall = 13.07 },  -- wall: metres from the entrance to the stock room
 }
 
 --[[ LAYOUT ------------------------------------------------------------------

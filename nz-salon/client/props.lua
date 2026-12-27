@@ -31,7 +31,9 @@ local function setRoom(o, pos)
     if int == 0 or not IsInteriorReady(int) then return end
     local M, key = Config.MLO, 0
     if M.enabled then
-        key = joaat(Logic.dist(pos, C.layout.rack) < Logic.dist(pos, C.layout.hall) and M.rooms.stock or M.rooms.main)
+        local a = math.rad(M.w)
+        local depth = (pos.y - M.y) * math.cos(a) - (pos.x - M.x) * math.sin(a)
+        key = joaat(depth > M.rooms.wall and M.rooms.stock or M.rooms.main)
     elseif GetInteriorFromEntity(PlayerPedId()) == int then
         key = GetRoomKeyFromEntity(PlayerPedId())
     end
