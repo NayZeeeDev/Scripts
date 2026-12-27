@@ -738,93 +738,6 @@ def screw(b):
                 b.box('plastic', (0, 0, 0), (.0052, .0011, .0003), skip='d')
 
 
-# ── companion shells ───────────────────────────────────────────────────────
-SHELLS = {
-    'compact': dict(w=9.0, d=7.0, h=3.4, lights=(3, 2), bench=(4.08, 0.6, 90), panel=(-3.0, 3.44)),
-    'industrial': dict(w=18.0, d=13.0, h=5.6, lights=(4, 4), bench=(8.58, 0.0, 90), panel=(-6.0, 6.44)),
-}
-DOOR_W, DOOR_H = 1.30, 2.30
-BENCH = (1.70, .75, .90)       # length, depth, top height
-
-
-def shell(kind):
-    S = SHELLS[kind]
-
-    def f(b):
-        W, D, H = S['w'], S['d'], S['h']
-        b.colour = (140, 255, 255, 255)
-        t = .20
-        b.box('epoxy', (0, 0, -t / 2), (W + 2 * t, D + 2 * t, t))
-        b.box('ceiling', (0, 0, H + t / 2), (W + 2 * t, D + 2 * t, t))
-        for s in (-1, 1):
-            b.box('wall', (s * (W / 2 + t / 2), 0, H / 2), (t, D, H), skip='ud')
-        b.box('wall', (0, D / 2 + t / 2, H / 2), (W + 2 * t, t, H), skip='ud')
-        side = (W + 2 * t - DOOR_W) / 2                          # front wall with the door opening
-        for s in (-1, 1):
-            b.box('wall', (s * (DOOR_W / 2 + side / 2), -D / 2 - t / 2, H / 2), (side, t, H), skip='ud')
-        b.box('wall', (0, -D / 2 - t / 2, (H + DOOR_H) / 2), (DOOR_W, t, H - DOOR_H), skip='u')
-        # service door
-        b.box('s_door', (0, -D / 2 - .10, DOOR_H / 2), (DOOR_W, .06, DOOR_H), .006)
-        for s in (-1, 1):
-            b.box('s_dark', (s * (DOOR_W / 2 + .04), -D / 2 + .01, DOOR_H / 2 + .02), (.08, .06, DOOR_H + .04), .006)
-        b.box('s_dark', (0, -D / 2 + .01, DOOR_H + .04), (DOOR_W + .16, .06, .08), .006)
-        b.box('s_steel', (DOOR_W / 2 - .16, -D / 2 - .05, 1.05), (.04, .05, .22), .006)
-        b.box('s_teal', (0, -D / 2 + .042, DOOR_H + .04), (.42, .004, .014))
-        # wall wainscot, skirting, cable trays, beams
-        ph = 1.22
-        for s in (-1, 1):
-            b.box('panel', (s * (W / 2 - .015), 0, ph / 2), (.03, D, ph))
-            b.box('s_steel', (s * (W / 2 - .02), 0, ph + .02), (.04, D, .04), .006)
-        b.box('panel', (0, D / 2 - .015, ph / 2), (W, .03, ph))
-        b.box('s_steel', (0, D / 2 - .02, ph + .02), (W, .04, .04), .006)
-        for s in (-1, 1):
-            w2 = (W - DOOR_W - .16) / 2
-            b.box('panel', (s * (W / 2 - w2 / 2), -D / 2 + .015, ph / 2), (w2, .03, ph))
-            b.box('s_steel', (s * (W / 2 - w2 / 2), -D / 2 + .02, ph + .02), (w2, .04, .04), .006)
-        nb = 3 if kind == 'compact' else 5
-        for k in range(nb):
-            x = -W / 2 + (k + .5) * W / nb
-            b.box('s_dark', (x, 0, H - .11), (.14, D, .22), .01)
-        for y in (-D * .30, D * .30):
-            b.box('s_steel', (0, y, H - .36), (W, .26, .012))
-            for s in (-1, 1):
-                b.box('s_steel', (0, y + s * .13, H - .33), (W, .006, .07))
-            if b.hi:
-                for k in range(3):
-                    b.cyl('s_dark', (0, y - .06 + k * .06, H - .335), .018, W, 'x', 8, caps='')
-        # ventilation trunk
-        b.cyl('s_steel', (0, 0, H - .42), .17 if kind == 'compact' else .27, W, 'x', 20, caps='')
-        # luminaires
-        nx, ny = S['lights']
-        for i in range(nx):
-            for j in range(ny):
-                x, y = -W / 2 + (i + .5) * W / nx, -D / 2 + (j + .5) * D / ny
-                b.box('s_dark', (x, y, H - .26), (1.3, .16, .05), .008)
-                b.box('s_light', (x, y, H - .287), (1.22, .11, .006), skip='u')
-        # marked aisle, breaker panel, bench
-        for s in (-1, 1):
-            b.box('s_line', (s * .85, -D / 2 + .9, .0015), (.07, 1.8, .003), skip='d')
-        b.box('s_line', (0, -D / 2 + 1.80, .0015), (1.77, .07, .003), skip='d')
-        px, py = S['panel']
-        b.box('s_steel', (px, py - .05, 1.55), (.62, .14, .90), .01)
-        b.box('s_dark', (px, py - .125, 1.55), (.54, .012, .82), .004)
-        b.box('s_teal', (px + .20, py - .133, 1.88), (.05, .004, .012))
-        for k in range(3):
-            b.cyl('s_steel', (px - .18 + k * .18, py - .02, 2.0 + (H - 2.0) / 2), .022, H - 2.0, 'z', 10, caps='')
-        x, y, rz = S['bench']
-        with b.at(x, y, 0, rz=-rz):
-            L, Q, Z = BENCH
-            b.box('s_dark', (0, 0, Z - .025), (L, Q, .05), .008)
-            for sx in (-1, 1):
-                for sy in (-1, 1):
-                    b.box('s_steel', (sx * (L / 2 - .05), sy * (Q / 2 - .05), (Z - .05) / 2), (.05, .05, Z - .05), .005)
-                b.box('s_steel', (sx * (L / 2 - .05), 0, .16), (.04, Q - .12, .04))
-            b.box('s_steel', (0, .06, .18), (L - .1, Q - .22, .02))
-            b.box('panel', (0, Q / 2 - .015, Z + .32), (L, .03, .62), .004)
-            b.box('s_teal', (0, Q / 2 - .034, Z + .60), (L * .8, .006, .010))
-    return f
-
-
 # ── registry: name -> builder, collision boxes, material, lod distance, bones ─────
 def _rack_boxes(g):
     H, hx, hy, p = rack_height(g), RACK_W / 2 - POST / 2, RACK_D / 2 - POST / 2, POST
@@ -834,25 +747,6 @@ def _rack_boxes(g):
         out.append(((0, 0, BAY - .01 + t * TIER), (RACK_W - .02, RACK_D - .02, .05)))
     out += [((0, sy * hy, H - p / 2), (RACK_W, p, p)) for sy in (-1, 1)]
     return out
-
-
-def _shell_boxes(kind):
-    S = SHELLS[kind]
-    W, D, H, t = S['w'], S['d'], S['h'], .4
-    x, y, rz = S['bench']
-    L, Q, Z = BENCH
-    if rz % 180 == 90:
-        L, Q = Q, L
-    return [((0, 0, -t / 2), (W + 1, D + 1, t)), ((0, 0, H + t / 2), (W + 1, D + 1, t)),
-            ((-W / 2 - t / 2, 0, H / 2), (t, D + 1, H)), ((W / 2 + t / 2, 0, H / 2), (t, D + 1, H)),
-            ((0, D / 2 + t / 2, H / 2), (W + 1, t, H)), ((0, -D / 2 - t / 2, H / 2), (W + 1, t, H)),
-            ((x, y, Z / 2), (L, Q, Z))]
-
-
-def _shell_lights(kind):
-    S = SHELLS[kind]
-    nx, ny = S['lights']
-    return [(-S['w'] / 2 + (i + .5) * S['w'] / nx, -S['d'] / 2 + (j + .5) * S['d'] / ny, S['h'] - .45) for i in range(nx) for j in range(ny)]
 
 
 HARD, HOLLOW, PLASTIC, CONCRETE = 55, 59, 86, 1
@@ -890,6 +784,5 @@ for on in (False, True):
     prop('nz_cpu_cooler' + ('_on' if on else ''), cooler(on), one((0, 0, .022), (.090, .090, .046)), HOLLOW, 25)
     for k, (W_, D_, H_) in AIRCON.items():
         prop('nz_aircon_%s%s' % (k, '_on' if on else ''), aircon(k, on), one((0, 0, H_ / 2), (W_, D_, H_)), HOLLOW, 80)
-SHELL_PROPS = {}
-for k in SHELLS:
-    prop('nz_shell_' + k, shell(k), _shell_boxes(k), CONCRETE, 300, txd='nayzeee_cryptominig_shells_txd', lights=_shell_lights(k))
+import gear  # noqa: E402,F401  (registers the version 2 equipment)
+import shells  # noqa: E402,F401  (registers the interiors)

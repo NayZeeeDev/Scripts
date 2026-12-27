@@ -33,21 +33,39 @@ MATS = {
     'teal': dict(tex='teal', tile=.20, spec=.6, fall=50, bump=.4),
     'glass_off': dict(tex='glass_off', tile=.20, spec=.9, fall=110, bump=.0),
     'atlas': dict(tex='atlas', tile=1.0, spec=.55, fall=50, bump=1.0),
+    'safety': dict(tex='safety', tile=.40, spec=.45, fall=35, bump=.6),
+    'red': dict(tex='red', tile=.40, spec=.6, fall=50, bump=.5),
+    'grey': dict(tex='grey', tile=.45, spec=.35, fall=28, bump=.6),
+    'cable': dict(tex='cable', tile=.04, spec=.22, fall=16, bump=1.0),
+    'wood': dict(tex='wood', tile=.80, spec=.18, fall=14, bump=1.0),
+    'atlas2': dict(tex='atlas2', tile=1.0, spec=.45, fall=40, bump=.6),
+    'glass': dict(tex='glass', tile=1.0, spec=1.0, fall=140, bump=.0, alpha=1),
+    'dust': dict(tex='dust', tile=.50, spec=.03, fall=4, bump=.6, alpha=1),
     # emissive (diffuse only shader)
+    'fluid': dict(tex='fluid', tile=.60, em=1.3, alpha=1),
+    'em_green': dict(tex='em_green', tile=1.0, em=6.0),
+    'em_lcd': dict(tex='lcd', tile=1.0, em=1.8),
     'em_teal': dict(tex='em_teal', tile=1.0, em=5.0),
     'em_amber': dict(tex='em_amber', tile=1.0, em=6.0),
     'em_red': dict(tex='em_red', tile=1.0, em=6.0),
     'em_screen': dict(tex='screen', tile=1.0, em=2.2),
     # companion shells (own dictionary)
-    'epoxy': dict(tex='epoxy', tile=2.4, spec=.55, fall=50, bump=.5, txd='shell'),
-    'wall': dict(tex='wall', tile=2.4, spec=.12, fall=12, bump=.8, txd='shell'),
-    'panel': dict(tex='panel', tile=1.2, spec=.35, fall=30, bump=1.0, txd='shell'),
-    'ceiling': dict(tex='ceiling', tile=2.4, spec=.08, fall=10, bump=.8, txd='shell'),
+    'epoxy': dict(tex='epoxy', tile=4.8, spec=.6, fall=55, bump=.7, txd='shell'),
+    'wall': dict(tex='wall', tile=4.8, spec=.14, fall=14, bump=1.0, txd='shell'),
+    'panel': dict(tex='panel', tile=1.2, spec=.45, fall=35, bump=1.2, txd='shell'),
+    'ceiling': dict(tex='ceiling', tile=2.4, spec=.12, fall=14, bump=1.1, txd='shell'),
+    'duct': dict(tex='duct', tile=1.2, spec=.7, fall=50, bump=.7, txd='shell'),
     's_steel': dict(tex='s_steel', tile=.8, spec=.5, fall=40, bump=.6, txd='shell'),
     's_dark': dict(tex='s_dark', tile=.8, spec=.35, fall=30, bump=.6, txd='shell'),
     's_door': dict(tex='s_door', tile=1.0, spec=.4, fall=30, bump=1.0, txd='shell'),
-    's_line': dict(tex='s_line', tile=.5, spec=.3, fall=20, bump=.2, txd='shell'),
-    's_light': dict(tex='s_light', tile=1.0, em=6.0, txd='shell'),
+    's_line': dict(tex='s_line', tile=1.0, spec=.3, fall=20, bump=.4, txd='shell'),
+    's_hazard': dict(tex='s_hazard', tile=.6, spec=.3, fall=20, bump=.4, txd='shell'),
+    's_cable': dict(tex='s_cable', tile=.10, spec=.2, fall=16, bump=1.0, txd='shell'),
+    's_tube': dict(tex='s_tube', tile=1.0, spec=.4, fall=30, bump=.0, txd='shell'),
+    's_atlas': dict(tex='s_atlas', tile=1.0, spec=.2, fall=20, bump=.2, alpha=1, txd='shell'),
+    's_glass': dict(tex='s_glass', tile=1.0, spec=1.0, fall=140, bump=.0, alpha=1, txd='shell'),
+    's_light': dict(tex='s_light', tile=1.0, em=7.0, txd='shell'),
+    's_exit': dict(tex='s_exit', tile=1.0, em=1.6, txd='shell'),
     's_teal': dict(tex='s_teal', tile=1.0, em=3.0, txd='shell'),
 }
 
@@ -141,27 +159,178 @@ def tiles():
     kn = np.abs(((xx + yy) * 2) % 1 - .5) + np.abs(((xx - yy) * 2) % 1 - .5)
     T['knurl'] = (tint((22, 23, 25), (kn, 22), (g, 1)), .3 + kn * .2, kn * 9)
     T['pcb'] = pcb(1024)
+    T['safety'] = metal(n, 300, (206, 158, 40), 3, 2.0, .45, .05)
+    T['red'] = metal(n, 304, (170, 34, 32), 2.4, 1.6, .55, .04)
+    T['grey'] = matte(n, 308, (112, 116, 120), 1.8, .35, .10)
+    cb = np.abs((yy * 6) % 1 - .5) * 2
+    T['cable'] = (tint((18, 19, 21), (1 - cb, 16), (g, 1.2)), .22 + (1 - cb) * .1, -cb ** 2 * 5)
+    w1, w2 = grain(n, 312, 120, 2.2), grain(n, 313, 180, 9)
+    T['wood'] = (tint((168, 132, 88), (w1, 10), (w2, 8), (g, 2)), .18 + w1 * .02, w1 * .5)
+    T['glass'] = (np.full((64, 64, 4), (170, 214, 212, 30.0)), np.ones((64, 64)), np.zeros((64, 64)))
+    cl, fi = grain(n, 320, 10, 10), grain(n, 321, 1.2, 1.2)
+    al = np.clip(.58 + cl * .14 + fi * .10, .12, .95) * 255
+    T['dust'] = (np.concatenate([tint((122, 114, 102), (cl, 7), (fi, 7)), al[..., None]], -1), .04 + fi * .01, fi * .7 + cl * .4)
     return T
+
+
+def line_dist(v, step):
+    """distance to the nearest multiple of step, in units of v"""
+    f = (v / step) % 1
+    return np.minimum(f, 1 - f) * step
+
+
+def scratches(n, seed, count, length, width=1):
+    im = Image.new('L', (n, n), 0)
+    d, r = ImageDraw.Draw(im), rng(seed)
+    for _ in range(count):
+        x, y, a, ln = r.uniform(0, n), r.uniform(0, n), r.uniform(0, math.pi), r.uniform(.2, 1) * length
+        bend, pts = r.normal(0, .35), []
+        for k in range(9):
+            t = k / 8
+            pts.append((x + math.cos(a + bend * t) * ln * t, y + math.sin(a + bend * t) * ln * t))
+        v = int(r.uniform(60, 255))
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                q = [(px + ox, py + oy) for px, py in pts]
+                if max(p[0] for p in q) > 0 and min(p[0] for p in q) < n and max(p[1] for p in q) > 0 and min(p[1] for p in q) < n:
+                    d.line(q, fill=v, width=width, joint='curve')
+    return np.asarray(im, float) / 255
 
 
 def shell_tiles():
+    T = {}
+    # floor: worn grey epoxy, saw cut joints every 2.4 m, tyre marks, scratches, dull stains
+    n = 2048
+    yy, xx = np.mgrid[0:n, 0:n] / n * 4.8
+    g, m, l = grain(n, 200, .8, .8), grain(n, 201, 14, 14), grain(n, 203, 130, 130)
+    fleck = (grain(n, 202, 1.1, 1.1) > 2.0).astype(float)
+    joint = np.exp(-(np.minimum(line_dist(xx, 2.4), line_dist(yy, 2.4)) / .006) ** 2)
+    tyre, scr = blur(scratches(n, 5, 9, 1100, 34), 9, 9).clip(0, 4), scratches(n, 6, 420, 260, 1)
+    stain = np.clip(grain(n, 204, 70, 70) - 1.25, 0, 1)
+    T['epoxy'] = (tint((82, 85, 89), (l, 2.6), (m, 1.9), (g, 1.7), (fleck, 17), (tyre, -2.2), (scr, 13), (stain, -13), (joint, -48)),
+                  np.clip(.60 + l * .03 - m * .02 - tyre * .05 - stain * .22 - scr * .18 - joint * .5, 0, 1), g * .03 + m * .05 - scr * .5 - joint * 5)
+    # wall: cast concrete panels 2.4 x 1.2 m with tie holes, faint streaks from the joints
+    g, m, l = grain(n, 210, .8, .8), grain(n, 211, 9, 9), grain(n, 212, 150, 90)
+    st = grain(n, 213, 3, 220)
+    dj = np.minimum(line_dist(xx, 2.4), line_dist(yy, 1.2))
+    joint, edge = np.exp(-(dj / .007) ** 2), np.exp(-(dj / .05) ** 2)
+    hole = np.exp(-(np.hypot(line_dist(xx - .6, 1.2), line_dist(yy - .3, .6)) / .016) ** 4)
+    pores = (grain(n, 214, 1.6, 1.6) > 2.5).astype(float)
+    T['wall'] = (tint((104, 107, 110), (l, 3.2), (m, 2.1), (g, 2.2), (st, 1.7), (pores, -22), (edge, -4), (joint, -46), (hole, -42)),
+                 np.clip(.16 + m * .012 - joint * .14 - hole * .14, 0, 1), g * .12 + m * .22 - pores * 1.6 - joint * 6 - hole * 6)
+    n = 1024
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    g, l = grain(n, 220, .8, .8), grain(n, 221, 50, 50)
+    # wall cladding: trapezoid profile, 6 ribs a tile, fasteners
+    f = (xx * 6) % 1
+    rib = np.clip((np.abs(f - .5) - .22) / .09, 0, 1)
+    scr = np.exp(-(np.hypot((f - .5) / 6, line_dist(yy, .5)) / .007) ** 4)
+    seam = np.exp(-(line_dist(yy, 1.0) / .003) ** 2)
+    T['panel'] = (tint((52, 55, 60), (rib, -9), (l, 1.8), (g, 1.2), (scr, 40), (seam, -26), (grain(n, 222, .7, 50), 1.1)),
+                  np.clip(.42 + rib * .05 + scr * .3 - seam * .3 + l * .01, 0, 1), -rib * 22 + scr * 3 + g * .05 - seam * 5)
+    # roof deck: wide profile across, purlin shadow line
+    f = (yy * 8) % 1
+    rib = np.clip((np.abs(f - .5) - .16) / .12, 0, 1)
+    T['ceiling'] = (tint((70, 73, 77), (rib, -20), (l, 1.6), (g, 1.8)), np.clip(.16 + rib * .04, 0, 1), -rib * 18 + g * .1)
+    # galvanised sheet: spangle from the nearest of random crystal centres
+    r = rng(230)
+    p, br = r.uniform(0, 1, (420, 2)), r.uniform(-1, 1, 420)
+    best, who = np.full((n // 2, n // 2), 9.0), np.zeros((n // 2, n // 2), int)
+    y2, x2 = np.mgrid[0:n // 2, 0:n // 2] / (n // 2)
+    for k, (px, py) in enumerate(p):
+        dx, dy = np.abs(x2 - px), np.abs(y2 - py)
+        d = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy))
+        w = d < best
+        best[w], who[w] = d[w], k
+    sp = np.kron(br[who], np.ones((2, 2)))
+    seam = np.exp(-(line_dist(xx, 1.0) / .006) ** 2)
+    T['duct'] = (tint((136, 140, 145), (sp, 7), (l, 3), (g, 1.5), (seam, -40)), np.clip(.62 + sp * .12 + l * .02 - seam * .3, 0, 1), g * .04 + sp * .06 + seam * 6)
+    fy = (yy * 10) % 1
+    rib = np.clip(np.abs(fy - .5) * 2, 0, 1) ** .7
+    kick = (yy > .86).astype(float)
+    T['s_door'] = (tint((64, 67, 72), (rib * (1 - kick), 13), (g, 1.4), (l, 2), (kick, -14), (scratches(n, 7, 60, 200), 12)), np.clip(.4 + rib * .06, 0, 1), rib * (1 - kick) * 9)
     n = 512
     yy, xx = np.mgrid[0:n, 0:n] / n
-    g, l = grain(n, 200, .8, .8), grain(n, 201, 60, 60)
-    T = {}
-    sp = (grain(n, 202, 1.2, 1.2) > 1.9).astype(float)
-    T['epoxy'] = (tint((66, 69, 73), (l, .8), (g, 1.5), (sp, 22)), .55 + l * .015, g * .03)
-    T['wall'] = (tint((88, 91, 95), (l, 1.0), (g, 3)), .14 + g * .02, g * .35)
-    seam = np.minimum(np.abs((xx * 2) % 1), 1 - np.abs((xx * 2) % 1)) < .008
-    seam = seam | (np.minimum(yy, 1 - yy) < .004)
-    T['panel'] = (tint((40, 42, 46), (l, 2), (g, 1.2), (seam, -26)), .35 - seam * .3, g * .06 - seam * 5)
-    T['ceiling'] = (tint((52, 54, 57), (l, .8), (g, 2.4)), .08 + g * .01, g * .3)
-    T['s_steel'] = metal(n, 210, (112, 115, 119), 5, 2, .55)
-    T['s_dark'] = matte(n, 215, (30, 31, 34), 1.6, .35, .12)
-    r = (np.abs((yy * 10) % 1 - .5) * 2)
-    T['s_door'] = (tint((58, 61, 66), (r, 10), (g, 1.4)), .4 + r * .05, r * 6)
-    T['s_line'] = matte(n, 220, (150, 152, 150), 5, .3, .1)
+    g, l = grain(n, 240, .8, .8), grain(n, 241, 40, 40)
+    for k in ('duct', 's_door'):
+        T[k] = tuple(v.reshape(n, 2, n, 2, -1).mean((1, 3)).squeeze() for v in T[k])
+    T['s_steel'] = metal(n, 210, (118, 121, 126), 5, 2, .55)
+    T['s_dark'] = matte(n, 215, (33, 34, 38), 1.6, .35, .12)
+    worn = np.clip(grain(n, 242, 3, 3) - 1.35, 0, 1)
+    T['s_line'] = (tint((168, 170, 166), (g, 3), (l, 3), (worn, -70)), .3 - worn * .1, g * .08 - worn * 1.5)
+    st = (((xx + yy) * 2) % 1 < .5).astype(float)
+    T['s_hazard'] = (tint((26, 27, 29), (st, 160), (g, 2), (worn, -30)) * np.stack([np.ones_like(st), 1 - st * .22, 1 - st * .78], -1), .3 - worn * .1, g * .06 - worn)
+    c = np.abs((yy * 4) % 1 - .5) * 2
+    T['s_cable'] = (tint((20, 21, 23), (1 - c, 14), (g, 1.4)), .25 + (1 - c) * .1, -c ** 2 * 6)
+    T['s_tube'] = matte(n, 246, (150, 156, 158), 1, .4, 0)
+    a = np.full((64, 64, 4), (150, 190, 190, 26.0))
+    T['s_glass'] = (a, np.ones((64, 64)), np.zeros((64, 64)))
+    T['s_atlas'] = shell_decals()
     return T
+
+
+SREG = {  # x, y, w, h in the 1024 px decal sheet of the shells
+    'sA': (0, 0, 160, 200), 'sB': (168, 0, 160, 200), 'sC': (336, 0, 160, 200), 'sD': (504, 0, 160, 200), 'sE': (672, 0, 160, 200), 'sF': (840, 0, 160, 200),
+    'volt': (0, 210, 200, 280), 'fire': (210, 210, 200, 200), 'ear': (420, 210, 200, 280), 'noentry': (630, 210, 200, 200), 'wet': (0, 500, 200, 200),
+    'z_gen': (0, 710, 700, 90), 'z_cool': (0, 806, 700, 90), 'z_ctrl': (0, 902, 700, 90), 'arrow': (720, 700, 200, 290), 'grime': (420, 500, 500, 190),
+}
+
+
+def shell_decals():
+    n = 1024
+    img = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = lambda k: (SREG[k][0] + SREG[k][2] / 2, SREG[k][1] + SREG[k][3] / 2)  # noqa: E731
+    box = lambda k, i=0: [SREG[k][0] + i, SREG[k][1] + i, SREG[k][0] + SREG[k][2] - i, SREG[k][1] + SREG[k][3] - i]  # noqa: E731
+    paint = (176, 180, 176, 215)
+    for ch in 'ABCDEF':
+        d.text(c('s' + ch), ch, font=font(BOLD, 190), fill=paint, anchor='mm')
+    Y, K, W = (222, 176, 46, 255), (22, 22, 24, 255), (232, 234, 232, 255)
+    for k, t1, t2 in (('volt', 'DANGER', 'HIGH VOLTAGE'), ('ear', 'WARNING', 'WEAR EAR PROTECTION')):
+        d.rounded_rectangle(box(k, 2), 12, fill=W)
+        x, y = c(k)
+        d.polygon([(x, y - 110), (x - 74, y + 18), (x + 74, y + 18)], fill=K)
+        d.polygon([(x, y - 90), (x - 58, y + 8), (x + 58, y + 8)], fill=Y)
+        if k == 'volt':
+            d.polygon([(x + 10, y - 70), (x - 20, y - 26), (x - 2, y - 26), (x - 12, y + 2), (x + 22, y - 36), (x + 4, y - 36)], fill=K)
+        else:
+            d.arc([x - 26, y - 56, x + 26, y - 4], 180, 360, fill=K, width=7)
+            d.rounded_rectangle([x - 32, y - 34, x - 18, y - 6], 5, fill=K)
+            d.rounded_rectangle([x + 18, y - 34, x + 32, y - 6], 5, fill=K)
+        d.text((x, y + 50), t1, font=font(BOLD, 32), fill=K, anchor='mm')
+        for i, w in enumerate((t2.split(' ') if k == 'volt' else ['WEAR EAR', 'PROTECTION'])):
+            d.text((x, y + 82 + i * 26), w, font=font(BOLD, 22), fill=K, anchor='mm')
+    R = (190, 38, 36, 255)
+    d.rounded_rectangle(box('fire', 2), 12, fill=R)
+    x, y = c('fire')
+    d.rounded_rectangle([x - 26, y - 34, x + 14, y + 66], 12, fill=W)
+    d.rectangle([x - 14, y - 52, x + 2, y - 34], fill=W)
+    d.line([(x + 2, y - 46), (x + 40, y - 60), (x + 52, y - 10)], fill=W, width=9)
+    d.rounded_rectangle(box('noentry', 2), 12, fill=W)
+    x, y = c('noentry')
+    d.ellipse([x - 78, y - 78, x + 78, y + 78], fill=R)
+    d.rectangle([x - 54, y - 15, x + 54, y + 15], fill=W)
+    d.rounded_rectangle(box('wet', 2), 12, fill=Y)
+    x, y = c('wet')
+    d.text((x, y - 24), '80 dB', font=font(BOLD, 50), fill=K, anchor='mm')
+    d.text((x, y + 36), 'FANS START', font=font(BOLD, 24), fill=K, anchor='mm')
+    for k, t in (('z_gen', 'GENERATOR BAY'), ('z_cool', 'COOLING'), ('z_ctrl', 'CONTROL ROOM')):
+        d.text((SREG[k][0] + 10, c(k)[1]), t, font=font(BOLD, 74), fill=paint, anchor='lm')
+    x, y = c('arrow')
+    d.polygon([(x, y - 130), (x - 80, y - 30), (x - 32, y - 30), (x - 32, y + 130), (x + 32, y + 130), (x + 32, y - 30), (x + 80, y - 30)], fill=paint)
+    a = np.asarray(img, float).copy()
+    worn = np.clip(grain(n, 250, 2.4, 2.4) - 1.1, 0, 1)[..., None]
+    keep = np.zeros((n, n, 1))
+    for k in ('volt', 'fire', 'ear', 'noentry', 'wet'):
+        X, Y_, w, h = SREG[k]
+        keep[Y_:Y_ + h, X:X + w] = 1
+    a[..., 3:] *= 1 - worn * (1 - keep) * .9
+    X, Y_, w, h = SREG['grime']                                   # soft dirt patch for corners and drains
+    gy, gx = np.mgrid[0:h, 0:w] / np.array([h, w])[:, None, None] * 2 - 1
+    al = np.clip(1 - np.hypot(gx, gy), 0, 1) * np.clip(.6 + grain(1024, 251, 18, 18)[:h, :w] * .35, 0, 1) * 120
+    a[Y_:Y_ + h, X:X + w] = np.concatenate([np.full((h, w, 3), 24.0), al[..., None]], -1)
+    a[..., :3][a[..., 3] < 1] = 120
+    return a, np.full((n, n), .25), np.zeros((n, n))
 
 
 def pcb(n):
@@ -226,6 +395,103 @@ def atlas_uv(name, inset=1.5):
 ATLAS = {k: atlas_uv(k) for k in REG_PX}
 ATLAS['screen'] = (0.004, 0.004, 0.996, 0.996)          # own texture
 ATLAS['full'] = (0, 0, 1, 1)
+for _k, (_x, _y, _w, _h) in SREG.items():
+    ATLAS[_k] = ((_x + 1) / 1024, (_y + 1) / 1024, (_x + _w - 1) / 1024, (_y + _h - 1) / 1024)
+REG2 = {  # second decal sheet of the props, 1024 px
+    'main_lbl': (0, 0, 420, 90), 'sub_lbl': (0, 96, 420, 420), 'volt2': (430, 0, 150, 150), 'ups_lcd': (0, 524, 420, 200), 'sol_lcd': (430, 160, 300, 150),
+    'thermo': (430, 320, 220, 220), 'meter': (660, 320, 220, 280), 'tablet': (0, 732, 460, 284), 'wand': (470, 560, 180, 140), 'co2': (740, 0, 280, 310),
+    'bench_mat': (470, 710, 540, 306), 'parts': (660, 606, 350, 96), 'tank_lbl': (890, 320, 130, 280), 'paste': (590, 0, 140, 150),
+}
+for _k, (_x, _y, _w, _h) in REG2.items():
+    ATLAS[_k] = ((_x + 1) / 1024, (_y + 1) / 1024, (_x + _w - 1) / 1024, (_y + _h - 1) / 1024)
+
+
+def build_atlas2():
+    n = 1024
+    img = Image.new('RGB', (n, n), (30, 31, 34))
+    d = ImageDraw.Draw(img)
+
+    def at(k):
+        x, y, w, h = REG2[k]
+        return x, y, w, h
+
+    def plate(k, c, r=8):
+        x, y, w, h = at(k)
+        d.rectangle([x, y, x + w, y + h], fill=c)
+        return x, y, w, h
+    T = lambda p, t, f, s, c, a='mm': d.text(p, t, font=font(f, s), fill=c, anchor=a)  # noqa: E731
+    hi, dim = (226, 229, 230), (130, 134, 138)
+    x, y, w, h = plate('main_lbl', (24, 25, 28))
+    T((x + 20, y + h / 2), 'MAIN BREAKER', BOLD, 40, hi, 'lm')
+    x, y, w, h = plate('sub_lbl', (196, 199, 200))
+    for k, t in enumerate(('LIGHTING', 'ROW A', 'ROW B', 'ROW C', 'ROW D', 'ROW E', 'ROW F', 'HVAC COOLING', 'AUX SECURITY')):
+        yy = y + 8 + k * 45.5
+        d.rectangle([x + 8, yy, x + w - 8, yy + 38], fill=(224, 226, 226))
+        T((x + 20, yy + 19), '%d' % (k + 1), MONO, 24, (90, 94, 98), 'lm')
+        T((x + 62, yy + 19), t, BOLD, 25, (30, 32, 35), 'lm')
+    x, y, w, h = plate('volt2', (222, 176, 46))
+    d.polygon([(x + 86, y + 18), (x + 44, y + 82), (x + 70, y + 82), (x + 56, y + 132), (x + 106, y + 66), (x + 78, y + 66)], fill=(20, 20, 22))
+    x, y, w, h = plate('ups_lcd', (8, 22, 24))
+    T((x + 24, y + 34), 'BATTERY', BOLD, 24, (90, 196, 188), 'lm')
+    T((x + 24, y + 96), '100%', MONO, 72, (150, 240, 232), 'lm')
+    for k in range(8):
+        d.rectangle([x + 236 + k * 21, y + 66, x + 252 + k * 21, y + 126], fill=TEAL)
+    T((x + 24, y + 166), 'ONLINE   0.0 KW', MONO, 24, (90, 196, 188), 'lm')
+    x, y, w, h = plate('sol_lcd', (8, 22, 24))
+    T((x + 20, y + 32), 'SOLAR INPUT', BOLD, 22, (90, 196, 188), 'lm')
+    T((x + 20, y + 84), '3.2 KW', MONO, 52, (150, 240, 232), 'lm')
+    d.line([(x + 20 + k * 13, y + 134 - 18 * math.sin(k / 20 * math.pi)) for k in range(21)], fill=TEAL, width=4)
+    x, y, w, h = plate('thermo', (8, 20, 22))
+    d.arc([x + 22, y + 22, x + w - 22, y + h - 22], 130, 410, fill=(30, 60, 60), width=12)
+    d.arc([x + 22, y + 22, x + w - 22, y + h - 22], 130, 280, fill=TEAL, width=12)
+    T((x + w / 2, y + h / 2), '24.0', MONO, 56, (170, 244, 238))
+    T((x + w / 2, y + h / 2 + 44), 'TARGET', BOLD, 17, (90, 196, 188))
+    x, y, w, h = plate('meter', (34, 35, 38))
+    d.rounded_rectangle([x + 18, y + 16, x + w - 18, y + 100], 8, fill=(156, 172, 160))
+    T((x + w - 30, y + 58), '12.04', MONO, 52, (24, 32, 28), 'rm')
+    d.ellipse([x + 50, y + 122, x + 170, y + 242], fill=(20, 21, 23), outline=(210, 176, 60), width=4)
+    d.line([x + 110, y + 182, x + 74, y + 146], fill=(230, 232, 232), width=8)
+    for k in range(9):
+        a = math.radians(200 + k * 35)
+        T((x + 110 + math.cos(a) * 76, y + 182 + math.sin(a) * 74), 'VAOmhFV~='[k], BOLD, 15, (200, 204, 206))
+    x, y, w, h = plate('tablet', (9, 11, 13))
+    T((x + 22, y + 32), 'DIAGNOSTICS', BOLD, 24, (240, 242, 244), 'lm')
+    for k in range(4):
+        yy = y + 62 + k * 52
+        d.rounded_rectangle([x + 18, yy, x + w - 18, yy + 42], 6, fill=(20, 22, 26))
+        T((x + 34, yy + 21), ('CORE', 'VRM', 'FAN', 'RISER')[k], BOLD, 18, (200, 204, 206), 'lm')
+        d.rectangle([x + 140, yy + 17, x + 380, yy + 25], fill=(40, 43, 48))
+        d.rectangle([x + 140, yy + 17, x + 140 + (210, 160, 236, 90)[k], yy + 25], fill=TEAL if k != 3 else (240, 180, 60))
+    x, y, w, h = plate('wand', (20, 10, 60))
+    for k in range(60):
+        r_ = 70 - k
+        t = k / 60
+        d.ellipse([x + 90 - r_, y + 70 - r_ * .8, x + 90 + r_, y + 70 + r_ * .8], fill=(int(40 + 215 * t), int(20 + 200 * t * t), int(110 * (1 - t))))
+    x, y, w, h = plate('co2', (232, 234, 232))
+    d.rectangle([x, y, x + w, y + 74], fill=(190, 38, 36))
+    T((x + w / 2, y + 38), 'FIRE SUPPRESSION', BOLD, 25, (255, 255, 255))
+    for k, t in enumerate(('AUTOMATIC RELEASE', 'LEAVE THE AREA WHEN', 'THE ALARM SOUNDS')):
+        T((x + w / 2, y + 116 + k * 34), t, BOLD, 21, (30, 32, 35))
+    T((x + w / 2, y + 262), 'CO2  45 KG', MONO, 32, (190, 38, 36))
+    x, y, w, h = plate('bench_mat', (18, 58, 66))
+    for k in range(0, w, 27):
+        d.line([x + k, y, x + k, y + h], fill=(28, 74, 82) if k % 135 else (52, 104, 112))
+    for k in range(0, h, 27):
+        d.line([x, y + k, x + w, y + k], fill=(28, 74, 82) if k % 135 else (52, 104, 112))
+    x, y, w, h = plate('parts', (198, 170, 122))
+    T((x + 18, y + h / 2), 'SPARE PARTS', BOLD, 38, (40, 34, 26), 'lm')
+    x, y, w, h = plate('tank_lbl', (222, 226, 226))
+    T((x + w / 2, y + 40), 'DIELECTRIC', BOLD, 18, (30, 32, 35))
+    T((x + w / 2, y + 66), 'FLUID', BOLD, 18, (30, 32, 35))
+    d.polygon([(x + 65, y + 90), (x + 40, y + 140), (x + 65, y + 166), (x + 90, y + 140)], fill=TEAL)
+    T((x + w / 2, y + 206), 'NON', BOLD, 18, (30, 32, 35))
+    T((x + w / 2, y + 230), 'CONDUCTIVE', BOLD, 16, (30, 32, 35))
+    x, y, w, h = plate('paste', (226, 228, 228))
+    T((x + w / 2, y + 50), 'TIM', BOLD, 44, TEAL)
+    T((x + w / 2, y + 100), '12 W/mK', BOLD, 24, (60, 64, 68))
+    a = np.asarray(img, float)
+    lum = a.mean(-1)
+    return a + grain(n, 410)[..., None] * .8, np.clip(.35 + lum / 900, 0, 1), lum / 255 * .4
 
 
 def fan_disc(size, blurred):
@@ -523,7 +789,7 @@ def _level(img, fmt):
 
 
 def write_dds(path, img, fmt='DXT1'):
-    img = img.convert('RGB')
+    img = img.convert('RGBA' if img.mode == 'RGBA' else 'RGB')
     w, h = img.size
     levels, cur = [], img
     while True:
@@ -540,6 +806,14 @@ def write_dds(path, img, fmt='DXT1'):
     return w, h, len(levels), fmt
 
 
+def exit_sign():
+    img = Image.new('RGB', (256, 128), (6, 110, 62))
+    d = ImageDraw.Draw(img)
+    d.text((160, 64), 'EXIT', font=font(BOLD, 66), fill=(228, 255, 240), anchor='mm')
+    d.polygon([(14, 64), (50, 34), (50, 54), (78, 54), (78, 74), (50, 74), (50, 94)], fill=(228, 255, 240))
+    return np.asarray(img, float)
+
+
 def u8(a):
     return np.clip(a, 0, 255).astype(np.uint8)
 
@@ -554,10 +828,15 @@ def build(out):
     d, s, h = build_atlas()
     jobs.append(('nayzeee_cryptominig_txd', 'atlas', d, s, h, 1.0))
     solid = lambda c, n=16: np.ones((n, n, 3)) * np.asarray(c, float)  # noqa: E731
-    for name, c in (('em_teal', (20, 214, 198)), ('em_amber', (255, 170, 40)), ('em_red', (255, 48, 44))):
+    d, sp, h = build_atlas2()
+    jobs.append(('nayzeee_cryptominig_txd', 'atlas2', d, sp, h, 1.0))
+    jobs.append(('nayzeee_cryptominig_txd', 'lcd', d, None, None, 0))
+    jobs.append(('nayzeee_cryptominig_txd', 'fluid', np.full((64, 64, 4), (24, 190, 178, 92.0)), None, None, 0))
+    for name, c in (('em_green', (40, 230, 110)), ('em_teal', (20, 214, 198)), ('em_amber', (255, 170, 40)), ('em_red', (255, 48, 44))):
         jobs.append(('nayzeee_cryptominig_txd', name, solid(c), None, None, 0))
     jobs.append(('nayzeee_cryptominig_txd', 'screen', np.asarray(build_screen().resize((1024, 512), Image.LANCZOS), float), None, None, 0))
     jobs.append(('nayzeee_cryptominig_shells_txd', 's_light', solid((236, 244, 246)), None, None, 0))
+    jobs.append(('nayzeee_cryptominig_shells_txd', 's_exit', exit_sign(), None, None, 0))
     jobs.append(('nayzeee_cryptominig_shells_txd', 's_teal', solid((20, 214, 198)), None, None, 0))
     res = {}
     with ProcessPoolExecutor(4) as ex:
@@ -574,10 +853,12 @@ def _one(job):
     items, base = [], P + name
     im = Image.fromarray(u8(dif))
     im.save(os.path.join(png, base + '_d.png'))
-    items.append((base + '_d', 'DIFFUSE') + write_dds(os.path.join(folder, base + '_d.dds'), im))
+    items.append((base + '_d', 'DIFFUSE') + write_dds(os.path.join(folder, base + '_d.dds'), im, 'DXT5' if im.mode == 'RGBA' else 'DXT1'))
     if spec is not None:
-        half = im.size[0] // 2
-        nm = Image.fromarray(u8((normal_from(hgt, 1.0) * .5 + .5) * 255)).resize((half, half), Image.BOX)
+        half = max(32, im.size[0] // 2)
+        fine = half if name not in ('panel', 'ceiling') else im.size[0]      # profiles need their full normal map
+        nm = Image.fromarray(u8((normal_from(hgt, 1.0) * .5 + .5) * 255)).resize((fine, fine), Image.BOX)
+        half = min(half, 512) if txd.endswith('shells_txd') else half
         nm.save(os.path.join(png, base + '_n.png'))
         items.append((base + '_n', 'NORMAL') + write_dds(os.path.join(folder, base + '_n.dds'), nm, 'DXT5'))
         sp = Image.fromarray(u8(spec * 255)).resize((half, half), Image.BOX).convert('RGB')

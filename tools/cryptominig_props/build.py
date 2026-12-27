@@ -47,13 +47,13 @@ def shader_xml(mat):
     if 'em' in m:
         p = [tex('DiffuseSampler', base + '_d'), vec('matMaterialColorScale', 1, 0, 0, 1), vec('HardAlphaBlend', 1), vec('useTessellation', 0),
              vec('emissiveMultiplier', m['em']), vec('globalAnimUV1', 0, 1, 0), vec('globalAnimUV0', 1, 0, 0)]
-        name = 'emissivestrong'
+        name = 'emissivestrong_alpha' if 'alpha' in m else 'emissivestrong'
     else:
         p = [tex('DiffuseSampler', base + '_d'), tex('BumpSampler', base + '_n'), tex('SpecSampler', base + '_s'), vec('HardAlphaBlend', 1),
              vec('useTessellation', 0), vec('wetnessMultiplier', 0), vec('bumpiness', m['bump']), vec('specMapIntMask', 1, 0, 0),
              vec('specularIntensityMult', m['spec']), vec('specularFalloffMult', m['fall']), vec('specularFresnel', .85)]
-        name = 'normal_spec'
-    return f'<Item><Name>{name}</Name><FileName>{name}.sps</FileName><RenderBucket value="0" /><Parameters>{"".join(p)}</Parameters></Item>'
+        name = 'normal_spec_alpha' if 'alpha' in m else 'normal_spec'
+    return f'<Item><Name>{name}</Name><FileName>{name}.sps</FileName><RenderBucket value="{int("alpha" in m)}" /><Parameters>{"".join(p)}</Parameters></Item>'
 
 
 def geometry_xml(mat, g, idx):
@@ -63,10 +63,17 @@ def geometry_xml(mat, g, idx):
     for p, n, uv, t, c in zip(g.p, g.n, g.uv, g.t, g.c):
         r = '%s %s %s   %s %s %s   %d %d %d %d   %s %s' % (*map(f6, p), *map(f6, n), *c, *map(f6, uv))
         rows.append(r if em else r + '   %s %s %s %s' % tuple(map(f6, t)))
+    # weld: corners that agree in every value share one vertex, so neighbouring faces have no hairline gaps
+    first, remap = {}, []
+    for r in rows:
+        remap.append(first.setdefault(r, len(first)))
+    rows = list(first)
+    index = [remap[k] for k in g.i]
+    assert len(rows) < 65536, 'too many vertices for one geometry: ' + mat
     lay = '<Position /><Normal /><Colour0 /><TexCoord0 />' + ('' if em else '<Tangent />')
     return (f'<Item><ShaderIndex value="{idx}" /><BoundingBoxMin {v3(P.min(0))} w="0" /><BoundingBoxMax {v3(P.max(0))} w="0" />'
             f'<VertexBuffer><Flags value="0" /><Layout type="GTAV1">{lay}</Layout><Data>\n' + '\n'.join(rows) + '\n</Data></VertexBuffer>'
-            f'<IndexBuffer><Data>{" ".join(map(str, g.i))}</Data></IndexBuffer></Item>')
+            f'<IndexBuffer><Data>{" ".join(map(str, index))}</Data></IndexBuffer></Item>')
 
 
 def skeleton_xml(name, bones):
@@ -113,10 +120,11 @@ def bounds_xml(boxes, mat):
 
 def lights_xml(pts):
     out = []
-    for p in pts:
+    for d in pts:
+        p, c = d['p'], d.get('c', (236, 244, 246))
         z = lambda n, v=0: f'<{n} value="{v}" />'  # noqa: E731
-        out.append(f'<Item><Position {v3(p)} /><Colour r="236" g="244" b="246" />{z("Flashiness")}{z("Intensity", 6)}{z("Flags")}{z("BoneId")}<Type>Point</Type>'
-                   f'{z("GroupId")}{z("TimeFlags", 16777215)}{z("Falloff", 8.5)}{z("FalloffExponent", 8)}<CullingPlaneNormal x="0" y="0" z="0" />{z("CullingPlaneOffset")}'
+        out.append(f'<Item><Position {v3(p)} /><Colour r="{c[0]}" g="{c[1]}" b="{c[2]}" />{z("Flashiness")}{z("Intensity", d["i"])}{z("Flags")}{z("BoneId")}<Type>Point</Type>'
+                   f'{z("GroupId")}{z("TimeFlags", 16777215)}{z("Falloff", d["r"])}{z("FalloffExponent", 6)}<CullingPlaneNormal x="0" y="0" z="0" />{z("CullingPlaneOffset")}'
                    f'{z("Unknown45")}{z("Unknown46")}{z("VolumeIntensity")}{z("VolumeSizeScale", 1)}<VolumeOuterColour r="255" g="255" b="255" />{z("LightHash")}'
                    f'{z("VolumeOuterIntensity")}{z("CoronaSize")}{z("VolumeOuterExponent", 1)}{z("LightFadeDistance")}{z("ShadowBlur")}{z("ShadowFadeDistance")}'
                    f'{z("SpecularFadeDistance")}{z("VolumetricFadeDistance")}{z("ShadowNearClip", 0.01)}{z("CoronaIntensity")}{z("CoronaZBias", 0.1)}'
@@ -190,6 +198,13 @@ def ytd_xml(items):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>' + '\n'.join(out) + '</TextureDictionary>\n'
 
 
+def laptop_screen():
+    from meshlib import rot
+    R = rot(rx=-18)                       # same hinge as in props.laptop
+    c = np.array((0, .245 / 2 - .004, .016 + .004)) + R @ np.array((0, -.0020, .120))
+    return c, R @ np.array((0, -1.0, 0))
+
+
 def lua_props(res):
     """shared/props.lua: sizes and seats, generated so scripts and models never disagree."""
     n3 = lambda v: '{ %s, %s, %s }' % tuple(f6(float(q)) for q in v)  # noqa: E731
@@ -207,13 +222,14 @@ def lua_props(res):
             s = props.GENS[n[13:]]
         elif n.startswith('nz_aircon_'):
             s = props.AIRCON[n[10:].replace('_on', '')]
+        elif n.replace('_on', '') in props.gear.GEAR:
+            s = props.gear.GEAR[n.replace('_on', '')]
         elif n == 'nz_storage_crate':
             s = (.92, .60, .56)
         L.append(f'    {n} = {n3(s)},')
     L += ['}', '', 'Props.Mounts = {']
-    for g in (10, 20, 30):
-        b = props.rack_bones(g)
-        L.append(f'    nz_rack_{g} = {{')
+    for g, b in [('nz_rack_%d' % g, props.rack_bones(g)) for g in (10, 20, 30)] + [('nz_tank_12', props.gear.tank_bones())]:
+        L.append(f'    {g} = {{')
         L += [f'        {k} = {n3(v)},' for k, v in b.items()]
         L.append('    },')
     L += ['}', '', '-- screws that hold a part down: relative to that part\'s own seat', 'Props.Screws = {',
@@ -223,7 +239,11 @@ def lua_props(res):
           '    cooler = { %s },' % ', '.join(n3((sx * props.COOLER_ARM, sy * props.COOLER_ARM, .0040)) for sx, sy in ((-1, -1), (1, 1), (1, -1), (-1, 1))),
           '    cooling = { %s },' % ', '.join(n3(v) for v in props.COOL_SCREWS), '}', '',
           '-- which way the screw head looks: up for boards, towards the player for the front flanges',
-          "Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }", '']
+          "Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }", '',
+          '-- equipment that hangs on a wall, and at which height', 'Props.Wall = { %s }' % ', '.join(f'{k} = {f6(v)}' for k, v in props.gear.WALL.items()), '',
+          '-- moving parts of the breaker panel, relative to the box', 'Props.Breaker = {', '    z = %s, door = %s, lever = %s,' % (f6(props.gear.BREAKER['z']), n3(props.gear.BREAKER['door']), n3(props.gear.BREAKER['lever'])),
+          '    toggles = { %s },' % ', '.join(n3(v) for v in props.gear.BREAKER['toggles']), '}', '',
+          '-- laptop screen: centre, direction it looks to, width and height', 'Props.Laptop = { at = %s, normal = %s, w = .34, h = .204 }' % tuple(n3(v) for v in laptop_screen()), '']
     return '\n'.join(L)
 
 

@@ -45,6 +45,41 @@ Props.Size = {
     nz_cpu_cooler_on = { 0.101133, 0.101133, 0.0505 },
     nz_aircon_portable_on = { 0.48, 0.44, 0.98 },
     nz_aircon_industrial_on = { 1.24, 0.76, 1.62 },
+    nz_breaker_box = { 0.64, 0.15, 0.96 },
+    nz_breaker_door = { 0.613, 0.035, 0.925 },
+    nz_breaker_lever = { 0.106, 0.038, 0.160711 },
+    nz_breaker_toggle = { 0.024, 0.0333, 0.018 },
+    nz_cable_ramp = { 1, 0.32, 0.065 },
+    nz_cable_bundle = { 1.2, 0.2, 0.08 },
+    nz_riser_cable = { 0.067, 0.12, 0.1679 },
+    nz_thermostat = { 0.13, 0.035, 0.13 },
+    nz_co2_canister = { 0.36, 0.36, 1.42 },
+    nz_repair_bench = { 1.6, 0.76, 1.42 },
+    nz_parts_crate = { 0.6, 0.42, 0.34 },
+    nz_tool_chest = { 0.72, 0.48, 1 },
+    nz_tank_12 = { 1.72, 0.8, 1.08 },
+    nz_tank_fluid = { 1.628, 0.718, 0.8 },
+    nz_exhaust_fan = { 0.96, 0.24, 0.96 },
+    nz_solar_inverter = { 0.5, 0.21, 0.68 },
+    nz_ups_bank = { 0.62, 0.82, 1.62 },
+    nz_dry_cooler = { 1.9, 0.96, 1.22 },
+    nz_exhaust_fan_on = { 0.96, 0.24, 0.96 },
+    nz_solar_inverter_on = { 0.5, 0.21, 0.68 },
+    nz_ups_bank_on = { 0.62, 0.82, 1.62 },
+    nz_dry_cooler_on = { 1.9, 0.96, 1.22 },
+    nz_beacon_off = { 0.124, 0.124, 0.232 },
+    nz_beacon_green = { 0.124, 0.124, 0.232 },
+    nz_beacon_amber = { 0.124, 0.124, 0.232 },
+    nz_beacon_red = { 0.124, 0.124, 0.232 },
+    nz_diag_tablet = { 0.268, 0.0182, 0.178 },
+    nz_thermal_wand = { 0.074, 0.1817, 0.193411 },
+    nz_multimeter = { 0.201163, 0.0799, 0.240848 },
+    nz_meter_probe = { 0.019, 0.018524, 0.117 },
+    nz_paste_syringe = { 0.034, 0.021, 0.132 },
+    nz_air_can = { 0.066, 0.162759, 0.215 },
+    nz_dust_10 = { 1.2, 0.46, 0.434 },
+    nz_dust_20 = { 1.2, 0.46, 0.714 },
+    nz_dust_30 = { 1.2, 0.46, 0.994 },
 }
 
 Props.Mounts = {
@@ -162,6 +197,35 @@ Props.Mounts = {
         clip_slot_2 = { -0.298, 0.0875, 0.1185 },
         stack_top = { 0, 0, 1.2 },
     },
+    nz_tank_12 = {
+        mb_slot = { -0.52, -0.1, 0.115 },
+        psu_slot_1 = { 0.2, -0.12, 0.1 },
+        psu_slot_2 = { 0.44, -0.12, 0.1 },
+        cool_slot = { 0, 0.285, 0.115 },
+        gpu_slot_01 = { -0.6325, -0.02, 0.455 },
+        gpu_slot_02 = { -0.5175, -0.02, 0.455 },
+        gpu_slot_03 = { -0.4025, -0.02, 0.455 },
+        gpu_slot_04 = { -0.2875, -0.02, 0.455 },
+        gpu_slot_05 = { -0.1725, -0.02, 0.455 },
+        gpu_slot_06 = { -0.0575, -0.02, 0.455 },
+        gpu_slot_07 = { 0.0575, -0.02, 0.455 },
+        gpu_slot_08 = { 0.1725, -0.02, 0.455 },
+        gpu_slot_09 = { 0.2875, -0.02, 0.455 },
+        gpu_slot_10 = { 0.4025, -0.02, 0.455 },
+        gpu_slot_11 = { 0.5175, -0.02, 0.455 },
+        gpu_slot_12 = { 0.6325, -0.02, 0.455 },
+        screw_01 = { -0.656, -0.206, 0.1295 },
+        screw_02 = { -0.384, -0.206, 0.1295 },
+        screw_03 = { -0.384, 0.006, 0.1295 },
+        screw_04 = { -0.656, 0.006, 0.1295 },
+        cpu_slot = { -0.555, -0.065, 0.1312 },
+        ram_slot = { -0.458, -0.065, 0.1315 },
+        m2_slot = { -0.55, -0.155, 0.1315 },
+        cooler_slot = { -0.555, -0.065, 0.1364 },
+        latch_slot = { -0.555, -0.029, 0.1338 },
+        clip_slot_1 = { -0.458, -0.1375, 0.1285 },
+        clip_slot_2 = { -0.458, 0.0075, 0.1285 },
+    },
 }
 
 -- screws that hold a part down: relative to that part's own seat
@@ -175,3 +239,15 @@ Props.Screws = {
 
 -- which way the screw head looks: up for boards, towards the player for the front flanges
 Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }
+
+-- equipment that hangs on a wall, and at which height
+Props.Wall = { nz_exhaust_fan = 2.05, nz_thermostat = 1.45, nz_co2_canister = 0.35, nz_solar_inverter = 1.25 }
+
+-- moving parts of the breaker panel, relative to the box
+Props.Breaker = {
+    z = 1.1, door = { -0.3, -0.142, 0.02 }, lever = { -0.165, -0.085, 0.6 },
+    toggles = { { 0.232, -0.082, 0.795 }, { 0.232, -0.082, 0.7135 }, { 0.232, -0.082, 0.632 }, { 0.232, -0.082, 0.5505 }, { 0.232, -0.082, 0.469 }, { 0.232, -0.082, 0.3875 }, { 0.232, -0.082, 0.306 }, { 0.232, -0.082, 0.2245 }, { 0.232, -0.082, 0.143 } },
+}
+
+-- laptop screen: centre, direction it looks to, width and height
+Props.Laptop = { at = { 0, 0.15368, 0.134745 }, normal = { 0, -0.951057, 0.309017 }, w = .34, h = .204 }
