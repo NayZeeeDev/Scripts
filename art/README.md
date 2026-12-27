@@ -1,16 +1,19 @@
-# Props
+# Props and building
 
-The compiled files are already in `nz-salon/stream/`: 129 models, one texture dictionary and one archetype file. You only need this folder to change a prop.
+The compiled files are already in `nz-salon/stream/`. You only need this folder to change a prop, change the building or move it.
 
 | File | What it is |
 |---|---|
 | `build_props.py` | Models every prop, its LODs, collision and textures, and writes `nz_salon_props.blend` |
-| `compile.py` | Converts the `.blend` to `.ydr`, `.ytd` and `.ytyp` with CodeWalker's library, then loads every file back and checks it |
+| `build_mlo.py` | The salon building: one floor plan that sets walls, rooms, portals, collision, lights, furniture and the script's stations |
+| `compile.py` | Converts everything to `.ydr`, `.ytd`, `.ytyp`, `.ybn` and `.ymap` with CodeWalker's library, then loads every file back and checks it |
 | `palettes.json` | Colours of the dyes, polishes and hair piles. Keep it in step with `config.lua` |
 | `PROPS.md` | Triangle counts, LOD distances and shaders |
 
 ```
 blender -b -P build_props.py
+blender -b -P build_mlo.py
+python ../tests/mlo.py          # is the floor plan still walkable?
 blender -b -P compile.py        # needs the .NET 8 SDK
 ```
 

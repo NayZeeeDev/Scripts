@@ -185,6 +185,10 @@ function Sim.client(src)
     env.RegisterNUICallback = function(n, fn) env.nui[n] = fn end
     env.SetNuiFocus = function(on) env.focus = on end
     env.IsNuiFocused = function() return env.focus end
+    env.GetInteriorAtCoords = function() return 7 end
+    env.GetInteriorFromEntity = function() return 7 end
+    env.IsInteriorReady = function() return true end
+    env.ForceRoomForEntity = function(e, _, key) Sim.ents[e].room = key end
     env.IsPauseMenuActive = function() return false end
     for _, n in ipairs({ 'IsModelInCdimage', 'HasModelLoaded', 'DoesAnimDictExist', 'HasAnimDictLoaded', 'NetworkHasControlOfEntity', 'NetworkGetEntityIsNetworked', 'IsPedheadshotReady', 'IsPedheadshotValid' }) do env[n] = function() return true end end
     -- Sim.custom = true: the compiled props in stream/ are installed. Otherwise only native models exist.

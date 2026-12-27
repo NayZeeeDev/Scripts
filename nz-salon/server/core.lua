@@ -2,7 +2,7 @@
 S = {
     ready = false,
     owner = nil, ownerName = nil, ratingSum = 0.0, ratingCount = 0,
-    layout = Config.Layout,
+    layout = {},     -- Config.Layout, with anything placed by /salonsetup over it
     ids = {},        -- src -> identifier
     names = {},      -- src -> character name
     duty = {},       -- src -> true while clocked in
@@ -18,6 +18,8 @@ S = {
     vac = {},        -- { holder, mode, ext }
     shift = nil,
 }
+
+for k, v in pairs(Config.Layout) do S.layout[k] = v end
 
 local seq = 0
 function S.nextId() seq = seq + 1; return seq end

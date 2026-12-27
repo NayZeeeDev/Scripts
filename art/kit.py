@@ -1,0 +1,245 @@
+"""Shared by build_props.py and build_mlo.py: textures, materials, modelling helpers, assembly."""
+import bpy, bmesh, json, math, pathlib, random, struct
+import numpy as np
+from mathutils import Vector, Matrix
+from mathutils.bvhtree import BVHTree
+
+HERE = pathlib.Path(__file__).resolve().parent
+TEX = HERE / 'textures'; TEX.mkdir(exist_ok=True)
+pi = math.pi
+bpy.ops.wm.read_factory_settings(use_empty=True)
+FIT = {'fascia'}   # pictures, not tiles
+
+# --- materials: name -> (shader, colour, kind, size, roughness, metallic, alpha, emission) ---
+MATS = {
+    'plastic_dark':  ('normal_spec.sps', (.035, .05, .055), 'grain', 512, .45, 0, 1, 0),
+    'plastic_white': ('normal_spec.sps', (.80, .82, .81), 'grain', 512, .35, 0, 1, 0),
+    'accent':        ('normal_spec.sps', (.0024, .43, .36), 'grain', 512, .35, 0, 1, 0),
+    'metal':         ('normal_spec.sps', (.60, .62, .64), 'brushed', 512, .25, 1, 1, 0),
+    'wood':          ('normal_spec.sps', (.36, .19, .085), 'wood', 1024, .5, 0, 1, 0),
+    'leather':       ('normal_spec.sps', (.045, .058, .062), 'leather', 1024, .55, 0, 1, 0),
+    'stone':         ('normal_spec.sps', (.72, .71, .68), 'marble', 1024, .2, 0, 1, 0),
+    'ceramic':       ('normal_spec.sps', (.05, .06, .065), 'smooth', 512, .1, 0, 1, 0),
+    'rubber':        ('normal_spec.sps', (.02, .02, .022), 'grain', 512, .8, 0, 1, 0),
+    'cardboard':     ('normal_spec.sps', (.42, .27, .14), 'card', 1024, .9, 0, 1, 0),
+    'emery':         ('normal_spec.sps', (.40, .36, .33), 'emery', 512, .95, 0, 1, 0),
+    'tint':          ('normal_spec_tnt.sps', (.86, .86, .86), 'smooth', 512, .2, 0, 1, 0),
+    'hair':          ('normal_spec_tnt.sps', (.78, .78, .78), 'hair', 512, .4, 0, 1, 0),
+    'glass':         ('normal_spec_alpha.sps', (.80, .90, .90), 'smooth', 512, .05, 0, .25, 0),
+    'uv_glow':       ('emissivestrong.sps', (.42, .22, 1.0), 'smooth', 512, .4, 0, 1, 6),
+    'teal_glow':     ('emissivestrong.sps', (.03, .69, .63), 'smooth', 512, .4, 0, 1, 5),
+    'plaster':       ('normal_spec.sps', (.70, .68, .64), 'grain', 512, .85, 0, 1, 0),
+    'charcoal':      ('normal_spec.sps', (.045, .048, .052), 'grain', 512, .7, 0, 1, 0),
+    'terrazzo':      ('normal_spec.sps', (.60, .58, .55), 'terrazzo', 1024, .18, 0, 1, 0),
+    'mirror':        ('normal_spec.sps', (.42, .50, .53), 'smooth', 512, .02, 1, 1, 0),
+    'rug':           ('normal_spec.sps', (.012, .16, .148), 'leather', 512, .98, 0, 1, 0),
+    'leaf':          ('normal_spec.sps', (.035, .13, .045), 'grain', 512, .6, 0, 1, 0),
+    'pane':          ('normal_spec_alpha.sps', (.75, .88, .88), 'smooth', 512, .02, 0, .10, 0),
+    'warm_glow':     ('emissivestrong.sps', (1.0, .90, .76), 'smooth', 512, .4, 0, 1, 3),
+    'fascia':        ('emissive.sps', (1, 1, 1), 'img:mlo_sign.png', 512, .4, 0, 1, 1.5),
+    'screen':        ('emissive.sps', (.75, .93, .91), 'screen', 1024, .2, 0, 1, 1.2),
+}
+
+def noise(n, cells, seed):
+    """Tileable value noise."""
+    g = np.random.default_rng(seed).random((cells, cells))
+    t = np.arange(n) * cells / n; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); j = (i + 1) % cells
+    a = g[np.ix_(i, i)] * (1 - f)[None] + g[np.ix_(i, j)] * f[None]
+    b = g[np.ix_(j, i)] * (1 - f)[None] + g[np.ix_(j, j)] * f[None]
+    return a * (1 - f)[:, None] + b * f[:, None]
+
+def surface(kind, n):
+    """height 0..1 and albedo multiplier for each material kind."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    fine = noise(n, n // 4, 1)
+    if kind == 'grain': return fine * .10, .97 + .06 * noise(n, 16, 2)
+    if kind == 'brushed': h = np.tile(np.random.default_rng(3).random(n)[:, None], (1, n)) * .12; return h, .92 + .6 * h
+    if kind == 'wood':
+        warp = noise(n, 4, 4) * .5 + noise(n, 8, 5) * .2
+        ring = .5 + .5 * np.sin(2 * pi * (x * 9 + warp * 2)); fibre = np.repeat(noise(n, n // 4, 6)[:: 16], 16, 0)[:n]
+        plank = (np.abs((x * 4) % 1 - .5) > .492)
+        return np.where(plank, 0, .5 + ring * .12 + fibre * .2), np.where(plank, .45, .72 + .3 * ring + .25 * fibre)
+    if kind == 'leather':
+        h = .6 * noise(n, 128, 7) + .4 * noise(n, 256, 13); return h * .35, .86 + .22 * h
+    if kind == 'marble':
+        v = np.abs(np.sin(2 * pi * (x + y) + 7 * noise(n, 4, 8) + 3 * noise(n, 8, 9))); vein = np.clip(1 - v * 4, 0, 1) ** 2 * noise(n, 8, 14); return fine * .02, 1 - .5 * vein
+    if kind == 'terrazzo':   # chips in several shades, and one grout line per metre
+        a, b, c = noise(n, 64, 20), noise(n, 96, 21), noise(n, 48, 22); m = np.ones((n, n))
+        m = np.where(a > .74, .62, m); m = np.where(b > .78, 1.25, m); m = np.where(c > .80, .42, m)
+        g = (np.minimum(x, 1 - x) < .003) | (np.minimum(y, 1 - y) < .003); return np.where(g, 0, .1), np.where(g, .5, m * (.97 + .06 * fine))
+    if kind == 'card': h = .5 + .5 * np.sin(2 * pi * x * 96); return h * .15 + fine * .1, .92 + .1 * noise(n, 64, 10) + .04 * h
+    if kind == 'emery': r = np.random.default_rng(11).random((n, n)); return r, .7 + .5 * r
+    if kind == 'hair': s = np.tile(np.random.default_rng(12).random(n)[None], (n, 1)); return s, .45 + .6 * s
+    if kind == 'screen': return np.zeros((n, n)), np.where((np.abs((x * 4) % 1 - .5) < .42) & (np.abs((y * 6) % 1 - .5) < .38), 1.0, .82)
+    return np.zeros((n, n)), np.ones((n, n))
+
+def bc_colour(img):
+    """BC1 blocks (min/max endpoints). img: n x n x 3 uint8."""
+    n = img.shape[0]; b = img.reshape(n // 4, 4, n // 4, 4, 3).swapaxes(1, 2).reshape(-1, 16, 3).astype(np.int32)
+    hi, lo = b.max(1), b.min(1)
+    p = lambda c: ((c[:, 0] >> 3) << 11) | ((c[:, 1] >> 2) << 5) | (c[:, 2] >> 3)
+    c0, c1 = p(hi), p(lo)
+    ax = (hi - lo).astype(float); d = (ax * ax).sum(1); d[d == 0] = 1
+    t = ((b - lo[:, None]) * ax[:, None]).sum(2) / d[:, None]
+    idx = np.select([t > 5 / 6, t > .5, t > 1 / 6], [0, 2, 3], 1); idx[c0 == c1] = 0
+    bits = (idx.astype(np.uint64) << (np.arange(16, dtype=np.uint64) * 2)).sum(1).astype(np.uint32)
+    out = np.zeros(len(b), dtype=[('a', '<u2'), ('b', '<u2'), ('i', '<u4')]); out['a'], out['b'], out['i'] = c0, c1, bits
+    return out.tobytes()
+
+def bc_alpha(a):
+    n = a.shape[0]; b = a.reshape(n // 4, 4, n // 4, 4).swapaxes(1, 2).reshape(-1, 16).astype(np.int32)
+    hi, lo = b.max(1), b.min(1); d = np.maximum(hi - lo, 1); t = np.rint((b - lo[:, None]) * 7 / d[:, None]).astype(int)
+    idx = np.array([1, 7, 6, 5, 4, 3, 2, 0])[t]; idx[hi == lo] = 0
+    bits = (idx.astype(np.uint64) << (np.arange(16, dtype=np.uint64) * 3)).sum(1)
+    raw = np.zeros((len(b), 8), np.uint8); raw[:, 0], raw[:, 1] = hi, lo
+    for k in range(6): raw[:, 2 + k] = (bits >> np.uint64(8 * k)) & np.uint64(255)
+    return raw
+
+def dds(path, img, alpha=None):
+    """DXT1, or DXT5 when an alpha channel is given, with a full mip chain."""
+    n, data, mips = img.shape[0], b'', 0
+    im, al = img.astype(float), None if alpha is None else alpha.astype(float)
+    while im.shape[0] >= 4:
+        c = bc_colour(np.clip(im, 0, 255).astype(np.uint8))
+        if al is None: data += c
+        else: data += np.concatenate([bc_alpha(np.clip(al, 0, 255)), np.frombuffer(c, np.uint8).reshape(-1, 8)], 1).tobytes()
+        mips += 1; m = im.shape[0] // 2
+        im = im.reshape(m, 2, m, 2, 3).mean((1, 3)); al = None if al is None else al.reshape(m, 2, m, 2).mean((1, 3))
+    head = b'DDS ' + struct.pack('<7I', 124, 0xA1007, n, n, n * n // (2 if alpha is None else 1), 0, mips) + b'\0' * 44
+    head += struct.pack('<2I4s5I', 32, 4, b'DXT1' if alpha is None else b'DXT5', 0, 0, 0, 0, 0) + struct.pack('<5I', 0x401008, 0, 0, 0, 0)
+    path.write_bytes(head + data)
+
+def srgb(v): return np.where(v <= .0031308, v * 12.92, 1.055 * np.power(np.maximum(v, 1e-6), 1 / 2.4) - .055)
+
+def material(name):
+    shader, col, kind, size, rough, metal, alpha, glow = MATS[name]
+    if kind.startswith('img:'):
+        im = bpy.data.images.load(str(HERE / kind[4:])); h = np.zeros((size, size))
+        alb = np.array(im.pixels[:]).reshape(im.size[1], im.size[0], -1)[::-1, :, :3] * 255
+    else:
+        h, k = surface(kind, size)
+        alb = np.clip(srgb(np.array(col)[None, None] * k[..., None]), 0, 1) * 255
+    dx, dy = np.roll(h, 1, 1) - np.roll(h, -1, 1), np.roll(h, 1, 0) - np.roll(h, -1, 0)
+    nrm = np.stack([dx * 1.6, dy * 1.6, np.ones_like(h)], 2); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    gloss = np.clip((1 - rough) * (.85 + .3 * h), 0, 1) * 255; spec = np.clip(.25 + .6 * metal + .25 * (1 - rough), 0, 1) * 255 * np.ones_like(h)
+    dds(TEX / f'nz_{name}.dds', alb, np.full_like(h, alpha * 255) if alpha < 1 else None)
+    dds(TEX / f'nz_{name}_n.dds', (nrm * .5 + .5) * 255)
+    dds(TEX / f'nz_{name}_s.dds', np.stack([spec, gloss, np.zeros_like(h)], 2))
+    m = bpy.data.materials.new(f'nz_{name}'); m.use_nodes = True; m['shader'] = shader
+    nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    img = nt.nodes.new('ShaderNodeTexImage'); img.image = bpy.data.images.load(str(TEX / f'nz_{name}.dds')); img.image.filepath = f'//textures/nz_{name}.dds'
+    nt.links.new(img.outputs['Color'], b.inputs['Base Color'])
+    nm = nt.nodes.new('ShaderNodeTexImage'); nm.image = bpy.data.images.load(str(TEX / f'nz_{name}_n.dds')); nm.image.colorspace_settings.name = 'Non-Color'; nm.image.filepath = f'//textures/nz_{name}_n.dds'
+    nn = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(nm.outputs['Color'], nn.inputs['Color']); nt.links.new(nn.outputs['Normal'], b.inputs['Normal'])
+    b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value, b.inputs['Alpha'].default_value = rough, metal, alpha
+    if kind.startswith('img:'): nt.links.new(img.outputs['Color'], b.inputs['Emission Color'])
+    if glow: b.inputs['Emission Color'].default_value = (*col, 1); b.inputs['Emission Strength'].default_value = glow
+    return m
+MAT = {n: material(n) for n in MATS}
+
+# --- modelling helpers. Each adds to the current part list as (bmesh, material) ---
+parts = []
+def add(bm, mat, loc=(0, 0, 0), rot=(0, 0, 0)):
+    M = Matrix.Translation(loc) @ Matrix.Rotation(math.radians(rot[2]), 4, 'Z') @ Matrix.Rotation(math.radians(rot[1]), 4, 'Y') @ Matrix.Rotation(math.radians(rot[0]), 4, 'X')
+    bm.transform(M); parts.append((bm, mat))
+def box(mat, size, loc=(0, 0, 0), rot=(0, 0, 0), bevel=.004, seg=2):
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bm.transform(Matrix.Diagonal((*size, 1)))
+    if bevel: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(size) * .45), segments=seg, affect='EDGES', profile=.5)
+    add(bm, mat, loc, rot)
+def lathe(mat, prof, loc=(0, 0, 0), rot=(0, 0, 0), n=20):
+    """Surface of revolution round Z from (radius, z) points. Quads, with fan caps where the radius reaches 0."""
+    bm = bmesh.new(); rings = []
+    for r, z in prof: rings.append([bm.verts.new((0, 0, z))] if r < 1e-5 else [bm.verts.new((r * math.cos(2 * pi * i / n), r * math.sin(2 * pi * i / n), z)) for i in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            if len(a) == 1 and len(b) == 1: break
+            if len(a) == 1: bm.faces.new((a[0], b[j], b[i]))
+            elif len(b) == 1: bm.faces.new((a[i], a[j], b[0]))
+            else: bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); add(bm, mat, loc, rot)
+def cyl(mat, r, h, loc=(0, 0, 0), rot=(0, 0, 0), n=20, bev=.002):
+    b = min(bev, r * .4, h * .4); lathe(mat, [(0, 0), (r - b, 0), (r, b), (r, h - b), (r - b, h), (0, h)], loc, rot, n)
+def tube(mat, pts, r, n=10, flat=1.0):
+    """Tube through points; r may be a list of radii."""
+    bm = bmesh.new(); P = [Vector(p) for p in pts]; rings = []; up = Vector((0, 0, 1))
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        s = t.cross(up); s = t.cross(Vector((1, 0, 0))) if s.length < .05 else s
+        s.normalize(); u = s.cross(t); q = r[i] if isinstance(r, (list, tuple)) else r
+        rings.append([bm.verts.new(p + s * math.cos(2 * pi * k / n) * q + u * math.sin(2 * pi * k / n) * q * flat) for k in range(n)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(n): bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); add(bm, mat)
+def cushion(mat, size, loc, rot=(0, 0, 0)): box(mat, size, loc, rot, bevel=min(size) * .42, seg=4)
+def arc(c, r, a0, a1, n, plane='xy'):
+    o = []
+    for i in range(n):
+        a = math.radians(a0 + (a1 - a0) * i / (n - 1)); u, v = r * math.cos(a), r * math.sin(a)
+        o.append((c[0] + u, c[1] + v, c[2]) if plane == 'xy' else (c[0] + u, c[1], c[2] + v) if plane == 'xz' else (c[0], c[1] + u, c[2] + v))
+    return o
+def sheet(mat, outline, t, loc=(0, 0, 0), rot=(0, 0, 0)):
+    """Flat outline in XY extruded by t."""
+    bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x, y, 0)) for x, y in outline]); e = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, verts=[v for v in e['geom'] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, t)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); add(bm, mat, loc, rot)
+
+# --- assembly ------------------------------------------------------------------------
+def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
+    global parts; parts = []; spec['fn']()
+    out = bmesh.new(); uv = out.loops.layers.uv.new('UVMap 0'); mats = []
+    src = bpy.data.meshes.new('t')
+    for bm, m in parts:
+        if m not in mats: mats.append(m)
+        for f in bm.faces: f.smooth = True
+        n = len(out.faces); bm.to_mesh(src); bm.free(); out.from_mesh(src); out.faces.ensure_lookup_table()
+        for f in out.faces[n:]: f.material_index = mats.index(m)   # set after merging: a mesh without slots clamps it to 0
+    big = mlo or max(max(v.co) for v in out.verts) - min(min(v.co) for v in out.verts) > .5
+    for f in out.faces:   # box projection: one tile per metre on furniture, per 20 cm on small props
+        a = max(range(3), key=lambda i: abs(f.normal[i])); i, j = ((1, 2), (0, 2), (0, 1))[a]
+        for l in f.loops: l[uv].uv = Vector((l.vert.co[i], l.vert.co[j])) * (1.0 if big else 5.0)
+    for m in FIT & set(mats):   # pictures: stretch once over all their faces
+        fs = [f for f in out.faces if mats[f.material_index] == m]; a = max(range(3), key=lambda i: abs(fs[0].normal[i])); i, j = ((1, 2), (0, 2), (0, 1))[a]
+        pts = [l.vert.co for f in fs for l in f.loops]; lo = [min(p[k] for p in pts) for k in (i, j)]; hi = [max(p[k] for p in pts) for k in (i, j)]
+        for f in fs:
+            for l in f.loops: l[uv].uv = ((l.vert.co[i] - lo[0]) / (hi[0] - lo[0]), (l.vert.co[j] - lo[1]) / (hi[1] - lo[1]))
+    # Vertex AO by casting rays over the hemisphere; red and green hold it, blue is the tint mask.
+    tree, R = BVHTree.FromBMesh(out), random.Random(1); reach = reach or (.35 if big else .03)
+    dirs = [Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() for _ in range(28)]; ao = {}
+    out.normal_update()
+    for v in out.verts:
+        hit = n = 0
+        for d in dirs:
+            if d.dot(v.normal) < .15: continue
+            n += 1; hit += tree.ray_cast(v.co + v.normal * reach * .01, d, reach)[0] is not None
+        ao[v.index] = 1 - .75 * hit / max(n, 1)
+    cl = out.loops.layers.color.new('Color 1')
+    for f in out.faces:
+        t = 1.0 if mats[f.material_index] in ('tint', 'hair') else 0.0
+        for l in f.loops: a = ao[l.vert.index]; l[cl] = (a, a, t, 1)
+    me = bpy.data.meshes.new(f'{prefix}{name}_high'); 
+    for m in mats: me.materials.append(MAT[m])   # slots first, or the indices are lost again
+    out.to_mesh(me); out.free()
+    used = {p.material_index for p in me.polygons}
+    assert used == set(range(len(mats))), f'{name}: materials {set(range(len(mats))) - used} are not on any face'
+    me.set_sharp_from_angle(angle=math.radians(38))
+    root = bpy.data.objects.new(f'{prefix}{name}', None); root.empty_display_size = .05; bpy.context.scene.collection.objects.link(root); root.location = slot
+    for k in ('lod', 'flags'): root[k] = spec[k]
+    hi = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(hi); hi.parent = root
+    tris = {'high': sum(len(p.vertices) - 2 for p in me.polygons)}
+    for lod, ratio in () if mlo else (('med', .45), ('low', .16)):
+        o = hi.copy(); o.data = me.copy(); o.name = o.data.name = f'{prefix}{name}_{lod}'; bpy.context.scene.collection.objects.link(o)
+        d = o.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; dg = bpy.context.evaluated_depsgraph_get(); low = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); low.name = o.name; o.data = low; o.parent = root; o.hide_render = True; o.hide_set(True)
+        tris[lod] = sum(len(p.vertices) - 2 for p in low.polygons)
+    co = np.array([v.co for v in me.vertices]); lo, up = co.min(0), co.max(0)
+    boxes = []
+    if spec['col'] == 'box': boxes = [(lo, up)]
+    elif spec['col'] == 'multi':   # one box per third of the height, tight to what is there
+        for z0, z1 in zip(np.linspace(lo[2], up[2], 4)[:-1], np.linspace(lo[2], up[2], 4)[1:]):
+            s = co[(co[:, 2] >= z0 - .02) & (co[:, 2] <= z1 + .02)]
+            if len(s): a, b = s.min(0), s.max(0); a[2], b[2] = z0, z1; boxes.append((a, b))
+    for i, (a, b) in enumerate(boxes):
+        c = bpy.data.meshes.new(f'{prefix}{name}_col{i}'); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); bm.transform(Matrix.Translation(Vector((a + b) / 2)) @ Matrix.Diagonal((*np.maximum(b - a, .004), 1))); bm.to_mesh(c); bm.free()
+        o = bpy.data.objects.new(c.name, c); bpy.context.scene.collection.objects.link(o); o.parent = root; o.display_type = 'WIRE'; o.hide_render = True; o.hide_set(True)
+    ctr = (lo + up) / 2
+    return dict(name=f'{prefix}{name}', lo=lo, hi=up, ctr=ctr, r=float(np.linalg.norm(co - ctr, axis=1).max()), lod=spec['lod'], tris=tris, mats=[MATS[m][0] for m in mats], col=len(boxes), furn=spec['flags'] == 'furniture', slot=slot)
+

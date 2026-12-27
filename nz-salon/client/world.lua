@@ -162,13 +162,20 @@ local function clear()
 end
 
 local function build()
-    for _, f in ipairs(FURNITURE) do each(f[1], function(p) add(f[2], p, f[3]) end) end
+    -- Wait for the interior, or the objects would end up in no room.
+    local r = C.layout.reception
+    local int, till = GetInteriorAtCoords(r.x + 0.0, r.y + 0.0, r.z + 0.5), GetGameTimer() + 10000
+    while int ~= 0 and not IsInteriorReady(int) and GetGameTimer() < till do Wait(100) end
+    if not World.near then return end
+    if not Config.MLO.enabled then   -- our own building already has its furniture
+        for _, f in ipairs(FURNITURE) do each(f[1], function(p) add(f[2], p, f[3]) end) end
+    end
     World.syncBottles(); World.syncPiles(); World.syncBoxes()
 end
 
 function World.rebuild()
     if C.blip then SetBlipCoords(C.blip, C.layout.door.x + 0.0, C.layout.door.y + 0.0, C.layout.door.z + 0.0) end
-    if World.near then clear(); build() end
+    if World.near then clear(); CreateThread(build) end
 end
 
 local drawing = false

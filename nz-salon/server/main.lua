@@ -15,9 +15,11 @@ function S.start()
     S.owner, S.ownerName, S.ratingSum, S.ratingCount = row.owner, row.owner_name, row.rating_sum + 0.0, row.rating_count
     if row.layout then
         local saved = json.decode(row.layout)
+        S.layout = {}
+        for k, v in pairs(Config.Layout) do S.layout[k] = v end
         for k, v in pairs(saved or {}) do if S.layout[k] then S.layout[k] = v end end
     else
-        print('^3[nz-salon] Using the LSIA demo layout. Stand in your interior and run /salonsetup to place the stations.^0')
+        print('[nz-salon] Using the layout from config.lua.')
     end
     for _, p in ipairs(Logic.productList) do
         MySQL.insert.await('INSERT IGNORE INTO nz_salon_stock (product, uses, present, rack) VALUES (?, ?, 1, ?)', { p.id, Config.Uses, Config.Stock.startRack })
@@ -105,6 +107,16 @@ RegisterCommand('salonowner', function(src, args)
     MySQL.update('UPDATE nz_salon SET owner = ?, owner_name = ? WHERE id = 1', { S.owner, S.ownerName })
     S.toast(target, 'You own the salon. Clock in at the reception desk to open it.', 'good')
     reply(src, ('%s owns the salon.'):format(S.ownerName))
+end, false)
+
+RegisterCommand('salonreset', function(src)
+    if not S.isAdmin(src) then return reply(src, 'You do not have permission to do that.') end
+    if S.shift or next(S.sessions) then return reply(src, 'Close the salon before you move stations.') end
+    MySQL.update('UPDATE nz_salon SET layout = NULL WHERE id = 1')
+    S.layout = {}
+    for k, v in pairs(Config.Layout) do S.layout[k] = v end
+    GlobalState.nzLayout = S.layout
+    reply(src, 'Stations are back to the layout in config.lua.')
 end, false)
 
 for _, cmd in ipairs({ 'salonsetup', 'salonexport', 'salonprops', 'salonattach' }) do

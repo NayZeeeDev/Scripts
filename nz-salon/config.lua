@@ -16,40 +16,46 @@ Config.Blip = { enabled = true, sprite = 71, colour = 30, scale = 0.8 }
 -- Default keys. Players can rebind them in GTA settings > Key Bindings > FiveM.
 Config.Keys = { use = 'E', alt = 'G', back = 'F' }
 
---[[ LAYOUT ------------------------------------------------------------------
-    Every station in the salon as { x, y, z, w = heading }; z is floor height.
+--[[ THE SALON BUILDING ------------------------------------------------------
+    x, y, z is the middle of the entrance at floor level, w is the building's
+    heading: 0 puts the street side to the south.
 
-    The defaults lay the stations out on open tarmac at LSIA, so every feature
-    can be tried before an interior is chosen. They are NOT the coordinates of
-    an MLO. Stand in your interior and run /salonsetup to place each station;
-    it saves to the database, which then replaces this table. /salonexport
-    prints a finished block you can paste back here.
+    These numbers are also baked into stream/mlo/nz_salon_mlo.ymap, so changing
+    them here alone moves the stations but not the building. Run
+    art/compile.py after a change to move both.
+
+    To use another MLO: set enabled = false, delete the stream/mlo folder and
+    run /salonsetup inside your interior.
 --------------------------------------------------------------------------- ]]
-local ox, oy, oz = -1336.0, -3044.0, 12.94
-local function at(x, y, h, z) return { x = ox + x, y = oy + y, z = oz + (z or 0.0), w = (h or 0.0) + 0.0 } end
-
-Config.Layout = {
-    door         = at(0.0, 0.0, 0.0, 1.55),             -- centre of the hanging sign (eye height)
-    reception    = at(0.0, 5.0, 180.0),                 -- where people stand to use the desk
-    chairs       = { at(-6.0, 4.0, 90.0), at(-6.0, 6.5, 90.0), at(-6.0, 9.0, 90.0) },
-    basins       = { at(-6.0, 13.0, 90.0), at(-6.0, 15.5, 90.0) },
-    desks        = { at(6.0, 10.0, 270.0), at(6.0, 13.0, 270.0) },  -- centre of the nail table, facing the client
-    colourShelf  = at(-2.0, 16.0, 180.0),               -- front face of the dye shelf
-    polishWall   = at(2.0, 16.0, 180.0),                -- front face of the polish shelf
-    rack         = at(-2.5, 20.0, 180.0),
-    bin          = at(0.0, 20.0, 180.0),
-    dock         = at(2.5, 20.0, 180.0),                -- vacuum charging dock
-    waiting      = { at(5.0, 2.0, 90.0), at(5.0, 3.2, 90.0), at(5.0, 4.4, 90.0), at(5.0, 5.6, 90.0) },
-    kiosk        = at(4.0, 16.5, 180.0),
-    dropBox      = at(2.0, -3.0, 0.0),                  -- kerb, outside the door
-    clientSpawn  = at(-16.0, -6.0, 270.0),
-    clientExit   = at(16.0, -6.0, 90.0),
-    truckSpawn   = at(-70.0, -12.0, 270.0),
-    truckStop    = at(-2.0, -10.0, 270.0),
-    truckExit    = at(80.0, -12.0, 270.0),
+Config.MLO = {
+    enabled = true,
+    x = -1336.0, y = -3044.0, z = 12.99, w = 0.0,   -- open tarmac at LSIA
+    rooms = { main = 'nz_salon_main', stock = 'nz_salon_stock' },
 }
 
--- Set a piece to false if your MLO already has it built in, e.g. styling_chair = false.
+--[[ LAYOUT ------------------------------------------------------------------
+    Every station as { x, y, z, w = heading }; z is floor height. They come from
+    plan.lua, the floor plan the building was made from. Anything saved with
+    /salonsetup replaces them; /salonreset goes back to these.
+--------------------------------------------------------------------------- ]]
+do
+    local M = Config.MLO
+    local a = math.rad(M.w)
+    local s, c = math.sin(a), math.cos(a)
+    local function place(p)
+        return { x = M.x + p.x * c - p.y * s, y = M.y + p.x * s + p.y * c, z = M.z + p.z, w = (p.w + M.w) % 360.0 }
+    end
+    Config.Layout = {}
+    for key, v in pairs(Plan) do
+        if v.x then Config.Layout[key] = place(v) else
+            Config.Layout[key] = {}
+            for i, p in ipairs(v) do Config.Layout[key][i] = place(p) end
+        end
+    end
+end
+
+-- With another MLO the script places the furniture itself. Set a piece to false if
+-- that MLO already has it built in, e.g. styling_chair = false.
 -- Names: styling_chair, basin, nail_desk, nail_chair, reception, rack, bin, dock,
 -- kiosk, lounge_seat, colour_shelf, polish_shelf.
 Config.Furniture = {}

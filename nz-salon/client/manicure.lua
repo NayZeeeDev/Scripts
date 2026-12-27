@@ -237,7 +237,7 @@ function Manicure.run(s)
     client.w = st.desk.w + 180.0
     CreateThread(function()   -- your client walks over while you do
         local ped = Svc.ped()
-        if s.net and ped ~= 0 and Control(ped) then WalkTo(ped, Logic.offset(client, 0.0, -0.4), 14000) end
+        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Logic.offset(client, 0.0, -0.73), 14000) end
         s.arrived = true
     end)
     Svc.goTo(Logic.offset(st.desk, 0.0, -0.9), ('Meet %s at nail table %d'):format(s.name, s.station), 'Backspace twice cancels the service')

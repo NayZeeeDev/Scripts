@@ -27,7 +27,7 @@ function Haircut.seat(s)
     s.arrived = false
     CreateThread(function()
         local ped = Svc.ped()
-        if s.net and ped ~= 0 and Control(ped) then WalkTo(ped, Logic.offset(chair, 0.0, 0.6), 14000) end
+        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Logic.offset(chair, 0.85, 0.0), 14000) end
         s.arrived = true
     end)
     local stand = Logic.offset(chair, 0.0, -0.85)

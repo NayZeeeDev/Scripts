@@ -45,4 +45,5 @@ Sim.untilTrue(function() return false end, 10000, 50); assert(call(2, 'kiosk:rem
 refused(2, 'setup:save', { key = 'bin', value = { x = 1, y = 1, z = 1, w = 0 } }, 'a player moving stations')
 tp(1, at(sv, 'door')); assert(call(1, 'shift:toggle')); refused(1, 'setup:save', { key = 'bin', value = { x = 1, y = 0 / 0, z = 1, w = 0 } }, 'a broken position')
 assert(call(1, 'setup:save', { key = 'bin', value = { x = 1, y = 2, z = 3, w = 0 } })); eq(Sim.json.decode(Sim.sql('scalar', 'SELECT layout FROM nz_salon')).bin.y, 2, 'layout saved')
+Sim.spawn(function() sv.commands.salonreset(1, {}) end); Sim.untilTrue(function() return false end, 300); eq(sv.S.layout.bin.x, sv.Config.Layout.bin.x, '/salonreset restores the plan'); check(Sim.sql('scalar', 'SELECT layout FROM nz_salon') == nil, 'and clears the saved one')
 for _, cmd in ipairs({ 'salonexport', 'salonprops' }) do sv.commands[cmd](1, {}) end; Sim.untilTrue(function() return false end, 500); check(Sim.log:find('Config.Layout = {', 1, true), 'layout exports')

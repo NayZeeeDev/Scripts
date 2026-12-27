@@ -125,7 +125,8 @@ RegisterNetEvent('nz_salon:book:start', function(b)
     Interact.refresh()
     UI.send('chair', { stylist = b.stylist, kind = b.kind })
     local point = b.kind == 'nails' and C.layout.desks[b.station] or C.layout.chairs[b.station]
-    WalkTo(PlayerPedId(), Logic.offset(point, 0.0, 0.6), 15000, function() return customer == b end)
+    local side = b.kind == 'nails' and Logic.offset(point, 0.0, 1.45) or Logic.offset(point, 0.85, 0.0)
+    WalkIn(PlayerPedId(), side, 15000, function() return customer == b end)
 end)
 
 RegisterNetEvent('nz_salon:pose', function(key, point, seat)

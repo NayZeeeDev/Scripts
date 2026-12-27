@@ -107,6 +107,14 @@ function Sit(ped, point, height)
     TaskStartScenarioAtPosition(ped, Config.SeatScenario, point.x + 0.0, point.y + 0.0, point.z + height, point.w + 0.0, -1, true, true)
 end
 
+--- Cross the salon: by way of the open middle of the room, so nobody walks
+--- through chairs. `still` works as in WalkTo.
+function WalkIn(ped, p, timeout, still)
+    local hall = C.layout.hall
+    if hall then WalkTo(ped, { x = hall.x, y = hall.y, z = hall.z }, 12000, still) end
+    if not still or still() then WalkTo(ped, p, timeout, still) end
+end
+
 function Control(entity)
     local till = GetGameTimer() + 2500
     while not NetworkHasControlOfEntity(entity) do

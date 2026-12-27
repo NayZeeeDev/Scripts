@@ -11,7 +11,7 @@ assert(Sim.untilTrue(function()
     n = n + 1; local h = c.GetPedBoneCoords(cl.net, 31086)
     aim(c, h + Sim.vec(math.sin(n / 40) * 0.10, math.cos(n / 53) * 0.07, 0.05)); return s.step == 'mix' end, 60000), 'wash did not finish: ' .. (Sim.errors[1] or ''))
 print('ok  washed'); c.bot.held = false
-tp(1, at(sv, 'reception')); refused(1, 'dye:pour', { dye = 'copper' }, 'pouring from across the room')
+tp(1, at(sv, 'waiting', 1)); refused(1, 'dye:pour', { dye = 'copper' }, 'pouring from across the room')
 tp(1, sv.Logic.offset(at(sv, 'colourShelf'), 0.35, 0.8))
 assert(Sim.untilTrue(function() return c.last.mix end, 30000), 'mix strip did not open: ' .. (Sim.errors[1] or ''))
 check(Sim.page(1, 'mix:lock').err, 'cannot lock an empty bowl')
@@ -37,6 +37,10 @@ eq(r.score, 100, 'perfect colour'); eq(r.gross, 420, 'full price'); eq(r.detail.
 Sim.untilTrue(function() return false end, 300); eq(Sim.ents[cl.net].tint, 2, 'client leaves with the nearest hair tint')
 check(Sim.sql('scalar', 'SELECT colouring FROM nz_salon_staff') == 40, 'colouring skill rose')
 
+-- everything the script places belongs to a room, or it would be invisible indoors
+local rooms, none = {}, 0
+for _, e in pairs(Sim.ents) do if e.kind == 3 then if e.room then rooms[e.room] = (rooms[e.room] or 0) + 1 else none = none + 1 end end end
+check(none == 0 and (rooms.nz_salon_main or 0) >= 25 and (rooms.nz_salon_stock or 0) >= 1, ('objects have rooms: %d salon, %d stock room'):format(rooms.nz_salon_main or 0, rooms.nz_salon_stock or 0))
 -- empty bottle swap
 Sim.page(1, 'results:close'); sv.S.stock.dye_ash.uses = 0; sv.S.pushStock()
 tp(1, at(sv, 'colourShelf')); press(1, 'Take the empty Ash'); assert(Sim.untilTrue(function() return sv.S.carry[1] end, 5000), 'not lifted')

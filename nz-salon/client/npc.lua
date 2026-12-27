@@ -2,24 +2,13 @@
 -- else sees it through normal entity sync.
 Npc = {}
 
---- Points a walk-in passes through between the street and the lounge.
-local function throughDoor(outside)
-    local d = C.layout.door
-    local out = Logic.offset(d, 0.9, 1.2, 0); local inn = Logic.offset(d, 0.9, -1.4, 0)
-    out.z, inn.z = C.layout.reception.z, C.layout.reception.z
-    out.w, inn.w = nil, nil
-    if outside then return out, inn end
-    return inn, out
-end
-
---- The door's heading points at the street. If the lounge turns out to be on
---- that side, the order is swapped so nobody walks through the wall twice.
+--- Points just outside and just inside the entrance, in walking order.
 local function doorway(entering)
-    local a, b = throughDoor(true)
-    local r = C.layout.reception
-    if Logic.dist(a, r) < Logic.dist(b, r) then a, b = b, a end   -- a is outside, b inside
-    if entering then return a, b end
-    return b, a
+    local e = C.layout.entrance
+    local out, inn = Logic.offset(e, 0.0, 1.3), Logic.offset(e, 0.0, -1.3)
+    out.w, inn.w = nil, nil
+    if entering then return out, inn end
+    return inn, out
 end
 
 RegisterNetEvent('nz_salon:npc:spawn', function(c)
@@ -42,7 +31,7 @@ RegisterNetEvent('nz_salon:npc:spawn', function(c)
     WalkTo(ped, b, 8000)
     local seat = C.layout.waiting[c.seat]
     if not DoesEntityExist(ped) then return end
-    WalkTo(ped, Logic.offset(seat, 0.0, 0.55), 15000)
+    WalkTo(ped, Logic.offset(seat, 0.0, 0.75), 15000)
     if DoesEntityExist(ped) and Call('npc:seated', { id = c.id }, true) then Sit(ped, seat, Config.SeatHeight.waiting) end
 end)
 
@@ -54,7 +43,7 @@ RegisterNetEvent('nz_salon:npc:leave', function(net)
     ClearPedTasks(ped)
     Wait(1200)
     local a, b = doorway(false)
-    WalkTo(ped, a, 15000)
+    if #(GetEntityCoords(ped) - V.of(C.layout.entrance)) > 6.0 then WalkIn(ped, a, 15000) else WalkTo(ped, a, 15000) end
     WalkTo(ped, b, 6000)
     WalkTo(ped, C.layout.clientExit, 18000)
     if DoesEntityExist(ped) and Control(ped) then DeleteEntity(ped) end

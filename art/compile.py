@@ -1,14 +1,21 @@
-"""Turns nz_salon_props.blend into game files in nz-salon/stream.
+"""Turns the props and the salon building into game files in nz-salon/stream.
 
-    blender -b -P build_props.py      first, if the models changed
+    blender -b -P build_props.py      first, if the props changed
+    blender -b -P build_mlo.py        first, if the building changed
     blender -b -P compile.py          needs the .NET 8 SDK (dotnet) on PATH
 
 Writes CodeWalker XML to a temporary folder and converts it with cwbuild, which
 uses CodeWalker's library. Coloured props get one model per colour: the coloured
 faces point at a flat cell of nz_palette.
+
+The building stands where Config.MLO in config.lua says. To move it, change those
+numbers and run this again: they are baked into nz_salon_mlo.ymap.
 """
-import bpy, bmesh, json, pathlib, re, shutil, struct, subprocess, sys, tempfile
+import bpy, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile
 import numpy as np
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gta
+from gta import f6, v3, read, drawable_xml, common, F1, F2
 
 HERE = pathlib.Path(__file__).resolve().parent
 OUT = HERE.parent / 'nz-salon/stream'
@@ -32,66 +39,7 @@ for n in ('tint', 'hair'):
     for f in TEX.glob(f'nz_{n}*.dds'): f.unlink()
 def uv_cell(i): return ((i % 8 * 16 + 8) / 128, (i // 8 * 16 + 8) / 128)
 
-# --- shaders: the parameter lists already used by the other nayzeee props ---
-SPEC = [('HardAlphaBlend', (1,)), ('useTessellation', (0,)), ('wetnessMultiplier', (1,))]
-NS = [('DiffuseSampler', ''), ('BumpSampler', '_n'), ('SpecSampler', '_s'), *SPEC, ('bumpiness', (.7,)), ('specMapIntMask', (1, 0, 0)), ('specularIntensityMult', (.35,)), ('specularFalloffMult', (60,)), ('specularFresnel', (.8,))]
-ANIM = [('globalAnimUV1', (0, 1, 0)), ('globalAnimUV0', (1, 0, 0))]
-SHADERS = {
-    'normal_spec': (0, NS, True), 'normal_spec_alpha': (1, NS, True),
-    'spec': (0, [('DiffuseSampler', ''), ('SpecSampler', '_s'), *SPEC, ('specMapIntMask', (1, 0, 0)), ('specularIntensityMult', (.3,)), ('specularFalloffMult', (60,)), ('specularFresnel', (.9,)), *ANIM], False),
-    'emissive': (0, [('DiffuseSampler', ''), ('matMaterialColorScale', (1, 0, 0, 1)), ('HardAlphaBlend', (1,)), ('useTessellation', (0,)), ('emissiveMultiplier', (1,)), *ANIM], False),
-}
-f6 = lambda x: f'{x:.6f}'
-v3 = lambda v: f'x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}"'
-
-def shader_of(mat):
-    if mat in ('nz_tint', 'nz_hair'): return 'spec', 'nz_palette'
-    s = bpy.data.materials[mat]['shader'][:-4]
-    return ('emissive' if s.startswith('emissive') else s), mat
-
-def shader_xml(mat):
-    s, tex = shader_of(mat); bucket, params, _ = SHADERS[s]; o = ''
-    for n, d in params:
-        if isinstance(d, str): o += f'<Item name="{n}" type="Texture"><Name>{tex}{d}</Name></Item>'
-        else:
-            if n == 'emissiveMultiplier' and mat != 'nz_screen': d = (4,)
-            v = (*d, 0, 0, 0)[:4]; o += f'<Item name="{n}" type="Vector" x="{v[0]:g}" y="{v[1]:g}" z="{v[2]:g}" w="{v[3]:g}"/>'
-    return f'<Item><Name>{s}</Name><FileName>{s}.sps</FileName><RenderBucket value="{bucket}"/><Parameters>{o}</Parameters></Item>'
-
-def read(obj):
-    """Triangles of a mesh by material: { material: (vertices, indices) }."""
-    me = obj.data.copy(); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
-    uv = me.uv_layers[0]; me.calc_tangents(uvmap=uv.name); col = me.color_attributes[0].data; out = {}
-    for p in me.polygons:
-        name = obj.data.materials[p.material_index].name; seen, vs, ix = out.setdefault(name, ({}, [], []))
-        for li in p.loop_indices:
-            l = me.loops[li]; t = l.tangent; u = uv.data[li].uv; c = int(round(col[li].color_srgb[0] * 255)) if hasattr(col[li], 'color_srgb') else 255
-            row = (*me.vertices[l.vertex_index].co, *l.normal, c, u[0], 1 - u[1], *t, l.bitangent_sign)
-            k = tuple(round(x, 5) for x in row)
-            if k not in seen: seen[k] = len(vs); vs.append(k)
-            ix.append(seen[k])
-    return {m: (np.array(vs), ix) for m, (_, vs, ix) in out.items()}
-
-def model_xml(tag, data, mats, cell):
-    o = ''; u, w = uv_cell(cell)
-    for m, (vs, ix) in data.items():
-        flat = m in ('nz_tint', 'nz_hair'); tan = SHADERS[shader_of(m)[0]][2]; lo, hi = vs[:, :3].min(0), vs[:, :3].max(0)
-        rows = '\n'.join(' '.join(f6(x) for x in r[:6]) + f' {int(r[6])} {int(r[6])} {int(r[6])} 255 ' + (f'{f6(u)} {f6(w)}' if flat else f'{f6(r[7])} {f6(r[8])}') + (' ' + ' '.join(f6(x) for x in r[9:13]) if tan else '') for r in vs)
-        o += (f'<Item><ShaderIndex value="{mats.index(m)}"/><BoundingBoxMin {v3(lo)} w="0"/><BoundingBoxMax {v3(hi)} w="0"/><VertexBuffer><Flags value="0"/><Layout type="GTAV1"><Position/><Normal/><Colour0/><TexCoord0/>{"<Tangent/>" if tan else ""}</Layout><Data>\n{rows}\n</Data></VertexBuffer>'
-              f'<IndexBuffer><Data>{" ".join(map(str, ix))}</Data></IndexBuffer></Item>')
-    return f'<DrawableModels{tag}><Item><RenderMask value="255"/><Flags value="0"/><HasSkin value="0"/><BoneIndex value="0"/><Unknown1 value="0"/><Geometries>{o}</Geometries></Item></DrawableModels{tag}>'
-
-def common(lo, hi, margin, vol, mat):
-    c, e = (lo + hi) / 2, hi - lo; i = [(e[1] ** 2 + e[2] ** 2) / 12, (e[0] ** 2 + e[2] ** 2) / 12, (e[0] ** 2 + e[1] ** 2) / 12]
-    return (f'<BoxMin {v3(lo)}/><BoxMax {v3(hi)}/><BoxCenter {v3(c)}/><SphereCenter {v3(c)}/><SphereRadius value="{f6(np.linalg.norm(e / 2))}"/><Margin value="{f6(margin)}"/><Volume value="{vol:.9f}"/><Inertia {v3(i)}/>'
-            f'<MaterialIndex value="{mat}"/><MaterialColourIndex value="0"/><ProceduralID value="0"/><RoomID value="0"/><PedDensity value="0"/><UnkFlags value="0"/><PolyFlags value="0"/><UnkType value="1"/>')
-F1 = 'MAP_WEAPON, MAP_DYNAMIC, MAP_ANIMAL, MAP_COVER, MAP_VEHICLE'
-F2 = 'VEHICLE_NOT_BVH, VEHICLE_BVH, PED, RAGDOLL, ANIMAL, ANIMAL_RAGDOLL, OBJECT, PLANT, PROJECTILE, EXPLOSION, FORKLIFT_FORKS, TEST_WEAPON, TEST_CAMERA, TEST_AI, TEST_SCRIPT, TEST_VEHICLE_WHEEL, GLASS'
-def bounds_xml(boxes):
-    if not boxes: return ''
-    kids = ''.join(f'<Item type="Box">{common(a, b, min(.04, (b - a).min() / 8), np.prod(b - a), 88)}<CompositeTransform>\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n</CompositeTransform><CompositeFlags1>{F1}</CompositeFlags1><CompositeFlags2>{F2}</CompositeFlags2></Item>' for a, b in boxes)
-    lo, hi = np.min([b[0] for b in boxes], 0), np.max([b[1] for b in boxes], 0)
-    return f'<Bounds type="Composite">{common(lo, hi, 0, sum(np.prod(b - a) for a, b in boxes), 0)}<Children>{kids}</Children></Bounds>'
+gta.uv_cell = uv_cell
 
 ytyp = (HERE / 'nz_salon_props.ytyp.xml').read_text()
 items = dict(re.findall(r'(?s)(?=    <Item type="CBaseArchetypeDef">.*?<name>(\w+)</name>)(    <Item.*?</Item>\n)', ytyp))
@@ -101,17 +49,72 @@ for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
     name = root.name; kids = {c.name[len(name) + 1:]: c for c in root.children}
     lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low'))}
     mats = list(lods['High']); lods = {t: {m: d for m, d in l.items() if m in mats} for t, l in lods.items()}
-    allv = np.concatenate([v[:, :3] for v, _ in lods['High'].values()]); lo, hi = allv.min(0), allv.max(0); ctr = (lo + hi) / 2; rad = np.linalg.norm(allv - ctr, axis=1).max()
     boxes = [(co.min(0), co.max(0)) for co in (np.array([v.co for v in kids[k].data.vertices]) for k in sorted(kids) if k.startswith('col'))]
     kind = 'dye' if '_dye_' in name else 'polish' if name.endswith('_polish') else 'hair' if '_hair_' in name else None
     far = root['lod']
     for i in range(len(pal[kind]) if kind else 1):
         n = f'{name}_{i:02d}' if kind else name; cell = START[kind] + i if kind else 0
-        (tmp / f'{n}.ydr.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<Drawable><Name>{n}</Name><BoundingSphereCenter {v3(ctr)}/><BoundingSphereRadius value="{f6(rad)}"/><BoundingBoxMin {v3(lo)}/><BoundingBoxMax {v3(hi)}/>'
-            f'<LodDistHigh value="{max(6, far * .3):g}"/><LodDistMed value="{max(12, far * .6):g}"/><LodDistLow value="{far:g}"/><LodDistVlow value="{far:g}"/><FlagsHigh value="1"/><FlagsMed value="1"/><FlagsLow value="1"/><FlagsVlow value="0"/>'
-            f'<ShaderGroup><Shaders>{"".join(map(shader_xml, mats))}</Shaders></ShaderGroup>' + ''.join(model_xml(t, l, mats, cell) for t, l in lods.items()) + bounds_xml(boxes) + '</Drawable>')
+        (tmp / f'{n}.ydr.xml').write_text(drawable_xml(n, lods, mats, cell, boxes, far)[0])
         arch += items[name].replace(f'<name>{name}<', f'<name>{n}<').replace(f'<assetName>{name}<', f'<assetName>{n}<').replace(f'<physicsDictionary>{name}<', f'<physicsDictionary>{n}<'); made += 1
+
+# --- the building -------------------------------------------------------------------
+M = json.loads((HERE / 'mlo.json').read_text()); NAME = 'nz_salon_int'
+place = {k: float(re.search(r'Config\.MLO = \{[^}]*?\b%s = (-?[\d.]+)' % k, (HERE.parent / 'nz-salon/config.lua').read_text(), re.S)[1]) for k in 'xyzw'}
+bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_mlo.blend'))
+A = lambda v: np.array(v, float)
+def archetype(n, lo, hi, ctr, rad, phys, txd='nz_salon_props'):
+    return (f'<lodDist value="200"/><flags value="32"/><specialAttribute value="0"/><bbMin {v3(lo)}/><bbMax {v3(hi)}/><bsCentre {v3(ctr)}/><bsRadius value="{f6(rad)}"/><hdTextureDist value="60"/><name>{n}</name>'
+            f'<textureDictionary>{txd}</textureDictionary><clipDictionary/><drawableDictionary/><physicsDictionary>{phys}</physicsDictionary><assetType>%s</assetType><assetName>{n}</assetName><extensions/>')
+def entity(kind, n, pos, w, extra='', flags=1572864):
+    """Ordinary entities store the inverse of their rotation; an interior instance stores it as it is."""
+    z = math.sin(math.radians(w) / 2) * (1 if kind == 'CMloInstanceDef' else -1)
+    return (f'<Item type="{kind}"><archetypeName>{n}</archetypeName><flags value="{flags}"/><guid value="0"/><position {v3(pos)}/><rotation x="0" y="0" z="{f6(z)}" w="{f6(math.cos(math.radians(w) / 2))}"/><scaleXY value="1"/><scaleZ value="1"/><parentIndex value="-1"/>'
+            f'<lodDist value="200"/><childLodDist value="0"/><lodLevel>LODTYPES_DEPTH_ORPHANHD</lodLevel><numChildren value="0"/><priorityLevel>PRI_REQUIRED</priorityLevel><extensions/><ambientOcclusionMultiplier value="255"/><artificialAmbientOcclusion value="255"/><tintValue value="0"/>{extra}</Item>')
+shells = {}
+for part, boxes in (('int_main', []), ('int_stock', []), ('ext', [(A(a), A(b)) for a, b in M['ext']])):
+    n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high'])
+    xml, box = drawable_xml(n, {'High': high}, list(high), 0, boxes, 200, M['lights'].get(part, ())); (tmp / f'{n}.ydr.xml').write_text(xml); shells[n] = box
+    arch += '<Item type="CBaseArchetypeDef">' + archetype(n, *box, n if boxes else '') % 'ASSET_TYPE_DRAWABLE' + '</Item>'; made += 1
+things = [dict(name='nz_salon_int_main', room=1, x=0, y=0, z=0, w=0), dict(name='nz_salon_int_stock', room=2, x=0, y=0, z=0, w=0)] + M['furniture']
+ents = ''.join(entity('CEntityDef', f['name'], (f['x'], f['y'], f['z']), f['w']) for f in things)
+rooms = ''.join(f'<Item><name>{r["name"]}</name><bbMin {v3(r["lo"])}/><bbMax {v3(r["hi"])}/><blend value="1"/><timecycleName>{r["tc"]}</timecycleName><secondaryTimecycleName/><flags value="{r["flags"]}"/>'
+    f'<portalCount value="{sum(i in (p["a"], p["b"]) for p in M["portals"])}"/><floorId value="0"/><exteriorVisibiltyDepth value="-1"/><attachedObjects>{" ".join(str(k) for k, f in enumerate(things) if f["room"] == i)}</attachedObjects></Item>' for i, r in enumerate(M['rooms']))
+ports = ''.join(f'<Item><roomFrom value="{p["a"]}"/><roomTo value="{p["b"]}"/><flags value="0"/><mirrorPriority value="0"/><opacity value="0"/><audioOcclusion value="0"/><corners>' + '\n'.join(', '.join(f6(k) for k in c) for c in p['c']) + '</corners><attachedObjects/></Item>' for p in M['portals'])
+lo, hi = A(M['rooms'][0]['lo']), A(M['rooms'][0]['hi'])
+arch += ('<Item type="CMloArchetypeDef">' + archetype(NAME, lo, hi, (lo + hi) / 2, np.linalg.norm(hi - lo) / 2, NAME, '') % 'ASSET_TYPE_ASSETLESS'
+    + f'<mloFlags value="0"/><entities>{ents}</entities><rooms itemType="CMloRoomDef">{rooms}</rooms><portals itemType="CMloPortalDef">{ports}</portals><entitySets itemType="CMloEntitySet"/><timeCycleModifiers itemType="CMloTimeCycleModifier"/></Item>')
 (tmp / 'nz_salon_props.ytyp.xml').write_text(re.sub(r'(?s)<archetypes>.*</archetypes>', lambda _: f'<archetypes>\n{arch}  </archetypes>', ytyp))
+
+# Collision: triangles whose material carries the room number. That is how the game knows which room you are in.
+keys = sorted({(b['m'], b['r']) for b in M['boxes']}); verts, polys = [], ''
+QUADS = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+for b in M['boxes']:
+    (x0, y0, z0), (x1, y1, z1) = b['a'], b['b']; k = len(verts); m = keys.index((b['m'], b['r']))
+    verts += [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    for q in QUADS: polys += ''.join(f'<Triangle m="{m}" v1="{k + a}" v2="{k + c}" v3="{k + d}" f1="0" f2="0" f3="0"/>' for a, c, d in ((q[0], q[1], q[2]), (q[0], q[2], q[3])))
+V = np.array(verts); lo, hi = V.min(0), V.max(0); ctr = (lo + hi) / 2
+glass = lambda m: 'FLAG_SEE_THROUGH' if m == 113 else 'NONE'
+mats = ''.join(f'<Item><Type value="{m}"/><ProceduralID value="0"/><RoomID value="{r}"/><PedDensity value="0"/><Flags>{glass(m)}</Flags><MaterialColourIndex value="0"/><Unk value="0"/></Item>' for m, r in keys)
+rel = '\n'.join(', '.join(f6(k) for k in v - ctr) for v in V)
+(tmp / f'{NAME}.ybn.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<BoundsFile><Bounds type="Composite">{common(lo, hi, 0, 1, 0)}<Children><Item type="GeometryBVH">{common(lo, hi, .04, 1, 0)}'
+    f'<CompositeTransform>\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n</CompositeTransform><CompositeFlags1>{F1}</CompositeFlags1><CompositeFlags2>{F2}</CompositeFlags2><GeometryCenter {v3(ctr)}/><UnkFloat1 value="0"/><UnkFloat2 value="0"/>'
+    f'<Materials>{mats}</Materials><Vertices>\n{rel}\n</Vertices><Polygons>{polys}</Polygons></Item></Children></Bounds></BoundsFile>')
+
+# Map placement
+def world(x, y, z): a = math.radians(place['w']); return (place['x'] + x * math.cos(a) - y * math.sin(a), place['y'] + x * math.sin(a) + y * math.cos(a), place['z'] + z)
+el, eh = np.minimum(M['rooms'][0]['lo'], shells['nz_salon_ext'][0]), np.maximum(M['rooms'][0]['hi'], shells['nz_salon_ext'][1])
+cs = np.array([world(x, y, z) for x in (el[0], eh[0]) for y in (el[1], eh[1]) for z in (el[2], eh[2])]); lo, hi = cs.min(0), cs.max(0)
+mlo = f'<groupId value="0"/><floorId value="0"/><defaultEntitySets/><numExitPortals value="{sum(p["b"] == 0 for p in M["portals"])}"/><MLOInstflags value="0"/>'
+(tmp / 'nz_salon_mlo.ymap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<CMapData><name>nz_salon_mlo</name><parent/><flags value="0"/><contentFlags value="9"/><streamingExtentsMin {v3(lo - 200)}/><streamingExtentsMax {v3(hi + 200)}/><entitiesExtentsMin {v3(lo)}/><entitiesExtentsMax {v3(hi)}/>'
+    f'<entities>{entity("CMloInstanceDef", NAME, world(0, 0, 0), place["w"], mlo, 1572872)}{entity("CEntityDef", "nz_salon_ext", world(0, 0, 0), place["w"])}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries/>'
+    '<timeCycleModifiers itemType="CTimeCycleModifier"/><carGenerators itemType="CCarGen"/><block><version value="0"/><flags value="0"/><name>nz_salon_mlo</name><exportedBy/><owner/><time/></block></CMapData>')
+# What cwbuild must find when it loads the map: name, world position and heading of every piece
+(tmp / 'expect.txt').write_text('\n'.join(' '.join([f['name'], *map(f6, world(f['x'], f['y'], f['z'])), f6((f['w'] + place['w']) % 360)]) for f in things))
+# The same plan for the script, in the building's own coordinates
+def lua(v):
+    if isinstance(v, list): return '{ ' + ', '.join(map(lua, v)) + ' }'
+    return f"{{ x = {v['x']:g}, y = {v['y']:g}, z = {v['z']:g}, w = {v['w']:g} }}"
+(HERE.parent / 'nz-salon/plan.lua').write_text('-- Written by art/compile.py. Stations of the built-in salon, measured from its entrance.\n-- config.lua turns them into world positions with Config.MLO.\nPlan = {\n' + ''.join(f'    {k} = {lua(v)},\n' for k, v in M['layout'].items()) + '}\n')
 ytd = ''
 for f in sorted(TEX.glob('*.dds')):
     h = f.read_bytes()[:128]; w, m, cc = struct.unpack('<I', h[16:20])[0], struct.unpack('<I', h[28:32])[0], h[84:88]
@@ -119,6 +122,7 @@ for f in sorted(TEX.glob('*.dds')):
     ytd += f'<Item><Name>{f.stem}</Name><Unk32 value="0"/><Usage>{use}</Usage><UsageFlags>UNK24</UsageFlags><ExtraFlags value="0"/><Width value="{w}"/><Height value="{w}"/><MipLevels value="{m}"/><Format>{fmt}</Format><FileName>{f.name}</FileName></Item>\n'
 (tmp / 'nz_salon_props.ytd.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>\n{ytd}</TextureDictionary>')
 print('wrote', made, 'models')
-for f in OUT.glob('nz_salon_*'): f.unlink()
+for f in OUT.rglob('nz_salon_*'):
+    if f.is_file(): f.unlink()
 r = subprocess.run(['dotnet', 'run', '-c', 'Release', '--project', str(HERE / 'cwbuild'), '--', str(tmp), str(TEX), str(OUT)])
 shutil.rmtree(tmp); sys.exit(r.returncode)

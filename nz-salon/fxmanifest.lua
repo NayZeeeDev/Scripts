@@ -7,9 +7,12 @@ author 'NayZeeeDev'
 description 'Single-location hair and nail salon: shifts, services, bookings, staff, stock and nail art'
 version '1.0.0'
 
+this_is_a_map 'yes'
+
 ui_page 'web/index.html'
 
 shared_scripts {
+    'plan.lua',
     'config.lua',
     'shared/logic.lua',
 }

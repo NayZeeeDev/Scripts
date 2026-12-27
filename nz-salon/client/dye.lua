@@ -7,7 +7,7 @@ local function wash(s)
     s.arrived, s.poseStation = false, 'basin'
     CreateThread(function()
         local ped = Svc.ped()
-        if s.net and ped ~= 0 and Control(ped) then WalkTo(ped, Logic.offset(basin, 0.6, 0.2), 14000) end
+        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Logic.offset(basin, 0.75, 1.3), 14000) end
         s.arrived = true
     end)
     local stand = Logic.offset(basin, 0.0, -1.0)
@@ -61,7 +61,7 @@ local function mix(s)
         local chair, ped = C.layout.chairs[s.station], Svc.ped()
         if s.net and ped ~= 0 and Control(ped) then
             FreezeEntityPosition(ped, false); ClearPedTasksImmediately(ped)
-            WalkTo(ped, Logic.offset(chair, 0.0, 0.6), 14000)
+            WalkIn(ped, Logic.offset(chair, 0.85, 0.0), 14000)
             if Svc.active == s and DoesEntityExist(ped) then Sit(ped, chair, Config.SeatHeight.chairs) end
         elseif s.customer then s.poseStation = 'chair'; Svc.place('seat', chair, Config.SeatHeight.chairs) end
     end)

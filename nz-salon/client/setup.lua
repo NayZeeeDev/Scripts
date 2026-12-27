@@ -1,6 +1,8 @@
 -- Admin tools: place the salon in any interior, check props, tune attachments.
 local LABELS = {
-    { 'door', 'Door sign: stand in the doorway facing the street', eye = true },
+    { 'entrance', 'Entrance: middle of the doorway, facing the street' },
+    { 'door', 'Door sign: where it hangs, facing the street', eye = true },
+    { 'hall', 'Open floor in the middle of the room, for clients to walk through' },
     { 'reception', 'Reception: where people stand to use the desk, back to the counter' },
     { 'chairs', 'Styling chairs: facing the way the client faces', many = true },
     { 'basins', 'Wash basins: head end, facing the way the client faces', many = true },

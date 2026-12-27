@@ -24,12 +24,27 @@ end
 
 function Props.isCustom(name) local _, custom = Props.resolve(name); return custom == true end
 
+--- Objects made by a script are not in any room until they are told, and an
+--- object in no room is invisible from inside an interior.
+local function setRoom(o, pos)
+    local int = GetInteriorAtCoords(pos.x + 0.0, pos.y + 0.0, pos.z + 0.5)
+    if int == 0 or not IsInteriorReady(int) then return end
+    local M, key = Config.MLO, 0
+    if M.enabled then
+        key = joaat(Logic.dist(pos, C.layout.rack) < Logic.dist(pos, C.layout.hall) and M.rooms.stock or M.rooms.main)
+    elseif GetInteriorFromEntity(PlayerPedId()) == int then
+        key = GetRoomKeyFromEntity(PlayerPedId())
+    end
+    if key ~= 0 then ForceRoomForEntity(o, int, key) end
+end
+
 --- A local, uncollidable-by-default object. Callers delete it.
 function Props.spawn(name, pos, heading, colour, level)
     local hash = Props.resolve(name, level, colour)
     if not hash or not LoadModel(hash) then return end
     local o = CreateObjectNoOffset(hash, pos.x + 0.0, pos.y + 0.0, pos.z + 0.0, false, false, false)
     if heading then SetEntityHeading(o, heading + 0.0) end
+    setRoom(o, pos)
     SetModelAsNoLongerNeeded(hash)
     return o
 end
