@@ -74,6 +74,8 @@ def _cot(b, low=False):
     frame = b.mat("frame_dark", color=(52, 56, 61), spec=0.45, gloss=0.5, metal=0.4, bump="orange_peel", bump_amp=0.00002,
                   bump_scale=0.003, grain=0.03, grain_scale=0.08, edge=0.55, dirt=0.2)
     alu = m_alu(b)
+    yel = b.mat("cot_yellow", color=(232, 178, 20), spec=0.42, gloss=0.55, bump="orange_peel", bump_amp=0.00002, bump_scale=0.003,
+                grain=0.03, grain_scale=0.08, edge=0.5, dirt=0.18, wear_color=(150, 150, 150))
     chrome = m_chrome(b)
     blk = m_black_plastic(b)
     teal = m_teal(b)
@@ -82,7 +84,7 @@ def _cot(b, low=False):
     rub = m_rubber(b)
     vinyl = b.mat("mattress", color=(40, 43, 47), spec=0.32, gloss=0.42, bump="leather", bump_amp=0.00025, bump_scale=0.004,
                   grain=0.04, grain_scale=0.1, edge=0.35, dirt=0.15)
-    piping = b.mat("mat_piping", color=(10, 150, 140), spec=0.35, gloss=0.45, edge=0.2)
+    piping = b.mat("mat_piping", color=(226, 172, 18), spec=0.35, gloss=0.45, edge=0.2)
     battery = b.mat("battery", color=(10, 158, 147), spec=0.4, gloss=0.55, bump="stipple", bump_amp=0.00004, bump_scale=0.0008, edge=0.5)
 
     # ---- base -----------------------------------------------------------------------------
@@ -104,7 +106,7 @@ def _cot(b, low=False):
             x = sx * 0.19
             for (y0, y1) in ((-0.52, 0.46), (0.52, -0.46)):
                 p0, p1 = np.array([x, y0, zb + 0.02]), np.array([x, y1, zl - 0.02])
-                b.add(sweep(rrect(0.022, 0.05, 0.006, 2), np.array([p0, p1]), alu, side=(1, 0, 0), tag="leg", smooth_angle=50))
+                b.add(sweep(rrect(0.022, 0.05, 0.006, 2), np.array([p0, p1]), yel, side=(1, 0, 0), tag="leg", smooth_angle=50))
             b.add(cylinder(0.016, 0.03, chrome, segs=16, bevel=0.003, z0=-0.015).rotate(0, 90, 0).translate(x, 0.0, (zb + zl) / 2))
             for y in (-0.52, 0.52):
                 b.add(cylinder(0.014, 0.05, blk, segs=14, bevel=0.003, z0=-0.025).rotate(0, 90, 0).translate(x, y, zb + 0.02))
@@ -120,7 +122,7 @@ def _cot(b, low=False):
         for sx in (-1, 1):
             for x, (y0, y1) in ((sx * 0.226, (-0.52, 0.46)), (sx * 0.204, (0.52, -0.46))):
                 p0, p1 = np.array([x, y0, zg]), np.array([x, y1, zg])
-                b.add(sweep(rrect(0.022, 0.034, 0.005, 2), np.array([p0, p1]), alu, side=(1, 0, 0), tag="leg", smooth_angle=50))
+                b.add(sweep(rrect(0.022, 0.034, 0.005, 2), np.array([p0, p1]), yel, side=(1, 0, 0), tag="leg", smooth_angle=50))
                 for y in (y0, y1):
                     b.add(cylinder(0.012, 0.03, blk, segs=14, bevel=0.003, z0=-0.015).rotate(0, 90, 0).translate(x, y, zg))
             b.add(cylinder(0.014, 0.05, chrome, segs=16, bevel=0.003, z0=-0.025).rotate(0, 90, 0).translate(sx * 0.215, 0.0, zg))
@@ -131,9 +133,9 @@ def _cot(b, low=False):
         b.add(tube(np.array([a0 + (a1 - a0) * 0.58, a1]), 0.017, chrome, segs=14))
     # ---- litter frame -------------------------------------------------------------------------
     for sx in (-1, 1):
-        b.add(box((0.045, 1.86, 0.05), alu, r=0.008, seg=2, center=(sx * 0.275, 0.0, zl + 0.02)))
+        b.add(box((0.045, 1.86, 0.05), yel, r=0.008, seg=2, center=(sx * 0.275, 0.0, zl + 0.02)))
     for y in (-0.92, -0.3, 0.3, 0.92):
-        b.add(box((0.55, 0.04, 0.04), alu, r=0.008, seg=2, center=(0.0, y, zl + 0.02)))
+        b.add(box((0.55, 0.04, 0.04), yel, r=0.008, seg=2, center=(0.0, y, zl + 0.02)))
     b.add(box((0.54, 1.84, 0.012), blk, r=0.004, seg=1, center=(0.0, 0.0, zl + 0.05), faces="+z +x -x +y -y"))
     # folded side rails
     for sx in (-1, 1):
@@ -176,14 +178,14 @@ def _cot(b, low=False):
     # ---- foot end: telescoping handle, controls, battery --------------------------------------
     if not low:
         hp = polyline_fillet([(-0.25, -0.90, zl + 0.03), (-0.25, -1.0, zl + 0.13), (0.25, -1.0, zl + 0.13), (0.25, -0.90, zl + 0.03)], 0.04, 6)
-        b.add(tube(hp, 0.016, alu, segs=14, tag="foothandle"))
+        b.add(tube(hp, 0.016, yel, segs=14, tag="foothandle"))
         gp = np.array([(-0.17, -1.0, zl + 0.13), (0.17, -1.0, zl + 0.13)])
         b.add(tube(gp, 0.0215, grip, segs=16, tag="footgrip"))
     else:
         # push handle swung up on its hinges: the grip stays where the raised cot's grip is
         hp = polyline_fillet([(-0.25, -0.90, zl + 0.03), (-0.25, -1.0, zl + 0.11), (-0.25, -1.06, GRIP_Z), (0.25, -1.06, GRIP_Z),
                               (0.25, -1.0, zl + 0.11), (0.25, -0.90, zl + 0.03)], 0.04, 6)
-        b.add(tube(hp, 0.016, alu, segs=14, tag="foothandle"))
+        b.add(tube(hp, 0.016, yel, segs=14, tag="foothandle"))
         gp = np.array([(-0.17, -1.06, GRIP_Z), (0.17, -1.06, GRIP_Z)])
         b.add(tube(gp, 0.0215, grip, segs=16, tag="footgrip"))
         for sx in (-1, 1):
@@ -213,7 +215,7 @@ def _cot(b, low=False):
         b.add(lw.rotate(0, 90, 0).translate(sx * 0.17, 0.985, zl - 0.035))
         b.add(box((0.05, 0.08, 0.07), blk, r=0.01, seg=2, center=(sx * 0.17, 0.95, zl - 0.005)))
     hh = polyline_fillet([(-0.24, 0.93, zl + 0.03), (-0.24, 0.99, zl + 0.08), (0.24, 0.99, zl + 0.08), (0.24, 0.93, zl + 0.03)], 0.03, 5)
-    b.add(tube(hh, 0.014, alu, segs=12, tag="headhandle"))
+    b.add(tube(hh, 0.014, yel, segs=12, tag="headhandle"))
     # folded IV pole along the head-left corner
     b.add(cylinder(0.0105, 0.62, chrome, segs=12, bevel=0.003).rotate(-90, 0, 0).translate(-0.30, 0.25, zl - 0.005))
     b.add(box((0.03, 0.05, 0.04), blk, r=0.008, seg=2, center=(-0.29, 0.86, zl + 0.0)))
@@ -227,13 +229,13 @@ def _cot(b, low=False):
         b.decal(dc, center=(sx * 0.281, 0.55, zm0 + 0.055), normal=(sx, 0, 0), up=(0, 0, 1), mats=["mattress"], depth=0.02, min_dot=0.5)
         sd = label_canvas(0.30, 0.036, "POWER COT", "PC-2  ·  SAFE WORKING LOAD 318 kg", ppm=2400, color=(232, 236, 238),
                           sub_color=(200, 206, 210), icon="star", icon_color=(40, 110, 210))
-        b.decal(sd, center=(sx * 0.2985, 0.0, zl + 0.02), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu"], depth=0.01, min_dot=0.6)
+        b.decal(sd, center=(sx * 0.2985, 0.0, zl + 0.02), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu", "cot_yellow"], depth=0.01, min_dot=0.6)
         if not low:
             b.decal(caution_label(0.08, 0.036, "CAUTION", ["PINCH POINT", "Keep hands clear of the lift"], ppm=3000),
-                    center=(sx * 0.2005, 0.35, (zb + zl) / 2), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu"], depth=0.008, min_dot=0.5)
+                    center=(sx * 0.2005, 0.35, (zb + zl) / 2), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu", "cot_yellow"], depth=0.008, min_dot=0.5)
         else:
             b.decal(caution_label(0.07, 0.028, "CAUTION", ["PINCH POINT", "Keep hands clear of the lift"], ppm=3400),
-                    center=(sx * 0.2375, 0.30, 0.2265), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu"], depth=0.006, min_dot=0.5)
+                    center=(sx * 0.2375, 0.30, 0.2265), normal=(sx, 0, 0), up=(0, 0, 1), mats=["alu", "cot_yellow"], depth=0.006, min_dot=0.5)
     # stitched seams around each mattress section top
     for (y0, y1) in secs:
         st = DecalCanvas(0.56, y1 - y0, ppm=1600)

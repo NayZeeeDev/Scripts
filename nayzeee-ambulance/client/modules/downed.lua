@@ -41,11 +41,11 @@ end
 local function collapse()
     local ped = PlayerPedId()
     if EMS.Me().s == C.HEALTHY then TriggerServerEvent('ems:down') end
-    if IsPedInAnyVehicle(ped, false) then
-        TaskLeaveVehicle(ped, GetVehiclePedIsIn(ped, false), 4160)
-        Wait(600)
-    end
-    local c = GetEntityCoords(ped)
+    local veh = GetVehiclePedIsIn(ped, false)
+    local stop = GetGameTimer() + 6000
+    while veh ~= 0 and GetEntitySpeed(veh) > 1.5 and GetGameTimer() < stop do Wait(100) end      -- let the wreck come to rest
+    -- out of a vehicle: onto the ground on its left side
+    local c = veh ~= 0 and GetOffsetFromEntityInWorldCoords(veh, -1.9, 0.2, 0.0) or GetEntityCoords(ped)
     NetworkResurrectLocalPlayer(c.x, c.y, c.z, GetEntityHeading(ped), true, false)
     ped = PlayerPedId()
     SetEntityHealth(ped, GetEntityMaxHealth(ped))

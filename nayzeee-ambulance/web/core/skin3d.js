@@ -2610,7 +2610,7 @@
       D.rub = (hit, dt) => {
         if (!hit || D.state === 'carried') return 0;
         wake();
-        const R2 = 0.014;
+        const R2 = D.hand || 0.014;       // radius of the rubbing hand (m)
         let touched = 0;
         for (let k = 0; k < N; k++) {
           const dx = pos[k * 3] - hit.point.x, dy = pos[k * 3 + 1] - hit.point.y, dz = pos[k * 3 + 2] - hit.point.z;

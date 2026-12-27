@@ -104,7 +104,7 @@ UI.view('extract', (() => {
     if (!c) return;
     const f = g.holes[c.i].depth;
     if (c.mode === 'in') {
-      if (Math.abs(c.depth - f) <= 3.5) { c.mode = 'out'; c.top = c.depth; g.sc.hit(clamp(1.1 - Math.abs(c.depth - f) / 9, .7, 1)); S.tools.active?.set({ open: 0 }); UI.sound.click(); dock.flash(t('extract.gripped'), '', 1800); c.y0 = S.pointer.y; }
+      if (Math.abs(c.depth - f) <= 4.5) { c.mode = 'out'; c.top = c.depth; g.sc.hit(clamp(1.1 - Math.abs(c.depth - f) / 9, .7, 1)); S.tools.active?.set({ open: 0 }); UI.sound.click(); dock.flash(t('extract.gripped'), '', 1800); c.y0 = S.pointer.y; }
       else { g.sc.hit(.5); dock.flash(t(c.depth < f ? 'extract.not_deep' : 'extract.too_deep'), 'warn'); if (c.depth > f + 8) S.layers.splat('blood', g.holes[c.i].uv, 5 * MM, .5, { count: 6 }); g.cur = null; rings(); }
     }
     paint();
@@ -114,7 +114,7 @@ UI.view('extract', (() => {
     const c = g.cur, tool = S.tools.active;
     if (c) {
       const h = g.holes[c.i];
-      if (c.mode === 'in') { if (C.lmb) c.depth = Math.min(64, c.depth + dt * 17); }
+      if (c.mode === 'in') { if (C.lmb) c.depth = Math.min(64, c.depth + dt * 14); }
       else {
         // drag up to pull; the fragment has to come out through its channel, so the hand keeps steady sideways
         c.t = (c.t || 0) + dt;
@@ -155,7 +155,7 @@ UI.view('extract', (() => {
       const c = g.cur, f = c ? g.holes[c.i].depth : 0, n = g.removed.filter(Boolean).length;
       dock.set({ step: 2, steps: 2, title: t('extract.remove'), text: t(!c ? 'extract.remove_text' : c.mode === 'in' ? 'extract.in_text' : 'extract.out_text'),
         stats: [{ k: t('extract.removed'), v: `${n}/${d.fragments.length}` }, { k: t('extract.heart'), v: d.bpm + Math.round(6 * Math.sin(performance.now() / 4000)), u: 'bpm' }],
-        gauge: !c ? null : c.mode === 'in' ? { label: t('extract.depth'), value: UI.n(c.depth, 0), unit: 'mm', pct: c.depth / 64, band: [(f - 3.5) / 64, (f + 3.5) / 64], tone: c.depth > f + 3.5 ? 'bad' : '' }
+        gauge: !c ? null : c.mode === 'in' ? { label: t('extract.depth'), value: UI.n(c.depth, 0), unit: 'mm', pct: c.depth / 64, band: [(f - 4.5) / 64, (f + 4.5) / 64], tone: c.depth > f + 4.5 ? 'bad' : '' }
           : { label: t('extract.steady'), value: UI.n(c.depth, 0), unit: 'mm', band: [.19, .81], mark: .5 + c.sway / 3.2, tone: Math.abs(c.sway) > 1 ? 'bad' : '', note: t('extract.to_go') },
         hints: [{ keys: ['LMB'], label: t(c?.mode === 'out' ? 'hint.drag_up' : 'hint.hold') }, { keys: ['RMB'], label: t('hint.look') }] });
     }

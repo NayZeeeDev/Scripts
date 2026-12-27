@@ -34,7 +34,9 @@ window.Close = {
     const [s, t] = S.uvToST(o.uv), off = (o.size[1] / 2 + 14) * MM + (o.away || 0);
     const rest = S.stToUv(s + Math.sin(o.angle) * -off, t - Math.cos(o.angle) * off);
     const D = S.dressing.create({ size: o.size.map(v => v * MM), pad: o.pad.map(v => v * MM), uv: o.placed ? o.uv : rest, angle: o.angle });
+    D.hand = Math.max(.016, o.size[0] * MM * .3);
     let rub = false, settle = 0, cover = 0;
+    Close.active = { D, rest, S };          // for test scripts
     C.on('down', () => {
       const hit = S.raycast();
       if (!hit) return;
@@ -52,7 +54,7 @@ window.Close = {
           if (settle > .4) cover = D.covers(o.cover);
           if (rub && C.lmb && hit) D.rub(hit, dt);
         }
-        return { stuck: D.stuck, cover, state: D.state, done: D.state === 'placed' && settle > .4 && cover >= .85 && D.stuck >= .9 };
+        return { stuck: D.stuck, cover, state: D.state, done: D.state === 'placed' && settle > .4 && cover >= .85 && D.stuck >= .8 };
       },
     };
   },

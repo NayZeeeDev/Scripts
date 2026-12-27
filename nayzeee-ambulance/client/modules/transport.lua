@@ -95,6 +95,35 @@ local function slide(e, veh, from, to)
     end
 end
 
+-- ── folding legs: inside an ambulance every client shows the folded model in place of the cot ────────────────
+
+local folded = {}       -- [cot] = local folded model
+AddStateBagChangeHandler('str', nil, function(name, _, value)
+    CreateThread(function()
+        local e = 0
+        for _ = 1, 20 do
+            e = GetEntityFromStateBagName(name)
+            if e ~= 0 then break end
+            Wait(100)
+        end
+        if e == 0 then return end
+        local inside = type(value) == 'table' and value.veh ~= nil
+        if inside and not folded[e] and GetEntityModel(e) == HIGH then
+            folded[e] = EMS.Props.Spawn('stretcher_low', { attach = { entity = e, bone = 0, pos = vector3(0.0, 0.0, 0.0), rot = vector3(0.0, 0.0, 0.0) } }, { group = 'folded', collision = false })
+            if folded[e] == 0 then folded[e] = nil return end
+            SetEntityAlpha(e, 0, false)
+            while folded[e] do          -- the cot can leave the scope or be deleted with the vehicle
+                Wait(1500)
+                if not DoesEntityExist(e) and folded[e] then EMS.Props.Delete(folded[e]) folded[e] = nil end
+            end
+        elseif not inside and folded[e] then
+            EMS.Props.Delete(folded[e])
+            folded[e] = nil
+            ResetEntityAlpha(e)
+        end
+    end)
+end)
+
 -- ── pushing ─────────────────────────────────────────────────────────────────
 
 local PUSH = { dict = 'anim@heists@box_carry@', clip = 'idle' }

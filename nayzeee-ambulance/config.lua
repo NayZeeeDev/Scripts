@@ -413,7 +413,7 @@ Config.Points = {
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- 10 · PROPS AND ATTACHMENTS   (stream/SPEC.md documents every model)
+-- 10 · PROPS AND ATTACHMENTS   (tools/props/SPEC.md documents every model)
 -- ═══════════════════════════════════════════════════════════════════════════
 
 Config.Props = {
@@ -489,7 +489,7 @@ Config.PropScreens = {
 }
 
 --[[ Attachment offsets. bone = ped bone id (0 = root), pos in metres, rot in degrees (order 2).
-     Every model's origin and axes are in stream/SPEC.md. ]]
+     Every model's origin and axes are in tools/props/SPEC.md. ]]
 Config.Attach = {
     hand = {
         us_probe     = { bone = 57005, pos = vector3(0.12, 0.04, -0.03), rot = vector3(-80.0, 0.0, 10.0) },
@@ -497,6 +497,8 @@ Config.Attach = {
         irrigation   = { bone = 57005, pos = vector3(0.13, 0.05, -0.02), rot = vector3(-90.0, 0.0, 10.0) },
         forceps      = { bone = 57005, pos = vector3(0.12, 0.03, -0.02), rot = vector3(-85.0, 0.0, 20.0) },
         needle_driver = { bone = 57005, pos = vector3(0.12, 0.03, -0.02), rot = vector3(-85.0, 0.0, 20.0) },
+        burn_sprayer = { bone = 57005, pos = vector3(0.13, 0.05, -0.03), rot = vector3(-80.0, 0.0, 0.0) },
+        gauze_pad    = { bone = 57005, pos = vector3(0.12, 0.03, -0.05), rot = vector3(-90.0, 0.0, 0.0) },
         guidewire    = { bone = 57005, pos = vector3(0.12, 0.03, -0.02), rot = vector3(-85.0, 0.0, 20.0) },
         kitcase_closed = { bone = 57005, pos = vector3(0.38, 0.0, 0.0), rot = vector3(0.0, -90.0, 90.0) },
         defib        = { bone = 57005, pos = vector3(0.32, 0.0, 0.0), rot = vector3(0.0, -90.0, 90.0) },
@@ -511,7 +513,7 @@ Config.Attach = {
         exam            = { pos = vector3(0.0, 0.0, 0.720), heading = 180.0 },
         xray            = { pos = vector3(0.0, 0.0, 0.825), heading = 180.0 },
         procedure       = { pos = vector3(0.0, 0.0, 0.900), heading = 180.0 },
-        donation        = { pos = vector3(0.0, -0.08, 0.500), heading = 0.0, sit = true },
+        donation        = { pos = vector3(0.0, -0.12, 0.580), heading = 0.0, sit = true },       -- sitting: the ped's root itself
     },
     -- vehicles that carry a stretcher (key = spawn name), offsets from the vehicle's origin.
     -- cot = the stretcher inside · doors = rear door ids · stand = the IV pole · cam = the medic's view of the patient

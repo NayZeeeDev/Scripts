@@ -91,7 +91,7 @@ UI.view('suture', (() => {
     ring(0);
     if (g.step === 1) {
       const on = C.lmb && hit;
-      S.fluids.jet(on ? { on: true, from: tool.tipWorld(), to: hit, wash: { grime: 1.5, blood: 1.2 }, wet: 1, rate: 1, radius: 3.4 * MM } : false);
+      S.fluids.jet(on ? { on: true, from: tool.tipWorld(), to: hit, wash: { grime: 7.5, blood: 4 }, wet: 1, rate: 1, radius: 4.6 * MM } : false);
       if (on && tool) tool.set({ squeeze: 1 });
       g.cont = dirty();
       if (g.cont * 100 <= d.cleanAt && !C.lmb) return next();
@@ -177,10 +177,10 @@ UI.view('suture', (() => {
       ringEl = UI.el('<div class="steer" hidden><svg viewBox="0 0 64 64"><circle class="a" cx="32" cy="32" r="28"/><circle class="c" cx="32" cy="32" r="28"/><circle class="b" cx="32" cy="32" r="28"/></svg></div>');
       root.append(ringEl);
       buildWound(R);
-      S.controls.frame([.5, .5], len * 2.5, { pitch: 1.18 });
+      S.controls.frame(S.stToUv(0, .009), len * 2.65, { pitch: 1.18 });
       g.L = S.project(w.edge(.5, 1, .005)).x < S.project(w.edge(.5, -1, .005)).x ? 1 : -1;      // which side is the left edge
       dirt(R, 1);
-      g.mask = S.layers.mask(Array.from({ length: 25 }, (_, i) => w.at(i / 24).uv), (g.gape / 2 + 4) * MM);
+      g.mask = S.layers.mask(Array.from({ length: 25 }, (_, i) => w.at(i / 24).uv), (g.gape / 2 + 2.4) * MM);
       g.mask0 = Math.max(1e-6, g.mask.sum('grime'));
       S.fluids.bleed(w, .7 + d.severity * .35);
       S.layers.decay('wet', .06);

@@ -195,3 +195,10 @@ EMS.Bus.On('patient:state', function(p, _, new)
 end)
 
 AddEventHandler('playerDropped', function() lastCall[source], lastHit[source] = nil, nil end)
+
+-- ── for other scripts:  exports['nayzeee-ambulance']:Revive(source) ─────────
+
+exports('Revive', function(src) local p = P.OfSource(src) if p then P.SetPlace(p, nil) P.Heal(p) end return p ~= nil end)
+exports('Heal', function(src) local p = P.OfSource(src) if p then P.Heal(p) end return p ~= nil end)
+exports('State', function(src) local p = P.OfSource(src) return p and p.state or nil end)          -- 'healthy' 'wounded' 'arrest' 'dead'
+exports('Injure', function(src, kind, region, severity) local p = P.OfSource(src) return p ~= nil and P.Injure(p, kind, region, severity) ~= nil end)

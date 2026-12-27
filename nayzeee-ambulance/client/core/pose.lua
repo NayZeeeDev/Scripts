@@ -58,7 +58,7 @@ local function wanted(bag)
     local on = bag.on
     if type(on) == 'table' then
         if on.kind == 'point' then return 'point' .. tostring(on.point), on.type == 'donation' and SIT or LIE, 'point' end
-        return 'cot' .. tostring(on.net), LIE, 'cot'
+        return 'cot' .. on.kind .. tostring(on.net), LIE, 'cot'
     end
     if bag.s == C.WOUNDED then return 'down', DOWN end
     if bag.s == C.ARREST or bag.s == C.DEAD then return 'still', STILL end
@@ -84,7 +84,7 @@ end
 local function placeOnCot(ped, on, anim)
     local e = NetworkDoesNetworkIdExist(on.net) and NetworkGetEntityFromNetworkId(on.net) or 0
     if e == 0 or not DoesEntityExist(e) then return false end
-    local lie = GetEntityModel(e) == joaat(Config.Props.stretcher_low) and A.lie.stretcher_low or A.lie.stretcher
+    local lie = on.kind == 'bay' and A.lie.stretcher_low or A.lie.stretcher      -- the legs are folded inside the ambulance
     FreezeEntityPosition(ped, false)
     AttachEntityToEntity(ped, e, 0, lie.pos.x, lie.pos.y, lie.pos.z + liftOf(anim), 0.0, 0.0, lie.heading, false, false, false, false, 2, true)
     return true

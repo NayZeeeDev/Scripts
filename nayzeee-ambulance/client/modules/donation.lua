@@ -71,7 +71,7 @@ RegisterNetEvent('ems:donation:scene', function(pointId, donor, on)
     local s = { props = {} }
     bags[pointId] = s
     local r = math.rad(p.heading)
-    local at = p.coords + vector3(0.62 * math.cos(r), 0.62 * math.sin(r), 0.0)
+    local at = p.coords + vector3(0.62 * math.cos(r) - 0.15 * math.sin(r), 0.62 * math.sin(r) + 0.15 * math.cos(r), 0.0)
     s.props.mixer = EMS.Props.Spawn('blood_mixer', at, { group = 'donation', heading = p.heading, collision = false })
     CreateThread(function()
         local t0, last = GetGameTimer(), nil
@@ -80,11 +80,13 @@ RegisterNetEvent('ems:donation:scene', function(pointId, donor, on)
             if want ~= last then
                 last = want
                 local before = s.props.bag
-                s.props.bag = EMS.Props.Spawn('bloodbag_' .. want, at + vector3(0.0, 0.0, 0.14), { group = 'donation', collision = false, rot = vector3(90.0, 0.0, p.heading) })
+                s.props.bag = EMS.Props.Spawn('bloodbag_' .. want, { attach = { entity = s.props.mixer, bone = 0, pos = vector3(-0.15, 0.0, 0.326), rot = vector3(90.0, 0.0, -90.0) } }, { group = 'donation', collision = false })
                 if before then EMS.Props.Delete(before) end
                 if bags[pointId] ~= s then EMS.Props.Delete(s.props.bag) end
             end
+            EMS.Screens.Set('blood_mixer', { ml = math.min(Config.Donation.volume, math.floor((GetGameTimer() - t0) / 1000 / Config.Donation.seconds * Config.Donation.volume)) })
             Wait(1000)
         end
+        if not next(bags) then EMS.Screens.Set('blood_mixer', nil) end
     end)
 end)

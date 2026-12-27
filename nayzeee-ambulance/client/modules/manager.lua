@@ -87,8 +87,9 @@ local function place(kind, def, title, start)
         local dir = vector3(-math.sin(rz) * math.cos(rx), math.cos(rz) * math.cos(rx), math.sin(rx))
         local to = from + dir * 14.0
         local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 + 16, ped, 7)
-        local _, hit, at = GetShapeTestResult(ray)
+        local _, hit, at, normal = GetShapeTestResult(ray)
         hit = hit == 1 or hit == true
+        if hit and def.prop == 'tv_board' and math.abs(normal.z) < 0.5 then h = GetHeadingFromVector_2d(normal.x, normal.y) end      -- flat on the wall
         if not hit then at = from + dir * 6.0 end
         local fast = IsControlPressed(0, 21) and 3.0 or 1.0
         if IsDisabledControlJustPressed(0, 15) or IsDisabledControlJustPressed(0, 17) then h = (h + 5.0 * fast) % 360 end

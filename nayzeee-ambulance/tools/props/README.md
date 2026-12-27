@@ -1,15 +1,13 @@
 # Props pipeline (`tools/props`)
 
-Every generated model in `nayzeee-ambulance-props/stream/` (`nz_amb_*.ydr` + the single `nz_amb_props.ytyp`) is built
+Every generated model in `stream/` (`nz_amb_*.ydr` + the single `nz_amb_props.ytyp`) is built
 from code in this folder - no Blender, no OpenIV, no binary sources in the repo. A prop is a
 Python function that builds geometry from primitives, assigns materials and paints labels; the
 pipeline unwraps it, bakes the textures, writes CodeWalker XML and converts it to the real GTA V
 formats with a tiny CodeWalker-based CLI.
 
-The one exception is the **imported medic bag** (`nz_amb_medbag_red / _green / _orange / _magenta`):
-an artist-made model supplied by the customer (~4.8k tris, 2048 diffuse + normal + spec). It was
-brought in with `import_model.py` (below); its metadata lives in `external/*.json` and build.py keeps
-it in the ytyp and never deletes it. Do not edit or regenerate those files.
+`build.py` builds the models that `config.lua` uses (`Config.Props`); `--all` adds the other models defined here.
+`SPEC.md` documents every shipped model and how to replace one with your own.
 
 **Labelling policy:** props carry no maker name, wordmark or logo - neither ours nor a real
 company's. Labels name the device type and an invented model code (`PM-8`, `MD-2`, `SU-2`, `IO-3`,
@@ -17,13 +15,13 @@ company's. Labels name the device type and an invented model code (`PM-8`, `MD-2
 regulatory symbols, barcode + data-matrix), caution / danger stickers, calibration and asset tags,
 the star of life or a plain cross. Keep it that way when you add props.
 
-```
+``
 props/*.py  ──►  geometry (charts) ──► atlas packing ──► texel bake (colour, height→normal, spec,
                                                          AO, edge wear, decals) ──► DDS (DXT1/5)
             ──►  CodeWalker XML (.ydr.xml + embedded textures + composite collision)
             ──►  cwtool: XML → .ydr, one .ytyp with every archetype, re-load + validate every binary
             ──►  stream/  +  .glb previews  ──►  headless three.js renders  ──►  contact sheets
-```
+``
 
 ## Requirements
 
@@ -38,11 +36,11 @@ output live in the work folder (`--work`, default `/tmp/nza-work/props`).
 
 ## Rebuild everything
 
-```bash
+``bash
 python3 tools/props/build.py \
-    --out    /tmp/nza-work/props/out \
-    --stream nayzeee-ambulance-props/stream
-```
+    --out    /tmp/nza-props/out \
+    --stream stream
+``
 
 * builds every registered prop in parallel (`--jobs`, default 4),
 * converts + validates with cwtool (`### n end rc=0` for every line of `<out>/cwtool_log.txt`); any
@@ -73,11 +71,11 @@ contact sheets in `<out>/sheets/`. LOOK at them after every change.
 
 ## Adding a prop
 
-1. Add the model name to `config/props.lua` - names are `nz_amb_<thing>`.
+1. Add the model name to `Config.Props` in config.lua` - names are `nz_amb_<thing>`.
 2. Write the prop in a module under `tools/props/props/` (every module there is imported
    automatically):
 
-```python
+``python
 from nzprops import DecalCanvas, box, cylinder, prop, quad
 from .common import align, label_canvas, m_teal, rating_plate, screws
 from .parts import m_hosp_white, m_teal_led
@@ -99,7 +97,7 @@ def example(b):
             normal=(0, -1, 0), mats=["hosp_white"], depth=0.01)   # fine-print plate on the back
     b.add(screws(b, [(-0.12, -0.10, 0.36), (0.12, -0.10, 0.36)], (0, -1, 0), d=0.005))
     b.col_box((-0.15, -0.10, 0.0), (0.15, 0.10, 0.40), "PLASTIC_HIGH_DENSITY")   # collision is mandatory
-```
+``
 
 3. `python3 tools/props/build.py --only nz_amb_example --stream ...` then look at
    `<out>/renders/nz_amb_example_*.png`, iterate, and finish with a full build.
@@ -157,29 +155,16 @@ star bases, poles, vents, radiation label, rulers), `props/screens.py` (default 
 
 A closed room cannot be judged from outside: declare cameras + point lights in the prop:
 
-```python
+``python
 @prop("nz_amb_room", ..., preview={
     "views": ["inside", "plan", "detail"],                       # what the contact sheet shows
     "cams": [{"name": "inside", "pos": [0.5, -2.0, 1.7], "target": [0, 1, 1], "fov": 75},
              {"name": "plan", "pos": [0, 0, 10], "target": [0, 0.001, 0], "fov": 30, "clipZ": 1.98}],
     "lights": [{"pos": [0, 0, 1.9], "intensity": 3.5, "distance": 7}],
 })
-```
+``
 
 `clipZ` cuts everything above that height away (plan view through the ceiling).
-
-## Importing a third-party model (`import_model.py`)
-
-```bash
-python3 tools/props/import_model.py /path/outside/repo/source.ydr nz_amb_medbag_red \
-    --stream nayzeee-ambulance/stream --title "Medic bag (red)" --max-size 2048
-```
-
-Re-exports the drawable through cwtool, renames it and its embedded textures to the new model name
-(`<name>_<texture>`), re-encodes textures to DXT1/DXT5 with full mip chains, rebuilds + validates the
-.ydr, writes `external/<name>.json` (bounds + archetype) and regenerates `nz_amb_props.ytyp`. The
-source file is only read; keep originals outside the repository. Run Python on files you did not make
-with `python3 -I` and keep them in their own folder.
 
 ## cwtool
 
@@ -190,9 +175,9 @@ geometries / textures / bounds and validates it) and `batch`. `build.py` clones 
 
 Manual use:
 
-```bash
-dotnet /tmp/nza-work/props/cwtool/bin/Release/net8.0/cwtool.dll inspect ../nayzeee-ambulance-props/stream/nz_amb_bay_shell.ydr
-```
+``bash
+dotnet /tmp/nza-work/props/cwtool/bin/Release/net8.0/cwtool.dll inspect ../stream/nz_amb_bay_shell.ydr
+``
 
 ## Licences
 

@@ -17,7 +17,16 @@ shared_scripts {
 
 client_scripts {
     'bridge/client/*.lua',
-    'client/core/*.lua',
+    -- the order matters here
+    'client/core/state.lua',
+    'client/core/ui.lua',
+    'client/core/props.lua',
+    'client/core/cam.lua',
+    'client/core/points.lua',
+    'client/core/pose.lua',
+    'client/core/view.lua',
+    'client/core/screens.lua',
+    'client/core/treat.lua',
     'client/modules/*.lua',
 }
 

@@ -1,0 +1,694 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Source of stream/nz_amb_props.ytyp. Import it with CodeWalker or Sollumz; copy one <Item> for every model you add. -->
+<CMapTypes>
+  <extensions />
+  <archetypes>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="90" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.310000" y="-0.363797" z="0.000000" />
+      <bbMax x="0.310000" y="0.262102" z="0.561044" />
+      <bsCentre x="0.000000" y="-0.050847" z="0.280522" />
+      <bsRadius value="0.522235" />
+      <hdTextureDist value="15" />
+      <name>nz_amb_kitcase_open</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_kitcase_open</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_kitcase_open</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="90" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.310000" y="-0.232000" z="0.000000" />
+      <bbMax x="0.310000" y="0.257000" z="0.205000" />
+      <bsCentre x="0.000000" y="0.012500" z="0.102500" />
+      <bsRadius value="0.407905" />
+      <hdTextureDist value="15" />
+      <name>nz_amb_kitcase_closed</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_kitcase_closed</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_kitcase_closed</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="70" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.194491" y="-0.064000" z="0.000000" />
+      <bbMax x="0.187500" y="0.081800" z="0.268000" />
+      <bsCentre x="-0.003495" y="0.008900" z="0.134000" />
+      <bsRadius value="0.244437" />
+      <hdTextureDist value="12" />
+      <name>nz_amb_defib</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_defib</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_defib</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="150" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.331465" y="-1.030000" z="0.000000" />
+      <bbMax x="0.331465" y="1.030000" z="0.951562" />
+      <bsCentre x="0.000000" y="0.000000" z="0.475781" />
+      <bsRadius value="1.182005" />
+      <hdTextureDist value="20" />
+      <name>nz_amb_stretcher</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_stretcher</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_stretcher</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="150" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.331465" y="-1.090000" z="0.000000" />
+      <bbMax x="0.331465" y="1.030000" z="0.825000" />
+      <bsCentre x="0.000000" y="-0.030000" z="0.412500" />
+      <bsRadius value="1.184747" />
+      <hdTextureDist value="20" />
+      <name>nz_amb_stretcher_low</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_stretcher_low</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_stretcher_low</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="140" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.300000" y="-0.300000" z="0.000000" />
+      <bbMax x="0.300000" y="0.332727" z="1.801000" />
+      <bsCentre x="0.000000" y="0.016363" z="0.900500" />
+      <bsRadius value="1.000493" />
+      <hdTextureDist value="20" />
+      <name>nz_amb_ivstand</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_ivstand</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_ivstand</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.068000" y="-0.007000" z="-0.350000" />
+      <bbMax x="0.068000" y="0.014913" z="0.000000" />
+      <bsCentre x="0.000000" y="0.003956" z="-0.175000" />
+      <bsRadius value="0.188067" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_bloodbag_0</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_bloodbag_0</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_bloodbag_0</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.068000" y="-0.009250" z="-0.350000" />
+      <bbMax x="0.068000" y="0.014913" z="0.000000" />
+      <bsCentre x="0.000000" y="0.002831" z="-0.175000" />
+      <bsRadius value="0.188135" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_bloodbag_25</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_bloodbag_25</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_bloodbag_25</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.068000" y="-0.013000" z="-0.350000" />
+      <bbMax x="0.068000" y="0.014913" z="0.000000" />
+      <bsCentre x="0.000000" y="0.000956" z="-0.175000" />
+      <bsRadius value="0.188265" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_bloodbag_50</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_bloodbag_50</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_bloodbag_50</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.068000" y="-0.016750" z="-0.350000" />
+      <bbMax x="0.068000" y="0.016750" z="0.000000" />
+      <bsCentre x="0.000000" y="0.000000" z="-0.175000" />
+      <bsRadius value="0.188493" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_bloodbag_75</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_bloodbag_75</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_bloodbag_75</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.068000" y="-0.020500" z="-0.350000" />
+      <bbMax x="0.068000" y="0.020500" z="0.000000" />
+      <bsCentre x="0.000000" y="0.000000" z="-0.175000" />
+      <bsRadius value="0.188863" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_bloodbag_100</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_bloodbag_100</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_bloodbag_100</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="80" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.260000" y="-0.210000" z="0.000000" />
+      <bbMax x="0.260000" y="0.210000" z="1.630000" />
+      <bsCentre x="0.000000" y="0.000000" z="0.815000" />
+      <bsRadius value="0.880866" />
+      <hdTextureDist value="14" />
+      <name>nz_amb_kiosk</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_kiosk</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_kiosk</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="80" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.800000" y="0.000000" z="-0.460000" />
+      <bbMax x="0.800000" y="0.034300" z="0.460000" />
+      <bsCentre x="0.000000" y="0.017150" z="0.000000" />
+      <bsRadius value="0.922981" />
+      <hdTextureDist value="15" />
+      <name>nz_amb_tv_board</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_tv_board</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_tv_board</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="90" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.449166" y="-0.826262" z="0.000000" />
+      <bbMax x="0.457882" y="0.774677" z="1.299192" />
+      <bsCentre x="0.004358" y="-0.025793" z="0.649596" />
+      <bsRadius value="1.126237" />
+      <hdTextureDist value="14" />
+      <name>nz_amb_donation_chair</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_donation_chair</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_donation_chair</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.173000" y="-0.115000" z="0.000000" />
+      <bbMax x="0.175000" y="0.121500" z="0.338843" />
+      <bsCentre x="0.001000" y="0.003250" z="0.169422" />
+      <bsRadius value="0.270116" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_blood_mixer</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_blood_mixer</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_blood_mixer</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="100" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.482000" y="-1.040000" z="0.000000" />
+      <bbMax x="0.513500" y="1.040000" z="1.040000" />
+      <bsCentre x="0.015750" y="0.000000" z="0.520000" />
+      <bsRadius value="1.264814" />
+      <hdTextureDist value="16" />
+      <name>nz_amb_exam_bed</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_exam_bed</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_exam_bed</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="120" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.765000" y="-1.170000" z="0.000000" />
+      <bbMax x="0.455000" y="1.170000" z="0.825000" />
+      <bsCentre x="-0.155000" y="0.000000" z="0.412500" />
+      <bsRadius value="1.382446" />
+      <hdTextureDist value="18" />
+      <name>nz_amb_xray_table</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_xray_table</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_xray_table</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="120" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.175000" y="-0.264000" z="0.030000" />
+      <bbMax x="0.823000" y="0.264000" z="2.480000" />
+      <bsCentre x="0.324000" y="0.000000" z="1.255000" />
+      <bsRadius value="1.348822" />
+      <hdTextureDist value="18" />
+      <name>nz_amb_xray_tube</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_xray_tube</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_xray_tube</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="80" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.340000" y="-0.300000" z="0.000000" />
+      <bbMax x="0.340000" y="0.349600" z="1.895000" />
+      <bsCentre x="0.000000" y="0.024800" z="0.947500" />
+      <bsRadius value="1.057758" />
+      <hdTextureDist value="12" />
+      <name>nz_amb_lightbox</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_lightbox</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_lightbox</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="100" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.347500" y="-1.120000" z="0.000000" />
+      <bbMax x="0.310000" y="1.120000" z="0.914000" />
+      <bsCentre x="-0.018750" y="0.000000" z="0.457000" />
+      <bsRadius value="1.253525" />
+      <hdTextureDist value="16" />
+      <name>nz_amb_procedure_table</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_procedure_table</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_procedure_table</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="110" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.329400" y="-0.639000" z="0.000000" />
+      <bbMax x="0.329400" y="0.600000" z="1.220000" />
+      <bsCentre x="0.000000" y="-0.019500" z="0.610000" />
+      <bsRadius value="0.929723" />
+      <hdTextureDist value="18" />
+      <name>nz_amb_carm</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_carm</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_carm</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="110" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.238000" y="-0.040000" z="-0.717480" />
+      <bbMax x="0.238000" y="0.891000" z="0.717480" />
+      <bsCentre x="0.000000" y="0.425500" z="0.000000" />
+      <bsRadius value="0.887757" />
+      <hdTextureDist value="18" />
+      <name>nz_amb_carm_arc</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_carm_arc</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_carm_arc</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="100" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.500000" y="-0.350000" z="0.000000" />
+      <bbMax x="0.500000" y="0.717733" z="2.135000" />
+      <bsCentre x="0.000000" y="0.183867" z="1.067500" />
+      <bsRadius value="1.294052" />
+      <hdTextureDist value="15" />
+      <name>nz_amb_angio_monitor</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_angio_monitor</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_angio_monitor</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="60" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.168000" y="-0.168000" z="-0.001500" />
+      <bbMax x="0.168000" y="0.168000" z="1.012000" />
+      <bsCentre x="0.000000" y="0.000000" z="0.505250" />
+      <bsRadius value="0.559682" />
+      <hdTextureDist value="10" />
+      <name>nz_amb_contrast_button</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_contrast_button</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_contrast_button</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="90" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.390323" y="-0.302000" z="0.000000" />
+      <bbMax x="0.390409" y="0.290000" z="1.435000" />
+      <bsCentre x="0.000043" y="-0.006000" z="0.717500" />
+      <bsRadius value="0.868797" />
+      <hdTextureDist value="14" />
+      <name>nz_amb_us_cart</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_us_cart</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_us_cart</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.034000" y="-0.016000" z="-0.063290" />
+      <bbMax x="0.071140" y="0.016000" z="0.151589" />
+      <bsCentre x="0.018570" y="0.000000" z="0.044149" />
+      <bsRadius value="0.120677" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_us_probe</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_us_probe</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_us_probe</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="60" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.465500" y="-0.264250" z="0.000000" />
+      <bbMax x="0.400000" y="0.267500" z="0.951000" />
+      <bsCentre x="-0.032750" y="0.001625" z="0.475500" />
+      <bsRadius value="0.695746" />
+      <hdTextureDist value="10" />
+      <name>nz_amb_surgery_tray</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_surgery_tray</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_surgery_tray</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.033200" y="-0.089792" z="-0.058244" />
+      <bbMax x="0.033200" y="0.150507" z="0.048712" />
+      <bsCentre x="0.000000" y="0.030357" z="-0.004766" />
+      <bsRadius value="0.135640" />
+      <hdTextureDist value="7" />
+      <name>nz_amb_irrigation</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_irrigation</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_irrigation</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="30" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.017000" y="-0.040000" z="-0.009000" />
+      <bbMax x="0.017000" y="0.123000" z="0.009000" />
+      <bsCentre x="0.000000" y="0.041500" z="0.000000" />
+      <bsRadius value="0.083739" />
+      <hdTextureDist value="5" />
+      <name>nz_amb_syringe</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_syringe</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_syringe</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.035400" y="-0.120000" z="-0.006000" />
+      <bbMax x="0.035400" y="0.065000" z="0.006000" />
+      <bsCentre x="0.000000" y="-0.027500" z="0.000000" />
+      <bsRadius value="0.099224" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_forceps</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_forceps</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_forceps</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.035400" y="-0.130000" z="-0.006000" />
+      <bbMax x="0.035400" y="0.045000" z="0.014000" />
+      <bsCentre x="0.000000" y="-0.042500" z="0.004000" />
+      <bsRadius value="0.094918" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_needle_driver</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_needle_driver</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_needle_driver</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.002000" y="-0.000038" z="-0.002000" />
+      <bbMax x="0.002000" y="0.100031" z="0.003000" />
+      <bsCentre x="0.000000" y="0.049996" z="0.000500" />
+      <bsRadius value="0.050137" />
+      <hdTextureDist value="5" />
+      <name>nz_amb_suture_thread</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_suture_thread</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_suture_thread</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.050755" y="-0.050755" z="0.000000" />
+      <bbMax x="0.050755" y="0.050755" z="0.009000" />
+      <bsCentre x="0.000000" y="0.000000" z="0.004500" />
+      <bsRadius value="0.071920" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_gauze_pad</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_gauze_pad</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_gauze_pad</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.030000" y="-0.030000" z="-0.115000" />
+      <bbMax x="0.030000" y="0.065000" z="0.075000" />
+      <bsCentre x="0.000000" y="0.017500" z="-0.020000" />
+      <bsRadius value="0.110369" />
+      <hdTextureDist value="7" />
+      <name>nz_amb_burn_sprayer</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_burn_sprayer</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_burn_sprayer</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.031000" y="-0.090000" z="-0.006000" />
+      <bbMax x="0.031000" y="0.115000" z="0.006000" />
+      <bsCentre x="0.000000" y="0.012500" z="0.000000" />
+      <bsRadius value="0.107253" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_debrider</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_debrider</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_debrider</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.067000" y="-0.121000" z="-0.020700" />
+      <bbMax x="0.067000" y="0.127000" z="0.020700" />
+      <bsCentre x="0.000000" y="0.003000" z="0.000000" />
+      <bsRadius value="0.142455" />
+      <hdTextureDist value="7" />
+      <name>nz_amb_dermatome</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_dermatome</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_dermatome</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50" />
+      <flags value="32" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.105000" y="-0.110000" z="0.000000" />
+      <bbMax x="0.192000" y="0.110000" z="0.161000" />
+      <bsCentre x="0.043500" y="0.000000" z="0.080500" />
+      <bsRadius value="0.201575" />
+      <hdTextureDist value="8" />
+      <name>nz_amb_mesher</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_mesher</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_mesher</assetName>
+      <extensions />
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35" />
+      <flags value="0" />
+      <specialAttribute value="0" />
+      <bbMin x="-0.014000" y="-0.140495" z="-0.018131" />
+      <bbMax x="0.051344" y="0.246026" z="0.032780" />
+      <bsCentre x="0.018672" y="0.052766" z="0.007324" />
+      <bsRadius value="0.197648" />
+      <hdTextureDist value="6" />
+      <name>nz_amb_guidewire</name>
+      <textureDictionary />
+      <clipDictionary />
+      <drawableDictionary />
+      <physicsDictionary>nz_amb_guidewire</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_amb_guidewire</assetName>
+      <extensions />
+    </Item>
+  </archetypes>
+  <name>nz_amb_props</name>
+  <dependencies />
+  <compositeEntityTypes />
+</CMapTypes>

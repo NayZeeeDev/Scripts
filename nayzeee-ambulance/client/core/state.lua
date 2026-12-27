@@ -81,4 +81,15 @@ end
 EMS.Bus.On('bridge:jobChanged', refresh)
 EMS.Bus.On('bridge:playerLoaded', refresh)
 RegisterNetEvent('ems:access:refresh', refresh)
-CreateThread(function() Wait(1500) refresh() end)
+CreateThread(function()
+    Wait(1500)
+    refresh()
+    -- a restart of the script: the bag can be there before this file listened for it
+    local bag = Player(GetPlayerServerId(PlayerId())).state.ems
+    if bag and me == EMPTY then
+        me, meAt = bag, GetGameTimer()
+        EMS.Bus.Emit('me:bag', bag)
+        if bag.s ~= EMS.Const.HEALTHY then EMS.Bus.Emit('me:state', bag.s, EMS.Const.HEALTHY) end
+        EMS.Bus.Emit('bag:changed', PlayerPedId(), bag)
+    end
+end)

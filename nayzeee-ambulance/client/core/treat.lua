@@ -23,6 +23,25 @@ T.Quick.ice    = { dict = 'amb@medic@standing@tendtodead@idle_a', clip = 'idle_a
 T.Quick.splint = { dict = 'amb@medic@standing@tendtodead@idle_a', clip = 'idle_a', flag = 1 }
 T.Quick.cast   = { dict = 'anim@gangops@facility@servers@bodysearch@', clip = 'player_search', flag = 49 }
 
+-- what the medic holds while working, seen by everybody (offsets: Config.Attach.hand)
+T.Tool = { suture = 'needle_driver', burn = 'burn_sprayer', extract = 'forceps', carm = 'guidewire', bleed = 'gauze_pad' }
+
+local function props(ctx)
+    local me, out = PlayerPedId(), {}
+    local key = T.Tool[ctx.treatment]
+    local a = key and Config.Attach.hand[key]
+    if a and GetVehiclePedIsIn(me, false) == 0 then
+        out[1] = EMS.Props.Spawn(key, { attach = { entity = me, bone = a.bone, pos = a.pos, rot = a.rot } }, { network = true, group = 'tool', collision = false })
+    end
+    -- the open trauma case stands next to a patient on the ground
+    if (ctx.treatment == 'bleed' or ctx.treatment == 'bind') and ctx.ped ~= me and not EMS.Bag(ctx.ped).on and Bridge.Inv.Has(Config.Items.trauma_kit, 1) then
+        local at = GetOffsetFromEntityInWorldCoords(me, 0.65, 0.15, 0.0)
+        local ok, gz = GetGroundZFor_3dCoord(at.x, at.y, at.z, false)
+        out[#out + 1] = EMS.Props.Spawn('kitcase_open', vector3(at.x, at.y, ok and gz or at.z - 1.0), { network = true, group = 'tool', collision = false, heading = GetEntityHeading(me) })
+    end
+    return function() for _, e in ipairs(out) do EMS.Props.Delete(e) end end
+end
+
 local function face(ped)
     if ped == 0 or ped == PlayerPedId() then return end
     TaskTurnPedToFaceEntity(PlayerPedId(), ped, 600)
@@ -124,8 +143,10 @@ function T.Start(patientId, injury, treatment, item)
         return false
     end
     ctx.token, ctx.data, ctx.resume, ctx.injury = r.token, r.data, r.resume, r.injury
+    local clean = props(ctx)
     EMS.Bus.Emit('treat:start', ctx)
     local ok = r.kind == 'quick' and quick(ctx, r.time) or r.kind == 'game' and game(ctx) or false
+    clean()
     active = nil
     EMS.Bus.Emit('treat:end', ctx, ok)
     return ok
