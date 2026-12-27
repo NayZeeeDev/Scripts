@@ -1,60 +1,91 @@
-# nz_grid
+# nayzeee-cryptominig
 
-Mining facilities for FiveM: buy a facility, place and stack racks, assemble rigs part by part with a screwdriver, run them, keep power and heat under control, and sell what you mine for in-game money.
+Mining facilities for FiveM: buy a building, bring the power up, place and stack racks, assemble rigs part by part, tune them, keep heat, dust and electricity under control, and trade what you mine for in-game money. All coins, pools and clients are made up.
 
 Works with **QBCore, Qbox and ESX**, **ox_inventory** or the framework inventory, **ox_target / qb-target** or `[E]` prompts, and **oxmysql**. OneSync is required.
 
 | Folder | |
 |---|---|
-| `nz_grid/` | the script, all props (`stream/`), the UI |
-| `nz_grid_shells/` | companion map resource with the two interiors. Replace it with your own shells if you like |
-| `tools/nz_grid_props/` | generator for every model and texture |
+| `nayzeee-cryptominig/` | the script, all props (`stream/`), the pages |
+| `nayzeee-cryptominig-shells/` | companion map resource with the three interiors |
+| `tools/cryptominig_props/` | generator for every model and texture |
 
 ## Install
 
-1. Run `sql/install.sql`.
-2. Copy `nz_grid` and `nz_grid_shells` into your resources.
-3. Add the items: `install/ox_inventory_items.lua`, or `install/qb_items.lua`, or `install/esx_items.sql`. Copy `html/img/*.png` into the image folder of your inventory.
-4. In `server.cfg`, after the framework, inventory, target and oxmysql:
+1. Copy `nayzeee-cryptominig` and `nayzeee-cryptominig-shells` into your resources. The folder names have to stay as they are.
+2. Add the items: `install/ox_inventory_items.lua`, or `install/qb_items.lua`, or `install/esx_items.sql`. Copy `html/img/*.png` into the image folder of your inventory.
+3. In `server.cfg`, after the framework, inventory, target and oxmysql:
 
 ```cfg
-add_ace group.admin nz_grid.admin allow
-ensure nz_grid_shells
-ensure nz_grid
+add_ace group.admin nayzeee-cryptominig.admin allow
+ensure nayzeee-cryptominig-shells
+ensure nayzeee-cryptominig
 ```
 
-5. In game: `/gridadmin`, **New**, stand at the entrance, **Capture my position**, **Create facility**.
+The database tables are created on the first start (`sql/install.sql` holds the same tables if you prefer to import them).
+
+4. In game: `/gridadmin`, **New**, **Place with the sphere**, aim at the door, scroll for the size of the zone, click, **Create facility**.
+
+## Updating from nz_grid
+
+1. Make a backup of your database.
+2. Remove `nz_grid` and `nz_grid_shells`, also from `server.cfg`, and install the new folders. Do not run both at once.
+3. Start the server. The tables `nz_grid_*` are copied to `nayzeee_cryptominig_*` once. The old tables stay untouched as a backup.
+4. Add the ten new items and their images: `nz_tank_12`, `nz_dry_cooler`, `nz_exhaust_fan`, `nz_thermostat`, `nz_ups_bank`, `nz_solar_inverter`, `nz_co2_canister`, `nz_repair_bench`, `nz_tool_chest`, `nz_cable_ramp`. The old item names did not change, so parts in inventories keep working.
+5. Rename the admin right to `nayzeee-cryptominig.admin`. Server exports and the interior event also still answer to the name `nz_grid`; new scripts should use the new one.
+
+Not carried over: values changed in the **Server economy** panel and the price history of the charts. The old resource kept them in its own key-value store, which a resource with another name can not read. Enter the values again; they are in the database now.
+
+Facilities that already existed get no limit per rack row, so a hall that ran before runs again. The limits start when it moves into a larger building.
 
 ## How it plays
 
-1. Buy the facility at its entrance and go in.
-2. On the laptop, plan a build and press **Order build** (or send it to the basket), or order the Starter Rig. Deliveries arrive in storage after a few minutes.
-3. In **Storage** press **Place** on the rack. Scroll rotates, `Ctrl` places freely, aiming at a rack stacks the new one on top (three high at most).
-4. **Open bench** at the rack and install the parts in order. The camera moves in close and every move is made with `E`: mounting screws, socket latch, processor, cooler and its screws, memory clips, M.2 drive, power supplies, fans, cards.
-5. **Rig Control**: first boot check, then start. Choose profile and coin; the **Best** badge marks the coin with the highest hashrate.
-6. Watch **Power** and **Cooling**: too much load trips the breaker, too much heat shuts rigs down, an unpaid bill cuts the supply. Generators, fans and air coolers can be switched off or returned to storage there. Air coolers only draw what the room needs.
-7. Sell coins in the **Wallet**. Money goes to the seller's bank account.
+1. **First time inside it is dark.** A light shows the breaker panel on the back wall. Push the main lever up, then use the breakers for lighting, rack rows, HVAC and aux.
+2. **Laptop.** The camera glides into the screen. Plan a build, order it, or pick it up at the depot with a van for less money.
+3. **Place** racks from **Storage**. Scroll rotates, `Ctrl` places freely, aiming at a rack stacks on top (three high at most). Each row has its own breaker.
+4. **Open bench** at the rack and install the parts in order. The camera always looks for a free view of the slot; what still stands in the way turns transparent.
+5. **Rig Control**: first boot check, then start. **Tuning** sets clocks, voltage and fans, **Care** shows dust, paste, risers and cables. Night mining only runs during the cheap tariff.
+6. **Look after it.** Blow dust out with compressed air, repaste dry chips, find faults with the multimeter on the repair bench and repair them. A benchmark shows the grade of a chip (D to S, with rare golden samples).
+7. **Electricity** has a price for every hour. Batteries, solar and fuel generators help at peak time and during outages. Overloaded cables and hot racks can catch fire; CO2 canisters put out one fire each.
+8. **Cooling**: room air with fans, exhausts, air coolers and a thermostat, or immersion tanks with dry coolers from tier 4.
+9. **Money**: sell coins, place limit, stop and automatic orders, mine for contracts, sell used parts and complete rigs to other players, rent out free slots.
+10. **Security**: cameras, a PIN for visitors, keycards, passes, and a log of who did what.
 
-## Server economy panel
+## Laptop
 
-`/gridadmin`, **Server economy**: electricity, fees, mining output, wear, heat, delivery time, tier prices and rack limits, coin prices, every hardware price and the upgrade prices. Changes apply right away and survive a restart. They lie on top of the config files in the server's key-value store, so no table is added; **Back to config** removes them. While a saved economy exists, editing the same value in `config.lua` has no effect.
+| App | |
+|---|---|
+| Overview | alerts, income, rigs, news, upgrades and larger buildings |
+| Build Planner | compatibility, load, temperature, best coin, blueprints |
+| Hardware Store | new hardware, supplies, self pickup, used parts of other players |
+| Storage | serial numbers, condition, hours, grade; place, take, sell |
+| Rig Control | start, profile, coin, tuning, care |
+| Repair Bench | what needs work and which supplies are left |
+| Power & Breakers | circuits, tariff, sources, battery, fuel, bill |
+| Cooling & Immersion | temperature, thermostat, units, fluid |
+| Wallet & Exchange | balances, candles, orders, facility account |
+| Pools & Contracts | pools with ping, solo mining, contracts, colocation |
+| Security & CCTV | cameras, PIN, keycards, passes, suppression |
+| Crew & Logs | rights for each member, activity log |
 
-## Updating from 1.0
+## Admin
 
-1. Replace the `nz_grid` folder. The database stays as it is.
-2. Add the new items from `install/`: `nz_cpu_c12`, `nz_cpu_c16`, `nz_gpu_f220`, `nz_aircon_portable`, `nz_aircon_industrial`, and their images from `html/img`.
-3. If you keep your own `config.lua`: add `Config.TierRacks`, `Config.Balance`, `Config.Sim.warm`, `Config.Sim.historyPoints`, `Config.Bench.actionSeconds`, `Config.Bench.coolerSeconds`, `Config.Wear.aircon` and a `ticker` for each coin. If you keep your own `catalog.lua`: add `Catalog.Tabs` and the `aircon` category.
+`/gridadmin` opens the registry (create, edit, assign, teleport, reset) and the **Server economy** panel: electricity, fees, output, wear, heat, delivery time, tier prices, rack limits, coins, hardware, supplies and upgrades. Changes apply right away and survive a restart. **Back to config** removes them. While a saved economy exists, editing the same value in the files has no effect.
 
-Players see the tickers CDN, VNT, MRD and AET. The database keeps the old ids (`CDR`, `ATH`), and `GetCoinPrice` takes both.
+The warehouse needs a facility of tier 3 or higher.
 
 ## Configuration
 
-- `shared/config.lua`: frameworks, distances, request limits, prices of tiers and levels, simulation, coins, pools, deliveries, billing, interiors.
-- `shared/catalog.lua`: every part with price, power draw, hashrate and model. New variants only need a new entry (and an item).
-- `shared/props.lua`: model sizes and mount seats, generated together with the models.
-- `Config.OnInterior(inside)`: pause your weather or time sync inside, if it makes interiors dark.
+- `shared/config.lua`: frameworks, distances, request limits, shells, circuits, tariff, outages, fire, coins, pools, halvings, news, trade, colocation, contracts, pickup, access.
+- `shared/catalog.lua`: every part and supply with price and figures. New variants only need a new entry (and an item).
+- `shared/props.lua`: sizes and mount seats, generated together with the models.
+- `Config.GetHour()`: in-game hour for the tariff. Reads qb-weathersync and `GlobalState.currentTime`, otherwise the clock of the server.
+- `Config.OnInterior(inside)`: pause your weather or time sync inside.
+- `Config.Phone(src, title, msg)`: messages to the owner. lb-phone and qb-phone are prepared.
+- `Config.OnVehicle(vehicle, plate)`: keys for the freight van.
+- `Config.Fallback`: native models for the case that a prop is missing.
 
-**Your own interiors:** stream the shell, then set `model`, `size`, `door`, `laptop`, `seat` and `blocked` in `Config.Shells`. All positions are relative to the shell origin, which has to be the centre of the floor.
+**Your own interiors:** stream the shell, then fill in an entry of `Config.Shells`. All positions are relative to the shell origin, the centre of the floor.
 
 ## Security
 
@@ -62,38 +93,41 @@ Clients have one door to the server: a named callback. Before a handler runs, `s
 
 1. rate limits: all requests together, then a separate limit for each callback
 2. arguments against a schema: wrong types, NaN, huge numbers, markup and unknown names are refused
-3. the facility session and routing bucket the server put the player in
-4. ownership, crew permission or admin right
-5. distance, measured on the server to the laptop, rack, door or entrance
+3. that the character has finished loading (it waits a moment instead of refusing)
+4. the facility session and routing bucket the server put the player in
+5. ownership, crew right or admin right
+6. distance, measured on the server to the laptop, panel, rack, bench, door or entrance
 
-Prices, payouts, hashrates, delivery times, assembly times and serial numbers only exist on the server. Parts are reserved while somebody works with them, so two players can not use the same one. Players who keep sending refused requests are logged (`Config.Limits.strikes`), and dropped if you enable it.
+Prices, payouts, hashrates, faults, chip grades, work times and serial numbers only exist on the server. Parts are reserved while somebody works with them. Players who keep sending refused requests are logged (`Config.Limits.strikes`), and dropped if you enable it.
 
 ## Exports
 
 ```lua
 -- server
-exports.nz_grid:GetFacilities()          -- { { id, label, owner, tier, online, load }, ... }
-exports.nz_grid:GetPlayerFacility(src)   -- facility id the player is inside, or nil
-exports.nz_grid:GetCoinPrice('CDN')      -- shown ticker or stored id
+exports['nayzeee-cryptominig']:GetFacilities()          -- { { id, label, owner, tier, online, load }, ... }
+exports['nayzeee-cryptominig']:GetPlayerFacility(src)   -- facility id the player is inside, or nil
+exports['nayzeee-cryptominig']:GetCoinPrice('CDN')      -- shown ticker or stored id
 -- client
-exports.nz_grid:IsInside()               -- facility id or nil
-AddEventHandler('nz_grid:interior', function(inside) end)
+exports['nayzeee-cryptominig']:IsInside()               -- facility id or nil
+AddEventHandler('nayzeee-cryptominig:interior', function(inside) end)
 ```
 
 ## Good to know
 
-- **Performance.** Objects are local to the players inside. Outside, and while standing around inside, no per-frame loop runs. The two exceptions are placing something and the assembly steps.
+- **Performance.** Objects are local to the players inside. No per-frame loop runs outside or while standing around inside, only while placing, assembling, during a fire or with the thermal camera.
 - **Plain ESX inventory** has no item metadata. The database remembers which serial a player took out, so carried parts can only be used by the player who took them.
-- **Fans** switch to a powered model with motion-blurred blades instead of being rotated every frame.
-- **Spinning down a facility:** racks that run can not be moved, and generators, fans and air coolers can only be moved when they are switched off or every rig is off.
+- **Racks** can only be moved while they are stopped.
 
 ## Preview and tests
 
-Open `html/index.html` in a browser: `mock.js` fills every page with data produced by the real server code. Add `?view=` with `planner`, `picker`, `gpumix`, `market`, `storage`, `rigs`, `power`, `cooling`, `wallet`, `facility`, `infra`, `entrance`, `sale`, `invited`, `admin`, `gear`, `economy`, `coins`, `prices`, `bench`, `benchwork`, `placing`, `prompt` or `toasts`.
+Open `html/index.html` in a browser: `mock.js` fills every page with data produced by the real server code. Add `?view=` with a page name, see `tests/shots.mjs`.
 
 ```bash
-tests/run.sh                                        # syntax, server test, client test in three target modes (lua5.4, lua-dkjson, node)
-NZ_GRID_DB="/run/mysqld/mysqld.sock;testdb;root" lua5.4 tests/run.lua .   # same server test on a real, empty MariaDB database
-node tests/shots.mjs shots                          # screenshots and overflow check at 1080p and 720p (playwright)
-lua5.4 tests/gen_mock.lua . && lua5.4 tests/gen_install.lua .             # after changing the catalogue
+tests/run.sh                                   # syntax, server test, client test in three target modes (lua5.4, lua-dkjson, node)
+CRYPTOMINIG_DB="/run/mysqld/mysqld.sock;testdb;root" lua5.4 tests/run.lua .      # server test on a real, EMPTY MariaDB database
+CRYPTOMINIG_DB="/run/mysqld/mysqld.sock;testdb;root" lua5.4 tests/migrate.lua .  # the move from nz_grid. Deletes these tables first
+node tests/shots.mjs shots                     # screenshots and overflow check at 1080p and 720p (playwright)
+node tests/clicks.mjs requests.json            # presses every button
+lua5.4 tests/requests.lua . requests.json      # checks the recorded requests against the rules of the server
+lua5.4 tests/gen_mock.lua . && lua5.4 tests/gen_install.lua .                    # after changing the catalogue
 ```

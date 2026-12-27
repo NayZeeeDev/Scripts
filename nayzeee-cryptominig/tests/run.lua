@@ -688,6 +688,7 @@ do
     good(S.call(CREW, 'list:create', { serial = card, price = 3000 }), 'and a tested card') local V_ = Listings.View(b) ok(#V_ == 2 and not V_[1].mine, 'the buyer sees both')
     local lr, lc for _, l in ipairs(V_) do if l.kind == 'rig' then lr = l else lc = l end end ok(lr.proof.items.nz_gpu_f180 == 8 and lc.proof.q.grade == q.grade and lc.proof.repairs == 1, 'with parts, grade and history')
     bad(S.call(CREW, 'storage:take', { serial = card }), 'not in storage', 'an offered part can not be taken') bad(S.call(CREW, 'list:buy', { id = lr.id, price = 50000 }), 'your own', 'buying from yourself') bad(S.call(THIEF, 'list:buy', { id = lr.id, price = 1 }), 'changed', 'made-up price')
+    b.tier = 1 bad(S.call(THIEF, 'list:buy', { id = lr.id, price = 50000 }), 'needs a tier', 'a rig does not smuggle parts past the tier') b.tier = 5 S.advance(6000, 1000)
     local cash, m = g.s.cash, S.players[THIEF].fw.PlayerData.money.bank good(S.call(THIEF, 'list:buy', { id = lr.id, price = 50000 }), 'buy the rig') ok(g.s.cash - cash == 47500 and m - S.players[THIEF].fw.PlayerData.money.bank == 50000, 'money moves, 5% fee')
     ok(b.components[rk].state == 'storage' and Equipment.Parts(b, rk).gpu_08 and not g.components[rk] and Components.Crated(b, b.components[rk]), 'the rig arrives with its parts mounted') bad(S.call(THIEF, 'storage:resell', { serial = rk }), 'mounted', 'not sold as scrap by accident')
     at(THIEF, -2, 0.7) good(S.call(THIEF, 'place', { serial = rk, pos = pos(-2, 2) }), 'and is placed in one piece') ok(b.equipment[rk] and Equipment.World(b)[1].parts.gpu_08, 'with all cards') bdesk()
@@ -704,7 +705,10 @@ end
 do  -- freight
     desk() local m = S.players[CREW].fw.PlayerData.money.bank good(S.call(CREW, 'market:order', { items = { nz_gpu_f100 = 10 }, pickup = true }), 'self pickup') eq(m - S.players[CREW].fw.PlayerData.money.bank, math.floor(9500 * 0.88), '12% cheaper')
     local o = g.orders[#g.orders] S.advance(60000) ok(#g.orders > 0 and g.orders[#g.orders] == o, 'it does not deliver itself') desk() local cl = good(S.call(CREW, 'freight:claim', { id = o.id }), 'claim') eq(cl.crates, 2, 'two crates') S.call(CREW, 'leave') Facilities.Eject(CREW, true)
-    bad(S.call(CREW, 'freight:van'), 'far away', 'no van from afar') local D = Config.Freight S.players[CREW].pos = vector3(D.depot.x, D.depot.y, D.depot.z) good(S.call(CREW, 'freight:van'), 'van') good(S.call(CREW, 'freight:load'), 'first crate') bad(S.call(CREW, 'freight:load'), 'at a time', 'no crate spam') S.advance(3000) good(S.call(CREW, 'freight:load'), 'second crate')
+    bad(S.call(CREW, 'freight:van'), 'far away', 'no van from afar') local D = Config.Freight S.players[CREW].pos = vector3(D.depot.x, D.depot.y, D.depot.z) local J = Freight.jobs[o.id]
+    J.spawning = true bad(S.call(CREW, 'freight:van'), 'on its way', 'two quick requests give one van') J.spawning = nil
+    do local make = CreateVehicleServerSetter CreateVehicleServerSetter = function(...) Freight.jobs[o.id] = nil return make(...) end bad(S.call(CREW, 'freight:van'), 'no pickup', 'given up while the van spawns') CreateVehicleServerSetter = make ok(not next(S.vehicles), 'no van is left behind') Freight.jobs[o.id] = J S.advance(11000, 1000) end
+    good(S.call(CREW, 'freight:van'), 'van') good(S.call(CREW, 'freight:load'), 'first crate') bad(S.call(CREW, 'freight:load'), 'at a time', 'no crate spam') S.advance(3000) good(S.call(CREW, 'freight:load'), 'second crate')
     S.players[CREW].pos = vector3(DOOR.x, DOOR.y, DOOR.z) S.advance(3000) bad(S.call(CREW, 'freight:unload'), 'van is too far', 'crates do not fly') local v = next(S.vehicles) S.vehicles[v] = vector3(DOOR.x + 3, DOOR.y, DOOR.z) good(S.call(CREW, 'freight:unload'), 'unload') S.advance(3000) local fin = good(S.call(CREW, 'freight:unload'), 'unload') local n = 0 for _, c in pairs(g.components) do if c.item == 'nz_gpu_f100' then n = n + 1 end end ok(fin.done and n == 10 and not next(S.vehicles), 'ten cards in storage, van returned')
     good(S.call(CREW, 'enter', { id = id2 }), 'back in') desk()
 end
@@ -718,7 +722,9 @@ do  -- door
 end
 do  -- larger building
     desk() S.call(CREW, 'rig:power', { rig = tk, on = false }) for _, e in pairs(g.equipment) do if e.rig then e.rig.running = false end end Rigs.Refresh(g) local n0 = 0 for _ in pairs(g.equipment) do n0 = n0 + 1 end
-    good(S.call(CREW, 'shell:upgrade'), 'move into the warehouse') local n1 = 0 for _ in pairs(g.equipment) do n1 = n1 + 1 end ok(g.shell == 'mega' and n1 >= n0 - 1 and Core.sessions[CREW] == nil, ('equipment moves along (%d of %d)'):format(n1, n0)) for _, e in pairs(g.equipment) do local p = { x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent } ok(Placement.Check('mega', g.equipment, e.item, p, e.id), e.item .. ' stands correctly') end
+    local rc = Components.Create(b, 'nz_gpu_f100') local xr = Components.Create(g, 'nz_rack_10') Components.Put(g, xr, 'placed', xr.serial) g.equipment[xr.serial] = { id = xr.serial, item = 'nz_rack_10', x = 900, y = 900, z = 0, h = 0, level = 1, rig = { name = 'Lost', booted = false, running = false, profile = 'balanced', coin = 'CDR', dust = 0, rh = 100, ch = 100, riser = 'basic', cable = 'daisy' } }
+    rc.d.tn, rc.d.tl = ID3, 'Buyer' Components.Put(g, rc, 'installed', xr.serial, 'gpu_01') bad(S.call(CREW, 'list:create', { serial = xr.serial, price = 5000 }), 'rented', 'a rack with rented cards is not for sale') n0 = n0 + 1
+    good(S.call(CREW, 'shell:upgrade'), 'move into the warehouse') ok(b.components[rc.serial] and not rc.d.tn and rc.state == 'storage' and g.components[xr.serial].state == 'storage', 'a rack that does not fit sends its rented card home') local n1 = 0 for _ in pairs(g.equipment) do n1 = n1 + 1 end ok(g.shell == 'mega' and n1 >= n0 - 2 and Core.sessions[CREW] == nil, ('equipment moves along (%d of %d)'):format(n1, n0)) for _, e in pairs(g.equipment) do local p = { x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent } ok(Placement.Check('mega', g.equipment, e.item, p, e.id), e.item .. ' stands correctly') end
     eq(#Catalog.Circuits('mega'), 9, 'six rows, lighting, HVAC, aux')
 end
 

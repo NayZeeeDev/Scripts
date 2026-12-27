@@ -130,9 +130,9 @@ Core.Register('list:create', { args = { serial = V.serial, price = V.int(Config.
         if e.rig.running then return false, 'Stop the rig first' end
         if e.busy and next(e.busy) or f.fires[e.id] then return false, 'Somebody is working on this rack' end
         if Placement.Child(f.equipment, e.id) then return false, 'Take the rack on top away first' end
-        for _, p in pairs(Equipment.Parts(f, e.id)) do if p.d.tn then return false, 'There are rented cards in this rack' end end
     elseif c.state ~= 'storage' then return false, 'This part is not in storage' end
     local parts = f.partsOf[c.serial]
+    for _, p in pairs(parts or {}) do if p.d.tn then return false, 'There are rented cards in this rack' end end
     if parts and next(parts) then
         l.kind, l.name = 'rig', e and e.rig.name or Catalog.Items[c.item].label
         local low, hours, list, items = 100, 0, {}, {}
@@ -173,6 +173,7 @@ Core.Register('list:buy', { args = { id = V.serial, price = V.int(1, Config.Trad
     local c = from and from.components[l.serial]
     if not c or c.state ~= 'listed' then return false, 'This offer is gone' end
     if Catalog.Items[c.item].tier > f.tier then return false, ('Needs a tier %d facility'):format(Catalog.Items[c.item].tier) end
+    for _, p in pairs(from.partsOf[c.serial] or {}) do if Catalog.Items[p.item].tier > f.tier then return false, ('%s needs a tier %d facility'):format(Catalog.Items[p.item].label, Catalog.Items[p.item].tier) end end
     if not Components.HasSpace(f) then return false, 'The storage is full' end
     Listings.list[l.id] = nil -- nobody else can buy it while the money moves
     if not FW.Charge(ctx.src, l.price, 'hardware-marketplace') then Listings.list[l.id] = l return false, 'You can not afford this' end

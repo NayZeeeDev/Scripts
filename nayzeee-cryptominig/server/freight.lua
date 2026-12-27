@@ -58,10 +58,14 @@ Core.Register('freight:van', { facility = false, limit = { 3, 10000 } }, functio
     if not j then return false, 'You have no pickup' end
     if not near(ctx.src, F.depot, 25.0) then return false, 'You are too far away' end
     if j.van and DoesEntityExist(j.van) then return { net = NetworkGetNetworkIdFromEntity(j.van), plate = j.plate } end
+    if j.spawning then return false, 'The van is on its way' end
+    j.spawning = true
     local v = CreateVehicleServerSetter(joaat(F.model), 'automobile', F.van.x, F.van.y, F.van.z, F.van.h)
     local stop = GetGameTimer() + 5000
     while not DoesEntityExist(v) and GetGameTimer() < stop do Wait(50) end
+    j.spawning = nil
     if not DoesEntityExist(v) then return false, 'No van available right now' end
+    if mine(ctx.src) ~= j then DeleteEntity(v) return false, 'You have no pickup' end -- given up or left while it was spawning
     j.van, j.plate = v, ('MINE%04d'):format(math.random(0, 9999))
     SetVehicleNumberPlateText(v, j.plate)
     return { net = NetworkGetNetworkIdFromEntity(v), plate = j.plate }

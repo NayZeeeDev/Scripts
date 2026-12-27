@@ -372,7 +372,7 @@ Core.Register('shell:upgrade', { where = 'laptop', perm = 'owner', limit = { 2, 
     if not FW.Charge(ctx.src, n.price, 'facility-building') then return false, 'You can not afford this' end
     f.shell = n.id
     f.s.legacy = nil
-    local list, kept = {}, {}
+    local list, kept, leases = {}, {}, {}
     for _, e in pairs(f.equipment) do list[#list + 1] = e end
     table.sort(list, function(a, b) return (a.level or 1) < (b.level or 1) end)
     local moved = 0
@@ -385,11 +385,13 @@ Core.Register('shell:upgrade', { where = 'laptop', perm = 'owner', limit = { 2, 
             DB.SaveEquipment(f, e)
         else -- a rack goes into storage with its parts still mounted
             moved = moved + 1
+            for _, p in pairs(Equipment.Parts(f, e.id)) do if p.d.tn then leases[#leases + 1] = p end end
             DB.DeleteEquipment(e.id)
             Components.Put(f, f.components[e.id], 'storage')
         end
     end
     f.equipment = kept
+    for _, p in ipairs(leases) do Colo.End(f, p, 'The rack was moved out') end -- rented cards never go into somebody's storage
     DB.SaveFacility(f)
     DB.Ledger(f, ctx.id, 'building', -n.price, n.id)
     Log.Add(f, ctx, 'upgrade', 'Moved into the ' .. n.label)
