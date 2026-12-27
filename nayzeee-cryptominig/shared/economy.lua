@@ -1,7 +1,7 @@
 --[[
     nayzeee-cryptominig - the live economy. config.lua and catalog.lua are the starting point; values changed in
-    the admin panel are laid over them while the server runs. They are kept in the server's key-value
-    store, so no database table is involved.
+    the admin panel are laid over them while the server runs. They are kept in the
+    database (nayzeee_cryptominig_meta).
 ]]
 
 Economy = {}
@@ -27,11 +27,12 @@ local function ok(v, lim) return type(v) == 'number' and v == v and v >= lim[1] 
 
 --- Everything the panel can change, as it is right now
 function Economy.Get()
-    local out = { general = {}, tiers = {}, coins = {}, items = {}, infra = {} }
+    local out = { general = {}, tiers = {}, coins = {}, items = {}, supplies = {}, infra = {} }
     for k, f in pairs(Economy.General) do out.general[k] = f[3][f[4]] end
     for i = 1, Config.MaxTier do out.tiers[i] = { price = Config.TierPrice[i] or 0, racks = Config.TierRacks[i] } end
     for id, c in pairs(Config.Coins) do out.coins[id] = { price = c.price, min = c.min, max = c.max, yield = c.yield, swing = c.swing } end
     for id, d in pairs(Catalog.Items) do out.items[id] = d.price end
+    for id, d in pairs(Catalog.Supplies) do out.supplies[id] = d.price end
     for id, d in pairs(Config.Infrastructure) do out.infra[id] = d.price end
     return out
 end
@@ -66,6 +67,7 @@ function Economy.Clean(t, strict)
         end
     end
     for id in pairs(out.items) do put(out.items, id, sub('items')[id], PRICE, true) end
+    for id in pairs(out.supplies) do put(out.supplies, id, sub('supplies')[id], PRICE, true) end
     for id in pairs(out.infra) do put(out.infra, id, sub('infra')[id], PRICE, true) end
     if strict and bad then return nil end
     return out
@@ -80,6 +82,7 @@ function Economy.Apply(t)
     end
     for id, x in pairs(t.coins) do for k, v in pairs(x) do Config.Coins[id][k] = v end end
     for id, p in pairs(t.items) do Catalog.Items[id].price = p end
+    for id, p in pairs(t.supplies) do Catalog.Supplies[id].price = p end
     for id, p in pairs(t.infra) do Config.Infrastructure[id].price = p end
 end
 

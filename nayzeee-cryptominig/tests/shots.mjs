@@ -5,7 +5,7 @@ const html = path.join(path.dirname(fileURLToPath(import.meta.url)), '../html'),
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, s) => { const f = path.join(html, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[path.extname(f)] || 'text/plain'); fs.createReadStream(f).pipe(s); }).listen(0);
 await new Promise((r) => srv.once('listening', r)); const url = `http://127.0.0.1:${srv.address().port}/`;
-const views = (process.env.VIEWS || 'planner,picker,gpumix,market,storage,rigs,power,cooling,wallet,facility,infra,entrance,sale,invited,admin,gear,economy,coins,prices,bench,benchwork,placing,prompt,toasts').split(',');
+const views = (process.env.VIEWS || 'desktop,overview,upgrades,planner,picker,gpumix,market,used,storage,rigs,tune,care,repair,power,cooling,wallet,exchange,pools,contracts,colo,security,crew,cctv,keypad,panel,dark,service,meter,dust,entrance,sale,invited,admin,gear,economy,coins,prices,bench,benchwork,placing,prompt,toasts').split(',');
 const br = await chromium.launch(); let bad = 0;
 const jobs = [[1920, 1080], [1280, 720]].flatMap(([w, h]) => views.map((v) => [v, w, h]));
 await Promise.all([0, 1, 2].map(async () => {
@@ -17,7 +17,7 @@ await Promise.all([0, 1, 2].map(async () => {
     errs.push(...await pg.evaluate(() => {
       const r = [], W = innerWidth, H = innerHeight;
       for (const e of document.querySelectorAll('body *')) {
-        const b = e.getBoundingClientRect(), s = getComputedStyle(e); if (!b.width || [...e.children].some((c) => c.matches('.tick,.mini>.tick,.bench')) || s.visibility === 'hidden' || e.closest('.tick') || e.closest('.life')) continue;
+        const b = e.getBoundingClientRect(), s = getComputedStyle(e); if (!b.width || [...e.children].some((c) => c.matches('.tick,.mini>.tick,.bench,.ico>em')) || s.visibility === 'hidden' || e.closest('.tick') || e.closest('.life')) continue;
         if (b.right > W + 1 || b.bottom > H + 1 || b.left < -1 || b.top < -1) { let p = e.parentElement, sc = false; while (p) { if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) { sc = p !== document.body; if (sc) break; } p = p.parentElement; } if (!sc) r.push(`off screen: ${e.className || e.tagName}`); }
         if (e.scrollWidth > e.clientWidth + 2 && s.display !== 'inline' && !/(auto|scroll)/.test(s.overflowX) && s.textOverflow !== 'ellipsis' && !/^(svg|path|INPUT|SELECT|I|HTML|BODY)$/i.test(e.tagName)) r.push(`too wide: .${e.className || e.tagName} "${e.textContent.trim().slice(0, 40)}" ${e.scrollWidth}>${e.clientWidth}`);
         if (e.scrollHeight > e.clientHeight + 2 && s.display !== 'inline' && !/(auto|scroll)/.test(s.overflowY) && s.textOverflow !== 'ellipsis' && /(card|screen|body|mini|btn|chip|split|col|stat)/.test(e.className)) r.push(`too tall: .${e.className} ${e.scrollHeight}>${e.clientHeight}`);

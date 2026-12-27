@@ -147,5 +147,6 @@ Core.Register('bench:open', { args = { equip = V.serial }, where = 'equipment', 
     local busy, ms = {}, {}
     for slot, who in pairs(e.busy or {}) do if who ~= ctx.src then busy[slot] = true end end
     for cat in pairs(Config.Bench.seconds) do ms[cat] = Bench.Duration(f, cat) end
-    return { id = e.id, item = e.item, name = e.rig.name, slots = Catalog.Items[e.item].slots, gpus = gpus, mounted = mounted, stock = stock, ms = ms, booted = e.rig.booted, busy = busy }
+    return { id = e.id, item = e.item, name = e.rig.name, slots = Catalog.Items[e.item].slots, gpus = gpus, mounted = mounted, stock = stock, ms = ms, booted = e.rig.booted, busy = busy,
+        care = { riser = e.rig.riser, cable = e.rig.cable, rh = Sim.Round(e.rig.rh or 100), ch = Sim.Round(e.rig.ch or 100), kits = { riser = f.s.supplies.riser or 0, cable = f.s.supplies.cable or 0 } } }
 end)

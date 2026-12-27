@@ -65,7 +65,7 @@ function N.CreateDui(u) C.dui = u return 5 end
 function N.CreateRuntimeTxd() return 6 end
 function N.GetDuiHandle() return 'h' end
 function N.StartExpensiveSynchronousShapeTestLosProbe(...) C.probes = (C.probes or 0) + 1 return 1 end
-function N.GetShapeTestResult() if C.block then local e = C.block C.block = nil return 2, 1, 0, 0, e end return 2, 0, 0, 0, 0 end
+function N.GetShapeTestResult() if C.ground then return 2, 1, C.ground, vector3(0, 0, 1), 0 end if C.block then local e = C.block C.block = nil return 2, 1, 0, 0, e end return 2, 0, 0, 0, 0 end
 function N.GetScreenCoordFromWorldCoord() return true, .5, .5 end
 function N.IsControlJustPressed(_, k) return N.IsDisabledControlJustPressed(_, k) end
 function N.NetworkDoesNetworkIdExist() return true end
@@ -73,6 +73,7 @@ function N.NetworkGetEntityFromNetworkId(i) return i end
 function N.GetGameTimer() return S.ms end
 function N.IsDisabledControlPressed(_, k) return C.keys[k] == 'hold' end
 function N.IsDisabledControlJustPressed(_, k) if C.keys[k] == 'tap' then C.keys[k] = nil return true end return false end
+function N.DrawMarker(...) assert(select('#', ...) == 24, 'marker arguments') C.markers = (C.markers or 0) + 1 end
 function N.GetGameplayCamCoord() return C.cam.pos end
 function N.GetGameplayCamRot() return C.cam.rot end
 function N.CreateCamWithParams() return 99 end
@@ -287,7 +288,19 @@ end
 
 -- registry
 CreateThread(function() C.commands.gridadmin() end) run(500)
-ok(lastNui('open').page == 'admin', 'registry opens') ui('close') run(300)
+ok(lastNui('open').page == 'admin', 'registry opens')
+do -- sphere tool: aim, resize, set; the registry comes back with the position
+    for k in pairs(C.keys) do C.keys[k] = nil end local got C.ground = vector3(210.5, 300.25, 40.0) C.markers = 0
+    local function sphere(d) got = nil CreateThread(function() C.nuicb.sphere(d, function(x) got = x end) end) run(400) end
+    sphere({ h = 90, r = 5 })
+    ok(env.Sphere.active and C.markers > 0, 'the sphere is drawn')
+    C.keys[241] = 'tap' run(50) C.keys[241] = 'tap' run(50) C.keys[24] = 'tap' run(300)
+    ok(got and got.x == 210.5 and got.z == 41.0 and got.r == 5.5 and got.h == 90 and not env.Sphere.active, 'aimed position with the new size')
+    sphere({ h = 0, r = 5 }) C.keys[25] = 'tap' run(300)
+    ok(got and got.x == nil and not env.Sphere.active and env.Nui.open == 'admin', 'right click cancels, the registry stays open')
+    C.markers = 0 run(500) ok(C.markers == 0, 'nothing is drawn afterwards') C.ground = nil
+end
+ui('close') run(300)
 -- a crash inside: the next login starts at the entrance
 C.kvp['nayzeee-cryptominig:back'] = json.encode({ x = 100.0, y = 200.0, z = 30.0, h = 0.0 })
 P.pos = vector3(O.x, O.y, O.z)

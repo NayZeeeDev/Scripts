@@ -207,7 +207,7 @@ function Core.OwnBucket(b) return b > Config.Interior.bucketBase and b < Config.
 -- own. Height is checked separately because the position is taken at the hips or at the floor.
 function where.entrance(src, ctx)
     local p, e = Core.PlayerPos(src), ctx.f.entrance
-    if not p or not near2d(p, e, Config.Distance.entrance) or math.abs(p.z - e.z) > Config.Distance.entranceHeight then return false end
+    if not p or not near2d(p, e, e.r or Config.Distance.entrance) or math.abs(p.z - e.z) > Config.Distance.entranceHeight then return false end
     if Core.OwnBucket(GetPlayerRoutingBucket(src)) then
         -- standing at the door outside while still being filed as inside: left over from a crash or a teleport
         local s = Core.sessions[src]

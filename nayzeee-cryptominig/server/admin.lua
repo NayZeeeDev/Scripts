@@ -7,7 +7,7 @@ local function jobName(v) return v ~= nil and v ~= '' and v or nil end
 local FIELDS = {
     label = V.str(60, nil, 2), shell = V.key(Config.Shells), price = V.int(0, 100000000),
     tier = V.int(1, Config.MaxTier), maxTier = V.int(1, Config.MaxTier),
-    entrance = V.obj({ x = V.num(-10000, 10000), y = V.num(-10000, 10000), z = V.num(-500, 3000), h = V.num(-360, 360) }),
+    entrance = V.obj({ x = V.num(-10000, 10000), y = V.num(-10000, 10000), z = V.num(-500, 3000), h = V.num(-360, 360), r = V.optional(V.num(Config.Distance.entranceRadius[1], Config.Distance.entranceRadius[2])) }),
     job = V.optional(V.str(50, '^[%w_%-]*$', 0)), gang = V.optional(V.str(50, '^[%w_%-]*$', 0)),
     levels = V.map(V.key(Config.Infrastructure), V.int(1, Config.MaxTier), 7),
 }

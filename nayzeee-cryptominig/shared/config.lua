@@ -130,6 +130,7 @@ Config.Fallback = {
 
 -- ── Distances checked by the server (metres) ────────────────────────────────
 Config.Distance = {
+    entranceRadius = { 2.0, 15.0 }, -- smallest and largest zone the sphere tool allows for a single facility
     entrance = 6.0,             -- from the configured door position, along the ground
     entranceHeight = 5.0,       -- and up or down
     retries = 6,                -- looks again this often (250 ms apart) before an entrance or exit is refused

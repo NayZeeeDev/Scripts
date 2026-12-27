@@ -24,6 +24,7 @@ client_scripts {
     'client/nui.lua',
     'client/world.lua',
     'client/ghost.lua',
+    'client/sphere.lua',
     'client/bench.lua',
     'client/panel.lua',
     'client/service.lua',
