@@ -13,16 +13,21 @@ shared_scripts {
     'shared/sim.lua',
     'shared/placement.lua',
     'shared/assembly.lua',
+    'shared/view.lua',
     'shared/economy.lua',
 }
 
 client_scripts {
     'bridge/client.lua',
     'client/main.lua',
+    'client/room.lua',
     'client/nui.lua',
     'client/world.lua',
     'client/ghost.lua',
     'client/bench.lua',
+    'client/panel.lua',
+    'client/service.lua',
+    'client/freight.lua',
 }
 
 server_scripts {
@@ -58,6 +63,8 @@ files {
     'html/style.css',
     'html/app.js',
     'html/mock.js',
+    'html/fluid.html',
+    'html/sound/*.wav',
     'html/vendor/fa/css/fontawesome.min.css',
     'html/vendor/fa/css/solid.min.css',
     'html/vendor/fa/webfonts/fa-solid-900.woff2',

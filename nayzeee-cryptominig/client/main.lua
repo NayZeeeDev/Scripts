@@ -38,7 +38,7 @@ end
 
 --- Something else already has the player's attention
 function Grid.Busy()
-    return Nui.open ~= nil or Ghost.active or Bench.active or Grid.moving or IsPauseMenuActive() or IsEntityDead(PlayerPedId())
+    return Nui.open ~= nil or Ghost.active or Bench.active or Panel.open or Service.Busy() or Grid.moving or IsPauseMenuActive() or IsEntityDead(PlayerPedId())
 end
 
 local function origin() local o = Config.Interior.origin return vector3(o.x, o.y, o.z) end
@@ -46,7 +46,13 @@ Grid.Origin = origin
 
 function Grid.LoadModel(model)
     local hash = type(model) == 'number' and model or joaat(model)
-    if not IsModelInCdimage(hash) then return nil end
+    if not IsModelInCdimage(hash) then
+        -- not streamed: use the stand-in of the game
+        local other = Config.Fallback[model]
+        if not other then return nil end
+        hash = joaat(other)
+        if not IsModelInCdimage(hash) then return nil end
+    end
     RequestModel(hash)
     local stop = GetGameTimer() + 8000
     while not HasModelLoaded(hash) do
@@ -98,8 +104,6 @@ RegisterNetEvent('nayzeee-cryptominig:facilities', function(list)
 end)
 
 -- ── the interior ────────────────────────────────────────────────────────────
-local shellObj, laptopObj
-
 local function stand(p, h)
     local ped, o = PlayerPedId(), origin()
     SetEntityCoordsNoOffset(ped, o.x + p.x, o.y + p.y, o.z + (p.z or 0.0) + 1.0, false, false, false)
@@ -109,34 +113,7 @@ end
 
 local function clearRoom()
     World.Clear()
-    Target.Remove('laptop') Target.Remove('exit')
-    for _, e in pairs({ shellObj, laptopObj }) do if e and DoesEntityExist(e) then DeleteEntity(e) end end
-    shellObj, laptopObj = nil, nil
-end
-
-local function buildRoom(id)
-    local s, o = Config.Shells[id], origin()
-    local model = Grid.LoadModel(s.model)
-    if not model then return false end
-    shellObj = CreateObjectNoOffset(model, o.x, o.y, o.z, false, false, false)
-    FreezeEntityPosition(shellObj, true)
-    SetEntityHeading(shellObj, 0.0)
-    SetModelAsNoLongerNeeded(model)
-    local lm = Grid.LoadModel('nz_control_laptop')
-    local l = s.laptop
-    if lm then
-        laptopObj = CreateObjectNoOffset(lm, o.x + l.x, o.y + l.y, o.z + l.z, false, false, false)
-        SetEntityHeading(laptopObj, l.h)
-        FreezeEntityPosition(laptopObj, true)
-        SetModelAsNoLongerNeeded(lm)
-    end
-    Target.Box('laptop', vector3(o.x + l.x, o.y + l.y, o.z + l.z + 0.15), vector3(0.7, 0.7, 0.6), 0.0, {
-        { label = 'Use laptop', icon = 'laptop', onSelect = function() Nui.Laptop() end },
-    })
-    Target.Box('exit', vector3(o.x + s.door.x, o.y + s.door.y - 0.5, o.z + 1.1), vector3(1.4, 0.9, 2.2), 0.0, {
-        { label = 'Leave', icon = 'door-open', onSelect = function() Grid.Leave() end },
-    })
-    return true
+    Room.Clear()
 end
 
 local function goTo(e)
@@ -162,7 +139,7 @@ function Grid.Enter(id)
     SetResourceKvp('nayzeee-cryptominig:back', json.encode(d.back))
     FreezeEntityPosition(PlayerPedId(), true)
     Grid.inside = { id = id, shell = d.shell, label = d.label }
-    if not buildRoom(d.shell) then
+    if not Room.Build(d.shell) then
         clearRoom()
         Grid.inside, Grid.moving = nil, false
         FreezeEntityPosition(PlayerPedId(), false)
@@ -174,7 +151,9 @@ function Grid.Enter(id)
         return
     end
     stand(Config.Shells[d.shell].door, Config.Shells[d.shell].door.h)
+    Room.Apply(d.room, true)
     World.Apply(d.world)
+    Room.Furnish()
     Config.OnInterior(true)
     Wait(400)
     FreezeEntityPosition(PlayerPedId(), false)
@@ -194,6 +173,9 @@ local function outside(back)
     Nui.Close()
     Ghost.Cancel()
     Bench.Abort()
+    Panel.Close()
+    Service.Stop()
+    Room.CameraOff(0)
     Grid.moving = true
     if back then fade(true) end
     Grid.inside = nil
@@ -214,10 +196,13 @@ end
 -- the server put us out: removed from the crew, facility deleted, or (without a position) we are already somewhere else
 RegisterNetEvent('nayzeee-cryptominig:leave', function(back) outside(back) end)
 
-RegisterNetEvent('nayzeee-cryptominig:world', function(list)
+RegisterNetEvent('nayzeee-cryptominig:world', function(list, room)
     if not Grid.inside then return end
+    Room.Apply(room)
     World.Apply(list)
+    Room.Furnish()
     Bench.Refresh()
+    Panel.Refresh()
 end)
 
 RegisterNetEvent('nayzeee-cryptominig:useItem', function(item, serial)
@@ -285,6 +270,9 @@ Bridge.OnUnload(function()
         Nui.Close()
         Ghost.Cancel()
         Bench.Abort()
+        Panel.Close()
+        Service.Stop()
+        Room.CameraOff(0)
         Grid.inside = nil
         clearRoom()
         Config.OnInterior(false)
@@ -295,7 +283,9 @@ AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     Target.Clear()
     for _, b in ipairs(blips) do RemoveBlip(b) end
+    Freight.Stop()
     if Grid.inside then
+        Room.CameraOff(0)
         local back = GetResourceKvpString('nayzeee-cryptominig:back')
         clearRoom()
         Ghost.Cancel()

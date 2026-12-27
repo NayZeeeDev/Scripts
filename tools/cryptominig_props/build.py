@@ -198,6 +198,28 @@ def ytd_xml(items):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>' + '\n'.join(out) + '</TextureDictionary>\n'
 
 
+def frame_boxes(g):
+    """Solid parts of a rack that can stand between the camera and a seat: (centre, size)."""
+    p = props
+    H, hx, hy, w = p.rack_height(g), p.RACK_W / 2 - p.POST / 2, p.RACK_D / 2 - p.POST / 2, p.POST
+    n = p.RACK_TIERS[g]
+    out = [((sx * hx, sy * hy, H / 2), (w, w, H)) for sx in (-1, 1) for sy in (-1, 1)]
+    levels = [p.FOOT + w / 2 + .005] + [p.BAY - w / 2 + t * p.TIER for t in range(n)] + [H - w / 2]
+    for z in levels:
+        out += [((0, sy * hy, z), (p.RACK_W, w, w)) for sy in (-1, 1)] + [((sx * hx, 0, z), (w, p.RACK_D, w)) for sx in (-1, 1)]
+    out += [((sx * hx, 0, (levels[0] + levels[1]) / 2), (.006, p.RACK_D, levels[1] - levels[0])) for sx in (-1, 1)]
+    for t in range(n):
+        z = p.BAY + t * p.TIER
+        out += [((0, y, z + .001), (p.RACK_W - .08, .024, .020)) for y in (-.145, .065)] + [((0, -.045, z + .001), (p.RACK_W - .08, .05, .006))]
+    return out
+
+
+def tank_boxes():
+    W, D, H = 1.70, .78, 1.04
+    return [((0, D / 2 - .02, .55), (W, .04, H)), ((-W / 2 + .02, 0, .55), (.04, D, H)), ((W / 2 - .02, 0, .55), (.04, D, H)), ((0, -D / 2 + .02, .17), (W, .04, .17)), ((0, -D / 2 + .02, H - .045), (W, .05, .11)),
+            ((-W / 2 + .05, -D / 2 + .02, .55), (.10, .04, H)), ((W / 2 - .05, -D / 2 + .02, .55), (.10, .04, H)), ((0, -.02, .433), (W - .08, .05, .02)), ((0, -.15, .395), (W - .08, .022, .022)), ((0, .13, .395), (W - .08, .022, .022))]
+
+
 def laptop_screen():
     from meshlib import rot
     R = rot(rx=-18)                       # same hinge as in props.laptop
@@ -232,6 +254,9 @@ def lua_props(res):
         L.append(f'    {g} = {{')
         L += [f'        {k} = {n3(v)},' for k, v in b.items()]
         L.append('    },')
+    L += ['}', '', '-- what can stand between the camera and a seat: centre x, y, z, size x, y, z', 'Props.Frame = {']
+    for n, bx in [('nz_rack_%d' % g, frame_boxes(g)) for g in (10, 20, 30)] + [('nz_tank_12', tank_boxes())]:
+        L.append('    %s = { %s },' % (n, ', '.join('{ %s }' % ', '.join(f6(float(v)) for v in (*c, *s)) for c, s in bx)))
     L += ['}', '', '-- screws that hold a part down: relative to that part\'s own seat', 'Props.Screws = {',
           '    mobo = { %s },' % ', '.join(n3((x, y, props.SCREW_Z)) for x, y in props.SCREWS),
           '    m2 = { %s },' % n3((.0395, 0, .004)),

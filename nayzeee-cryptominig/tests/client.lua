@@ -56,7 +56,20 @@ function N.IsPauseMenuActive() return false end
 function N.IsEntityDead() return false end
 function N.NetworkIsPlayerActive() return true end
 function N.PlayerId() return 0 end
-function N.GetPedBoneIndex(_, b) assert(b == 57005) return 5 end
+function N.GetPedBoneIndex(_, b) assert(b == 57005 or b == 60309) return 5 end
+function N.GetModelDimensions() return vector3(-.4, -.3, 0), vector3(.4, .3, 1) end
+function N.GetAspectRatio() return 16 / 9 end
+function N.HasNamedPtfxAssetLoaded() return true end
+function N.StartParticleFxLoopedOnEntity(_, e) ent(e) return 77 end
+function N.CreateDui(u) C.dui = u return 5 end
+function N.CreateRuntimeTxd() return 6 end
+function N.GetDuiHandle() return 'h' end
+function N.StartExpensiveSynchronousShapeTestLosProbe(...) C.probes = (C.probes or 0) + 1 return 1 end
+function N.GetShapeTestResult() if C.block then local e = C.block C.block = nil return 2, 1, 0, 0, e end return 2, 0, 0, 0, 0 end
+function N.GetScreenCoordFromWorldCoord() return true, .5, .5 end
+function N.IsControlJustPressed(_, k) return N.IsDisabledControlJustPressed(_, k) end
+function N.NetworkDoesNetworkIdExist() return true end
+function N.NetworkGetEntityFromNetworkId(i) return i end
 function N.GetGameTimer() return S.ms end
 function N.IsDisabledControlPressed(_, k) return C.keys[k] == 'hold' end
 function N.IsDisabledControlJustPressed(_, k) if C.keys[k] == 'tap' then C.keys[k] = nil return true end return false end
@@ -75,7 +88,8 @@ function N.RegisterCommand(n, fn) C.commands[n] = fn end
 function N.SetTimeout(ms, fn) CreateThread(function() Wait(ms) fn() end) end
 for _, n in ipairs({ 'FreezeEntityPosition', 'SetEntityCollision', 'SetEntityVisible', 'SetEntityLocallyInvisible', 'SetEntityAlpha', 'ResetEntityAlpha', 'SetEntityDrawOutline', 'SetEntityDrawOutlineColor', 'DisableControlAction', 'TaskPlayAnim', 'StopAnimTask', 'TaskTurnPedToFaceEntity', 'ClearPedTasks', 'RequestAnimDict',
     'DoScreenFadeOut', 'DoScreenFadeIn', 'SetGameplayCamRelativeHeading', 'RequestCollisionAtCoord', 'RenderScriptCams', 'DestroyCam', 'PointCamAtCoord', 'SetCamActive', 'SetCamActiveWithInterp', 'PlaySoundFrontend', 'SetBlipSprite', 'SetBlipColour', 'SetBlipScale', 'SetBlipAsShortRange',
-    'BeginTextCommandSetBlipName', 'AddTextComponentSubstringPlayerName', 'EndTextCommandSetBlipName', 'RemoveBlip', 'RegisterKeyMapping' }) do N[n] = function() end end
+    'SetTimecycleModifier', 'SetTimecycleModifierStrength', 'ClearTimecycleModifier', 'SetRainLevel', 'SetEntityRotation', 'PlaceObjectOnGroundProperly', 'SetCamNearClip', 'TaskTurnPedToFaceCoord', 'RequestNamedPtfxAsset', 'UseParticleFxAsset', 'StartParticleFxNonLoopedAtCoord', 'StopParticleFxLooped',
+    'CreateRuntimeTextureFromDuiHandle', 'AddReplaceTexture', 'RemoveReplaceTexture', 'DestroyDui', 'SetTextFont', 'SetTextScale', 'SetTextColour', 'SetTextCentre', 'SetTextOutline', 'BeginTextCommandDisplayText', 'EndTextCommandDisplayText', 'SetBlipRoute', 'BeginTextCommandSetBlipName', 'AddTextComponentSubstringPlayerName', 'EndTextCommandSetBlipName', 'RemoveBlip', 'RegisterKeyMapping' }) do N[n] = function() end end
 function N.DrawPoly(...) assert(select('#', ...) == 13) C.lines = (C.lines or 0) + 1 end
 function N.DrawLine(...) assert(select('#', ...) == 10) C.lines = (C.lines or 0) + 1 end
 function N.Wait(ms) if (ms or 0) == 0 then C.frames = C.frames + 1 coroutine.yield(16) else coroutine.yield(ms) end end
@@ -133,9 +147,16 @@ local O = Config.Interior.origin
 ok(env.Grid.inside and P.bucket == Config.Interior.bucketBase + 1 and math.abs(P.pos.x - O.x) < 1, 'inside, in the own bucket')
 ok(C.kvp['nayzeee-cryptominig:back'] ~= nil, 'way back is remembered')
 local seat = Config.Shells.industrial.seat
+local function pose(m) local n = 0 for _, e in pairs(C.entities) do if e.model == 'h_' .. m then n = n + 1 end end return n end
 local function at(x, y) P.pos = vector3(O.x + x, O.y + y, O.z + 1) end
+ok(pose('nz_shell_industrial') == 1 and pose('nz_shell_industrial_lights') == 0 and pose('nz_breaker_box') == 1 and pose('nz_breaker_toggle') == 6 and pose('nz_beacon_off') == 1, 'a new hall is dark: panel, six small breakers, no lamps')
+ok(pose('prop_pallettruck_01') == 1, 'furniture of the game stands around')
+at(-6, 5.2) ok(use('Breaker panel'), 'panel can be used') run(1200)
+ok(lastNui('panel').data and #lastNui('panel').data.list == 6 and C.focus, 'panel opens')
+do local r CreateThread(function() C.nuicb['panel:set']({ circuit = 'main', on = true }, function(x) r = x end) end) run(3500) ok(r and r.ok and pose('nz_shell_industrial_lights') == 1 and pose('nz_beacon_green') == 1 and pose('nz_beacon_off') == 0, 'the lever brings the lamps on, the beacon turns green') local snd for _, m in ipairs(C.nui) do if m.action == 'sound' and m.name == 'lever_on' then snd = true end end ok(snd, 'with a clunk') end
+ui('close') run(1000) ok(not C.focus and not env.Panel.open, 'panel closes')
 at(seat.x, seat.y)
-ok(use('Use laptop'), 'laptop can be used')
+ok(use('Use laptop'), 'laptop can be used') run(1200)
 ok(lastNui('open').page == 'laptop', 'laptop opens')
 ok(ui('project', { build = { rack = 'nz_rack_10', gpus = { nz_gpu_f140 = 4 }, profile = 'balanced' }, now = { load = 1, capacity = 10, cooling = 5, network = 1, shell = 'compact' }, prices = {} }).best == 'VNT', 'planner figures')
 ok(not ui('request', { name = 'admin:open' }).ok and not ui('request', { name = 'enter', args = { id = 1 } }).ok, 'the page can only pass on listed requests')
@@ -194,12 +215,13 @@ ok(bad == 0, 'every part is on a seat of the rack')
 -- cancel in the middle of a step
 local r CreateThread(function() C.nuicb['bench:install']({ slot = 'gpu_03', serial = part('nz_gpu_f100'), item = 'nz_gpu_f100' }, function(x) r = x end) end) run(600) C.keys[177] = 'tap' run(1500)
 ok(r and not r.ok and not f.equipment[rack].busy.gpu_03 and part('nz_gpu_f100'), 'cancelling frees the slot and the part')
+ok((C.probes or 0) > 20, 'the sight lines were probed')
 ui('close') run(400)
 ok(not env.Bench.active and not C.focus, 'bench closes')
 
 -- running, visuals, idle cost
 at(seat.x, seat.y) run(700)
-ok(use('Use laptop'), 'back at the laptop')
+ok(use('Use laptop'), 'back at the laptop') run(1000)
 ok(req('rig:boot', { rig = rack }).data.pass, 'first boot')
 ok(req('rig:power', { rig = rack, on = true }).ok, 'start') run(1500)
 local lit = 0 for _, e in pairs(C.entities) do if e.model == 'h_nz_rack_led_on' or e.model == 'h_nz_gpu_f100_on' or e.model == 'h_nz_cooling_bank_on' then lit = lit + 1 end end
@@ -209,6 +231,23 @@ at(-3, -0.1) run(2000)
 aim(-3, 1, 0.3)
 if MODE == 'none' then run(700) ok(#(lastNui('prompt').labels or {}) == 0, 'looking at the powered rack offers nothing') aim(-3, 1, 1.4) run(700) ok((lastNui('prompt').labels or {})[1] == 'Open bench', 'looking up selects the rack on top')
 else local n = 0 for _, o in pairs(C.zones) do for _, x in ipairs(o) do if x.label == 'Relocate' and x.canInteract() then n = n + 1 end end end ok(n == 2, 'a powered rack offers no relocation (' .. n .. ')') end
+-- care: repair bench, dust, fire, thermal camera, fading
+do
+    local real = f.levels.storage
+    P.fw.PlayerData.money.bank = 9e6 at(seat.x, seat.y) S.call(1, 'market:order', { items = { nz_repair_bench = 1, nz_tool_chest = 1, nz_tank_12 = 1, nz_exhaust_fan = 1 }, supplies = { air = 2, paste = 2, pads = 2, spares = 4, co2 = 1 } }) run(330000)
+    place('nz_repair_bench', 4, 1) place('nz_tool_chest', 6, 3)
+    place('nz_exhaust_fan', 3, 6.4) local fan for _, e in pairs(f.equipment) do if e.item == 'nz_exhaust_fan' then fan = e end end ok(fan and fan.y == 6.5 and fan.h == 0, 'wall equipment snaps to the wall')
+    at(4, -0.2) run(700) CreateThread(function() for id, e in pairs(env.World.list) do if e.item == 'nz_repair_bench' then env.Service.Open(id) end end end) run(1000)
+    local sv = lastNui('service').data ok(sv and #sv.parts > 0 and C.focus, 'repair bench opens') local card = part('nz_gpu_f100')
+    ui('service:show', { item = 'nz_gpu_f100' }) run(100) local r CreateThread(function() C.nuicb['service:do']({ kind = 'bench', serial = card }, function(x) r = x end) end) run(12000) ok(r and r.ok and r.data.grade, 'benchmark shows a grade')
+    r = nil CreateThread(function() C.nuicb['service:do']({ kind = 'measure', serial = card }, function(x) r = x end) end) run(4500) ok(#lastNui('meter').points == 4, 'four test points') ui('service:answer', { point = 0 }) run(2500) ok(r and r.ok and r.data.right, 'measured: nothing wrong')
+    ui('close') run(900) ok(not C.focus and not env.Service.Busy(), 'bench closed')
+    f.equipment[rack].rig.dust = 60 Facilities.Sync(f) run(1200) ok(pose('nz_dust_10') == 1, 'dust can be seen')
+    at(-3, -0.2) CreateThread(function() env.Service.Dust(rack) end) run(1200) ok(lastNui('dust').level == 60 and C.focus, 'compressed air game') ui('dust:puff', { x = 0.3, y = 0.4 }) run(5000) ui('dust:done', { clean = 95 }) run(3000) ok(f.equipment[rack].rig.dust == 0 and pose('nz_dust_10') == 0 and not C.focus, 'the rack is clean')
+    Fire.Start(f, rack) run(1500) ok(env.World.list[rack].fire, 'the fire is drawn') CreateThread(function() env.Service.Extinguish(rack) end) run(7000) ok(not f.fires[rack] and not env.World.list[rack].fire, 'put out by hand')
+    CreateThread(function() env.Service.Thermal() end) run(600) C.lines = 0 run(300) ok(C.lines > 0, 'thermal picture') C.keys[177] = 'tap' run(300) C.lines = 0 run(300) ok(C.lines == 0 and not env.Service.Busy(), 'and it is put away')
+    f.equipment[rack].rig.fault, f.equipment[rack].rig.booted = nil, true f.equipment[rack].rig.running = true Facilities.Sync(f) run(800)
+end
 -- put out by the server while placing
 at(0, -1) aim(0, 0) ui('place', { item = 'nz_rack_10', serial = part('nz_rack_10') }) run(300) ok(env.Ghost.active, 'placing')
 Facilities.Eject(1) run(3000)
@@ -230,6 +269,8 @@ C.frames = 0 run(10000)
 ok(C.frames == 0, 'no per-frame loop while idle inside: ' .. C.frames)
 at(seat.x, seat.y) use('Use laptop') C.frames = 0 run(5000) ok(C.frames == 0, 'no per-frame loop with the laptop open: ' .. C.frames) ui('close') run(300)
 
+-- CCTV, then a self pickup
+at(seat.x, seat.y) use('Use laptop') run(1200) ui('cctv', { index = 2 }) ok(env.Nui.cctv, 'camera picture') ui('cctv', { index = 0 }) ok(not env.Nui.cctv, 'and back') ui('close') run(900)
 -- leaving
 local door = Config.Shells.industrial.door
 at(door.x, door.y) run(500)
@@ -239,6 +280,10 @@ ok(count() == 0, 'nothing is left behind (' .. count() .. ')')
 ok(C.kvp['nayzeee-cryptominig:back'] == nil, 'way back is forgotten')
 run(5000) C.frames = 0 run(20000)
 ok(C.frames == 0, 'no per-frame loop outside: ' .. C.frames)
+
+do
+    CreateThread(function() env.Freight.Start({ crates = 2, depot = Config.Freight.depot, entrance = { x = 100.0, y = 200.0, z = 30.0, h = 0 }, label = 'Dock' }) end) run(300) ok(env.Freight.job and lastNui('freight').data.crates == 2, 'freight job') env.Freight.Stop() run(100) ok(not env.Freight.job and count() == 0, 'freight cleared')
+end
 
 -- registry
 CreateThread(function() C.commands.gridadmin() end) run(500)

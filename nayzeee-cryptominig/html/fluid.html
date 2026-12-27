@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><body style="margin:0;overflow:hidden;background:transparent"><canvas id="c" width="256" height="256"></canvas><script>
+// moving fluid with bubbles for the immersion tanks. Drawn off-screen and laid over the fluid texture.
+const c = document.getElementById('c'), x = c.getContext('2d'), N = 256, B = Array.from({ length: 46 }, () => ({ x: Math.random() * N, y: Math.random() * N, r: 1 + Math.random() * 4.5, v: 14 + Math.random() * 34, p: Math.random() * 6 }));
+let last = 0;
+function draw(t) {
+  if (t - last > 40) {
+    const d = Math.min(.1, (t - last) / 1000); last = t;
+    x.clearRect(0, 0, N, N); x.fillStyle = 'rgba(18,176,164,.34)'; x.fillRect(0, 0, N, N);
+    for (let k = 0; k < 6; k++) { x.strokeStyle = 'rgba(170,255,246,.10)'; x.lineWidth = 7; x.beginPath(); for (let i = 0; i <= N; i += 16) x.lineTo(i, k * 43 + 10 * Math.sin(i / N * 6.283 * 2 + t / 900 + k)); x.stroke(); }
+    for (const b of B) { b.y -= b.v * d; if (b.y < -8) { b.y = N + 8; b.x = Math.random() * N; } const px = b.x + Math.sin(t / 400 + b.p) * 3; x.fillStyle = 'rgba(200,255,250,.30)'; x.beginPath(); x.arc(px, b.y, b.r, 0, 7); x.fill(); x.strokeStyle = 'rgba(230,255,253,.75)'; x.lineWidth = 1; x.stroke(); }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></body></html>

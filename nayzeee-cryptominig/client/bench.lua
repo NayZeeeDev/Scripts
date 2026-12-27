@@ -6,7 +6,13 @@
 
 Bench = { active = nil }
 
-local cam, abort
+local cam, abort, job
+local faded = {} -- equipment that was made transparent for the current step
+
+local function unfade()
+    for id in pairs(faded) do World.Fade(id) end
+    faded = {}
+end
 
 function Bench.Abort()
     abort = true
@@ -16,6 +22,7 @@ function Bench.Abort()
         ClearPedTasks(PlayerPedId())
         SendNUIMessage({ action = 'bench' })
     end
+    unfade()
     if cam then RenderScriptCams(false, true, 400, true, false) DestroyCam(cam, false) cam = nil end
     SendNUIMessage({ action = 'hints' })
 end
@@ -24,7 +31,7 @@ local function rackEntity() return Bench.active and World.Entity(Bench.active) e
 
 local function off(ent, v) return GetOffsetFromEntityInWorldCoords(ent, v[1] + 0.0, v[2] + 0.0, v[3] + 0.0) end
 
---- Moves the camera so that it looks at a point in rack space
+--- Glides to a viewpoint in rack space
 local function look(at, from, fov, ms)
     local ent = rackEntity()
     if not ent then return end
@@ -34,6 +41,7 @@ local function look(at, from, fov, ms)
     local x = math.max(o.x - s.w / 2 + 0.15, math.min(o.x + s.w / 2 - 0.15, p.x))
     local y = math.max(o.y - s.d / 2 + 0.15, math.min(o.y + s.d / 2 - 0.15, p.y))
     local n = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', x, y, p.z, 0.0, 0.0, 0.0, fov or 48.0, false, 2)
+    SetCamNearClip(n, 0.03)
     PointCamAtCoord(n, t.x, t.y, t.z)
     if cam then
         SetCamActiveWithInterp(n, cam, ms or 600, 1, 1)
@@ -44,12 +52,43 @@ local function look(at, from, fov, ms)
         RenderScriptCams(true, true, ms or 600, true, false)
     end
     cam = n
+    return vector3(x, y, p.z), t
+end
+
+--- Close-up of a point on the rack. The viewpoint is worked out from the frame and everything that is
+--- already mounted (shared/view.lua). What still stands in between, the frame itself or a rack next to
+--- it, turns transparent for this step only.
+local function focus(at, wide, lean, fov, far)
+    local id, e = Bench.active, World.list[Bench.active]
+    if not e then return end
+    unfade()
+    local model = Catalog.Items[e.item].model
+    local from, blocked = View.Best(at, View.Solids(model, e.parts, job and job.slot), wide, lean, far)
+    if not from then return end
+    if blocked > 0 then faded[id] = true World.Fade(id, 110, true) end
+    local p, t = look(at, from, fov, 480)
+    -- anything else of the room between the camera and the seat
+    local tries = 0
+    while p and tries < 4 do
+        tries = tries + 1
+        local ray = StartExpensiveSynchronousShapeTestLosProbe(p.x, p.y, p.z, t.x, t.y, t.z, 16, PlayerPedId(), 4)
+        local _, hit, _, _, ent = GetShapeTestResult(ray)
+        if hit ~= 1 and hit ~= true then break end
+        local other
+        for oid in pairs(World.list) do if oid ~= id and World.Entity(oid) == ent then other = oid end end
+        if not other or faded[other] then break end
+        faded[other] = true
+        World.Fade(other, 60)
+        SetEntityCollision(ent, false, false) -- so that the next probe looks past it
+        SetTimeout(50, function() if DoesEntityExist(ent) then SetEntityCollision(ent, true, true) end end)
+    end
 end
 
 local function overview()
     local e = World.list[Bench.active]
     if not e then return end
     local _, _, h = Placement.Size(e.item)
+    unfade()
     look({ 0.18, 0.0, h * 0.42 }, { -0.75, -1.75, h * 0.62 + 0.45 }, 52.0, 700)
 end
 
@@ -62,7 +101,7 @@ local function send()
 end
 
 function Bench.Open(id)
-    if Bench.active or Nui.open or not World.Entity(id) then return end
+    if Grid.Busy() or not World.Entity(id) then return end
     Bench.active, abort = id, false
     if not send() then Bench.active = nil return end
     local ped, ent = PlayerPedId(), World.Entity(id)
@@ -92,7 +131,6 @@ local function anim()
 end
 
 -- ── one job: the part, its small parts and everything that has to go afterwards ─────
-local job
 
 local function spawn(model)
     local hash = Grid.LoadModel(model)
@@ -146,7 +184,8 @@ function STEP.place(s, ms)
     local lift = job.cat == 'gpu' and 0.16 or front and 0.02 or 0.10
     local pull = front and 0.40 or 0.06
     local a = job.mounts[job.seats[1]]
-    look(a, front and { a[1] - 0.35, a[2] - 0.95, a[3] + 0.45 } or { a[1] - 0.20, a[2] - 0.55, a[3] + 0.42 }, 44.0, 500)
+    local gpu = job.cat == 'gpu'
+    focus({ a[1], a[2] - (gpu and 0.12 or 0.0), a[3] + (gpu and 0.09 or 0.03) }, gpu and 0.02 or 0.05, gpu and 25 or 32, 44.0, front and { 0.64, 0.80 } or { 0.52, 0.64, 0.80 })
     local objs = {}
     for i, name in ipairs(job.seats) do
         local e = spawn(job.def.model)
@@ -165,7 +204,7 @@ end
 --- The load plate over the processor socket swings on its hinge
 function STEP.latch(s, ms)
     local at = job.mounts.latch_slot
-    look({ at[1], at[2] - 0.03, at[3] }, { at[1] + 0.06, at[2] - 0.36, at[3] + 0.28 }, 38.0, 450)
+    focus({ at[1], at[2] - 0.03, at[3] }, 0.03, 38, 40.0)
     if not job.latch then hide('latch') job.latch = spawn('nz_cpu_latch') end
     if not job.latch then return false end
     return play(ms, true, function(t)
@@ -177,7 +216,7 @@ end
 --- Both levers of the memory slots tilt outwards or back
 function STEP.clips(s, ms)
     local a, b = job.mounts.clip_slot_1, job.mounts.clip_slot_2
-    look({ a[1], (a[2] + b[2]) / 2, a[3] }, { a[1] - 0.10, a[2] - 0.30, a[3] + 0.28 }, 38.0, 450)
+    focus({ a[1], (a[2] + b[2]) / 2, a[3] }, 0.03, 40, 40.0)
     if not job.clips then hide('clip1') hide('clip2') job.clips = { spawn('nz_ram_clips'), spawn('nz_ram_clips') } end
     if #job.clips < 2 then return false end
     return play(ms, true, function(t)
@@ -189,7 +228,7 @@ end
 
 function STEP.cooler(_, ms)
     local at = job.mounts.cooler_slot
-    look(at, { at[1] - 0.18, at[2] - 0.46, at[3] + 0.32 }, 42.0, 450)
+    focus(at, 0.04, 34, 42.0)
     local e = spawn('nz_cpu_cooler')
     if not e then return false end
     return play(ms, true, function(t, bob) attach(e, at[1], at[2], at[3] + 0.11 * (1 - ease(t)) + bob * (1 - t)) end)
@@ -201,7 +240,7 @@ local BASE = { mobo = { 'mb_slot' }, cooler = { 'cooler_slot' }, m2 = { 'm2_slot
 function STEP.screw(s, ms)
     local b, o = job.mounts[BASE[s.set][s.unit]], Props.Screws[s.set][s.index]
     local at, front = { b[1] + o[1], b[2] + o[2], b[3] + o[3] }, Props.ScrewAxis[s.set] == 'front'
-    look(at, front and { at[1] - 0.22, at[2] - 0.40, at[3] + 0.14 } or { at[1] - 0.14, at[2] - 0.36, at[3] + 0.24 }, 40.0, 450)
+    focus(at, 0.012, front and 15 or 35, 40.0, { 0.34, 0.42, 0.52 })
     local screw = spawn('nz_rack_screw')
     if not job.driver then job.driver = spawn(Config.Bench.screwdriver.model) end
     if not screw or not job.driver then return false end
@@ -216,6 +255,41 @@ function STEP.screw(s, ms)
             attach(job.driver, at[1], at[2], at[3] + reach, 180.0, 0, -turn)
         end
     end)
+    return ok
+end
+
+--- A pea of compound in the middle of the processor
+function STEP.paste(_, ms)
+    local m = job.mounts.cpu_slot
+    local at = { m[1], m[2], m[3] + Props.Size.nz_cpu_chip[3] }
+    focus(at, 0.02, 42, 36.0, { 0.34, 0.42 })
+    local e = spawn('nz_paste_syringe')
+    if not e then return false end
+    local ok = play(ms, true, function(t, bob)
+        local r = 0.007 * math.sin(math.min(1.0, t) * math.pi)
+        attach(e, at[1] + math.cos(t * 12.6) * r, at[2] + math.sin(t * 12.6) * r, at[3] + 0.002 + (t <= 0 and 0.03 + bob or 0.0), 12.0, 0, 0)
+    end)
+    if DoesEntityExist(e) then DeleteEntity(e) end
+    return ok
+end
+
+--- Riser into its socket below the card
+function STEP.riser(_, ms)
+    local at = job.mounts[job.seats[1]]
+    focus({ at[1], at[2] - 0.05, at[3] }, 0.02, 30, 42.0)
+    local e = spawn('nz_riser_cable')
+    if not e then return false end
+    return play(ms, false, function(t) attach(e, at[1], at[2], at[3] - 0.012 + 0.07 * (1 - ease(t)), 0, 0, 0) end)
+end
+
+--- Power cable into the back of the card
+function STEP.plug(_, ms)
+    local at = job.mounts[job.seats[1]]
+    local d = Props.Size[job.def.model]
+    local e = spawn('nz_meter_probe')
+    if not e then return false end
+    local ok = play(ms, false, function(t) attach(e, at[1], at[2] - d[2] * 0.30, at[3] + d[3] + 0.002 + 0.06 * (1 - ease(t)), 0, 0, 0) end)
+    if DoesEntityExist(e) then DeleteEntity(e) end
     return ok
 end
 
@@ -245,6 +319,8 @@ function Bench.Install(slot, serial, item)
         done = STEP[s.kind](s, s.seconds * scale)
     end
     if mine.driver and DoesEntityExist(mine.driver) then DeleteEntity(mine.driver) end
+    unfade()
+    job = nil
     SendNUIMessage({ action = 'hints' })
     SendNUIMessage({ action = 'benchStep' })
     StopAnimTask(PlayerPedId(), Config.Bench.screwdriver.dict, Config.Bench.screwdriver.anim, 2.0)

@@ -26,7 +26,7 @@ local function aimedColumn(cam, dir, o, ignore)
         local x, y, z = cam.x + dir.x * t - o.x, cam.y + dir.y * t - o.y, cam.z + dir.z * t - o.z
         if z < 0 then return nil end
         for id, e in pairs(World.list) do
-            if id ~= ignore and Catalog.Items[e.item].cat == 'rack' and Placement.Distance(e, x, y) < 0.02 then
+            if id ~= ignore and Catalog.Items[e.item].cat == 'rack' and not Catalog.Items[e.item].immersion and Placement.Distance(e, x, y) < 0.02 then
                 local _, _, h = Placement.Size(e.item)
                 if z >= e.z and z <= e.z + h + 0.25 then
                     local top, child = e, Placement.Child(World.list, e.id)
@@ -119,7 +119,7 @@ local function run(item, start, ignore)
 
         local cam, dir = camRay()
         local me = GetEntityCoords(ped)
-        local base = def.cat == 'rack' and not free and aimedColumn(cam, dir, o, ignore)
+        local base = def.cat == 'rack' and not def.immersion and not free and aimedColumn(cam, dir, o, ignore)
         if base then
             local s = Placement.StackOn(base)
             pos = { x = s.x, y = s.y, z = s.z, h = s.h, parent = s.parent }
@@ -134,13 +134,18 @@ local function run(item, start, ignore)
             if not free then x, y = snap(x, Config.Placement.grid), snap(y, Config.Placement.grid) heading = snap(heading, Config.Placement.rotateSnap) % 360 end
             pos = { x = x, y = y, z = 0.0, h = heading }
         end
+        if Catalog.Cat[def.cat].wall then
+            local wl = Placement.OnWall(Grid.inside.shell, item, pos.x, pos.y)
+            pos = { x = wl.x, y = wl.y, z = wl.z, h = wl.h }
+        end
         SetEntityCoordsNoOffset(ent, o.x + pos.x, o.y + pos.y, o.z + pos.z, false, false, false)
         SetEntityHeading(ent, pos.h)
         valid, why = Placement.Check(Grid.inside.shell, World.list, item, pos, ignore)
         -- corners and neighbours only change when the preview does
         local key = ('%.3f|%.3f|%.3f|%.1f'):format(pos.x, pos.y, pos.z, pos.h)
         if key ~= last then
-            last, box, near = key, Placement.Corners(pos.x, pos.y, w, d, pos.h), aligned(pos, ignore)
+            local bx, by = Placement.Centre(item, pos.x, pos.y, pos.h)
+            last, box, near = key, Placement.Corners(bx, by, w, d, pos.h), aligned(pos, ignore)
             top = math.min(room, def.cat == 'rack' and max(pos.z + h, h * 3) or pos.z + h + 0.6)
         end
         guides(o, pos, box, top, near, cam, valid == true)

@@ -297,3 +297,40 @@ Work.Kind('repair', { where = 'service', perm = 'build', seconds = 10.0,
         Log.Add(ctx.f, ctx, 'care', ('Repaired %s %s'):format(Catalog.Items[c.item].label, c.serial))
         return { cond = Sim.Round(c.cond, 1) }
     end })
+
+--- Everything the repair bench panel shows
+Core.Register('service:open', { where = 'service', perm = 'build', limit = { 12, 5000 } }, function(ctx)
+    local list = {}
+    for _, c in pairs(ctx.f.components) do
+        local cat = Catalog.Items[c.item].cat
+        if c.state == 'storage' and (cat == 'gpu' or cat == 'cpu' or cat == 'psu' or cat == 'cooling') and not Components.Crated(ctx.f, c) then list[#list + 1] = Components.One(c) end
+    end
+    table.sort(list, function(a, b) if (a.fault ~= nil) ~= (b.fault ~= nil) then return a.fault ~= nil end return a.cond == b.cond and a.serial < b.serial or a.cond < b.cond end)
+    return { parts = list, supplies = ctx.f.s.supplies }
+end)
+
+--- What a thermal camera sees: temperature per rack, cards that stick out, hot cables
+Core.Register('thermal', { where = 'inside', perm = 'member', limit = { 6, 5000 } }, function(ctx)
+    local f, out, has = ctx.f, {}, false
+    for _, e in pairs(f.equipment) do if Catalog.Items[e.item].cat == 'tools' then has = true end end
+    if not has then return false, 'The thermal camera is in the tool chest' end
+    local live = f.live or Rigs.Refresh(f)
+    for id, e in pairs(f.equipment) do
+        local s = live.stats[id]
+        if s then
+            local on, spots = Rigs.Active(f, e), {}
+            local base = on and s.core or f.temp
+            if on then
+                for slot, c in pairs(Equipment.Parts(f, id)) do
+                    if Catalog.SlotCategory(slot) == 'gpu' then
+                        local extra = (100 - (c.d.p or 100)) * 0.18 + (c.d.f == 'fan' and 16 or 0) + (Silicon.Of(c).therm - 1) * 40
+                        if extra > 5 then spots[slot] = Sim.Round(base + extra) end
+                    end
+                end
+            end
+            local wire = on and Rigs.Wiring(e.rig, s.each) or 0
+            out[#out + 1] = { id = id, temp = f.fires[id] and 320 or Sim.Round(base), spots = spots, wire = wire, note = f.fires[id] and 'fire' or wire > 1 and 'cables' or (e.rig.dust or 0) > 50 and 'dust' or next(spots) and 'cards' or nil }
+        end
+    end
+    return out
+end)
