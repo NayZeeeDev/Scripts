@@ -1,0 +1,657 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CMapTypes>
+  <extensions/>
+  <archetypes>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="45"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.35000" y="-0.85000" z="0.00000"/>
+      <bbMax x="0.35000" y="0.87500" z="1.11293"/>
+      <bsCentre x="0.00000" y="0.01250" z="0.55647"/>
+      <bsRadius value="0.98405"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_basin</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_basin</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_basin</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.20000" y="-0.20000" z="0.00000"/>
+      <bbMax x="0.20000" y="0.21000" z="0.60500"/>
+      <bsCentre x="0.00000" y="0.00500" z="0.30250"/>
+      <bsRadius value="0.36209"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_bin</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_bin</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_bin</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="45"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.30600" y="-0.33670" z="0.00000"/>
+      <bbMax x="0.30600" y="0.41974" z="1.09495"/>
+      <bsCentre x="0.00000" y="0.04152" z="0.54748"/>
+      <bsRadius value="0.65513"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_chair</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_chair</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_chair</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="60"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.33250" y="-0.26250" z="0.00000"/>
+      <bbMax x="0.33250" y="0.27700" z="1.62601"/>
+      <bsCentre x="0.00000" y="0.00725" z="0.81301"/>
+      <bsRadius value="0.90017"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_kiosk</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_kiosk</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_kiosk</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="45"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.46500" y="-0.40061" z="-0.00104"/>
+      <bbMax x="0.46500" y="0.35000" z="0.84977"/>
+      <bsCentre x="0.00000" y="-0.02531" z="0.42436"/>
+      <bsRadius value="0.66072"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_lounge</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_lounge</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_lounge</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="45"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.57500" y="-0.26000" z="-0.00049"/>
+      <bbMax x="0.57500" y="0.26000" z="1.19900"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.59925"/>
+      <bsRadius value="0.81885"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_nail_desk</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_nail_desk</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_nail_desk</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="50"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.59750" y="-0.21750" z="0.00000"/>
+      <bbMax x="0.59750" y="0.21750" z="1.85000"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.92500"/>
+      <bsRadius value="1.12011"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_rack</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_rack</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_rack</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="60"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.96000" y="-0.31000" z="0.00000"/>
+      <bbMax x="0.96000" y="0.35000" z="1.04000"/>
+      <bsCentre x="0.00000" y="0.02000" z="0.52000"/>
+      <bsRadius value="1.13391"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_reception</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_reception</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_reception</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40"/>
+      <flags value="131104"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.22016" y="-0.25425" z="0.00000"/>
+      <bbMax x="0.26600" y="0.25425" z="0.83000"/>
+      <bsCentre x="0.02292" y="0.00000" z="0.41500"/>
+      <bsRadius value="0.49680"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_stool</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_stool</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_stool</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.06800" y="-0.08750" z="-0.01200"/>
+      <bbMax x="0.06800" y="0.06800" z="0.04200"/>
+      <bsCentre x="0.00000" y="-0.00975" z="0.01500"/>
+      <bsRadius value="0.08240"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_bowl</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_bowl</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_bowl</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.23000" y="-0.17150" z="-0.15150"/>
+      <bbMax x="0.23000" y="0.17200" z="0.15150"/>
+      <bsCentre x="0.00000" y="0.00025" z="0.00000"/>
+      <bsRadius value="0.32021"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_box</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_box</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_box</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_0</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_0</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_0</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_1</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_1</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_1</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_2</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_2</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_2</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_3</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_3</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_3</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_4</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_4</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_4</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03200" y="-0.03200" z="0.00000"/>
+      <bbMax x="0.03200" y="0.03340" z="0.18400"/>
+      <bsCentre x="0.00000" y="0.00070" z="0.09200"/>
+      <bsRadius value="0.09668"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_dye_5</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_dye_5</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_dye_5</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.01180" y="-0.01162" z="-0.18270"/>
+      <bbMax x="0.02269" y="0.12105" z="0.09500"/>
+      <bsCentre x="0.00545" y="0.05471" z="-0.04385"/>
+      <bsRadius value="0.15380"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_efile</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_efile</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_efile</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.01350" y="-0.01375" z="-0.03000"/>
+      <bbMax x="0.01350" y="0.01375" z="0.04600"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.00800"/>
+      <bsRadius value="0.03985"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_glue</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_glue</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_glue</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.17567" y="-0.15948" z="0.00017"/>
+      <bbMax x="0.15459" y="0.11821" z="0.02178"/>
+      <bsCentre x="-0.01054" y="-0.02063" z="0.01097"/>
+      <bsRadius value="0.17868"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_hair_floor</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary></physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_hair_floor</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.13676" y="-0.14277" z="0.00017"/>
+      <bbMax x="0.12101" y="0.13364" z="0.01986"/>
+      <bsCentre x="-0.00787" y="-0.00456" z="0.01001"/>
+      <bsRadius value="0.14784"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_hair_seat</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary></physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_hair_seat</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.01868" y="-0.00550" z="-0.05623"/>
+      <bbMax x="0.01868" y="0.02000" z="0.04000"/>
+      <bsCentre x="0.00000" y="0.00725" z="-0.00812"/>
+      <bsRadius value="0.05171"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_nail_clipper</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_nail_clipper</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_nail_clipper</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.01000" y="-0.00080" z="-0.09000"/>
+      <bbMax x="0.01000" y="0.00320" z="0.09000"/>
+      <bsCentre x="0.00000" y="0.00120" z="0.00000"/>
+      <bsRadius value="0.09002"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_nail_file</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_nail_file</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_nail_file</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.01760" y="-0.01760" z="0.00000"/>
+      <bbMax x="0.01760" y="0.01760" z="0.08400"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.04200"/>
+      <bsRadius value="0.04531"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_polish</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_polish</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_polish</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.00850" y="-0.00850" z="-0.03800"/>
+      <bbMax x="0.00850" y="0.00850" z="0.05800"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.01000"/>
+      <bsRadius value="0.04800"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_polish_brush</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_polish_brush</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_polish_brush</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.04118" y="-0.00520" z="-0.07624"/>
+      <bbMax x="0.03615" y="0.00520" z="0.11749"/>
+      <bsCentre x="-0.00251" y="0.00000" z="0.02063"/>
+      <bsRadius value="0.10386"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_scissors</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_scissors</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_scissors</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.55000" y="0.00100" z="-0.29000"/>
+      <bbMax x="0.55000" y="0.17000" z="0.49000"/>
+      <bsCentre x="0.00000" y="0.08550" z="0.10000"/>
+      <bsRadius value="0.67625"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_shelf</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_shelf</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_shelf</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="40"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.21000" y="-0.00900" z="-0.12000"/>
+      <bbMax x="0.21000" y="0.00900" z="0.22700"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.05350"/>
+      <bsRadius value="0.27035"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_sign</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_sign</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_sign</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="20"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.03100" y="-0.20228" z="-0.27618"/>
+      <bbMax x="0.05609" y="0.03100" z="0.09550"/>
+      <bsCentre x="0.01254" y="-0.08564" z="-0.09034"/>
+      <bsRadius value="0.22145"/>
+      <hdTextureDist value="10.0"/>
+      <name>nz_salon_sprayer</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_sprayer</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_sprayer</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.02500" y="-0.00800" z="-0.10000"/>
+      <bbMax x="0.02500" y="0.00800" z="0.09600"/>
+      <bsCentre x="0.00000" y="0.00000" z="-0.00200"/>
+      <bsRadius value="0.10014"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_tint_brush</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_tint_brush</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_tint_brush</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.07650" y="-0.04650" z="0.00000"/>
+      <bbMax x="0.07650" y="0.04650" z="0.01800"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.00900"/>
+      <bsRadius value="0.08871"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_tip_tray</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_tip_tray</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_tip_tray</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="25"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.20000" y="-0.12000" z="0.00000"/>
+      <bbMax x="0.20000" y="0.12000" z="0.13300"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.06650"/>
+      <bsRadius value="0.23991"/>
+      <hdTextureDist value="12.5"/>
+      <name>nz_salon_uv_lamp</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_uv_lamp</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_uv_lamp</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="30"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.04680" y="-0.02650" z="-0.10900"/>
+      <bbMax x="0.04680" y="0.30000" z="0.10146"/>
+      <bsCentre x="0.00000" y="0.13675" z="-0.00377"/>
+      <bsRadius value="0.18575"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_vac_body</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_vac_body</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_vac_body</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="35"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.07000" y="0.00000" z="0.01931"/>
+      <bbMax x="0.07000" y="0.09500" z="1.08000"/>
+      <bsCentre x="0.00000" y="0.04750" z="0.54965"/>
+      <bsRadius value="0.53469"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_vac_dock</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_vac_dock</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_vac_dock</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="30"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.13500" y="0.28913" z="-0.77750"/>
+      <bbMax x="0.13500" y="0.63400" z="0.07322"/>
+      <bsCentre x="0.00000" y="0.46157" z="-0.35214"/>
+      <bsRadius value="0.46801"/>
+      <hdTextureDist value="15.0"/>
+      <name>nz_salon_vac_ext</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_vac_ext</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_vac_ext</assetName>
+      <extensions/>
+    </Item>
+    <Item type="CBaseArchetypeDef">
+      <lodDist value="15"/>
+      <flags value="32"/>
+      <specialAttribute value="0"/>
+      <bbMin x="-0.02195" y="-0.02195" z="-0.05500"/>
+      <bbMax x="0.02195" y="0.02195" z="0.15295"/>
+      <bsCentre x="0.00000" y="0.00000" z="0.04898"/>
+      <bsRadius value="0.10412"/>
+      <hdTextureDist value="7.5"/>
+      <name>nz_salon_whisk</name>
+      <textureDictionary>nz_salon_props</textureDictionary>
+      <clipDictionary/>
+      <drawableDictionary/>
+      <physicsDictionary>nz_salon_whisk</physicsDictionary>
+      <assetType>ASSET_TYPE_DRAWABLE</assetType>
+      <assetName>nz_salon_whisk</assetName>
+      <extensions/>
+    </Item>
+  </archetypes>
+  <name>nz_salon_props</name>
+  <dependencies/>
+  <compositeEntityTypes itemType="CCompositeEntityType"/>
+</CMapTypes>

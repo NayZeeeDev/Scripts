@@ -1,0 +1,48 @@
+local sv = boot(); local a = join(sv, 1, 'Ana', true); local b = join(sv, 2, 'Cleo')
+local desk = at(sv, 'reception')
+refused(2, 'book:create', { kind = 'cut', req = { cut = 'alana' } }, 'booking while closed')
+openSalon(sv, 1); sv.S.shift.nextAt = math.huge; tp(1, desk)
+refused(2, 'book:create', { kind = 'cut', req = { cut = 'mullet' } }, 'a cut that is not on the menu')
+Sim.bank(2, 100); refused(2, 'book:create', { kind = 'cut', req = { cut = 'alana' } }, 'booking without the money'); check(not sv.S.bookings[2], 'nothing left behind'); Sim.bank(2, 1000)
+local r = Sim.page(2, 'book:create', { kind = 'cut', req = { cut = 'alana' } }); eq(r.res.price, 260, 'price comes from the menu'); eq(bankOf(2), 740, 'price is held')
+assert(Sim.untilTrue(function() return a.last.alert end, 3000), 'staff not alerted'); check(not b.last.alert, 'only staff are alerted')
+assert(call(2, 'book:cancel')); eq(bankOf(2), 1000, 'cancelling refunds everything')
+Sim.page(2, 'book:create', { kind = 'cut', req = { cut = 'alana' } })
+refused(2, 'book:accept', { id = 2 }, 'accepting your own booking')
+local before = bankOf(1)
+assert(Sim.page(1, 'book:accept', { id = 2 }).ok, 'accept failed'); refused(1, 'book:accept', { id = 2 }, 'accepting twice')
+assert(Sim.untilTrue(function() return b.last.chair end, 5000), 'customer not called to the chair')
+tp(1, sv.Logic.offset(at(sv, 'chairs', 1), 0, -0.85)); assert(Sim.untilTrue(function() return a.cam end, 30000), 'no camera: ' .. (Sim.errors[1] or ''))
+for i, l in ipairs({ 42, 46, 30 }) do assert(call(1, 'hair:snip', { s = i, len = l })) end
+Sim.untilTrue(function() return false end, 5000); a.bot.press[191] = true; a.Haircut = a.Haircut
+aim(a, a.Hair.frame(Sim.players[2].ped).top - Sim.vec(0, 0, 0.1)); a.bot.click = true
+local f = a.Hair.frame(Sim.players[2].ped); aim(a, f.top + f.back * 0.04 - Sim.vec(0, 0, 0.28)); a.bot.click = true; Sim.untilTrue(function() return false end, 400); a.bot.press[191] = true
+assert(Sim.untilTrue(function() return a.last.results and b.last.results end, 20000), 'no results: ' .. (Sim.errors[1] or ''))
+local s, c = a.last.results, b.last.results
+check(s.score < 80 and s.score > 50, 'a short right side scores ' .. s.score); eq(c.paid, sv.Logic.gross(260, s.score), 'customer pays by grade'); eq(bankOf(2), 1000 - c.paid, 'the rest is returned')
+eq(s.tip, 0, 'no automatic tip'); eq(bankOf(1), before + s.gross, 'stylist who owns the salon keeps it all')
+refused(2, 'book:tip', { amount = 9999 }, 'an odd tip'); assert(call(2, 'book:tip', { amount = 50 })); eq(bankOf(1), before + s.gross + 50, 'tip goes to the stylist in full'); refused(2, 'book:tip', { amount = 50 }, 'tipping twice')
+eq(Sim.json.decode(Sim.sql('scalar', 'SELECT hair FROM nz_salon_looks')).cut, 'alana', 'cut is saved to the character'); eq(Sim.ents[Sim.players[2].ped].comp[2], 11, 'and worn')
+-- a customer who leaves mid-service
+Sim.page(1, 'results:close'); Sim.page(2, 'results:close'); Sim.untilTrue(function() return false end, 10000, 50)
+tp(1, desk); tp(2, desk); local had = bankOf(2)
+Sim.page(2, 'book:create', { kind = 'nails', req = { shape = 'coffin', polish = 'navy', length = 18 } }); assert(Sim.page(1, 'book:accept', { id = 2 }).ok)
+Sim.spawn(function() sv.S.leave(2) end); assert(Sim.untilTrue(function() return not sv.S.sessions[1] end, 5000), 'service not stopped'); Sim.untilTrue(function() return not a.Svc.active end, 10000)
+check(not a.Svc.active, 'stylist is freed'); assert(call(2, 'sync')); eq(bankOf(2), had, 'full refund waits for the next login')
+-- kiosk
+Sim.untilTrue(function() return false end, 1000); local k = at(sv, 'kiosk'); tp(2, k); local own = bankOf(1)
+refused(2, 'kiosk:print', { shape = 'round', colour = 'mint', design = 'dragons' }, 'an unknown design')
+press(2, 'Print your own nails'); Sim.untilTrue(function() return b.last.kiosk end, 5000)
+local pr = Sim.page(2, 'kiosk:print', { shape = 'coffin', colour = 'hot_pink', design = 'butterfly' }); assert(pr.ok, pr.err); eq(bankOf(2), had - 250, 'design costs $250'); eq(bankOf(1), own + 125, 'half goes to the owner')
+tp(1, k); refused(1, 'kiosk:open', nil, 'using it while it prints')
+assert(Sim.untilTrue(function() return Sim.players[2].state.nzNails end, 20000), 'nails not printed'); eq(Sim.players[2].state.nzNails.d, 'butterfly', 'nails are worn')
+Sim.untilTrue(function() return not b.C.busy end, 10000); local n = a.drawn; Sim.untilTrue(function() return false end, 3000); check(a.drawn > n, 'another player sees them')
+Sim.spawn(b.commands.checknails); assert(Sim.untilTrue(function() return b.cam end, 5000), 'no nail camera: ' .. (Sim.errors[1] or '')); Sim.untilTrue(function() return false end, 500)
+b.bot.press[24] = true; check(Sim.untilTrue(function() return not b.cam end, 3000), '/checknails opens and closes')
+tp(2, k); assert(call(2, 'kiosk:print', { shape = 'round', colour = 'mint', design = 'none' })); eq(bankOf(2), had - 400, 'plain costs $150')
+Sim.untilTrue(function() return false end, 10000, 50); assert(call(2, 'kiosk:remove')); check(Sim.players[2].state.nzNails == nil, 'nails removed'); check(Sim.sql('scalar', 'SELECT nails FROM nz_salon_looks') == nil, 'and forgotten')
+-- admin tools
+refused(2, 'setup:save', { key = 'bin', value = { x = 1, y = 1, z = 1, w = 0 } }, 'a player moving stations')
+tp(1, at(sv, 'door')); assert(call(1, 'shift:toggle')); refused(1, 'setup:save', { key = 'bin', value = { x = 1, y = 0 / 0, z = 1, w = 0 } }, 'a broken position')
+assert(call(1, 'setup:save', { key = 'bin', value = { x = 1, y = 2, z = 3, w = 0 } })); eq(Sim.json.decode(Sim.sql('scalar', 'SELECT layout FROM nz_salon')).bin.y, 2, 'layout saved')
+for _, cmd in ipairs({ 'salonexport', 'salonprops' }) do sv.commands[cmd](1, {}) end; Sim.untilTrue(function() return false end, 500); check(Sim.log:find('Config.Layout = {', 1, true), 'layout exports')
