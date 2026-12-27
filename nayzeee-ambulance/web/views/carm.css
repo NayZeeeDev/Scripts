@@ -1,0 +1,3 @@
+.v-carm .pip{position:absolute;right:1.5rem;top:1.5rem;width:29rem;background:var(--dock);border:1px solid var(--line-2);border-radius:var(--r-l);overflow:hidden;animation:none}
+.v-carm .pip header{display:flex;align-items:center;gap:.5rem;height:2.3rem;padding:0 .75rem;font-size:.8rem} .v-carm .pip header b{font-weight:500} .v-carm .pip header i{width:.5rem;height:.5rem;border-radius:50%;background:var(--bad);animation:lv 1.4s infinite} @keyframes lv{50%{opacity:.25}}
+.v-carm .pip canvas{display:block;width:100%} .v-carm .pip.pick{border-color:var(--accent)} .v-carm .pip.pick canvas{cursor:crosshair}

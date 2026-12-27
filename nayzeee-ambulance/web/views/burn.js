@@ -2,7 +2,7 @@
    A minor burn needs no graft: cool → clean → dressing. A thermal camera picture sits in the top right corner. */
 UI.view('burn', (() => {
   const MM = .001, clamp = UI.clamp, lerp = UI.lerp, t = UI.t;
-  const SPEED = [18, 42], STRIP = 70;           // dermatome: good speed (mm/s), strip length (mm)
+  const SPEED = [18, 42], STRIP = 56;           // dermatome: good speed (mm/s), strip length (mm), cut towards you
   const NX = 40, NY = 26;
   let C, S, w, dock, d, g, root, dress, therm, bench;
 
@@ -126,13 +126,13 @@ UI.view('burn', (() => {
     S.markers.clear();
     bench.el.hidden = g.step !== 'mesh';
     const tool = { cool: 'saline', excise: 'scalpel', harvest: 'dermatome', lay: null }[g.step] || null;
-    S.tools.use(tool, tool === 'dermatome' ? { yaw: -Math.PI / 2 } : undefined);
+    S.tools.use(tool);
     if (g.step === 'harvest') {
-      g.cut = g.cut || 0; g.front = -STRIP / 2; g.donorT = -g.ry - 46;
+      g.cut = g.cut || 0; g.from = -g.ry - 26 - STRIP; g.front = g.from;
       S.controls.limits.pan = .12;
-      S.controls.frame(uv(0, g.donorT), .17, { instant: false, pitch: 1.15 });
-      S.markers.set('a', { uv: uv(-STRIP / 2, g.donorT), kind: 'ring', size: .006, color: 0x2fd3c6, pulse: true });
-      S.markers.set('b', { uv: uv(STRIP / 2, g.donorT), kind: 'dashed', size: .006, color: 0xffffff, opacity: .6 });
+      S.controls.frame(uv(0, g.from + STRIP * .62), .19, { instant: false, pitch: 1.2 });
+      S.markers.set('b', { uv: uv(0, g.from + STRIP), kind: 'dashed', size: .006, color: 0xffffff, opacity: .6 });
+      S.markers.set('a', { uv: uv(0, g.front), kind: 'ring', size: .007, color: 0x2fd3c6, pulse: true });
     } else if (g.step !== 'dress') S.controls.frame([.5, .5], g.view, { instant: false, pitch: 1.2 });
     if (g.step === 'mesh') { g.crank = g.crank || 0; drawBench(); }
     if (g.step === 'lay' && !g.sheet) buildGraft();
@@ -168,19 +168,19 @@ UI.view('burn', (() => {
       g.left = clamp(g.dead.sum('eschar') / g.dead0, 0, 1);
       if (g.left < .06 && !C.lmb) { S.layers.clear('eschar'); return next(); }
     } else if (g.step === 'harvest') {
-      const lane = Math.abs(ht - g.donorT) < 14;
-      if (C.lmb && hit && lane && (g.running || Math.abs(hs - g.front) < 12)) {
+      const lane = Math.abs(hs) < 16;
+      if (C.lmb && hit && lane && (g.running || Math.abs(ht - g.front) < 14)) {
         g.running = true;
-        const adv = Math.min(Math.max(0, hs - g.front), 90 * dt);
+        const adv = Math.min(Math.max(0, ht - g.front), 90 * dt);
         g.speed = lerp(g.speed || 0, adv / Math.max(dt, .001), 1 - Math.exp(-dt * 9));
         if (adv > 0) {
-          for (let x = 0; x < adv; x += 1.2) { const at = uv(g.front + x, g.donorT); S.layers.paint('wet', at, [2 * MM, 22 * MM], .5, { hardness: .7 }); S.layers.paint('blood', at, [1.6 * MM, 21 * MM], .07, { hardness: .6, grain: .8, grainScale: 180 }); }
-          g.front += adv; g.cut = (g.front + STRIP / 2) / STRIP;
+          for (let x = 0; x < adv; x += 1.2) { const at = uv(0, g.front + x); S.layers.paint('wet', at, [22 * MM, 2 * MM], .5, { hardness: .7 }); S.layers.paint('blood', at, [21 * MM, 1.6 * MM], .09, { hardness: .6, grain: .8, grainScale: 180 }); }
+          g.front += adv; g.cut = (g.front - g.from) / STRIP;
           g.sc.hit(g.speed > SPEED[1] ? .35 : g.speed < SPEED[0] * .5 ? .6 : 1);
           if (g.speed > SPEED[1] * 1.35 && !(g.fast > g.now)) { g.fast = g.now + 1.5; dock.flash(t('burn.slower'), 'warn'); }
         }
-        S.markers.set('a', { uv: uv(g.front, g.donorT), kind: 'ring', size: .006, color: 0x2fd3c6, pulse: true });
-        if (g.cut >= 1) { S.tools.press(false); return next(); }
+        S.markers.set('a', { uv: uv(0, g.front), kind: 'ring', size: .007, color: 0x2fd3c6, pulse: true });
+        if (g.cut >= 1) { S.tools.press(false); C.lmb = false; return next(); }
       } else { g.running = false; g.speed = 0; if (C.lmb && !(g.fast > g.now)) { g.fast = g.now + 2; dock.flash(t('burn.on_ring'), 'warn'); } }
     } else if (g.step === 'mesh') {
       if (g.holdCrank && g.mesh) { g.crank = Math.min(1, g.crank + dt / 2.6); drawBench(); if (Math.floor(g.crank * 24) !== g.click) { g.click = Math.floor(g.crank * 24); UI.sound.tick(); } if (g.crank >= 1) return next(); }
@@ -250,7 +250,7 @@ UI.view('burn', (() => {
     await UI.game.finish({ score: Math.round(clamp(g.sc.value * 100, 0, 100)), temp: g.temp, staples: (g.spots || []).filter(p => p.done).length, mesh: g.mesh });
   }
   const snap = () => C.lmb || g.holdCrank || (g.step === 'dress' && g.dr?.state === 'carried') ? null
-    : { i: g.i, temp: g.temp, left: g.left ?? 1, cut: g.step === 'harvest' ? g.cut : 1, mesh: g.mesh || 0, placed: !!g.sheet?.placed, smooth: g.sheet?.smooth || 0, staples: (g.spots || []).map(p => p.done ? 1 : 0), sc: g.sc.state };
+    : { i: g.i, temp: g.temp, left: g.left ?? 1, mesh: g.mesh || 0, placed: !!g.sheet?.placed, smooth: g.sheet?.smooth || 0, staples: (g.spots || []).map(p => p.done ? 1 : 0), sc: g.sc.state };
 
   return {
     async open(p, r0) {

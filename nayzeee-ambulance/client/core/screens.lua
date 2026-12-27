@@ -28,9 +28,10 @@ function S.Set(key, data, share)
         live[key] = d
         EMS.UI.Screen(key, d)
         CreateThread(function()             -- the page needs a moment before it can listen
-            for _ = 1, 12 do
+            for n = 1, 12 do
                 Wait(250)
                 if live[key] ~= d then return end
+                if n <= 4 then d.send('locale', EMS.LocaleFor('board', 'priority', 'checkin')) end
                 d.send('data', d.last)
             end
         end)
