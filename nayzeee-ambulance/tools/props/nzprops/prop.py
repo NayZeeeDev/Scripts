@@ -337,7 +337,14 @@ def build_prop(spec: PropSpec, out_root: str, quick=False):
                            "material": {"kind": "emissive", "name": texname, "emissive": img}})
         tex_summary.append({"name": texname, "size": list(size), "screen": True})
 
-    xml, (bmin, bmax, center, radius), (cmin, cmax) = drawable_xml(name, geoms, textures, b.shapes)
+    # vertex colours: a light ambient occlusion on top of the baked one, so contact areas stay dark at Med / Low
+    if ao is not None:
+        for g in geoms:
+            if g.shader != "emissive":
+                v = np.clip(1.0 - 0.35 * (1.0 - ao.occlusion(np.asarray(g.pos), np.asarray(g.nrm))), 0, 1)
+                c = (v * 255).astype(np.uint8)
+                g.color = np.stack([c, c, np.full_like(c, 255), np.full_like(c, 255)], axis=1)
+    xml, (bmin, bmax, center, radius), (cmin, cmax) = drawable_xml(name, geoms, textures, b.shapes, spec.lod)
     with open(os.path.join(src, name + ".ydr.xml"), "w", encoding="utf-8") as f:
         f.write(xml)
     amin = np.minimum(bmin, cmin)

@@ -75,14 +75,20 @@ lib.callback.register('ems:treat:start', function(src, req)
     if not def or not p then return no('err.request') end
     local me = P.OfSource(src)
     if not me or me.state ~= EMS.Const.HEALTHY then return no('err.you_are_down') end
-    if not EMS.Can(src, def.perm) then return no('err.not_allowed') end
+    local own = p.src == src and def.kind == 'quick' and U.has({ 'bleed', 'ice', 'splint' }, req.treatment)      -- first aid on yourself needs no rank
+    if not own and not EMS.Can(src, def.perm) then return no('err.not_allowed') end
     if p.state == EMS.Const.DEAD then return no('err.dead') end
     if p.state == EMS.Const.ARREST then return no('err.arrest') end
     local inj = P.Injury(p, tonumber(req.injury))
     if not inj or EMS.NextStep(inj, p.npc) ~= req.treatment then return no('err.not_needed') end
     if not near(src, p, Config.Procedures.distance) then return no('err.too_far') end
     if not EMS.WhereOk(p.on, def.where) then return no('err.where_' .. def.where) end
-    local has, missing = T.HasItems(src, def.items)
+    local items = def.items
+    if req.item and req.treatment == 'bleed' and U.has({ 'bandage', 'tourniquet' }, req.item) then      -- a tourniquet does the same on a limb
+        if req.item == 'tourniquet' and not EMS.Const.Limb[inj.region] then return no('err.not_needed') end
+        items = { [req.item] = 1 }
+    end
+    local has, missing = T.HasItems(src, items)
     if not has then return no('err.missing_item', Bridge.ItemLabel(Config.Items[missing] or missing)) end
     if sessions[src] then close(sessions[src], 'cancel') end
     if p.busy then return no('err.busy') end
@@ -94,7 +100,7 @@ lib.callback.register('ems:treat:start', function(src, req)
 
     seq = seq + 1
     local s = { token = ('%d-%d'):format(seq, math.random(100000, 999999)), src = src, patient = p.id, injury = inj.id,
-        name = req.treatment, startedAt = os.time(), active = 0 }
+        name = req.treatment, items = items, startedAt = os.time(), active = 0 }
     local key, saved = pkey(src, p, inj, s.name), nil
     if paused[key] and os.time() - paused[key].at <= Config.Procedures.keepPaused then
         saved = paused[key]
@@ -119,7 +125,7 @@ lib.callback.register('ems:treat:finish', function(src, token, result)
     local spent = os.time() - s.startedAt + s.active
     local least = def.kind == 'quick' and math.floor(def.time / 1000) - 1 or def.time
     if spent < least then return fail('err.too_fast') end
-    if not T.HasItems(src, def.items) then return fail('err.items_gone') end
+    if not T.HasItems(src, s.items) then return fail('err.items_gone') end
 
     result = type(result) == 'table' and result or {}
     local h, score, err = hooks[s.name], U.num(result.score, 0, 100) or 0, nil
@@ -129,7 +135,7 @@ lib.callback.register('ems:treat:finish', function(src, token, result)
         if not score then return fail(err or 'err.failed') end
         score = U.clamp(score, 0, 100)
     end
-    T.TakeItems(src, def.items, def.take)
+    T.TakeItems(src, s.items, def.take)
     close(s, 'done')
     if score < Config.Procedures.passScore then return { ok = false, err = 'err.failed', score = score } end
     P.FinishStep(p, inj.id, s.name, math.floor(score))

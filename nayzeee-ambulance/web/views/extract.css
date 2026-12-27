@@ -1,0 +1,5 @@
+.v-extract{background:transparent}
+.v-extract .usp{position:absolute;left:1.5rem;top:1.5rem;width:27rem;background:var(--dock);border:1px solid var(--line-2);border-radius:var(--r-l);overflow:hidden;transition:border-color .15s} .v-extract .usp[hidden]{display:none}
+.v-extract .usp.lock{border-color:var(--accent)} .v-extract .usp header{display:flex;align-items:center;gap:.5rem;height:2.4rem;padding:0 .75rem;font-size:.8rem;color:var(--ink-2)} .v-extract .usp header b{color:var(--ink);font-weight:500} .v-extract .usp .st{margin-left:auto;font-size:.76rem} .v-extract .usp.lock .st{color:var(--accent-hi)}
+.v-extract .usp canvas{display:block;width:100%;background:#000}
+.v-extract .dish{position:absolute;right:2rem;bottom:1.5rem;width:15rem;filter:drop-shadow(0 .8rem 1rem rgba(0,0,0,.5))} .v-extract .dish canvas{width:100%;display:block}

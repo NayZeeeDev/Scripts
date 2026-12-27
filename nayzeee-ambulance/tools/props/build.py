@@ -430,10 +430,11 @@ def write_tables(out, manifests, docs=None, stream=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=os.path.join(DEFAULT_WORK, "out"), help="build folder (XML, DDS, glb, renders)")
-    ap.add_argument("--stream", default=None, help="stream/ folder to install .ydr/.ytyp into (nayzeee-ambulance-props/stream)")
+    ap.add_argument("--stream", default=None, help="stream/ folder to install .ydr/.ytyp into (stream)")
     ap.add_argument("--work", default=DEFAULT_WORK, help="tool cache (CodeWalker clone, cwtool build, node modules)")
     ap.add_argument("--codewalker", default=None, help="existing CodeWalker checkout to use")
     ap.add_argument("--only", default=None, help="comma separated names/globs to rebuild (others reuse <out>)")
+    ap.add_argument("--all", action="store_true", help="also build models that config.lua does not use")
     ap.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 1)))
     ap.add_argument("--quick", action="store_true", help="skip ambient occlusion (fast iteration)")
     ap.add_argument("--no-convert", action="store_true", help="stop after the XML/DDS/glb stage")
@@ -446,6 +447,15 @@ def main():
     args = ap.parse_args()
 
     load_props()
+    # only what the resource uses: the model names in config.lua (Config.Props); --all builds every model defined here
+    if not args.all:
+        with open(os.path.join(HERE, "..", "..", "config.lua"), encoding="utf-8") as f:
+            used = set(re.findall(r"'(nz_amb_[a-z0-9_]+)'", f.read())) - {'nz_amb_screen'}
+        missing = [n for n in used if n not in REGISTRY]
+        if missing:
+            raise SystemExit("config.lua names models that are not defined here: " + ", ".join(sorted(missing)))
+        for n in [n for n in REGISTRY if n not in used]:
+            del REGISTRY[n]
     names_all = sorted(REGISTRY)
     if args.list:
         for n in names_all:

@@ -1,7 +1,7 @@
 --[[
     Runs one treatment step on a patient (the server side is server/core/sessions.lua).
 
-      EMS.Treat.Start(patientId, injury, treatment) -> bool      blocks until it ended
+      EMS.Treat.Start(patientId, injury, treatment, item?) -> bool      blocks until it ended
       EMS.Treat.Active() -> ctx | nil
       EMS.Treat.Quick[treatment] = { dict, clip, flag, prop }    animation for a progress-bar treatment
       EMS.Treat.Games[treatment] = { view = 'suture', run = function(ctx) end, stop = function(ctx) end }
@@ -80,15 +80,25 @@ local function game(ctx)
         over(false)
     end
     ctx.close = function() over(false) end
+    -- the medic's hands at work while the close-up is open
+    local me = PlayerPedId()
+    if GetVehiclePedIsIn(me, false) == 0 then
+        face(ctx.ped)
+        local a = type(EMS.Bag(ctx.ped).on) == 'table' and { 'anim@gangops@facility@servers@bodysearch@', 'player_search' } or { 'amb@medic@standing@tendtodead@idle_a', 'idle_a' }
+        EMS.Anim.Play(me, a[1], a[2], { flag = 1 })
+    end
     if g.run then
         CreateThread(function() g.run(ctx) end)
     else
+        EMS.View.Region(ctx.ped, ctx.injury.region, 0.8)
         EMS.UI.Open(g.view, { data = ctx.data, resume = ctx.resume, injury = ctx.injury, treatment = ctx.treatment })
     end
     local ok = Citizen.Await(ended)
     ctx.over = true
     if g.view then EMS.UI.Close(g.view) end
     if g.stop then g.stop(ctx) end
+    EMS.View.Stop()
+    EMS.Anim.Stop(me)
     return ok
 end
 
@@ -103,11 +113,11 @@ RegisterNetEvent('ems:treat:closed', function(token)
     end
 end)
 
-function T.Start(patientId, injury, treatment)
+function T.Start(patientId, injury, treatment, item)
     if active or EMS.UI.Busy() then return false end
     active = { treatment = treatment, patient = patientId, ped = EMS.PedOf(patientId), injury = injury }
     local ctx = active
-    local r = lib.callback.await('ems:treat:start', false, { treatment = treatment, patient = patientId, injury = injury.id })
+    local r = lib.callback.await('ems:treat:start', false, { treatment = treatment, patient = patientId, injury = injury.id, item = item })
     if type(r) ~= 'table' or not r.ok then
         active = nil
         EMS.UI.Toast({ type = 'error', message = EMS.L(r and r.err or 'err.request', table.unpack(r and r.args or {})) })

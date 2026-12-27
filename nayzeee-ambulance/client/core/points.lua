@@ -7,6 +7,7 @@
           handler.options(point) -> target options | nil     (Bridge.Target format; onSelect / canInteract close over the point)
           handler.spawned(point, entity)                     its prop / ped streamed in (entity 0 for marker points)
           handler.removed(point)                             streamed out, deleted or changed
+      point.room[key]                                    equipment of the room (Config.Attach.room) while streamed in
       Bus 'points:loaded'
 
     Only one lib.points entry per point runs, and only while you are close.
@@ -32,11 +33,26 @@ function PT.Near(kind, dist)
     return best, bestD
 end
 
+-- equipment that belongs to the room of a point (Config.Attach.room): p.room[key] = entity
+local function spawnRoom(p)
+    local set = Config.Attach.room[p.type]
+    if not set or p.data.noRoom then return end
+    p.room = {}
+    local r = math.rad(p.heading)
+    for _, e in ipairs(set) do
+        if not p.live then break end
+        local x = p.coords.x + e.pos.x * math.cos(r) - e.pos.y * math.sin(r)
+        local y = p.coords.y + e.pos.x * math.sin(r) + e.pos.y * math.cos(r)
+        p.room[e.key] = EMS.Props.Spawn(e.prop, vector3(x, y, p.coords.z + e.pos.z), { heading = (p.heading + e.heading) % 360, group = 'points', freeze = true })
+    end
+    if not p.live then for _, e in pairs(p.room) do EMS.Props.Delete(e) end p.room = nil end
+end
+
 local function spawn(p)
     local def, h = Config.Points[p.type], handlers[p.type]
     p.live = true
     p.entity = 0
-    if def.kind == 'prop' then
+    if def.kind == 'prop' and not p.data.noProp then
         p.entity = EMS.Props.Spawn(def.prop, p.coords, { heading = p.heading, group = 'points', freeze = true })
     elseif def.kind == 'npc' then
         local hash = joaat(def.ped)
@@ -59,7 +75,8 @@ local function spawn(p)
         local radius = def.kind == 'marker' and (p.data.radius or def.radius or 1.2) or 1.4
         p.zone = Bridge.Target.Sphere('ems_point_' .. p.id, p.coords + vector3(0.0, 0.0, 0.9), radius + 0.0, options)
     end
-    if h and h.spawned then h.spawned(p, p.entity) end
+    spawnRoom(p)
+    if p.live and h and h.spawned then h.spawned(p, p.entity) end
 end
 
 local function despawn(p)
@@ -67,6 +84,8 @@ local function despawn(p)
     p.live = false
     local h = handlers[p.type]
     if h and h.removed then h.removed(p) end
+    for _, e in pairs(p.room or {}) do EMS.Props.Delete(e) end
+    p.room = nil
     if p.zone then Bridge.Target.Remove(p.zone) p.zone = nil end
     if p.entity and p.entity ~= 0 then
         if Config.Points[p.type].kind == 'prop' then EMS.Props.Delete(p.entity) elseif DoesEntityExist(p.entity) then DeleteEntity(p.entity) end

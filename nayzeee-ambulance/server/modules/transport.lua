@@ -5,7 +5,7 @@
       { by = source pushing it, patient = patient id, veh = netId of the ambulance it is in }
     Every action is one callback: ems:str (action, netId, arg) -> { ok, err }.
     Patients on a bed point: ems:bed (action 'lay' | 'leave', patientId, pointId).
-    Transfusion: ems:iv:start (patientId); state bag `iv` on the patient's ped = { t = seconds, n = length, at } for every client nearby.
+    Transfusion: ems:iv:start (patientId); state bag `iv` on the patient (player or NPC) = { t = seconds, n = length, at } for every client nearby.
 ]]
 
 local P, C = EMS.Patients, EMS.Const
@@ -253,6 +253,10 @@ lib.callback.register('ems:iv:start', function(src, patientId)
     EMS.Treat.TakeItems(src, items)
     p.iv = 0
     local function bag(value)
+        if p.src then
+            if GetPlayerName(p.src) then Player(p.src).state:set('iv', value, true) end
+            return
+        end
         local ped = P.Ped(p)
         if ped and ped ~= 0 and DoesEntityExist(ped) then Entity(ped).state:set('iv', value, true) end
     end

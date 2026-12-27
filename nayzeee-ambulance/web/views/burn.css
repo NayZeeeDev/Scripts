@@ -1,0 +1,4 @@
+.v-burn .thermal{position:absolute;top:1.5rem;right:1.5rem;width:17rem;background:var(--dock);border:1px solid var(--line-2);border-radius:var(--r-l);padding:.4rem;animation:none}
+.v-burn .thermal canvas{width:100%;display:block;border-radius:var(--r-s)}
+.v-burn .thermal div{display:flex;justify-content:space-between;padding:.35rem .25rem .1rem;font-size:.74rem;color:var(--ink-2)} .v-burn .thermal b{color:var(--ink);font-weight:500;font-size:.85rem}
+.v-burn .mesher{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(60% 60% at 50% 45%,#1d5a5e,#0d3033);cursor:grab;padding-bottom:8rem} .v-burn .mesher[hidden]{display:none} .v-burn .mesher canvas{width:84rem;filter:drop-shadow(0 1.4rem 1.6rem rgba(0,0,0,.45))}

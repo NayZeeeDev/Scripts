@@ -244,16 +244,51 @@ def _split(sg: ShaderGeom, limit=60000):
         start = k
 
 
-def drawable_xml(name, geoms: list[ShaderGeom], textures: list, shapes: list[ColShape], lod_dist=9998.0):
-    """textures: list of (name, usage, w, h, mips, fmt)."""
-    allp = np.concatenate([g.pos for g in geoms])
-    bmin, bmax = allp.min(axis=0), allp.max(axis=0)
-    center = (bmin + bmax) / 2
-    radius = float(np.linalg.norm(allp - center, axis=1).max())
-    shader_items = "\n".join(_shader_xml(g) for g in geoms)
-    tex_items = "\n".join(_texture_xml(*t) for t in textures)
+
+def simplify(g: ShaderGeom, cell: float, uv_cells: int = 24):
+    """Vertex clustering for the Med / Low models: vertices in the same cell that face the same way and sit in the same
+    part of the atlas become one; triangles that collapse are dropped. Texture seams stay closed enough at LOD range."""
+    pos = np.asarray(g.pos, float)
+    key = np.concatenate([np.floor(pos / cell).astype(np.int64),
+                          np.round(np.asarray(g.nrm, float) * 1.4).astype(np.int64),
+                          np.floor(np.asarray(g.uv, float) * uv_cells).astype(np.int64)], axis=1)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    inv = inv.reshape(-1)
+    n = np.bincount(inv).astype(float)
+    mean = np.stack([np.bincount(inv, pos[:, k]) / n for k in range(3)], axis=1)
+    tri = inv[np.asarray(g.idx).reshape(-1, 3)]
+    keep = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 0] != tri[:, 2])
+    tri = tri[keep]
+    if len(tri) == 0:
+        return None
+    pick = lambda a: None if a is None else np.asarray(a)[first]
+    return ShaderGeom(g.shader, g.textures, g.params, mean, pick(g.nrm), pick(g.uv), pick(g.tan), tri, pick(g.color), g.extra)
+
+
+def lod_levels(geoms, bmin, bmax):
+    """[(tag, geoms)] for High, Med and Low. Small props stay cheap anyway: a level is only written when it saves triangles."""
+    size = float(np.linalg.norm(np.asarray(bmax) - np.asarray(bmin)))
+    total = sum(len(np.asarray(g.idx).reshape(-1, 3)) for g in geoms)
+    out, last = [("High", geoms)], total
+    for tag, frac, start in (("Med", 0.40, size / 160), ("Low", 0.12, size / 60)):
+        cell = start
+        for _ in range(8):
+            low = [x for x in (simplify(g, cell) for g in geoms) if x is not None]
+            n = sum(len(g.idx) for g in low)
+            if n <= total * frac:
+                break
+            cell *= 1.35
+        if low and n < last * 0.85:
+            out.append((tag, low))
+            last = n
+    return out
+
+
+def _geometry_items(geoms, all_geoms):
+    """<Item> list of one level; ShaderIndex points at the shader of the same material in the High level"""
     geo_items = []
-    for si, g in enumerate(geoms):
+    for g in geoms:
+        si = next(i for i, h in enumerate(all_geoms) if h.shader == g.shader and h.textures == g.textures)
         tangent = g.shader in TANGENT_SHADERS
         for pos, nrm, uv, tan, col, idx in _split(g):
             gmin, gmax = pos.min(axis=0), pos.max(axis=0)
@@ -279,7 +314,35 @@ def drawable_xml(name, geoms: list[ShaderGeom], textures: list, shapes: list[Col
                 f"          <VertexBuffer>\n            <Flags value=\"0\" />\n            <Layout type=\"GTAV1\">\n{layout}\n            </Layout>\n"
                 f"            <Data>\n" + "\n".join(rows) + "\n            </Data>\n          </VertexBuffer>\n"
                 f"          <IndexBuffer>\n            <Data>\n" + "\n".join(ilines) + "\n            </Data>\n          </IndexBuffer>\n        </Item>")
+    return geo_items
+
+
+def drawable_xml(name, geoms: list[ShaderGeom], textures: list, shapes: list[ColShape], lod_dist=9998.0):
+    """textures: list of (name, usage, w, h, mips, fmt)."""
+    allp = np.concatenate([g.pos for g in geoms])
+    bmin, bmax = allp.min(axis=0), allp.max(axis=0)
+    center = (bmin + bmax) / 2
+    radius = float(np.linalg.norm(allp - center, axis=1).max())
+    shader_items = "\n".join(_shader_xml(g) for g in geoms)
+    tex_items = "\n".join(_texture_xml(*t) for t in textures)
     bxml, cmin, cmax = bounds_xml(shapes)
+    levels = lod_levels(geoms, bmin, bmax)
+    models = [f"""  <DrawableModels{tag}>
+    <Item>
+      <RenderMask value="255" />
+      <Flags value="0" />
+      <HasSkin value="0" />
+      <BoneIndex value="0" />
+      <Unknown1 value="0" />
+      <Geometries>
+{chr(10).join(_geometry_items(lv, geoms))}
+      </Geometries>
+    </Item>
+  </DrawableModels{tag}>""" for tag, lv in levels]
+    n = len(levels)
+    # High up close, Med in the middle distance, Low out to the archetype's lodDist
+    d_high = lod_dist if n == 1 else max(8.0, lod_dist * 0.25)
+    d_med = lod_dist if n <= 2 else max(16.0, lod_dist * 0.55)
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Drawable>
   <Name>{name}</Name>
@@ -287,13 +350,13 @@ def drawable_xml(name, geoms: list[ShaderGeom], textures: list, shapes: list[Col
   <BoundingSphereRadius value="{f6(radius)}" />
   <BoundingBoxMin {vattr(bmin)} />
   <BoundingBoxMax {vattr(bmax)} />
-  <LodDistHigh value="{lod_dist}" />
-  <LodDistMed value="{lod_dist}" />
-  <LodDistLow value="{lod_dist}" />
-  <LodDistVlow value="{lod_dist}" />
+  <LodDistHigh value="{d_high:g}" />
+  <LodDistMed value="{d_med:g}" />
+  <LodDistLow value="{lod_dist:g}" />
+  <LodDistVlow value="{lod_dist:g}" />
   <FlagsHigh value="1" />
-  <FlagsMed value="0" />
-  <FlagsLow value="0" />
+  <FlagsMed value="{1 if n > 1 else 0}" />
+  <FlagsLow value="{1 if n > 2 else 0}" />
   <FlagsVlow value="0" />
   <ShaderGroup>
     <TextureDictionary>
@@ -303,18 +366,7 @@ def drawable_xml(name, geoms: list[ShaderGeom], textures: list, shapes: list[Col
 {shader_items}
     </Shaders>
   </ShaderGroup>
-  <DrawableModelsHigh>
-    <Item>
-      <RenderMask value="255" />
-      <Flags value="0" />
-      <HasSkin value="0" />
-      <BoneIndex value="0" />
-      <Unknown1 value="0" />
-      <Geometries>
-{chr(10).join(geo_items)}
-      </Geometries>
-    </Item>
-  </DrawableModelsHigh>
+{chr(10).join(models)}
 {bxml}
 </Drawable>
 """

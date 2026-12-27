@@ -101,8 +101,6 @@ Config.Items = {
     iv_kit          = 'iv_kit',
     blood_bag       = 'blood_bag',
     empty_blood_bag = 'empty_blood_bag',
-    crutches        = 'crutches',
-    wheelchair      = 'wheelchair',
 }
 
 -- labels, weights and pictures (web/img/items/<image or item name>.png)
@@ -130,8 +128,6 @@ Config.ItemDefs = {
     iv_kit          = { label = 'IV Kit',           weight = 80,   category = 'fluids',     description = 'Cannula, line and fittings for a transfusion.' },
     blood_bag       = { label = 'Blood Bag',        weight = 550,  category = 'fluids',     stack = false, description = 'A labelled 500 mL unit of donated blood.' },
     empty_blood_bag = { label = 'Empty Blood Bag',  weight = 40,   category = 'fluids',     description = 'Collection bag for a blood donation.' },
-    crutches        = { label = 'Crutches',         weight = 1500, category = 'orthopedic', stack = false, description = 'Walk while a leg heals.' },
-    wheelchair      = { label = 'Wheelchair',       weight = 9000, category = 'orthopedic', stack = false, description = 'Folding wheelchair.' },
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -192,6 +188,16 @@ Config.Injuries = {
     fracture   = { bleed = 0.00 },
     internal   = { bleed = 0.25 },
     contusion  = { bleed = 0.00 },
+}
+
+-- using an item on yourself (from the inventory)
+Config.SelfCare = {
+    bandage     = 'bleed',      -- item = the treatment it does; works on yourself without being a medic
+    tourniquet  = 'bleed',      -- arms and legs only
+    ice_pack    = 'ice',
+    splint      = 'splint',
+    medkit      = { heal = 1, time = 8000 },         -- heals every injury up to this severity
+    painkillers = { noLimp = 300, time = 3000 },     -- seconds without limping
 }
 
 Config.Death = {
@@ -318,8 +324,6 @@ Config.Pharmacy = {
         { item = 'medkit',        price = 112 },
         { item = 'painkillers',   price = 38 },
         { item = 'splint',        price = 90 },
-        { item = 'crutches',      price = 160 },
-        { item = 'wheelchair',    price = 850 },
         { item = 'dressing',      price = 24, medic = true },
         { item = 'burn_dressing', price = 45, medic = true },
         { item = 'suture_kit',    price = 67, medic = true },
@@ -504,9 +508,9 @@ Config.Attach = {
     lie = {
         stretcher       = { pos = vector3(0.0, 0.05, 0.885), heading = 180.0 },
         stretcher_low   = { pos = vector3(0.0, 0.05, 0.465), heading = 180.0 },
-        exam            = { pos = vector3(0.0, 0.0, 0.720), heading = 0.0 },
-        xray            = { pos = vector3(0.0, 0.0, 0.825), heading = 0.0 },
-        procedure       = { pos = vector3(0.0, 0.0, 0.900), heading = 0.0 },
+        exam            = { pos = vector3(0.0, 0.0, 0.720), heading = 180.0 },
+        xray            = { pos = vector3(0.0, 0.0, 0.825), heading = 180.0 },
+        procedure       = { pos = vector3(0.0, 0.0, 0.900), heading = 180.0 },
         donation        = { pos = vector3(0.0, -0.08, 0.500), heading = 0.0, sit = true },
     },
     -- vehicles that carry a stretcher (key = spawn name), offsets from the vehicle's origin.
@@ -517,6 +521,20 @@ Config.Attach = {
     },
     lieLift  = 0.95,            -- first guess of the body height before it has been measured
     lieBack  = 0.11,            -- how far the pelvis bone sits above the mattress
-    ivBag = { pos = vector3(0.0, -0.06, 1.86), rot = vector3(0.0, 0.0, 0.0) },   -- bag hook on nz_amb_ivstand
+    -- equipment that comes with a room: spawned around its point, offsets from the point (the table runs along Y, head end +Y)
+    room = {
+        xray = {
+            { key = 'xray_tube', prop = 'xray_tube', pos = vector3(-0.68, 0.35, 0.0), heading = 0.0 },     -- rides on the table's floor rail
+            { key = 'lightbox',  prop = 'lightbox',  pos = vector3(1.55, 0.60, 0.0),  heading = 90.0 },
+        },
+        procedure = {
+            { key = 'carm',      prop = 'carm',          pos = vector3(1.32, 0.45, 0.0),  heading = 90.0 },    -- parked at the right side
+            { key = 'monitor',   prop = 'angio_monitor', pos = vector3(-1.35, 0.75, 0.0), heading = -90.0 },
+            { key = 'us_cart',   prop = 'us_cart',       pos = vector3(-1.10, -0.55, 0.0), heading = -90.0 },
+            { key = 'tray',      prop = 'surgery_tray',  pos = vector3(0.95, -0.75, 0.0), heading = 0.0 },
+        },
+    },
+    carmArc = { pos = vector3(0.0, 0.62, 1.10), reach = 0.70 },     -- arc axis on nz_amb_carm, beam centre in front of it
+    ivBag = { pos = vector3(0.073, 0.0, 1.766), rot = vector3(0.0, 0.0, 0.0) },   -- bag hook on nz_amb_ivstand
     kneel = { cpr = vector3(0.62, 0.08, 0.0) },                                   -- the medic beside the chest
 }

@@ -78,3 +78,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.35
 #toasts{position:fixed;top:1.5rem;right:1.5rem;display:flex;flex-direction:column;gap:.45rem;align-items:flex-end;pointer-events:none}
 .toast{max-width:22rem;padding:.6rem .85rem;background:var(--dock);border:1px solid var(--line-2);border-radius:var(--r);font-size:.8rem;display:flex;gap:.55rem;align-items:flex-start;animation:rise .2s var(--ease) both} .toast svg{margin-top:.1rem;color:var(--accent-hi)} .toast.error svg{color:var(--bad)} .toast.warning svg{color:var(--warn)} .toast b{display:block;font-weight:600} .toast.out{opacity:0;transition:opacity .25s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ── close-ups ── */
+.close3d{background:#0a0c0d} .close3d .stage{position:absolute;inset:0}
+.close3d .steer{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:4.2rem;height:4.2rem} .close3d .steer svg{width:100%;height:100%;transform:rotate(-90deg)} .close3d .steer circle{fill:none;stroke-width:3} .close3d .steer .a{stroke:rgba(255,255,255,.2)} .close3d .steer .b{stroke:var(--accent-hi)} .close3d .steer .c{stroke:rgba(47,211,198,.35)}

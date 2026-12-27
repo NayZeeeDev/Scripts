@@ -76,7 +76,8 @@ local function cleanData(kind, data)
             if x and y and z then out.spawn = { x = x, y = y, z = z, h = h or 0.0 } end
         end
     end
-    if data.noProp then out.noProp = true end
+    if data.noProp then out.noProp = true end        -- the map already has this bed / table
+    if data.noRoom then out.noRoom = true end        -- ... and the equipment around it
     if data.radius then out.radius = U.num(data.radius, 0.5, 5) end
     return out
 end
