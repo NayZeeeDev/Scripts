@@ -44,6 +44,7 @@ local function apply(f, a)
 end
 
 admin('create', FIELDS, { 3, 5000 }, function(ctx, a)
+    if a.tier < Config.Shells[a.shell].minTier then return false, ('%s needs tier %d'):format(Config.Shells[a.shell].label, Config.Shells[a.shell].minTier) end
     local maxTier, levels = math.max(a.tier, a.maxTier), Facilities.CleanLevels(a.levels, a.tier)
     local id = DB.Insert("INSERT INTO nayzeee_cryptominig_facilities (label, shell, price, tier, max_tier, entrance, job, gang, levels) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?)",
         { a.label, a.shell, a.price, a.tier, maxTier, json.encode(a.entrance), a.job or '', a.gang or '', json.encode(levels) })
@@ -62,6 +63,7 @@ for k, v in pairs(FIELDS) do EDIT[k] = v end
 
 admin('save', EDIT, { 5, 5000 }, function(ctx, a)
     local f = ctx.f
+    if a.tier < Config.Shells[a.shell].minTier then return false, ('%s needs tier %d'):format(Config.Shells[a.shell].label, Config.Shells[a.shell].minTier) end
     if a.shell ~= f.shell then
         if next(f.equipment) then return false, 'Equipment is standing in this shell. Pack it up first' end
         for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
@@ -102,10 +104,12 @@ admin('reset', { id = ID }, { 3, 5000 }, function(ctx)
     local f = ctx.f
     for _, e in pairs(f.equipment) do
         if e.rig then
+            e.risk, e.hot, e.rig.tune, e.rig.night = nil, nil, nil, nil
             e.rig.running, e.rig.booted, e.rig.fault, e.rig.resume, e.rig.profile, e.rig.coin = false, false, nil, false, 'balanced', Config.CoinOrder[1]
             DB.SaveEquipment(f, e)
         end
     end
+    f.s.trip, f.fires, f.fluid = {}, {}, nil
     f.tripped, f.pool, f.temp = false, Config.PoolOrder[1], Config.Sim.ambient
     Rigs.Refresh(f)
     DB.SaveFacility(f)
@@ -116,6 +120,7 @@ end)
 admin('delete', { id = ID }, { 2, 5000 }, function(ctx)
     local f = ctx.f
     for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
+    Market.CloseAll(f)
     Facilities.list[f.id] = nil
     DeleteResourceKvp('history:' .. f.id)
     DB.Write('DELETE FROM nayzeee_cryptominig_facilities WHERE id = ?', { f.id }) -- everything else follows through the foreign keys
@@ -156,7 +161,7 @@ local function publish()
     TriggerClientEvent('nayzeee-cryptominig:economy', -1, Economy.Get())
     for _, c in ipairs(Config.CoinOrder) do
         local p = Market.prices[c]
-        p.price = math.max(Config.Coins[c].min, math.min(Config.Coins[c].max, p.price))
+        p.price = Market.Clamp(c, p.price)
     end
     for _, f in pairs(Facilities.list) do Rigs.Refresh(f) Facilities.Sync(f, false) end
 end
@@ -169,7 +174,7 @@ admin('economy:save', { data = function(v) return Economy.Clean(v, true) end, qu
     for c, q in pairs(a.quotes or {}) do
         local p = Market.prices[c]
         if math.abs(p.price - q) > 0.00005 then
-            p.price = math.max(Config.Coins[c].min, math.min(Config.Coins[c].max, q))
+            p.price = Market.Clamp(c, q)
             p.history[#p.history + 1] = p.price
             DB.SavePrice(c, p)
         end

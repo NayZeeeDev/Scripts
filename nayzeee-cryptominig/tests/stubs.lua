@@ -60,9 +60,16 @@ function IsPlayerAceAllowed(src, ace) return S.players[src] and S.players[src].a
 function GetPlayerName(src) return S.players[src] and S.players[src].name end
 function DropPlayer(src) S.players[src].dropped = true end
 function GetPlayerPed(src) return S.players[src] and src or 0 end
-function GetEntityCoords(ped) return S.players[ped].pos end
+function GetEntityCoords(ped) return S.vehicles[ped] or S.players[ped].pos end
 function GetPlayerRoutingBucket(src) return S.players[src].bucket end
 function SetPlayerRoutingBucket(src, b) S.players[src].bucket = b end
+S.vehicles = {}
+function joaat(s) return s end
+function CreateVehicleServerSetter(_, _, x, y, z) local id = 9000 + #S.client S.vehicles[id] = vector3(x, y, z) return id end
+function DoesEntityExist(e) return S.vehicles[e] ~= nil end
+function DeleteEntity(e) S.vehicles[e] = nil end
+function NetworkGetNetworkIdFromEntity(e) return e end
+function SetVehicleNumberPlateText() end
 S.kvp = {}
 function GetResourceKvpString(k) return S.kvp[k] end
 function SetResourceKvp(k, v) S.kvp[k] = v end

@@ -3,7 +3,8 @@
     plays them in this order, the panel shows their names.
 
     kind: place  the part hovers over its seat and is lowered      latch / clips  open or close
-          cooler the processor cooler is put on                    screw          one turn of the screwdriver
+          paste  a pea of compound on the processor                cooler         the processor cooler is put on
+          riser, plug  cables of a graphics card                   screw          one turn of the screwdriver
 ]]
 
 Assembly = {}
@@ -28,7 +29,8 @@ local BUILD = {
         o[1] = { kind = 'latch', open = true, seconds = a, label = 'Open the CPU socket latch' }
         o[2] = { kind = 'place', seconds = s, label = 'Align and seat the processor' }
         o[3] = { kind = 'latch', open = false, seconds = a, label = 'Close the socket latch' }
-        o[4] = { kind = 'cooler', seconds = Config.Bench.coolerSeconds, label = 'Mount the CPU cooler' }
+        o[4] = { kind = 'paste', seconds = Config.Bench.pasteSeconds, label = 'Apply thermal paste' }
+        o[5] = { kind = 'cooler', seconds = Config.Bench.coolerSeconds, label = 'Mount the CPU cooler' }
         screws(o, 'cooler', 'Tighten cooler screw')
     end,
     ram = function(o, s)
@@ -49,7 +51,11 @@ local BUILD = {
         o[1] = { kind = 'place', seconds = s, label = 'Hang the cooling bank' }
         screws(o, 'cooling', 'Tighten mounting screw')
     end,
-    gpu = function(o, s) o[1] = { kind = 'place', seconds = s, label = 'Seat the graphics card', auto = true } end,
+    gpu = function(o, s)
+        o[1] = { kind = 'riser', seconds = Config.Bench.riserSeconds, label = 'Plug the PCIe riser in', auto = true }
+        o[2] = { kind = 'place', seconds = s, label = 'Seat the graphics card', auto = true }
+        o[3] = { kind = 'plug', seconds = Config.Bench.plugSeconds, label = 'Connect the power cable', auto = true }
+    end,
 }
 
 function Assembly.Steps(cat)

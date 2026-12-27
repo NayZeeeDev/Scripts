@@ -7,8 +7,13 @@ local function ready()
     -- values from the Server economy panel, on top of the config files
     local ok, saved = pcall(json.decode, DB.Meta('economy') or '')
     if ok and type(saved) == 'table' then Economy.Apply(Economy.Clean(saved)) end
+    Grid.Update(0)
+    Chain.Load()
     Market.Load()
     Facilities.Load()
+    Trades.Load() Listings.Load() Contracts.Load() Plans.Load() Access.Load() Log.Load()
+    for _, f in pairs(Facilities.list) do Rigs.Refresh(f) end
+    Chain.Epoch()
     Facilities.SendPublic()
     local n = 0
     for _ in pairs(Facilities.list) do n = n + 1 end
@@ -46,6 +51,8 @@ end)
 AddEventHandler('playerDropped', function()
     local src = source
     Bench.Drop(src)
+    Work.Drop(src)
+    Freight.Drop(src)
     Core.sessions[src] = nil
     Core.Forget(src)
     FW.Forget(src)
@@ -54,6 +61,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     for src, s in pairs(Core.sessions) do SetPlayerRoutingBucket(src, s.bucket or 0) end
+    for _, j in pairs(Freight.jobs) do if j.src then Freight.Drop(j.src) end end
     for _, f in pairs(Facilities.list) do Rigs.SaveWear(f) History.Save(f) end
     DB.Flush()
 end)

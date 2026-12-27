@@ -4,7 +4,9 @@ local ROOT = arg[1] or '.'
 package.path = ROOT .. '/tests/?.lua;' .. package.path
 os.getenv = function() return nil end
 local S = require('stubs')
-for _, f in ipairs({ 'shared/config', 'shared/catalog', 'shared/props', 'shared/sim', 'shared/placement', 'shared/assembly', 'shared/economy', 'bridge/server', 'server/db', 'server/schema', 'server/core', 'server/facilities', 'server/components', 'server/equipment', 'server/bench', 'server/rigs', 'server/power', 'server/market', 'server/admin', 'server/main' }) do assert(loadfile(ROOT .. '/' .. f .. '.lua'))() end
+local M = {}
+assert(loadfile(ROOT .. '/fxmanifest.lua', 't', setmetatable({}, { __index = function(_, k) return function(v) M[k] = v return function() end end end })))()
+for _, l in ipairs({ M.shared_scripts, M.server_scripts }) do for _, f in ipairs(l) do if f:sub(1, 1) ~= '@' then assert(loadfile(ROOT .. '/' .. f))() end end end
 Config.Limits.burst = 1e9
 for _, c in pairs(Core.Callbacks) do c.opts.limit = { 1e9, 1 } end
 math.randomseed(4)

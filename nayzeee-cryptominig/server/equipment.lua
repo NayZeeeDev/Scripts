@@ -18,16 +18,22 @@ end
 --- What a client needs to draw the room
 function Equipment.World(f)
     local out = {}
-    local powered = not f.tripped and not f.disconnected
+    local powered = Power.On(f)
     for id, e in pairs(f.equipment) do
         local r = e.rig
         local state = 'off'
         if r then
-            if r.fault then state = 'fault' elseif r.running then state = f.temp >= Config.Sim.warn and 'warn' or 'on' end
-        elseif powered and not e.off then state = 'on' end
+            if r.fault then state = 'fault' elseif Rigs.Active(f, e) then state = f.temp >= Config.Sim.warn and 'warn' or 'on' end
+        elseif powered and not e.off then
+            local cat = Catalog.Items[e.item].cat
+            local hvac = cat == 'cooling' or cat == 'aircon' or cat == 'exhaust' or cat == 'drycooler'
+            if cat == 'solar' then state = (f.live and f.live.sun or 0) > 0.02 and 'on' or 'off'
+            elseif cat == 'ups' then state = (e.charge or 0) > 0.05 and 'on' or 'off'
+            elseif not hvac or Power.On(f, 'hvac') then state = 'on' end
+        end
         local parts = {}
         for slot, c in pairs(Equipment.Parts(f, id)) do parts[slot] = c.item end
-        out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = parts, state = state, name = r and r.name }
+        out[#out + 1] = { id = id, item = e.item, x = e.x, y = e.y, z = e.z, h = e.h, parent = e.parent, level = e.level, parts = parts, state = state, name = r and r.name, dust = r and not Catalog.Items[e.item].immersion and math.floor((r.dust or 0) / 10) * 10 or nil, fire = f.fires[id] and true or nil, row = r and Catalog.Row(f.shell, e.x) or nil }
     end
     return out
 end
@@ -37,13 +43,17 @@ local function anyRunning(f)
     return false
 end
 
+Equipment.Switchable = { generator = true, cooling = true, aircon = true, exhaust = true, drycooler = true, ups = true, solar = true, thermostat = true, suppression = true }
+
 --- Generators, fans and air coolers standing in the room, for the Power and Cooling pages
 function Equipment.Units(f)
     local out = {}
     for id, e in pairs(f.equipment) do
         local cat, c = Catalog.Items[e.item].cat, f.components[id]
-        if cat == 'generator' or cat == 'cooling' or cat == 'aircon' then
-            out[#out + 1] = { id = id, item = e.item, cat = cat, cond = Sim.Round(c.cond, 1), on = not e.off }
+        if Equipment.Switchable[cat] then
+            local d = Catalog.Items[e.item]
+            out[#out + 1] = { id = id, item = e.item, cat = cat, cond = Sim.Round(c.cond, 1), on = not e.off, fuel = d.litres and Sim.Round(e.fuel or d.litres, 1) or nil, litres = d.litres,
+                charge = d.kwh and Sim.Round(e.charge or 0, 2) or nil, empty = c.d and c.d.empty or nil }
         end
     end
     table.sort(out, function(a, b) return a.item == b.item and a.id < b.id or a.item < b.item end)
@@ -56,7 +66,7 @@ local function movable(f, e)
     if e.busy and next(e.busy) then return false, 'Somebody is working on this' end
     if e.rig then
         if e.rig.running then return false, 'Stop the rig first' end
-    elseif Catalog.Items[e.item].cat ~= 'storage' and not e.off and anyRunning(f) then
+    elseif Equipment.Switchable[Catalog.Items[e.item].cat] and Catalog.Items[e.item].cat ~= 'thermostat' and Catalog.Items[e.item].cat ~= 'suppression' and not e.off and anyRunning(f) then
         return false, 'Switch it off or stop every rig first'
     end
     return true
@@ -70,13 +80,16 @@ local function reach(ctx, pos)
     return p ~= nil and ((p.x - pos.x) ^ 2 + (p.y - pos.y) ^ 2) ^ 0.5 <= Config.Distance.place
 end
 
-local function snap(pos)
+local function snap(pos, f, item)
+    if item and Catalog.Items[item] and Catalog.Cat[Catalog.Items[item].cat].wall then local w = Placement.OnWall(f.shell, item, pos.x, pos.y) pos.x, pos.y, pos.z, pos.h, pos.parent = w.x, w.y, w.z, w.h, nil end
     pos.x, pos.y, pos.z, pos.h = Sim.Round(pos.x, 3), Sim.Round(pos.y, 3), Sim.Round(pos.z, 3), Sim.Round(pos.h % 360, 2)
     return pos
 end
 
 Core.Register('place', { args = { serial = V.serial, pos = V.obj(POS) }, where = 'inside', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
-    local f, pos = ctx.f, snap(a.pos)
+    local f, pos = ctx.f, a.pos
+    local known = f.components[a.serial] or Components.carried[a.serial]
+    pos = snap(pos, f, known and known.item)
     if not reach(ctx, pos) then return false, 'You are too far away' end
     local c, carried = Components.Available(f, ctx.src, a.serial)
     if not c then return false, carried end
@@ -99,19 +112,23 @@ Core.Register('place', { args = { serial = V.serial, pos = V.obj(POS) }, where =
     if d.cat == 'rack' then
         local used, num = {}, 1
         for _, o in pairs(f.equipment) do if o.rig then used[o.rig.name] = true end end
-        while used[('Rig %02d'):format(num)] do num = num + 1 end
-        e.rig = { name = ('Rig %02d'):format(num), booted = false, running = false, profile = 'balanced', coin = Config.CoinOrder[1] }
+        while used[('%s %02d'):format(d.immersion and 'Tank' or 'Rig', num)] do num = num + 1 end
+        e.rig = { name = ('%s %02d'):format(d.immersion and 'Tank' or 'Rig', num), booted = false, running = false, profile = 'balanced', coin = Config.CoinOrder[1], dust = 0, rh = 100, ch = 100, riser = 'basic', cable = 'daisy' }
     end
+    if d.litres and not c.d.fuel then e.fuel = d.litres elseif d.litres then e.fuel = c.d.fuel end -- new generators come with a full tank
+    if d.kwh then e.charge = c.d.charge or 0 end
     f.equipment[e.id] = e
     DB.SaveEquipment(f, e)
+    Log.Add(f, ctx, 'build', ('Placed %s'):format(e.rig and e.rig.name or d.label))
     Rigs.CheckLoad(f)
     Facilities.Sync(f)
     return true
 end)
 
 Core.Register('move', { args = { equip = V.serial, pos = V.obj(POS) }, where = 'inside', perm = 'build', limit = { 6, 5000 } }, function(ctx, a)
-    local f, e, pos = ctx.f, ctx.f.equipment[a.equip], snap(a.pos)
+    local f, e = ctx.f, ctx.f.equipment[a.equip]
     if not e then return false, 'Not found' end
+    local pos = snap(a.pos, f, e.item)
     -- in a big hall the old spot can be far away by now: being cleared at the old spot counts for two minutes
     local s = Core.sessions[ctx.src]
     local cleared = s.moving and s.moving.id == e.id and GetGameTimer() - s.moving.at < 120000
@@ -122,6 +139,7 @@ Core.Register('move', { args = { equip = V.serial, pos = V.obj(POS) }, where = '
     if not ok then return false, level end
     e.x, e.y, e.z, e.h, e.parent, e.level = pos.x, pos.y, pos.z, pos.h, parent, level
     DB.SaveEquipment(f, e)
+    Rigs.CheckLoad(f) -- it may hang on another row now
     Facilities.Sync(f)
     return true
 end)
@@ -138,21 +156,27 @@ local function store(f, e)
     local free, why = movable(f, e)
     if not free then return false, why end
     if next(Equipment.Parts(f, e.id)) then return false, 'Remove the parts first' end
+    if f.fires[e.id] then return false, 'It is burning' end
     local c = f.components[e.id]
     -- packing a storage unit also takes its own space away
     if Components.Used(f) + 1 > Components.Capacity(f) - (Catalog.Items[e.item].space or 0) then return false, 'The storage is full' end
     f.equipment[e.id] = nil
     DB.DeleteEquipment(e.id)
+    c.d.fuel, c.d.charge = e.fuel, e.charge -- the tank and the battery keep what is in them
     Components.Put(f, c, 'storage')
     Rigs.CheckLoad(f)
     Facilities.Sync(f)
     return true
 end
 
-Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx) return store(ctx.f, ctx.e) end)
+Core.Register('pack', { args = { equip = V.serial }, where = 'equipment', perm = 'build', limit = { 6, 5000 } }, function(ctx) 
+    local ok, why = store(ctx.f, ctx.e)
+    if ok then Log.Add(ctx.f, ctx, 'build', 'Packed up ' .. (ctx.e.rig and ctx.e.rig.name or Catalog.Items[ctx.e.item].label)) end
+    return ok, why
+end)
 
 -- the same from the laptop, for the units on the Power and Cooling pages
-local SWITCH = { generator = true, cooling = true, aircon = true }
+local SWITCH = Equipment.Switchable
 
 local function unit(ctx, a)
     local e = ctx.f.equipment[a.equip]

@@ -85,7 +85,7 @@ function V.map(keyFn, valFn, n)
     end
 end
 
-V.serial = V.str(24, '^%u%u%u%-%w+$')
+V.serial = V.str(24, '^%u[%u%d][%u%d]%-%w+$')
 V.slot = function(v) if Catalog.SlotCategory(v) then return v end return nil end
 
 function V.clean(schema, args)
@@ -177,6 +177,23 @@ function where.equipment(src, ctx, args)
     return Placement.Distance(e, p.x, p.y) <= Config.Distance.equipment
 end
 
+function where.panel(src, ctx)
+    local p = Core.LocalPos(src, ctx.f)
+    if not p then return false end
+    for _, w in ipairs(Config.Shells[ctx.f.shell].panels) do if near2d(p, { x = w[1], y = w[2] }, Config.Distance.panel) then return true end end
+    return false
+end
+
+--- Next to a repair bench
+function where.service(src, ctx)
+    local p = Core.LocalPos(src, ctx.f)
+    if not p then return false end
+    for _, e in pairs(ctx.f.equipment) do
+        if Catalog.Items[e.item].cat == 'service' and Placement.Distance(e, p.x, p.y) <= Config.Distance.equipment then ctx.service = e return true end
+    end
+    return false
+end
+
 function where.exit(src, ctx)
     local p = Core.LocalPos(src, ctx.f)
     -- somebody who fell out of the shell may always leave
@@ -216,22 +233,25 @@ end
 
 -- ── sessions and permissions ────────────────────────────────────────────────
 Core.Perms = {
-    build = 'Build and place', rigs = 'Control rigs', storage = 'Storage and orders', sell = 'Sell coins', power = 'Pay power',
+    view = 'View stats', rigs = 'Toggle rigs', build = 'Build and repair', storage = 'Order stock', sell = 'Sell coins', power = 'Pay power', colo = 'Manage colocation', security = 'Edit security',
 }
-Core.PermOrder = { 'build', 'rigs', 'storage', 'sell', 'power' }
+Core.PermOrder = { 'view', 'rigs', 'build', 'storage', 'sell', 'power', 'colo', 'security' }
 
 --- 'owner', the crew entry, or nil
 function Core.Role(f, identifier)
     if not identifier then return nil end
     if f.owner == identifier then return 'owner' end
     local m = f.crew[identifier]
-    return m and m.accepted and m or nil
+    if m and m.accepted then return m end
+    return Access and Access.Guest(f, identifier) or nil -- visitors with a pass or the PIN: may look around, nothing else
 end
 
 function Core.Can(f, identifier, perm)
     local r = Core.Role(f, identifier)
     if r == 'owner' then return true end
-    return r ~= nil and perm ~= 'owner' and r.perms[perm] == true
+    if r == nil or perm == 'owner' then return false end
+    if perm == 'view' then return r.perms.view ~= false end -- members from before version 2 keep their view
+    return r.perms[perm] == true
 end
 
 function Core.Session(src) return Core.sessions[src] end
@@ -339,23 +359,27 @@ function Core.Watch()
             local p = Core.LocalPos(src, f, 10.0)
             s.misses = p and 0 or (s.misses or 0) + 1
             gone = s.misses >= 2
+            local who = FW.Identifier(src)
+            if not gone and who and not Core.Role(f, who) and not FW.IsAdmin(src) then Facilities.Eject(src) return end -- a visit ran out
             local l = Config.Shells[f.shell].laptop
             if p and s.ui and not near2d(p, l, Config.Distance.laptop + 1.5) then s.ui = false end
         end
         if gone and Core.sessions[src] == s then
             Core.sessions[src] = nil
             Bench.Drop(src)
+            Work.Drop(src)
             if bucket == mine then SetPlayerRoutingBucket(src, s.bucket or 0) end
             Core.ClearEntry(src)
             TriggerClientEvent('nayzeee-cryptominig:leave', src) -- clears the room, no teleport
         end
     end
     for src, job in pairs(Bench.jobs) do if now > job.stop then Bench.Drop(src) end end
+    for src, job in pairs(Work.jobs) do if now > job.stop then Work.Drop(src) end end
 end
 
 -- ── ids ─────────────────────────────────────────────────────────────────────
 local CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', aircon = 'AIR', gpu = 'GPU', storage = 'STU', order = 'ORD', crew = 'MBR' }
+local PREFIX = { rack = 'RCK', generator = 'GEN', mobo = 'MBD', cpu = 'CPU', ram = 'RAM', m2 = 'SSD', psu = 'PSU', cooling = 'CLB', aircon = 'AIR', gpu = 'GPU', storage = 'STU', order = 'ORD', crew = 'MBR', drycooler = 'DRY', exhaust = 'EXH', thermostat = 'THM', ups = 'UPS', solar = 'SOL', suppression = 'CO2', service = 'RPB', tools = 'TLC', decor = 'RMP', trade = 'TRD', listing = 'LST', contract = 'CTR', plan = 'BLP', pass = 'PAS' }
 
 function Core.Serial(kind)
     local out = {}

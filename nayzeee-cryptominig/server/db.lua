@@ -66,40 +66,52 @@ end
 -- ── statements ──────────────────────────────────────────────────────────────
 function DB.SaveFacility(f)
     DB.Write([[UPDATE nayzeee_cryptominig_facilities SET label = ?, shell = ?, price = ?, tier = ?, max_tier = ?, entrance = ?, job = NULLIF(?, ''), gang = NULLIF(?, ''), owner = NULLIF(?, ''), owner_name = NULLIF(?, ''),
-        levels = ?, pool = ?, autopay = ?, bill = ?, kwh = ?, bill_next = ?, disconnected = ?, tripped = ?, temp = ? WHERE id = ?]], {
+        levels = ?, pool = ?, autopay = ?, bill = ?, kwh = ?, bill_next = ?, disconnected = ?, tripped = ?, temp = ?, state = ? WHERE id = ?]], {
         f.label, f.shell, f.price, f.tier, f.maxTier, json.encode(f.entrance), f.job or '', f.gang or '', f.owner or '', f.ownerName or '',
         json.encode(f.levels), f.pool, f.autopay and 1 or 0, Sim.Round(f.bill, 2), Sim.Round(f.kwh, 3), f.billNext,
-        f.disconnected and 1 or 0, f.tripped and 1 or 0, Sim.Round(f.temp, 2), f.id })
+        f.disconnected and 1 or 0, f.tripped and 1 or 0, Sim.Round(f.temp, 2), json.encode(f.s), f.id })
+end
+
+--- Extra facts of a part: h hours, p paste, f fault, k fault is known, t tested, n repairs, tn tenant ...
+function DB.PartData(c)
+    local d = c.d
+    if not d or not next(d) then return '' end
+    local out = {}
+    for k, v in pairs(d) do out[k] = type(v) == 'number' and Sim.Round(v, 2) or v end
+    return json.encode(out)
 end
 
 function DB.SaveComponent(c)
-    DB.Write([[INSERT INTO nayzeee_cryptominig_components (serial, facility_id, item, cond, state, holder, equip_id, slot) VALUES (?, NULLIF(?, 0), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))
+    DB.Write([[INSERT INTO nayzeee_cryptominig_components (serial, facility_id, item, cond, state, holder, equip_id, slot, data) VALUES (?, NULLIF(?, 0), ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))
         ON DUPLICATE KEY UPDATE facility_id = VALUES(facility_id), cond = VALUES(cond), state = VALUES(state), holder = VALUES(holder),
-        equip_id = VALUES(equip_id), slot = VALUES(slot)]],
-        { c.serial, c.facility or 0, c.item, Sim.Round(c.cond, 3), c.state, c.holder or '', c.equip or '', c.slot or '' })
+        equip_id = VALUES(equip_id), slot = VALUES(slot), data = VALUES(data)]],
+        { c.serial, c.facility or 0, c.item, Sim.Round(c.cond, 3), c.state, c.holder or '', c.equip or '', c.slot or '', DB.PartData(c) })
 end
 
 function DB.DeleteComponent(serial) DB.Write('DELETE FROM nayzeee_cryptominig_components WHERE serial = ?', { serial }) end
 
 function DB.SaveConditions(list)
     local rows = {}
-    for _, c in ipairs(list) do rows[#rows + 1] = { Sim.Round(c.cond, 3), c.serial } end
-    DB.Batch('UPDATE nayzeee_cryptominig_components SET cond = ? WHERE serial = ?', rows)
+    for _, c in ipairs(list) do rows[#rows + 1] = { Sim.Round(c.cond, 3), DB.PartData(c), c.serial } end
+    DB.Batch("UPDATE nayzeee_cryptominig_components SET cond = ?, data = NULLIF(?, '') WHERE serial = ?", rows)
 end
 
 function DB.SaveEquipment(f, e)
     local r = e.rig
-    -- racks keep their rig here, other equipment only whether somebody switched it off
+    -- racks keep their rig here, other equipment whether it is switched off, its fuel or its charge
+    local more
+    if r then more = { name = r.name, booted = r.booted, running = r.running, profile = r.profile, coin = r.coin, fault = r.fault, resume = r.resume, tune = r.tune, dust = Sim.Round(r.dust or 0, 1), riser = r.riser, cable = r.cable, rh = Sim.Round(r.rh or 100, 1), ch = Sim.Round(r.ch or 100, 1), night = r.night }
+    elseif e.off or e.fuel or e.charge then more = { off = e.off, fuel = e.fuel and Sim.Round(e.fuel, 2), charge = e.charge and Sim.Round(e.charge, 3) } end
     DB.Write([[INSERT INTO nayzeee_cryptominig_equipment (id, facility_id, item, x, y, z, h, parent, rig) VALUES (?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))
         ON DUPLICATE KEY UPDATE x = VALUES(x), y = VALUES(y), z = VALUES(z), h = VALUES(h), parent = VALUES(parent), rig = VALUES(rig)]],
-        { e.id, f.id, e.item, e.x, e.y, e.z, e.h, e.parent or '', r and json.encode({ name = r.name, booted = r.booted, running = r.running, profile = r.profile, coin = r.coin, fault = r.fault, resume = r.resume }) or e.off and '{"off":true}' or '' })
+        { e.id, f.id, e.item, e.x, e.y, e.z, e.h, e.parent or '', more and json.encode(more) or '' })
 end
 
 function DB.DeleteEquipment(id) DB.Write('DELETE FROM nayzeee_cryptominig_equipment WHERE id = ?', { id }) end
 
 function DB.SaveOrder(f, o)
-    DB.Write('INSERT INTO nayzeee_cryptominig_orders (id, facility_id, items, total, buyer, ordered_at, ready_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        { o.id, f.id, json.encode(o.items), o.total, o.buyer, o.at, o.ready })
+    DB.Write('INSERT INTO nayzeee_cryptominig_orders (id, facility_id, items, total, buyer, ordered_at, ready_at, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        { o.id, f.id, json.encode(o.items), o.total, o.buyer, o.at, o.ready, o.mode or 'delivery' })
 end
 
 function DB.DeleteOrder(id) DB.Write('DELETE FROM nayzeee_cryptominig_orders WHERE id = ?', { id }) end
@@ -124,4 +136,20 @@ end
 
 function DB.Ledger(f, identifier, kind, amount, note)
     DB.Write([[INSERT INTO nayzeee_cryptominig_ledger (facility_id, identifier, kind, amount, note) VALUES (?, NULLIF(?, ''), ?, ?, NULLIF(?, ''))]], { f.id, identifier or '', kind, math.floor(amount), note or '' })
+end
+
+-- ── records: coin orders, listings, contracts, blueprints, passes ───────────
+function DB.SaveRecord(kind, id, facility, data)
+    DB.Write('INSERT INTO nayzeee_cryptominig_records (kind, id, facility_id, data) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)', { kind, id, facility, json.encode(data) })
+end
+
+function DB.DeleteRecord(kind, id) DB.Write('DELETE FROM nayzeee_cryptominig_records WHERE kind = ? AND id = ?', { kind, id }) end
+
+--- cb(facility, id, data) for every record of a kind
+function DB.EachRecord(kind, cb)
+    for _, r in ipairs(DB.Query('SELECT id, facility_id, data FROM nayzeee_cryptominig_records WHERE kind = ?', { kind })) do
+        local ok, d = pcall(json.decode, r.data)
+        local f = Facilities.Get(r.facility_id)
+        if ok and type(d) == 'table' and f then cb(f, r.id, d) end
+    end
 end

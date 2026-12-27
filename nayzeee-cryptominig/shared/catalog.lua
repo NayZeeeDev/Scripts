@@ -21,23 +21,50 @@ Catalog.Categories = {
     { id = 'gpu',       label = 'Graphics Card',      icon = 'layer-group' },
     { id = 'aircon',    label = 'Air Cooler',         icon = 'wind',           place = true },
     { id = 'storage',   label = 'Storage Unit',       icon = 'box',            place = true },
+    { id = 'drycooler', label = 'Dry Cooler',         icon = 'water',          place = true },
+    { id = 'exhaust',   label = 'Exhaust Fan',        icon = 'fan',            place = true, wall = true },
+    { id = 'thermostat', label = 'Thermostat',        icon = 'temperature-half', place = true, wall = true },
+    { id = 'ups',       label = 'Battery Bank',       icon = 'car-battery',    place = true },
+    { id = 'solar',     label = 'Solar Inverter',     icon = 'solar-panel',    place = true, wall = true },
+    { id = 'suppression', label = 'Fire Suppression', icon = 'fire-extinguisher', place = true, wall = true },
+    { id = 'service',   label = 'Repair Bench',       icon = 'screwdriver-wrench', place = true },
+    { id = 'tools',     label = 'Tool Chest',         icon = 'toolbox',        place = true },
+    { id = 'decor',     label = 'Cable Ramp',         icon = 'road-barrier',   place = true },
 }
 
 -- Filter tabs in the market and in storage
 Catalog.Tabs = {
-    { id = 'rack', label = 'Frames' }, { id = 'generator', label = 'Generators' }, { id = 'mobo', label = 'Boards' }, { id = 'cpu', label = 'CPUs' }, { id = 'ram', label = 'RAM' },
-    { id = 'm2', label = 'M.2' }, { id = 'psu', label = 'PSUs' }, { id = 'cooling', label = 'Rig Fans' }, { id = 'gpu', label = 'GPUs' }, { id = 'aircon', label = 'Cooling' }, { id = 'storage', label = 'Units' },
+    { id = 'rack', label = 'Frames' }, { id = 'generator', label = 'Generators', cats = { 'generator', 'ups', 'solar' } }, { id = 'mobo', label = 'Boards' }, { id = 'cpu', label = 'CPUs' }, { id = 'ram', label = 'RAM' },
+    { id = 'm2', label = 'M.2' }, { id = 'psu', label = 'PSUs' }, { id = 'cooling', label = 'Rig Fans' }, { id = 'gpu', label = 'GPUs' },
+    { id = 'aircon', label = 'Cooling', cats = { 'aircon', 'drycooler', 'exhaust', 'thermostat' } }, { id = 'storage', label = 'Units', cats = { 'storage', 'service', 'tools', 'suppression', 'decor' } },
 }
+Catalog.TabOf = {}
+for _, t in ipairs(Catalog.Tabs) do for _, c in ipairs(t.cats or { t.id }) do Catalog.TabOf[c] = t.id end end
+
+-- Consumables. They are counted per facility, not carried: no inventory items are needed for them.
+Catalog.Supplies = {
+    paste  = { label = 'Thermal paste',       price = 45,  image = 'nz_paste_syringe', desc = 'One processor or graphics chip' },
+    pads   = { label = 'Thermal pads',        price = 60,  image = 'nz_paste_syringe', desc = 'Memory and power stages of one card' },
+    air    = { label = 'Compressed air',      price = 35,  image = 'nz_air_can',       desc = 'Blows one rack clean' },
+    spares = { label = 'Spare parts',         price = 180, image = 'nz_parts_crate',   desc = 'Fans, capacitors, power stages' },
+    riser  = { label = 'Shielded riser kit',  price = 420, image = 'nz_riser_cable',   desc = 'New shielded risers for one rack' },
+    cable  = { label = 'Dedicated cable kit', price = 380, image = 'nz_cable_bundle',  desc = 'One power cable per card for one rack' },
+    fuel   = { label = 'Jerry can',           price = 90,  image = 'nz_generator_3kw', desc = '20 litres of diesel for a generator' },
+    co2    = { label = 'CO2 refill',          price = 650, image = 'nz_co2_canister',  desc = 'Refills one suppression canister' },
+}
+Catalog.SupplyOrder = { 'paste', 'pads', 'air', 'spares', 'riser', 'cable', 'fuel', 'co2' }
 
 Catalog.Items = {
     -- racks
     nz_rack_10 = { cat = 'rack', label = 'Frame 10', model = 'nz_rack_10', price = 1400, tier = 1, weight = 9000, slots = 10 },
     nz_rack_20 = { cat = 'rack', label = 'Frame 20', model = 'nz_rack_20', price = 2600, tier = 2, weight = 13000, slots = 20 },
     nz_rack_30 = { cat = 'rack', label = 'Frame 30', model = 'nz_rack_30', price = 3900, tier = 3, weight = 17000, slots = 30 },
-    -- generators: extra breaker capacity in kW
-    nz_generator_3kw  = { cat = 'generator', label = 'Generator 3 kW',  model = 'nz_generator_3kw',  price = 6500,  tier = 1, weight = 60000, kw = 3.0 },
-    nz_generator_7kw  = { cat = 'generator', label = 'Generator 7 kW',  model = 'nz_generator_7kw',  price = 14500, tier = 2, weight = 90000, kw = 7.0 },
-    nz_generator_12kw = { cat = 'generator', label = 'Generator 12 kW', model = 'nz_generator_12kw', price = 26000, tier = 3, weight = 140000, kw = 12.0 },
+    -- immersion: works like a rack with its own seats. The heat goes into the fluid and to the dry coolers, not into the room
+    nz_tank_12 = { cat = 'rack', label = 'Immersion Tank 12', model = 'nz_tank_12', price = 38000, tier = 4, weight = 180000, slots = 12, immersion = true },
+    -- generators: extra breaker capacity in kW. litres = tank
+    nz_generator_3kw  = { cat = 'generator', label = 'Generator 3 kW',  model = 'nz_generator_3kw',  price = 6500,  tier = 1, weight = 60000, litres = 30, kw = 3.0 },
+    nz_generator_7kw  = { cat = 'generator', label = 'Generator 7 kW',  model = 'nz_generator_7kw',  price = 14500, tier = 2, weight = 90000, litres = 60, kw = 7.0 },
+    nz_generator_12kw = { cat = 'generator', label = 'Generator 12 kW', model = 'nz_generator_12kw', price = 26000, tier = 3, weight = 140000, litres = 110, kw = 12.0 },
     -- boards
     nz_mobo_lite = { cat = 'mobo', label = 'Tray Board M10', model = 'nz_mobo_v2', price = 520,  tier = 1, weight = 1500, watts = 35, maxGpus = 10 },
     nz_mobo_v2   = { cat = 'mobo', label = 'Tray Board V2',  model = 'nz_mobo_v2', price = 1250, tier = 1, weight = 1800, watts = 50, maxGpus = 30 },
@@ -67,16 +94,29 @@ Catalog.Items = {
     -- air coolers: stand on the floor and only draw what the room needs right now
     nz_aircon_portable   = { cat = 'aircon', label = 'Portable Air Cooler',   model = 'nz_aircon_portable',   onModel = 'nz_aircon_portable_on',   price = 1900, tier = 1, weight = 28000, watts = 650,  cool = 4.5 },
     nz_aircon_industrial = { cat = 'aircon', label = 'Industrial Air Cooler', model = 'nz_aircon_industrial', onModel = 'nz_aircon_industrial_on', price = 9800, tier = 3, weight = 95000, watts = 2400, cool = 18.0 },
+    -- dry coolers take the heat of the immersion tanks outside, exhaust fans the heat of the room (and pull dust in)
+    nz_dry_cooler  = { cat = 'drycooler', label = 'Dry Cooler 25 kW', model = 'nz_dry_cooler', onModel = 'nz_dry_cooler_on', price = 16500, tier = 4, weight = 160000, watts = 900, dry = 25.0 },
+    nz_exhaust_fan = { cat = 'exhaust', label = 'Exhaust Fan', model = 'nz_exhaust_fan', onModel = 'nz_exhaust_fan_on', price = 1450, tier = 1, weight = 18000, watts = 160, cool = 2.6, dust = 1.25 },
+    nz_thermostat  = { cat = 'thermostat', label = 'Smart Thermostat', model = 'nz_thermostat', price = 850, tier = 2, weight = 600 },
+    -- stored and own power: kw = what it can deliver, kwh = what it holds
+    nz_ups_bank       = { cat = 'ups', label = 'UPS Battery Bank', model = 'nz_ups_bank', onModel = 'nz_ups_bank_on', price = 13500, tier = 3, weight = 190000, kw = 8.0, kwh = 6.0 },
+    nz_solar_inverter = { cat = 'solar', label = 'Solar Inverter 3.2 kW', model = 'nz_solar_inverter', onModel = 'nz_solar_inverter_on', price = 11800, tier = 2, weight = 26000, kw = 3.2 },
+    -- service and safety
+    nz_co2_canister = { cat = 'suppression', label = 'CO2 Suppression', model = 'nz_co2_canister', price = 5200, tier = 2, weight = 60000 },
+    nz_repair_bench = { cat = 'service', label = 'Repair Bench', model = 'nz_repair_bench', price = 3600, tier = 1, weight = 70000 },
+    nz_tool_chest   = { cat = 'tools', label = 'Rolling Tool Chest', model = 'nz_tool_chest', price = 1900, tier = 1, weight = 55000, faster = 0.80 },
+    nz_cable_ramp   = { cat = 'decor', label = 'Cable Ramp', model = 'nz_cable_ramp', price = 120, tier = 1, weight = 6000 },
     -- storage units: extra component space
     nz_storage_crate = { cat = 'storage', label = 'Storage Crate', model = 'nz_storage_crate', price = 750, tier = 1, weight = 25000, space = 25 },
 }
 
 -- Order in the shop and planner
 Catalog.Order = {
-    'nz_rack_10', 'nz_rack_20', 'nz_rack_30', 'nz_generator_3kw', 'nz_generator_7kw', 'nz_generator_12kw',
+    'nz_rack_10', 'nz_rack_20', 'nz_rack_30', 'nz_tank_12', 'nz_generator_3kw', 'nz_generator_7kw', 'nz_generator_12kw', 'nz_ups_bank', 'nz_solar_inverter',
     'nz_mobo_lite', 'nz_mobo_v2', 'nz_cpu_c4', 'nz_cpu_c8', 'nz_cpu_c12', 'nz_cpu_c16', 'nz_ram_16', 'nz_ram_32', 'nz_m2_512', 'nz_m2_1tb',
     'nz_psu_dual_3k', 'nz_psu_dual_6k', 'nz_psu_dual_14k', 'nz_cooling_bank', 'nz_cooling_bank_pro',
-    'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_gpu_f220', 'nz_aircon_portable', 'nz_aircon_industrial', 'nz_storage_crate',
+    'nz_gpu_f100', 'nz_gpu_f140', 'nz_gpu_f180', 'nz_gpu_f220', 'nz_aircon_portable', 'nz_aircon_industrial', 'nz_exhaust_fan', 'nz_thermostat', 'nz_dry_cooler',
+    'nz_storage_crate', 'nz_repair_bench', 'nz_tool_chest', 'nz_co2_canister', 'nz_cable_ramp',
 }
 
 -- Ready-made bundles in the market (price = sum of the parts minus the discount)
@@ -117,4 +157,24 @@ function Catalog.KitPrice(kit)
     local sum = 0
     for item, n in pairs(kit.items) do sum = sum + Catalog.Items[item].price * n end
     return math.floor(sum * (1 - (kit.discount or 0)))
+end
+
+--- Rack circuit a spot belongs to: 1 = row A
+function Catalog.Row(shell, x)
+    local s = Config.Shells[shell]
+    return math.max(1, math.min(s.rows, math.floor((x + s.size.w / 2) / (s.size.w / s.rows)) + 1))
+end
+
+--- Circuits of a building in the order of the panel
+function Catalog.Circuits(shell)
+    local out = { 'light' }
+    for i = 1, Config.Shells[shell].rows do out[#out + 1] = 'row' .. i end
+    out[#out + 1] = 'hvac'
+    out[#out + 1] = 'aux'
+    return out
+end
+
+function Catalog.CircuitLabel(k)
+    local n = k:match('^row(%d)$')
+    return n and 'Row ' .. ('ABCDEF'):sub(tonumber(n), tonumber(n)) or ({ light = 'Lighting', hvac = 'HVAC & Cooling', aux = 'Aux & Security' })[k]
 end

@@ -24,6 +24,7 @@ function Bench.Check(f, e, slot, item)
     if not e.rig then return false, 'This is not a rack' end
     if not cat or not d or d.cat ~= cat then return false, 'This part does not fit here' end
     if e.rig.running then return false, 'Stop the rig first' end
+    if f.fires[e.id] then return false, 'The rack is burning' end
     if d.tier > f.tier then return false, ('Needs a tier %d facility'):format(d.tier) end
     local parts, gpus = filled(f, e.id)
     if parts[slot] then return false, 'There is already a part in this slot' end
@@ -92,6 +93,8 @@ Core.Register('bench:finish', { args = { token = V.int(1, 1e9), equip = V.serial
         return false, 'This part is no longer in storage'
     end
     Components.Put(f, c, 'installed', e.id, job.slot)
+    Log.Add(f, ctx, 'part', ('Mounted %s %s in %s'):format(Catalog.Items[c.item].label, c.serial, e.rig.name))
+    if Catalog.Items[c.item].cat == 'cpu' then c.d.p = 100 end -- fresh paste comes with the cooler
     e.rig.booted, e.rig.fault, e.rig.resume = false, nil, false
     DB.SaveEquipment(f, e)
     Rigs.Refresh(f)
@@ -117,8 +120,10 @@ Core.Register('bench:remove', { args = { equip = V.serial, slot = V.slot }, wher
             if slot == 'cpu' or slot == 'ram' or slot == 'm2' or slot:sub(1, 3) == 'gpu' then return false, 'Take the parts off the board first' end
         end
     end
+    if c.d.tn then return Colo.End(f, c, 'The owner of the rack returned it') end
     if not Components.HasSpace(f) then return false, 'The storage is full' end
     Components.Put(f, c, 'storage')
+    Log.Add(f, ctx, 'part', ('Took %s %s out of %s'):format(Catalog.Items[c.item].label, c.serial, e.rig.name))
     e.rig.booted, e.rig.resume = false, false
     DB.SaveEquipment(f, e)
     Rigs.Refresh(f)
@@ -133,7 +138,7 @@ Core.Register('bench:open', { args = { equip = V.serial }, where = 'equipment', 
     if e.rig.running then return false, 'Stop the rig first' end
     local parts, gpus = filled(f, e.id)
     local mounted, stock = {}, {}
-    for slot, c in pairs(parts) do mounted[slot] = { serial = c.serial, item = c.item, cond = Sim.Round(c.cond, 1) } end
+    for slot, c in pairs(parts) do mounted[slot] = Components.One(c) end
     for _, list in ipairs({ Components.View(f), Components.Pockets(ctx.src) }) do
         for _, c in ipairs(list) do
             if (c.state == 'storage' or c.state == 'inventory') and Config.Bench.seconds[Catalog.Items[c.item].cat] then stock[#stock + 1] = c end

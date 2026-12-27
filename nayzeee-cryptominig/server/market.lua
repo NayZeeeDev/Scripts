@@ -7,14 +7,14 @@ Market = { prices = {} }
 -- ── deliveries ──────────────────────────────────────────────────────────────
 function Market.View(f)
     local out = {}
-    for _, o in ipairs(f.orders) do out[#out + 1] = { id = o.id, items = o.items, total = o.total, at = o.at, ready = o.ready } end
+    for _, o in ipairs(f.orders) do out[#out + 1] = { id = o.id, items = o.items, total = o.total, at = o.at, ready = o.ready, mode = o.mode, freight = o.mode == 'pickup' and Freight.Stage(o) or nil } end
     return out
 end
 
 local ITEM = V.key(Catalog.Items)
 local function kitKey(v) for _, k in ipairs(Catalog.Kits) do if k.id == v then return v end end return nil end
 
-Core.Register('market:order', { args = { items = V.map(ITEM, V.int(1, 30), 30), kits = V.optional(V.map(kitKey, V.int(1, 5), 10)) }, where = 'laptop', perm = 'storage', limit = { 3, 5000 } }, function(ctx, a)
+Core.Register('market:order', { args = { items = V.map(ITEM, V.int(1, 30), 40), kits = V.optional(V.map(kitKey, V.int(1, 5), 10)), supplies = V.optional(V.map(V.key(Catalog.Supplies), V.int(1, 20), 10)), pickup = V.optional(V.bool) }, where = 'laptop', perm = 'storage', limit = { 3, 5000 } }, function(ctx, a)
     local f = ctx.f
     local items, total, count = {}, 0, 0
     for item, n in pairs(a.items) do
@@ -31,17 +31,22 @@ Core.Register('market:order', { args = { items = V.map(ITEM, V.int(1, 30), 30), 
             for item, q in pairs(kit.items) do items[item] = (items[item] or 0) + q * n count = count + q * n end
         end
     end
+    local parts = count
+    for k, n in pairs(a.supplies or {}) do items['@' .. k] = n total, count = total + Catalog.Supplies[k].price * n, count + 1 end
     if count == 0 then return false, 'The basket is empty' end
     if count > Config.Delivery.maxItems then return false, ('One order holds %d parts at most'):format(Config.Delivery.maxItems) end
     if #f.orders >= Config.Delivery.maxActive then return false, 'Too many open deliveries' end
-    if not Components.HasSpace(f, count) then return false, 'Not enough storage space for this order' end
+    if parts > 0 and not Components.HasSpace(f, parts) then return false, 'Not enough storage space for this order' end
+    if a.pickup then total = math.floor(total * (1 - Config.Freight.discount)) end
     if not FW.Charge(ctx.src, total, 'hardware-order') then return false, 'You can not afford this' end
     local now = Core.Now()
     local wait = math.min(Config.Delivery.maxSeconds, Config.Delivery.baseSeconds + count * Config.Delivery.perItemSeconds)
-    local o = { id = Core.Serial('order'), items = items, total = total, buyer = ctx.id, at = now, ready = now + wait }
+    if a.pickup then wait = Config.Freight.readySeconds end
+    local o = { id = Core.Serial('order'), items = items, total = total, buyer = ctx.id, at = now, ready = now + wait, mode = a.pickup and 'pickup' or 'delivery' }
     f.orders[#f.orders + 1] = o
     DB.SaveOrder(f, o)
     DB.Ledger(f, ctx.id, 'order', -total, o.id)
+    Log.Add(f, ctx, 'order', ('Ordered %d parts for $%d%s'):format(count, total, a.pickup and ', self pickup' or ''))
     Facilities.Sync(f, false)
     return { ready = o.ready }
 end)
@@ -51,8 +56,11 @@ function Market.Deliver(f, o)
     DB.DeleteOrder(o.id)
     local n = 0
     for item, q in pairs(o.items) do
+        local s = item:match('^@(%w+)$')
+        if s and Catalog.Supplies[s] then Components.Supply(f, s, q) n = n + q end
         if Catalog.Items[item] then for _ = 1, q do Components.Create(f, item) n = n + 1 end end
     end
+    DB.SaveFacility(f)
     Rigs.Tell(f, 'success', 'Delivery', ('%d parts arrived in storage'):format(n))
 end
 
@@ -61,7 +69,7 @@ function Market.CheckDeliveries()
     for _, f in pairs(Facilities.list) do
         local hit
         for i = #f.orders, 1, -1 do
-            if f.orders[i].ready <= now then Market.Deliver(f, f.orders[i]) hit = true end
+            if f.orders[i].ready <= now and f.orders[i].mode ~= 'pickup' then Market.Deliver(f, f.orders[i]) hit = true end
         end
         if hit then Facilities.Sync(f) end -- open benches look at the stock too
     end
@@ -75,21 +83,34 @@ function Market.Load()
         local c, r = Config.Coins[id], saved[id]
         local ok, h = pcall(json.decode, r and r.history or '')
         local price = r and tonumber(r.price) or c.price
-        Market.prices[id] = { price = math.max(c.min, math.min(c.max, price)), history = ok and type(h) == 'table' and #h > 0 and h or { price }, updated = r and r.updated_at or 0 }
+        Market.prices[id] = { price = Market.Clamp(id, price), history = ok and type(h) == 'table' and #h > 0 and h or { price }, updated = r and r.updated_at or 0 }
     end
+end
+
+--- Base price, lowest and highest after halvings and news
+function Market.Range(id)
+    local c, k = Config.Coins[id], Chain.PriceFactor(id)
+    return c.price * k * (1 + Chain.Effect(id, 'price')), c.min * k, c.max * k
+end
+
+function Market.Clamp(id, v)
+    local _, lo, hi = Market.Range(id)
+    return math.max(lo, math.min(hi, v))
 end
 
 --- Random walk that is pulled back to the base price
 function Market.Move()
     for _, id in ipairs(Config.CoinOrder) do
         local c, p = Config.Coins[id], Market.prices[id]
-        local pull = (c.price - p.price) / c.price * 0.05
+        local base = Market.Range(id)
+        local pull = (base - p.price) / base * (Chain.Effect(id, 'price') ~= 0 and 0.16 or 0.05) -- news pulls harder
         local noise = (math.random() + math.random() + math.random()) / 1.5 - 1 -- -1..1, mostly small
-        p.price = Sim.Round(math.max(c.min, math.min(c.max, p.price * (1 + pull + noise * c.swing))), 4)
+        p.price = Sim.Round(Market.Clamp(id, p.price * (1 + pull + noise * c.swing)), 4)
         p.history[#p.history + 1] = p.price
         while #p.history > Config.Market.history do table.remove(p.history, 1) end
         DB.SavePrice(id, p)
     end
+    Trades.Check()
     for _, f in pairs(Facilities.list) do Facilities.Sync(f, false) end
 end
 
@@ -118,6 +139,45 @@ Core.Register('wallet:sell', { args = { coin = V.key(Config.Coins), amount = V.n
     end
     DB.SaveWallet(f, a.coin)
     DB.Ledger(f, ctx.id, 'sale', payout, ('%.6f %s'):format(amount, a.coin))
+    Log.Add(f, ctx, 'sale', ('Sold %.4f %s for $%d'):format(amount, Config.Coins[a.coin].ticker, payout))
     Facilities.Sync(f, false)
     return { payout = payout }
 end)
+
+-- ── facility account ────────────────────────────────────────────────────────
+-- Orders, contracts, rent and marketplace sales are paid in here, also while nobody is online.
+Core.Register('cash:withdraw', { args = { amount = V.int(1, 1000000000) }, where = 'laptop', perm = 'sell', limit = { 4, 5000 } }, function(ctx, a)
+    local f = ctx.f
+    if a.amount > math.floor(f.s.cash) then return false, 'There is not that much on the account' end
+    f.s.cash = f.s.cash - a.amount
+    if not FW.Pay(ctx.src, a.amount, 'facility-account') then f.s.cash = f.s.cash + a.amount return false, 'The payment failed' end
+    DB.SaveFacility(f)
+    DB.Ledger(f, ctx.id, 'withdraw', a.amount)
+    Log.Add(f, ctx, 'cash', ('Withdrew $%d'):format(a.amount))
+    Facilities.Sync(f, false)
+    return { paid = a.amount }
+end)
+
+--- Money for the facility account. who and text go to the log.
+function Market.Credit(f, amount, kind, text)
+    f.s.cash = f.s.cash + amount
+    DB.Ledger(f, f.owner, kind, amount, text)
+    DB.SaveFacility(f)
+end
+
+--- Sells coins of a facility without a person, for orders and automatic payouts. Returns the payout.
+function Market.AutoSell(f, coin, amount, text)
+    amount = math.min(amount, f.wallet[coin])
+    local pay = math.floor(amount * Market.prices[coin].price * (1 - Config.Market.sellFee))
+    if pay < 1 then return 0 end
+    f.wallet[coin] = f.wallet[coin] - amount
+    DB.SaveWallet(f, coin)
+    Market.Credit(f, pay, 'sale', text)
+    Log.Add(f, nil, 'sale', ('%s: %.4f %s for $%d'):format(text, amount, Config.Coins[coin].ticker, pay))
+    return pay
+end
+
+--- The facility changes hands or is deleted: nothing of the old owner stays open
+function Market.CloseAll(f)
+    Trades.Clear(f) Listings.Clear(f) Colo.Clear(f) Contracts.Clear(f) Access.Clear(f)
+end
