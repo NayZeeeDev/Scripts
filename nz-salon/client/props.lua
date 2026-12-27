@@ -3,39 +3,40 @@ Props = {}
 local resolved = {}
 
 --- hash, isCustom, or nil when neither the custom nor a native model exists.
-function Props.resolve(name, level)
+--- level is how full a dye bottle is, colour counts from 0.
+function Props.resolve(name, level, colour)
     local p = Config.Props[name]
-    local key = level and (name .. level) or name
-    if resolved[key] == nil then
-        local custom = joaat(level and p.model:format(level) or p.levels and p.model:format(p.levels) or p.model)
-        if IsModelInCdimage(custom) then
-            resolved[key] = { custom, true }
+    local custom = p.model
+    if p.levels then custom = custom:format(level or p.levels, colour or 0)
+    elseif p.colours then custom = custom:format(colour or 0) end
+    if resolved[custom] == nil then
+        if IsModelInCdimage(joaat(custom)) then
+            resolved[custom] = { joaat(custom), true }
         else
-            resolved[key] = false
+            resolved[custom] = false
             for _, m in ipairs(p.fallback or {}) do
-                if IsModelInCdimage(joaat(m)) then resolved[key] = { joaat(m), false, m }; break end
+                if IsModelInCdimage(joaat(m)) then resolved[custom] = { joaat(m), false, m }; break end
             end
         end
     end
-    if resolved[key] then return table.unpack(resolved[key]) end
+    if resolved[custom] then return table.unpack(resolved[custom]) end
 end
 
 function Props.isCustom(name) local _, custom = Props.resolve(name); return custom == true end
 
 --- A local, uncollidable-by-default object. Callers delete it.
-function Props.spawn(name, pos, heading, variant, level)
-    local hash = Props.resolve(name, level)
+function Props.spawn(name, pos, heading, colour, level)
+    local hash = Props.resolve(name, level, colour)
     if not hash or not LoadModel(hash) then return end
     local o = CreateObjectNoOffset(hash, pos.x + 0.0, pos.y + 0.0, pos.z + 0.0, false, false, false)
     if heading then SetEntityHeading(o, heading + 0.0) end
-    if variant then SetObjectTextureVariation(o, variant) end
     SetModelAsNoLongerNeeded(hash)
     return o
 end
 
 --- Same, fixed to a ped's hand using Config.Attach.
-function Props.hold(ped, name, variant, level)
-    local o = Props.spawn(name, GetEntityCoords(ped), nil, variant, level)
+function Props.hold(ped, name, colour, level)
+    local o = Props.spawn(name, GetEntityCoords(ped), nil, colour, level)
     if not o then return end
     SetEntityCollision(o, false, false)
     Props.attach(o, ped, name)

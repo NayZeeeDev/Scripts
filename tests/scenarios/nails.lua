@@ -1,3 +1,4 @@
+Sim.custom = true
 local sv = boot(); local c = join(sv, 1, 'Ana', true)
 openSalon(sv, 1)
 local cl = walkIn(sv, 'nails', { shape = 'almond', polish = 'coral', length = 16 })

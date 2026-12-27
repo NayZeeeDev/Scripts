@@ -57,7 +57,8 @@ Config.Furniture = {}
 Config.Radius = { props = 45.0, salon = 30.0, draw = 14.0, use = 1.6 }
 
 --[[ PROPS -------------------------------------------------------------------
-    model    : custom prop, used as soon as the compiled file is in stream/
+    model    : custom prop in stream/. Coloured props have one model per colour,
+               numbered from 00 in the order of Config.Dyes, Polishes or Hair.natural
     fallback : native models tried in order until one exists on the client
     Run /salonprops in game to see which model each entry resolves to.
 --------------------------------------------------------------------------- ]]
@@ -81,19 +82,19 @@ Config.Props = {
     tip_tray       = { model = 'nz_salon_tip_tray',     fallback = { 'prop_cs_bowl_01b' } },
     uv_lamp        = { model = 'nz_salon_uv_lamp',      fallback = { 'prop_toaster_01', 'prop_micro_01' } },
     nail_clipper   = { model = 'nz_salon_nail_clipper', fallback = { 'prop_tool_pliers' } },
-    polish_bottle  = { model = 'nz_salon_polish',       fallback = { 'prop_cs_pills' } },     -- 12 texture variants
+    polish_bottle  = { model = 'nz_salon_polish_%02d',  colours = 12, fallback = { 'prop_cs_pills' } },
     polish_brush   = { model = 'nz_salon_polish_brush', fallback = { 'prop_paint_brush05', 'prop_pencil_01' } },
     nail_file      = { model = 'nz_salon_nail_file',    fallback = { 'prop_pencil_01' } },
 
     sprayer        = { model = 'nz_salon_sprayer',      fallback = { 'prop_cs_spray_can' } },
-    dye_bottle     = { model = 'nz_salon_dye_%d', levels = 5, fallback = { 'prop_cs_script_bottle_01', 'prop_cs_script_bottle' } }, -- 13 variants
+    dye_bottle     = { model = 'nz_salon_dye_%d_%02d',  levels = 5, colours = 13, fallback = { 'prop_cs_script_bottle_01', 'prop_cs_script_bottle' } },
     bowl           = { model = 'nz_salon_bowl',         fallback = { 'prop_cs_bowl_01b', 'prop_cs_bowl_01' } },
     whisk          = { model = 'nz_salon_whisk',        fallback = { 'prop_whisk', 'prop_paint_brush01' } },
     tint_brush     = { model = 'nz_salon_tint_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
     scissors       = { model = 'nz_salon_scissors',     fallback = { 'p_cs_scissors_s', 'v_serv_bs_scissors' } },
 
-    hair_floor     = { model = 'nz_salon_hair_floor' }, -- drawn as tinted decals when missing
-    hair_seat      = { model = 'nz_salon_hair_seat' },
+    hair_floor     = { model = 'nz_salon_hair_floor_%02d', colours = 6 }, -- drawn as tinted decals when missing
+    hair_seat      = { model = 'nz_salon_hair_seat_%02d', colours = 6 },
     vac_body       = { model = 'nz_salon_vac_body',     fallback = { 'prop_tool_drill', 'prop_cs_spray_can' } },
     vac_extension  = { model = 'nz_salon_vac_ext',      fallback = { 'prop_tool_broom', 'prop_cs_mop_s' } },
     supply_box     = { model = 'nz_salon_box',          fallback = { 'prop_cs_cardbox_01', 'hei_prop_heist_box' } },

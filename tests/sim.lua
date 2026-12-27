@@ -187,7 +187,8 @@ function Sim.client(src)
     env.IsNuiFocused = function() return env.focus end
     env.IsPauseMenuActive = function() return false end
     for _, n in ipairs({ 'IsModelInCdimage', 'HasModelLoaded', 'DoesAnimDictExist', 'HasAnimDictLoaded', 'NetworkHasControlOfEntity', 'NetworkGetEntityIsNetworked', 'IsPedheadshotReady', 'IsPedheadshotValid' }) do env[n] = function() return true end end
-    env.IsModelInCdimage = function(m) return not tostring(m):find('^nz_salon') end
+    -- Sim.custom = true: the compiled props in stream/ are installed. Otherwise only native models exist.
+    env.IsModelInCdimage = function(m) if tostring(m):find('^nz_salon') then return Sim.custom == true and Sim.compiled[m] == true end return true end
     env.NetworkDoesNetworkIdExist = function(n) return Sim.ents[n] ~= nil end
     env.NetworkGetNetworkIdFromEntity = function(e) return e end
     env.GetEntityModel = function(e) return Sim.ents[e].model end

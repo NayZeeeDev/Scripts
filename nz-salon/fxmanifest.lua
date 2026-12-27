@@ -56,8 +56,7 @@ files {
     'stream/*.ytyp',
 }
 
--- Picks up the compiled archetype file once it is in stream/. Until then the
--- glob matches nothing and Config.Props falls back to native models.
+-- If a prop is removed from stream/, Config.Props falls back to a native model.
 data_file 'DLC_ITYP_REQUEST' 'stream/*.ytyp'
 
 dependencies {

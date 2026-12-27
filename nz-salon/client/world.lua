@@ -129,7 +129,7 @@ function World.syncPiles()
     for _, p in ipairs(World.near and C.piles or {}) do
         seen[p.id] = true
         if not pileObjects[p.id] then
-            -- The cluster props ship one texture variant per natural hair colour.
+            -- The cluster props come in the natural hair colours, so the nearest one is used.
             local best, at = 1e9, 0
             for i, rgb in ipairs(Config.Hair.natural) do local d = Logic.deltaE(rgb, p.c); if d < best then best, at = d, i - 1 end end
             pileObjects[p.id] = Props.spawn(p.k == 's' and 'hair_seat' or 'hair_floor', p, p.r, at)

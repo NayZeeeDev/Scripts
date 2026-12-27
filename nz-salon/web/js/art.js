@@ -101,7 +101,7 @@ const Art = (() => {
 
   // Hairstyles from behind. len = [left, middle, right] in cm below ear level.
   const STYLE = { daphne: { wave: 5 }, alana: { wave: 7 }, fluffy: { pony: true, wave: 3 }, sienna: { wave: 2 }, short_bob: { tuck: true } };
-  function look({ id, len, colour = [70, 46, 34], bg = ['#1d3235', '#0f1b1d'] }, cls = '') {
+  function look({ id, len, colour = [70, 46, 34], bg = ['#23282b', '#0e1011'] }, cls = '') {
     const k = `l${++uid}`, st = STYLE[id] || {}, w = st.wave || 0;
     const dark = rgb(colour, 0.5), mid = rgb(colour), light = rgb(mixTo(colour, [255, 226, 200], 0.34));
     const y = (cm) => 104 + cm * 2.75;
@@ -117,7 +117,7 @@ const Art = (() => {
     }
     const pony = st.pony ? `<path d="M88,74C70,92 72,128 84,${ym + 26}Q100,${ym + 40} 116,${ym + 26}C128,128 130,92 112,74Z" fill="url(#${k}h)"/>${[-14, -8, -2, 4, 10, 15].map((q, i) => `<path d="M${100 + q * 0.6},80C${100 + q * 1.8},104 ${100 + q * 1.6},128 ${100 + q},${ym + 28 - Math.abs(q)}" fill="none" stroke="${i % 2 ? dark : light}" stroke-opacity=".5" stroke-width="2"/>`).join('')}<rect x="86" y="70" width="28" height="9" rx="4.5" fill="#08AFA2"/>` : '';
     return `<svg class="${cls}" viewBox="0 0 200 270" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="${k}b" x2="0" y2="1"><stop stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient><linearGradient id="${k}h" x1="0" x2="1"><stop stop-color="${dark}"/><stop offset=".32" stop-color="${mid}"/><stop offset=".5" stop-color="${light}"/><stop offset=".7" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></linearGradient><linearGradient id="${k}s" x1="0" x2="1"><stop stop-color="#9c6a4c"/><stop offset=".5" stop-color="#d9a481"/><stop offset="1" stop-color="#9c6a4c"/></linearGradient></defs>`
-      + `<rect width="200" height="270" fill="url(#${k}b)"/><path d="M78,104H122V146C126,158 172,160 184,196L190,270H10L16,196C28,160 74,158 78,146Z" fill="url(#${k}s)"/><path d="M12,226C40,214 66,218 100,222S160,214 188,226L192,270H8Z" fill="#243b3e"/>`
+      + `<rect width="200" height="270" fill="url(#${k}b)"/><path d="M78,104H122V146C126,158 172,160 184,196L190,270H10L16,196C28,160 74,158 78,146Z" fill="url(#${k}s)"/><path d="M12,226C40,214 66,218 100,222S160,214 188,226L192,270H8Z" fill="#2a2f32"/>`
       + `<path d="${body}" fill="url(#${k}h)"/>${strands}${pony}<ellipse cx="88" cy="48" rx="26" ry="9" fill="#fff" opacity=".1" transform="rotate(-18 88 48)"/></svg>`;
   }
 

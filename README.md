@@ -5,7 +5,7 @@ A FiveM hair and nail salon: shifts, walk-in clients, an eight-step manicure, dy
 | Folder | Contents |
 |---|---|
 | `nz-salon/` | The resource. This is the only folder your server needs |
-| `art/` | 36 modelled props with textures, collision and `.ytyp.xml`, plus the [export guide](art/EXPORT.md) |
+| `art/` | [Sources](art/README.md) for the custom props, which ship compiled in `nz-salon/stream/` |
 | `tests/`, `tools/` | Simulator, interface tests, texture generator |
 
 ## Install

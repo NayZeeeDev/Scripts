@@ -6,7 +6,7 @@ tileable PBR textures (DDS with mipmaps) and the .ytyp.xml with real bounds.
 
 Units are metres, Z up, front faces +Y, transforms applied. Hand-held props have
 their origin at the grip, furniture on the floor, bottles at the base.
-See EXPORT.md for turning the result into .ydr/.ytd/.ytyp.
+compile.py turns the result into .ydr/.ytd/.ytyp.
 """
 import bpy, bmesh, json, math, pathlib, random, struct
 import numpy as np
@@ -425,14 +425,6 @@ for r in info:
   <compositeEntityTypes itemType="CCompositeEntityType"/>
 </CMapTypes>
 ''')
-
-# Tint palettes: one row per variant, first column white so untinted parts keep their colour.
-pal = json.loads((HERE / 'palettes.json').read_text())
-for k, rows in pal.items():
-    g = np.full((16, 256, 4), 255, np.uint8)
-    for i in range(16): g[i, 1:, :3] = rows[min(i, len(rows) - 1)]
-    head = b'DDS ' + struct.pack('<7I', 124, 0x100F, 16, 256, 1024, 0, 0) + b'\0' * 44 + struct.pack('<2I4s5I', 32, 0x41, b'\0' * 4, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + struct.pack('<5I', 0x1000, 0, 0, 0, 0)
-    (TEX / f'nz_pal_{k}.dds').write_bytes(head + g[..., [2, 1, 0, 3]].tobytes())
 
 lines = ['| Prop | Tris high / med / low | LOD distance | Collision boxes | Shaders |', '|---|---|---|---|---|']
 for r in info: lines.append(f"| `{r['name']}` | {r['tris']['high']} / {r['tris']['med']} / {r['tris']['low']} | {r['lod']} m | {r['col'] or 'none'} | {', '.join(sorted({m[:-4] for m in r['mats']}))} |")

@@ -1,4 +1,12 @@
+Sim.custom = true
 local sv = boot(); local c = join(sv, 1, 'Ana', true)
+for name, p in pairs(sv.Config.Props) do
+    for level = 0, p.levels or 0 do for colour = 0, (p.colours or 1) - 1 do
+        local _, custom = c.Props.resolve(name, p.levels and level, colour)
+        if not custom then error(('CHECK FAILED: no compiled model for %s level %d colour %d'):format(name, level, colour)) end
+    end end
+end
+print('ok  every prop, level and colour has a compiled model')
 openSalon(sv, 1)
 local cl = walkIn(sv, 'cut', { cut = 'sienna' })
 tp(1, at(sv, 'waiting', cl.seat))
