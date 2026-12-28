@@ -7,7 +7,7 @@ Core = {
 
 -- Adapters.<system>[resource name] = functions for that resource
 Adapters = {
-    inventory = {}, society = {}, dispatch = {}, phone = {}, keys = {}, fuel = {},
+    inventory = {}, society = {}, dispatch = {}, phone = {}, housing = {}, keys = {}, fuel = {},
     target = {}, clothing = {}, notify = {}, prompt = {}, progress = {}
 }
 
@@ -19,6 +19,8 @@ local ORDER = {
     society   = { 'Renewed-Banking', 'okokBanking', 'fd_banking', 'qb-banking', 'qb-management', 'esx_addonaccount' },
     dispatch  = { 'nayzeee-mdt', 'wasabi_mdt', 'rcore_dispatch', 'cd_dispatch3d', 'cd_dispatch', 'qs-dispatch', 'core_dispatch', 'ps-dispatch' },
     phone     = { 'lb-phone', 'yseries', 'yflip-phone', 'gksphone', 'okokPhone', 'renewed-phone', 'qb-phone' },
+    housing   = { 'qs-housing', 'qb-houses', 'qb-apartments', 'ps-housing', 'qbx_properties', 'esx_property', 'loaf_housing', 'vms_housing', 'rtx_housing',
+        'nolag_properties', 'op-housing', 'rcore_housing', 'RxHousing', 'rxscripts_housing', 'tk_housing', 'bcs_housing' },
     keys      = { 'nayzeee-garages', 'qbx_vehiclekeys', 'qb-vehiclekeys', 'wasabi_carlock', 'MrNewbVehicleKeys',
         'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys' },
     fuel      = { 'ox_fuel', 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'Renewed-Fuel', 'ti_fuel' },
@@ -89,6 +91,20 @@ function Core.Pick(kind)
         picked[kind] = p
     end
     return p.name, p.adapter
+end
+
+-- every one that runs, for systems that work side by side
+function Core.All(kind)
+    local want, first = Config.Systems[kind], Core.Pick(kind)
+    if not first then return {} end
+    if want == first then return { first } end
+    local out = {}
+    for _, name in ipairs(ORDER[kind]) do
+        -- qs-housing uses the tables of qb-houses: reading both would list a house twice
+        local twice = name == 'qb-houses' and out[1] == 'qs-housing'
+        if Adapters[kind][name] and Core.Started(name) and not twice then out[#out + 1] = name end
+    end
+    return out
 end
 
 local function forget() picked = {} end

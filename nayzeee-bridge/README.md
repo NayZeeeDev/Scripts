@@ -1,6 +1,6 @@
-# nayzeee-bridge 1.0.0
+# nayzeee-bridge 1.1.0
 
-One bridge for every NAYZEEE script. ESX, QBCore and Qbox. It finds your framework, inventory, target, keys, fuel, dispatch, society money, phone and clothing by itself, and brings notifications, prompts and a progress bar. Needs no other script.
+One bridge for every NAYZEEE script. ESX, QBCore and Qbox. It finds your framework, inventory, target, keys, fuel, dispatch, society money, housing, phone and clothing by itself, and brings notifications, prompts and a progress bar. Needs only `oxmysql`, which every framework already uses.
 
 ## Install
 
@@ -58,6 +58,8 @@ end)
 | `SetItemMetadata(src, slot, metadata)` `GetItemLabel(item)` | |
 | `RegisterUsableItem(item, function(src, item) end)` | |
 | `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason)` `RemoveSocietyMoney(...)` | |
+| `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: a source, or an identifier for someone offline. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
+| `HasHouseKey(who, house)` | true for the owner, a tenant or a key holder. house: the `id` from `GetHouses`. Always checked live |
 | `SendDispatch(src, { title, message, code, jobs, priority, coords, blip })` | priority 1 is urgent. Without coords the player's position is used |
 | `GiveKeys(src, vehicle, plate)` `RemoveKeys(...)` | vehicle: the entity on the server |
 | `GetPhoneNumber(src)` `SendMail(src, sender, subject, message)` | false when there is no phone: the player gets a notification |
@@ -85,6 +87,14 @@ Target option: `{ label, icon, onSelect = function(data) end, canInteract = func
 
 `OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `none`), `GetSystem('inventory')`, `GetVersion()`.
 `OnPlayerLoaded` also runs for players who are already in, so restarting a script needs nothing extra.
+
+## Housing
+
+qb-houses, qb-apartments, qbx_properties, ps-housing, esx_property, qs-housing, loaf_housing, vms_housing, rtx_housing, nolag_properties, op-housing, rcore_housing, RxHousing, tk_housing and bcs_housing. Several can run at once.
+
+- `GetHouses` lists homes someone owns or rents. Homes they only have a key for are not in it, `HasHouseKey` does count those.
+- op-housing, rcore_housing and qb-apartments: only owners and tenants are known, no key holders.
+- Garage points inside houses are not part of this. nayzeee-garages reads those itself.
 
 ## Security
 

@@ -12,6 +12,8 @@ Config.Systems = {
     society   = 'auto',     -- Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount
     dispatch  = 'auto',     -- nayzeee-mdt, wasabi_mdt, rcore, cd, qs, core, ps. 'internal' = the bridge's own alert
     phone     = 'auto',     -- lb-phone, yseries, yflip-phone, gksphone, okokPhone, renewed-phone, qb-phone
+    housing   = 'auto',     -- qb-houses, qb-apartments, qbx_properties, ps, esx_property, qs, loaf, vms, rtx, nolag, op, rcore, Rx, tk, bcs
+                            -- 'auto' reads all that run, a name reads only that one
     keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys
     fuel      = 'auto',     -- ox_fuel, LegacyFuel, cdn-fuel, ps-fuel, lj-fuel and more. 'native' = GTA fuel
     target    = 'auto',     -- ox_target, qb-target

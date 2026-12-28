@@ -88,7 +88,7 @@ function progressEnd(p) {
 
 /* ---------------- status panel ---------------- */
 const SYSTEMS = [['inventory', 'Inventory'], ['target', 'Target'], ['keys', 'Vehicle keys'], ['fuel', 'Fuel'], ['dispatch', 'Dispatch'], ['society', 'Society money'],
-    ['phone', 'Phone'], ['clothing', 'Clothing'], ['notify', 'Notifications'], ['prompt', 'Prompts'], ['progress', 'Progress bar']];
+    ['housing', 'Housing'], ['phone', 'Phone'], ['clothing', 'Clothing'], ['notify', 'Notifications'], ['prompt', 'Prompts'], ['progress', 'Progress bar']];
 const FRAMEWORK = { esx: 'ESX', qbcore: 'QBCore', qbox: 'Qbox' };
 const OWN = { nayzeee: 'Bridge', internal: 'Bridge', native: 'GTA', framework: 'Framework' };
 

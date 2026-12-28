@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes up { from { opacity: 0; transform: translateY(calc(10 * var(--u))); } }
 
 /* ---------------- status panel ---------------- */
-#panel { position: fixed; z-index: 10; inset: 0; margin: auto; display: flex; flex-direction: column; width: calc(860 * var(--u)); height: calc(620 * var(--u)); border: 1px solid var(--line); border-radius: calc(8 * var(--u)); background: var(--solid); box-shadow: var(--shadow); overflow: hidden; pointer-events: auto; animation: pop .3s var(--ease); }
+#panel { position: fixed; z-index: 10; inset: 0; margin: auto; display: flex; flex-direction: column; width: calc(860 * var(--u)); height: calc(660 * var(--u)); border: 1px solid var(--line); border-radius: calc(8 * var(--u)); background: var(--solid); box-shadow: var(--shadow); overflow: hidden; pointer-events: auto; animation: pop .3s var(--ease); }
 @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 #panel > header { display: flex; align-items: center; gap: calc(12 * var(--u)); height: calc(60 * var(--u)); padding: 0 calc(14 * var(--u)) 0 calc(20 * var(--u)); border-bottom: 1px solid var(--line); }
 #panel .sq { width: calc(10 * var(--u)); height: calc(10 * var(--u)); background: rgb(var(--a)); box-shadow: 0 0 calc(10 * var(--u)) rgba(var(--a) / .7); }

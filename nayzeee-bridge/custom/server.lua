@@ -14,6 +14,12 @@ Adapters.society['my_banking'] = {
     remove = function(name, amount, reason) return exports.my_banking:Remove(name, amount) end
 }
 
+Adapters.housing['my_housing'] = {
+    -- raw = your house id, role = 'owner' or 'tenant'
+    homes = function(identifier) return { { raw = 1, label = 'House 1', address = 'Grove Street', coords = { x = 0.0, y = 0.0, z = 0.0 }, role = 'owner' } } end,
+    key   = function(raw, identifier, src) return exports.my_housing:HasKey(raw, identifier) end
+}
+
 Adapters.dispatch['my_dispatch'] = function(a)      -- a.title, a.message, a.code, a.coords, a.jobs, a.priority, a.blip
     exports.my_dispatch:Alert(a.title, a.message, a.coords, a.jobs)
     return true

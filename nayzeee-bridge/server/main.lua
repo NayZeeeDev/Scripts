@@ -5,11 +5,12 @@ Core.Expose('Connect', function()
     if name then connected[name] = true end
 end)
 
-local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'phone', 'keys' }
+local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'housing', 'phone', 'keys' }
 
 local function status()
     local out = { version = Core.Version, framework = Core.Framework, systems = {}, scripts = {} }
     for _, kind in ipairs(SERVER_KINDS) do out.systems[kind] = Core.Pick(kind) or false end
+    if out.systems.housing then out.systems.housing = table.concat(Core.All('housing'), ', ') end
     for name in pairs(connected) do
         if Core.Started(name) then
             out.scripts[#out.scripts + 1] = { name = name, version = GetResourceMetadata(name, 'version', 0) or '' }

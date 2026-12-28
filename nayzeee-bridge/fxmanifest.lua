@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'nayzeee-bridge'
 author 'NAYZEEE Development'
-description 'One bridge for every NAYZEEE script: framework, inventory, target, keys, fuel, dispatch, society, phone and UI'
-version '1.0.0'
+description 'One bridge for every NAYZEEE script: framework, inventory, target, keys, fuel, dispatch, society, housing, phone and UI'
+version '1.1.0'
 
 shared_scripts {
     'config/config.lua',
@@ -13,12 +13,14 @@ shared_scripts {
 }
 
 server_scripts {
+    '@oxmysql/lib/MySQL.lua',
     'config/server.lua',
     'server/framework.lua',
     'server/inventory.lua',
     'server/society.lua',
     'server/dispatch.lua',
     'server/services.lua',
+    'server/housing.lua',
     'custom/server.lua',
     'server/main.lua'
 }
@@ -32,6 +34,8 @@ client_scripts {
     'custom/client.lua',
     'client/main.lua'
 }
+
+dependency 'oxmysql'
 
 ui_page 'web/index.html'
 
