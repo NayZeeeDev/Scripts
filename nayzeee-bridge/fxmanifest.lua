@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nayzeee-bridge'
 author 'NAYZEEE Development'
 description 'One bridge for every NAYZEEE script: framework, inventory, target, keys, fuel, dispatch, society, housing, phone and UI'
-version '1.1.0'
+version '1.0.0'
 
 shared_scripts {
     'config/config.lua',

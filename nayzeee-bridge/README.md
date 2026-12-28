@@ -1,4 +1,4 @@
-# nayzeee-bridge 1.1.0
+# nayzeee-bridge 1.0.0
 
 One bridge for every NAYZEEE script. ESX, QBCore and Qbox. It finds your framework, inventory, target, keys, fuel, dispatch, society money, housing, phone and clothing by itself, and brings notifications, prompts and a progress bar. Needs only `oxmysql`, which every framework already uses.
 
