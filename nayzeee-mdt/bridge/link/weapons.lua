@@ -80,10 +80,23 @@ end
 -- ═══════════════════════════════════════════════════════════
 Weapons.Status = { 'registered', 'stolen', 'seized', 'destroyed' }
 
-function Weapons.Save(w)            -- { serial, label, identifier, name, status, note, by }
+-- one line in the history of a gun
+function Weapons.Note(serial, kind, text, by)
+    MySQL.insert.await('INSERT INTO nzm_weapon_log (serial, kind, text, author, created) VALUES (?, ?, ?, ?, ?)', { serial, kind, Str(text, 160), Str(by, 80), os.time() })
+end
+
+local CHANGED = { registered = 'Cleared, registered again', stolen = 'Reported stolen', seized = 'Seized', destroyed = 'Destroyed' }
+function Weapons.Save(w)            -- { serial, label, identifier, name, status, note, by, sold }
+    local old = MySQL.single.await('SELECT identifier, status, note FROM nzm_weapons WHERE serial = ?', { w.serial })
     MySQL.query.await([[INSERT INTO nzm_weapons (serial, label, identifier, name, status, note, author, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE label = VALUES(label), identifier = VALUES(identifier), name = VALUES(name), status = VALUES(status), note = VALUES(note), author = VALUES(author), updated = VALUES(updated)]],
         { w.serial, w.label, w.identifier, w.name, w.status, w.note, w.by, os.time(), os.time() })
+    if not old then
+        if w.sold then Weapons.Note(w.serial, 'sold', w.name and 'Sold to ' .. w.name or 'Sold', w.by)
+        else Weapons.Note(w.serial, 'registered', w.name and 'Registered to ' .. w.name or 'Put on file without an owner', w.by) end
+    elseif old.identifier ~= w.identifier then Weapons.Note(w.serial, 'owner', w.name and 'Now registered to ' .. w.name or 'Owner removed', w.by) end
+    if w.status ~= (old and old.status or 'registered') then Weapons.Note(w.serial, w.status, CHANGED[w.status], w.by) end
+    if old and w.note and w.note ~= '' and w.note ~= old.note then Weapons.Note(w.serial, 'note', 'Note: ' .. w.note, w.by) end
 end
 
 -- a gun bought over the counter goes on the buyer's name. Shops that sell without papers have registered = false.
@@ -98,7 +111,7 @@ local function hook()
             local name = tostring(o.itemName)
             CreateThread(function()
                 if MySQL.scalar.await('SELECT serial FROM nzm_weapons WHERE serial = ?', { serial }) then return end
-                Weapons.Save({ serial = serial, label = nice(name), identifier = buyer.id, name = buyer.name, status = 'registered', by = 'Weapon shop' })
+                Weapons.Save({ serial = serial, label = nice(name), identifier = buyer.id, name = buyer.name, status = 'registered', by = 'Weapon shop', sold = true })
             end)
         end)
     end)

@@ -79,6 +79,8 @@ local T = {
 [[CREATE TABLE IF NOT EXISTS nzm_weapons (
     serial VARCHAR(32) NOT NULL PRIMARY KEY, label VARCHAR(60), identifier VARCHAR(80), name VARCHAR(80), status VARCHAR(12) DEFAULT 'registered', note TEXT, author VARCHAR(80),
     created INT, updated INT, KEY identifier (identifier), KEY status (status, updated))]],
+[[CREATE TABLE IF NOT EXISTS nzm_weapon_log (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, serial VARCHAR(32) NOT NULL, kind VARCHAR(12), text VARCHAR(160), author VARCHAR(80), created INT, KEY serial (serial, id))]],
 [[CREATE TABLE IF NOT EXISTS nzm_cases (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), summary TEXT, status VARCHAR(8) DEFAULT 'open', lead_name VARCHAR(80), lead_id VARCHAR(80), board MEDIUMTEXT, rev INT DEFAULT 0,
     created INT, updated INT, KEY status (status, updated))]],

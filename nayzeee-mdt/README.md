@@ -41,7 +41,7 @@ The live city map is the MDT. Calls run along the bottom, the panel on the right
 - **Traffic stops**: plate, check, outcome in one flow. After `Config.Stops.welfareMinutes` the officer is asked if all is well. No answer sends backup.
 - **Pursuits**: the lead car draws the route on every map. If the lead drops out, the next unit takes over. Ending one can fill in the report.
 - **Impound**: `Config.Impound`. The garage script takes the car when one of the supported ones runs, see `INTEGRATIONS.md`. Otherwise the car next to the officer is removed and the MDT keeps the record. `exports['nayzeee-mdt']:IsImpounded(plate)` tells other scripts.
-- **Firearms**: serial numbers, owners and status. "Check a person" reads the guns of whoever stands next to you.
+- **Firearms**: serial numbers, owners, status and the history of each gun: sold, new owner, stolen, seized, who carried it, every step in evidence. "Check a person" reads the guns of whoever stands next to you.
 - **Case boards**: people, cars, reports, evidence, photos and notes tied together with string.
 - **Officer files**: hours, certificates (`Config.Certificates`), commendations and warnings. Warnings are only visible to the officer and command.
 - **Bulletins** and **Insights** for command.

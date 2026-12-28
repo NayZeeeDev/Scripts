@@ -170,6 +170,29 @@ Action('weapons:list', 'records.view', function(_, d)
     return MySQL.query.await(FIND .. (#where > 0 and ' WHERE ' .. table.concat(where, ' AND ') or '') .. ' ORDER BY updated DESC, serial LIMIT 80', p) or {}
 end, { service = 'police' })
 
+-- where a gun has been: the registry, the evidence locker and reports in one list, newest first
+local function history(me, w)
+    local out = {}
+    local function add(at, kind, text, by, open) out[#out + 1] = { at = at, kind = kind, text = text, by = by, open = open, n = #out } end
+    local log = MySQL.query.await('SELECT kind, text, author, created FROM nzm_weapon_log WHERE serial = ? ORDER BY id DESC LIMIT 60', { w.serial }) or {}
+    for _, r in ipairs(log) do add(r.created, r.kind, r.text, r.author) end
+    if #log == 0 and w.created then add(w.created, 'registered', 'Put on file') end          -- filed before the history was kept
+    if Can(me, 'evidence.view') then
+        for _, e in ipairs(MySQL.query.await('SELECT id, custody FROM nzm_evidence WHERE label LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(w.serial), Bridge.Like(w.serial) }) or {}) do
+            local steps = Decode(e.custody)
+            for i = #steps, 1, -1 do add(steps[i].at, 'evidence', ('Exhibit #%d %s'):format(e.id, (tostring(steps[i].text):gsub('^%u', string.lower))), steps[i].by, e.id) end
+        end
+    end
+    if Can(me, 'reports.view') then
+        for _, r in ipairs(MySQL.query.await('SELECT id, title, author, created FROM nzm_reports WHERE title LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(w.serial), Bridge.Like(w.serial) }) or {}) do
+            add(r.created, 'report', ('Named in report #%d, %s'):format(r.id, r.title), r.author, r.id)
+        end
+    end
+    table.sort(out, function(a, b) if a.at ~= b.at then return (a.at or 0) > (b.at or 0) end return a.n < b.n end)
+    for i, h in ipairs(out) do h.n = nil if i > 60 then out[i] = nil end end
+    return out
+end
+
 -- everything known about one serial number
 Action('weapons:get', 'records.view', function(me, d)
     local serial = Weapons.Clean(d.serial)
@@ -193,6 +216,7 @@ Action('weapons:get', 'records.view', function(me, d)
         w.evidence = MySQL.query.await('SELECT id, label, type, status, officer, created FROM nzm_evidence WHERE label LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(serial), Bridge.Like(serial) })
     end
     if Can(me, 'reports.view') then w.reports = MySQL.query.await('SELECT id, title, type, status, created FROM nzm_reports WHERE title LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(serial), Bridge.Like(serial) }) end
+    w.history = history(me, w)
     if not Cooldown(('weapon:%s:%s'):format(me.id, serial), 60) then Log(me, 'Checked serial', serial, serial) end
     return w
 end, { service = 'police' })
@@ -238,6 +262,8 @@ Action('weapons:scan', 'records.view', function(me)
             local other = not r and Weapons.Outside(w.serial)
             w.status = r and r.status or other and (Has(Weapons.Status, other.status) and other.status or 'registered') or 'unknown'
             w.owner = r and r.name or w.registered
+            -- found on somebody: part of the history, once in ten minutes
+            if not Cooldown(('found:%s:%s'):format(w.serial, them and them.id or near), 600) then Weapons.Note(w.serial, 'found', 'Carried by ' .. (them and them.name or 'an unknown person'), me.name) end
         else w.status = 'no serial' end
     end
     Notify(near, 'info', 'Police', me.name .. ' checks your weapons.')
@@ -249,7 +275,7 @@ exports('RegisterWeapon', function(o)
     local serial = type(o) == 'table' and Weapons.Clean(o.serial) or ''
     if #serial < 3 or not DB.ready then return false end
     local p = o.identifier and Bridge.Person(o.identifier)
-    Weapons.Save({ serial = serial, label = Str(o.label or 'Firearm', 60), identifier = p and p.id, name = p and p.name, status = OneOf(o.status, Weapons.Status, 'registered'), note = Str(o.note, 400), by = Str(o.by or 'Weapon shop', 80) })
+    Weapons.Save({ serial = serial, label = Str(o.label or 'Firearm', 60), identifier = p and p.id, name = p and p.name, status = OneOf(o.status, Weapons.Status, 'registered'), note = Str(o.note, 400), by = Str(o.by or 'Weapon shop', 80), sold = o.by == nil })
     return true
 end)
 exports('GetWeapon', function(serial) return DB.ready and MySQL.single.await(FIND .. ' WHERE serial = ?', { Weapons.Clean(serial) }) or nil end)
