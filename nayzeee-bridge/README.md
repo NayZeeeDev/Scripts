@@ -35,7 +35,7 @@ RegisterNetEvent('myscript:buy', function()
 end)
 ```
 
-`NZBridge.Require('1.0.0')` at the top of a file stops the script with a clear message when the bridge is too old.
+`NZBridge.Require('1.0.0', 'GetHouses')` at the top of a file stops the script with a clear message when the bridge is too old or has no such function. Name every function the script cannot do without. The version only goes up with a release, the build number in `/nzbridge` with every new zip.
 
 ## Server
 
@@ -55,16 +55,22 @@ end)
 | `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count)` | |
 | `AddItem(src, item, count, metadata)` | false when the player cannot carry it |
 | `RemoveItem(src, item, count, where)` | where: nothing, a slot, or a metadata table. Takes nothing when there is too little |
-| `SetItemMetadata(src, slot, metadata)` `GetItemLabel(item)` | |
+| `SetItemMetadata(src, slot, metadata)` | |
+| `GetItemList()` | every item: `{ [name] = { name, label, image } }`. Kept for ten minutes |
+| `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
 | `RegisterUsableItem(item, function(src, item) end)` | |
 | `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason)` `RemoveSocietyMoney(...)` | |
-| `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: a source, or an identifier for someone offline. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
+| `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: see below. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
 | `HasHouseKey(who, house)` | true for the owner, a tenant or a key holder. house: the `id` from `GetHouses`. Always checked live |
 | `SendDispatch(src, { title, message, code, jobs, priority, coords, blip })` | priority 1 is urgent. Without coords the player's position is used |
 | `GiveKeys(src, vehicle, plate)` `RemoveKeys(...)` | vehicle: the entity on the server |
-| `GetPhoneNumber(src)` `SendMail(src, sender, subject, message)` | false when there is no phone: the player gets a notification |
+| `GetPhoneNumber(who)` `GetSourceByNumber(number)` | the second one finds online players only |
+| `SendMail(who, sender, subject, message)` | true when it is in the mail app. Else false, and it was tried as a phone message, then as a notification. Second value: `mail`, `phone`, `notify`, or nil when it reached nobody |
+| `SendPhoneMessage(who, title, message)` | short pop-up on the phone. true when the phone took it, same second value |
 | `Notify(src, message, kind, title, duration)` | kind: `success`, `error`, `warning`, `info` |
 | `Log(webhook, title, message, color)` | Discord |
+
+**who** is a source when it is a number, and an identifier when it is a text: `GetHouses(3)` is the player with server ID 3, `GetHouses('3')` the character with the identifier 3. The identifier also works for someone offline.
 
 ## Client
 
@@ -73,6 +79,7 @@ end)
 | `IsLoaded()` `GetPlayer()` `GetIdentifier()` `GetJob()` `GetGang()` `HasJob(jobs, onDuty)` | |
 | `GetItemCount(item)` `HasItem(item, count)` | to show or hide things. Check again on the server |
 | `Notify(message, kind, title, duration)` | |
+| `GetNotifyArea()` | how far down the bridge's notifications reach: 0 = none, 0.25 = a quarter of the screen height. Second value: the position |
 | `ShowPrompt(text, key)` `HidePrompt()` | one per script |
 | `Progress({ label, duration, canCancel, disable, anim, prop })` | waits, then true or false. `CancelProgress()`, `IsBusy()` |
 | `AddTargetZone(id, coords, radius, options)` `AddTargetBox(id, coords, size, heading, options)` | |
@@ -85,7 +92,7 @@ Target option: `{ label, icon, onSelect = function(data) end, canInteract = func
 
 ## Both sides
 
-`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `none`), `GetSystem('inventory')`, `GetVersion()`.
+`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `none`), `GetSystem('inventory')`, `GetVersion()`, `GetBuild()`, `Supports('GetHouses')`.
 `OnPlayerLoaded` also runs for players who are already in, so restarting a script needs nothing extra.
 
 ## Housing
@@ -95,6 +102,29 @@ qb-houses, qb-apartments, qbx_properties, ps-housing, esx_property, qs-housing, 
 - `GetHouses` lists homes someone owns or rents. Homes they only have a key for are not in it, `HasHouseKey` does count those.
 - op-housing, rcore_housing and qb-apartments: only owners and tenants are known, no key holders.
 - Garage points inside houses are not part of this. nayzeee-garages reads those itself.
+
+## Phones
+
+| | Mail offline | Notes |
+| --- | --- | --- |
+| lb-phone, yseries, yflip-phone, nn_phone, renewed-phone, qb-phone | yes | |
+| 17mov_Phone | yes, when the number is known | |
+| qs-smartphone, qs-smartphone-pro, gksphone, okokPhone, roadphone | no | |
+| npwd, high-phone | | no mail, it becomes a phone message |
+
+yflip-phone is not confirmed by its maker's documentation. Test it.
+
+## Cards in the same place as the notifications
+
+The bridge shows its notifications at the top of the screen. A script with its own cards there can move them:
+
+```lua
+AddEventHandler('nayzeee-bridge:notifyArea', function(bottom, position)     -- bottom: 0 to 1 of the screen height, 0 = nothing on screen
+    SendNUIMessage({ action = 'cardsTop', bottom = position == 'top' and bottom or 0 })
+end)
+```
+
+This counts messages from every script that uses `NZBridge.Notify`. It stays 0 when `Config.Systems.notify` is another notification script.
 
 ## Security
 

@@ -9,9 +9,10 @@ Config.Framework = 'auto'   -- 'qbx_core' | 'qb-core' | 'es_extended'
 
 Config.Systems = {
     inventory = 'auto',     -- ox_inventory, qs-inventory(-pro), codem, tgiann, origen, core, ps, lj, qb
-    society   = 'auto',     -- Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount
+    society   = 'auto',     -- nayzeee-banking, Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount
     dispatch  = 'auto',     -- nayzeee-mdt, wasabi_mdt, rcore, cd, qs, core, ps. 'internal' = the bridge's own alert
-    phone     = 'auto',     -- lb-phone, yseries, yflip-phone, gksphone, okokPhone, renewed-phone, qb-phone
+    phone     = 'auto',     -- lb-phone, yseries, yflip, nn_phone, 17mov_Phone, qs-smartphone(-pro), gksphone, okokPhone,
+                            -- npwd, roadphone, high-phone, renewed-phone, qb-phone
     housing   = 'auto',     -- qb-houses, qb-apartments, qbx_properties, ps, esx_property, qs, loaf, vms, rtx, nolag, op, rcore, Rx, tk, bcs
                             -- 'auto' reads all that run, a name reads only that one
     keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys
@@ -48,5 +49,8 @@ Config.Dispatch = {
     blip = { sprite = 161, color = 1, scale = 1.0, seconds = 90, radius = 0.0 },
     sound = true
 }
+
+-- Item pictures. 'auto' uses the folder of your inventory. Or type a folder: 'nui://my_inventory/images'. false = none
+Config.ItemImages = 'auto'
 
 Config.Debug = false

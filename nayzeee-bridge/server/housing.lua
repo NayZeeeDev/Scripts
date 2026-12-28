@@ -28,8 +28,15 @@ local function point(v)             -- housing scripts store a place in many way
     x, y, z = tonumber(x), tonumber(y), tonumber(z)
     if x and y then return { x = x + 0.0, y = y + 0.0, z = (z or 0) + 0.0 } end
     if kind ~= 'table' then return nil end
-    for _, k in ipairs({ 'enter', 'entrance', 'coords', 'pos', 'door', 'flat' }) do
+    for _, k in ipairs({ 'enter', 'entrance', 'Entrance', 'entry', 'coords', 'door', 'front', 'flat', 'position', 'pos', 'menu' }) do
         local p = v[k] and point(v[k])
+        if p then return p end
+    end
+end
+
+local function place(...)           -- the first value with a place in it
+    for i = 1, select('#', ...) do
+        local p = point((select(i, ...)))
         if p then return p end
     end
 end
@@ -151,7 +158,7 @@ A['vms_housing'] = {
     homes = function(id)
         return each(exports.vms_housing:GetPlayerProperties(id), function(p, k)
             local m = tab(p.metadata)
-            return home(p.id or k, p.name, p.address, m.enter or m.menu, person(p.owner) == id and 'owner' or 'tenant')
+            return home(p.id or k, p.name, text(p.address) and text(p.region) and p.address .. ', ' .. p.region or p.address, place(m.enter, m.menu), person(p.owner) == id and 'owner' or 'tenant')
         end)
     end,
     key = function(raw, id, src)
@@ -225,7 +232,7 @@ A['bcs_housing'] = {
     homes = function(id)
         return each(exports.bcs_housing:GetHomes(), function(h, k)
             local p = type(h.properties) == 'table' and h.properties or h
-            return person(p.owner or h.owner) == id and home(h.identifier or p.identifier or h.id or k, text(p.name, h.name), p.address, p.entry or h.entry or p.data)
+            return person(p.owner or h.owner) == id and home(h.identifier or p.identifier or h.id or k, text(p.name, h.name), p.address, place(p.entry, h.entry, p.data, h.data))
         end)
     end,
     key = function(raw, id) return holds(exports.bcs_housing:GetKeyHolders(raw), id) end
@@ -251,21 +258,15 @@ local function read(id, fresh)
     return out
 end
 
--- who = a player's source, or an identifier, which also works while that person is offline
-local function identify(who)
-    if type(who) == 'string' and not tonumber(who) then return who, API.GetSource(who) end
-    return API.GetIdentifier(who), Core.Src(who)
-end
-
 -- { { id, system, label, address, coords = { x, y, z }, role = 'owner' | 'tenant' } }
 Core.Expose('GetHouses', function(who)
-    local id = identify(who)
+    local id = Core.Who(who)
     return id and read(id) or {}
 end)
 
 -- owner, tenant or key holder. house = the id from GetHouses. Asks again every time, so a key that was taken back counts at once.
 Core.Expose('HasHouseKey', function(who, house)
-    local id, src = identify(who)
+    local id, src = Core.Who(who)
     local name, raw = tostring(house):match('^([^:]+):(.+)$')
     if not id or not name then return false end
     local running = false

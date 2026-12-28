@@ -1,6 +1,11 @@
 -- Job accounts (server). name = the job name, 'society_police' works too.
 local A = Adapters.society
 
+A['nayzeee-banking'] = {
+    get = function(n) return exports['nayzeee-banking']:getSocietyBalance(n) end,
+    add = function(n, amount, why) return exports['nayzeee-banking']:addSocietyMoney(n, amount, why) end,
+    remove = function(n, amount, why) return exports['nayzeee-banking']:removeSocietyMoney(n, amount, why) end
+}
 A['Renewed-Banking'] = {
     get = function(n) return exports['Renewed-Banking']:getAccountMoney(n) end,
     add = function(n, amount) return exports['Renewed-Banking']:addAccountMoney(n, amount) end,

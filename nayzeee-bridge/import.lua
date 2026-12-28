@@ -10,6 +10,7 @@
 
 local BRIDGE = 'nayzeee-bridge'
 local SERVER = IsDuplicityVersion()
+local OWN = { Require = true, OnPlayerLoaded = true, OnPlayerUnloaded = true, OnJobChange = true, RegisterUsableItem = SERVER } -- made in this file
 
 NZBridge = {}
 
@@ -27,9 +28,16 @@ setmetatable(NZBridge, {
 })
 
 -- Stops the script with a clear message when the bridge is too old.
-function NZBridge.Require(version)
+-- Name the functions the script cannot do without: NZBridge.Require('1.0.0', 'GetHouses', 'SendPhoneMessage')
+function NZBridge.Require(version, ...)
+    local me = GetCurrentResourceName()
     if not NZBridge.HasVersion(version) then
-        error(('^1%s needs nayzeee-bridge %s or newer. You have %s.^7'):format(GetCurrentResourceName(), version, NZBridge.GetVersion()), 2)
+        error(('^1%s needs nayzeee-bridge %s or newer. You have %s.^7'):format(me, version, NZBridge.GetVersion()), 2)
+    end
+    for _, name in ipairs({ ... }) do
+        if not OWN[name] and not NZBridge.Supports(name) then
+            error(('^1%s needs a newer nayzeee-bridge: yours (%s build %d) has no %s.^7'):format(me, NZBridge.GetVersion(), NZBridge.GetBuild(), name), 2)
+        end
     end
 end
 

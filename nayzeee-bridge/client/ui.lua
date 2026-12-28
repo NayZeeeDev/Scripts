@@ -35,6 +35,16 @@ end
 Core.Expose('Notify', notify)
 RegisterNetEvent('nayzeee-bridge:notify', notify)
 
+-- How far down the bridge's own notifications reach: 0 = none on screen, 0.25 = a quarter of the screen height.
+-- For scripts with cards in the same corner. Returns bottom, position ('top', 'top-right', 'top-left').
+local bottom = 0
+Core.Expose('GetNotifyArea', function() return bottom, Config.UI.notifyPosition end)
+RegisterNUICallback('area', function(d, cb)
+    bottom = tonumber(d.bottom) or 0
+    TriggerEvent('nayzeee-bridge:notifyArea', bottom, Config.UI.notifyPosition)
+    cb(1)
+end)
+
 -- ═══════════════════════════════════════════════════════════
 --  PROMPTS   one per script, so a script can only hide its own
 -- ═══════════════════════════════════════════════════════════

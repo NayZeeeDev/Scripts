@@ -20,6 +20,13 @@ Adapters.housing['my_housing'] = {
     key   = function(raw, identifier, src) return exports.my_housing:HasKey(raw, identifier) end
 }
 
+Adapters.phone['my_phone'] = {          -- to = { id = identifier, src = source or nil when offline, number }
+    number  = function(to) return exports.my_phone:GetNumber(to.src or to.id) end,
+    source  = function(number) return exports.my_phone:GetSource(number) end,
+    message = function(to, title, message) return exports.my_phone:Notify(to.src, title, message) end,
+    mail    = function(to, sender, subject, message) return exports.my_phone:Mail(to.src, sender, subject, message) end
+}
+
 Adapters.dispatch['my_dispatch'] = function(a)      -- a.title, a.message, a.code, a.coords, a.jobs, a.priority, a.blip
     exports.my_dispatch:Alert(a.title, a.message, a.coords, a.jobs)
     return true

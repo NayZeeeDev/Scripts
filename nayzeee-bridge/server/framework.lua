@@ -90,6 +90,17 @@ Core.Expose('GetSource', function(identifier)
     return p and p.source or nil
 end)
 
+-- who = a number: a player's source. A text: an identifier, online or not. Never guessed from
+-- what the text looks like, because some servers have citizen IDs made of digits only.
+-- Returns identifier, source (nil when offline)
+function Core.Who(who)
+    if type(who) == 'string' then
+        if who == '' then return nil end
+        return who, API.GetSource(who)
+    end
+    return API.GetIdentifier(who), Core.Src(who)
+end
+
 -- everyone who picked a character
 Core.Expose('GetPlayers', function()
     local out = {}

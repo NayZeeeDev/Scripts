@@ -65,3 +65,18 @@ RegisterNUICallback('test', function(d, cb)
 end)
 
 AddEventHandler('onResourceStop', function(res) if res == Core.Name and open then SetNuiFocus(false, false) end end)
+
+-- ═══════════════════════════════════════════════════════════
+--  PHONES THAT ONLY LISTEN TO THE PLAYER'S OWN GAME (server/phone.lua)
+-- ═══════════════════════════════════════════════════════════
+local PHONE = {
+    npwd = function(d)
+        exports.npwd:createNotification({ notisId = 'nayzeee:' .. GetGameTimer(), appId = 'MESSAGES', content = d.message, secondaryTitle = d.title,
+            keepOpen = false, duration = 8000, path = '/' })
+    end,
+    qsmail = function(d) TriggerServerEvent(d.res .. ':server:sendNewMail', { sender = d.sender, subject = d.subject, message = d.message, button = {} }) end,
+    roadmail = function(d) exports.roadphone:sendMail({ sender = d.sender, subject = d.subject, message = d.message }) end
+}
+RegisterNetEvent('nayzeee-bridge:phone', function(action, d)
+    if PHONE[action] then Core.Try('phone ' .. action, PHONE[action], d) end
+end)

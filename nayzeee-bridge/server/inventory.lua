@@ -13,8 +13,15 @@ A['ox_inventory'] = {
     remove = function(src, item, n, slot) return exports.ox_inventory:RemoveItem(src, item, n, nil, slot) end,
     carry = function(src, item, n, meta) return exports.ox_inventory:CanCarryItem(src, item, n, meta) end,
     meta = function(src, slot, meta) exports.ox_inventory:SetMetadata(src, slot, meta) return true end,
-    label = function(item) local d = exports.ox_inventory:Items(item) return d and d.label end
+    list = function() return exports.ox_inventory:Items() end,
+    images = function() return GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images') end
 }
+
+local function sharedItems()        -- the item list of the framework
+    if Core.ESX then return MySQL.query.await('SELECT name, label FROM items') end
+    return exports['qb-core']:GetCoreObject().Shared.Items
+end
+local function folder(path) return function() return 'nui://' .. path end end
 
 local function qbItems(src)
     local p = Core.RawPlayer(src)
@@ -26,13 +33,15 @@ A['qb-inventory'] = {
     add = function(src, item, n, meta) return exports['qb-inventory']:AddItem(src, item, n, false, meta or false, 'nayzeee-bridge') end,
     remove = function(src, item, n, slot) return exports['qb-inventory']:RemoveItem(src, item, n, slot or false, 'nayzeee-bridge') end,
     carry = function(src, item, n) return (exports['qb-inventory']:CanAddItem(src, item, n)) end,
-    meta = function(src, slot, meta, item) return exports['qb-inventory']:SetItemData(src, item, 'info', meta, slot) end
+    meta = function(src, slot, meta, item) return exports['qb-inventory']:SetItemData(src, item, 'info', meta, slot) end,
+    list = sharedItems, images = folder('qb-inventory/html/images')
 }
 for _, res in ipairs({ 'ps-inventory', 'lj-inventory' }) do
     A[res] = {
         items = qbItems,
         add = function(src, item, n, meta) return exports[res]:AddItem(src, item, n, nil, meta) end,
-        remove = function(src, item, n, slot) return exports[res]:RemoveItem(src, item, n, slot) end
+        remove = function(src, item, n, slot) return exports[res]:RemoveItem(src, item, n, slot) end,
+        list = sharedItems, images = folder(res .. '/html/images')
     }
 end
 for _, res in ipairs({ 'qs-inventory', 'qs-inventory-pro' }) do
@@ -42,21 +51,24 @@ for _, res in ipairs({ 'qs-inventory', 'qs-inventory-pro' }) do
         remove = function(src, item, n, slot) return exports[res]:RemoveItem(src, item, n, slot) end,
         carry = function(src, item, n) return exports[res]:CanCarryItem(src, item, n) end,
         meta = function(src, slot, meta) exports[res]:SetItemMetadata(src, slot, meta) return true end,
-        usable = function(name, fn) exports[res]:CreateUsableItem(name, fn) end
+        usable = function(name, fn) exports[res]:CreateUsableItem(name, fn) end,
+        list = function() return exports[res]:GetItemList() end, images = folder(res .. '/html/images')
     }
 end
 A['codem-inventory'] = {
     items = function(src) return exports['codem-inventory']:GetInventory(API.GetIdentifier(src), src) end,
     add = function(src, item, n, meta) return exports['codem-inventory']:AddItem(src, item, n, nil, meta) end,
     remove = function(src, item, n, slot) return exports['codem-inventory']:RemoveItem(src, item, n, slot) end,
-    meta = function(src, slot, meta) exports['codem-inventory']:SetItemMetadata(src, slot, meta) return true end
+    meta = function(src, slot, meta) exports['codem-inventory']:SetItemMetadata(src, slot, meta) return true end,
+    list = function() return exports['codem-inventory']:GetItemList() end, images = folder('codem-inventory/html/itemimages')
 }
 A['tgiann-inventory'] = {
     items = function(src) return exports['tgiann-inventory']:GetPlayerItems(src) end,
     add = function(src, item, n, meta) return exports['tgiann-inventory']:AddItem(src, item, n, nil, meta, false) end,
     remove = function(src, item, n, slot) return exports['tgiann-inventory']:RemoveItem(src, item, n, slot) end,
     carry = function(src, item, n) return exports['tgiann-inventory']:CanCarryItem(src, item, n) end,
-    meta = function(src, slot, meta, item) exports['tgiann-inventory']:UpdateItemMetadata(src, item, slot, meta) return true end
+    meta = function(src, slot, meta, item) exports['tgiann-inventory']:UpdateItemMetadata(src, item, slot, meta) return true end,
+    list = function() return exports['tgiann-inventory']:GetItemList() end, images = folder('inventory_images/images')      -- a resource of its own
 }
 A['origen_inventory'] = {
     items = function(src) return exports.origen_inventory:getItems(src) end,
@@ -64,7 +76,8 @@ A['origen_inventory'] = {
     remove = function(src, item, n, slot) return exports.origen_inventory:removeItem(src, item, n, nil, slot) end,
     carry = function(src, item, n) return exports.origen_inventory:canCarryItem(src, item, n) end,
     meta = function(src, slot, meta) exports.origen_inventory:setMetadata(src, slot, meta) return true end,
-    usable = function(name, fn) exports.origen_inventory:CreateUseableItem(name, fn) end
+    usable = function(name, fn) exports.origen_inventory:CreateUseableItem(name, fn) end,
+    list = function() return exports.origen_inventory:Items() end, images = folder('origen_inventory/html/images')
 }
 A['core_inventory'] = {
     items = function(src)
@@ -77,7 +90,8 @@ A['core_inventory'] = {
         return exports.core_inventory:removeItem(src, item, n) ~= false
     end,
     carry = function(src, item, n) return exports.core_inventory:canCarry(src, item, n) end,
-    meta = function(src, slot, meta) exports.core_inventory:setMetadata(src, slot, meta) return true end
+    meta = function(src, slot, meta) exports.core_inventory:setMetadata(src, slot, meta) return true end,
+    list = function() return exports.core_inventory:getItemsList() end, images = folder('core_inventory/html/img')
 }
 
 -- no inventory resource: the framework keeps the items, without metadata on ESX
@@ -102,7 +116,8 @@ A['framework'] = {
     carry = function(src, item, n)
         local p = Core.RawPlayer(src)
         return not Core.ESX or not p or p.canCarryItem(item, n)
-    end
+    end,
+    list = sharedItems
 }
 
 -- ═══════════════════════════════════════════════════════════
@@ -187,17 +202,52 @@ Core.Expose('SetItemMetadata', function(src, slot, meta)
     return yes(try(name .. ' set metadata', a.meta, Core.Src(src), item.slot, meta, item.name))
 end)
 
-Core.Expose('GetItemLabel', function(item)
+-- ═══════════════════════════════════════════════════════════
+--  ITEM LIST   { [name] = { name, label, image } }
+--  image is an address for an <img>. Nothing is copied: the picture comes from the inventory's own folder.
+-- ═══════════════════════════════════════════════════════════
+local list, lower, listOf, listAt = {}, {}, nil, 0
+
+local function picture(base, file)
+    if Config.ItemImages == false then return nil end
+    if not file:match('^%w+://') then
+        if not base then return nil end
+        file = base .. '/' .. (file:match('%.%w+$') and file or file .. '.png')
+    end
+    return (file:match('^nui://') or file:match('^https://')) and file or nil
+end
+
+-- kept for ten minutes, or until another inventory starts. Tried again after 30 seconds when nothing came back.
+local function all()
     local name, a = Core.Pick('inventory')
-    local ok, label = false, nil
-    if a and a.label then ok, label = try(name .. ' label', a.label, item) end
-    if ok and label then return label end
-    ok, label = pcall(function()
-        if Core.ESX then return exports.es_extended:getSharedObject().GetItemLabel(item) end
-        return exports['qb-core']:GetCoreObject().Shared.Items[item].label
-    end)
-    return ok and label or item
-end)
+    local now = GetGameTimer()
+    if listOf == (name or 'none') and now - listAt < (next(list) and 600000 or 30000) then return list end
+    local ok, raw = false, nil
+    if a and a.list then ok, raw = try(name .. ' item list', a.list) end      -- can wait for the database, so nothing is replaced before this
+    local new, small = {}, {}
+    local base = type(Config.ItemImages) == 'string' and Config.ItemImages ~= 'auto' and Config.ItemImages or nil
+    if not base and a and a.images then local got, path = try(name .. ' images', a.images) base = got and path or nil end
+    base = base and base:gsub('/+$', '') or nil
+    for k, v in pairs(ok and type(raw) == 'table' and raw or {}) do
+        local id = type(v) == 'table' and (type(v.name) == 'string' and v.name or type(k) == 'string' and k)
+        if id then
+            local file = type(v.client) == 'table' and v.client.image or v.image
+            new[id] = { name = id, label = tostring(v.label or id), image = picture(base, type(file) == 'string' and file ~= '' and file or id) }
+            small[id:lower()] = new[id]
+        end
+    end
+    list, lower, listOf, listAt = new, small, name or 'none', now
+    return list
+end
+
+local function info(item)       -- WEAPON_PISTOL and weapon_pistol are the same item
+    if type(item) ~= 'string' then return nil end
+    return all()[item] or lower[item:lower()]
+end
+Core.Expose('GetItemList', all)
+Core.Expose('GetItemInfo', info)
+Core.Expose('GetItemLabel', function(item) local i = info(item) return i and i.label or item end)
+Core.Expose('GetItemImage', function(item) local i = info(item) return i and i.image or nil end)
 
 -- ═══════════════════════════════════════════════════════════
 --  USABLE ITEMS

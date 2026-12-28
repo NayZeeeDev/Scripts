@@ -2,7 +2,8 @@
 Core = {
     Name = GetCurrentResourceName(),
     Server = IsDuplicityVersion(),
-    Version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '0.0.0'
+    Version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '0.0.0',
+    Build = tonumber(GetResourceMetadata(GetCurrentResourceName(), 'nayzeee_build', 0)) or 0
 }
 
 -- Adapters.<system>[resource name] = functions for that resource
@@ -16,9 +17,10 @@ Adapters = {
 local ORDER = {
     inventory = { 'ox_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory',
         'origen_inventory', 'core_inventory', 'ps-inventory', 'lj-inventory', 'qb-inventory' },
-    society   = { 'Renewed-Banking', 'okokBanking', 'fd_banking', 'qb-banking', 'qb-management', 'esx_addonaccount' },
+    society   = { 'nayzeee-banking', 'Renewed-Banking', 'okokBanking', 'fd_banking', 'qb-banking', 'qb-management', 'esx_addonaccount' },
     dispatch  = { 'nayzeee-mdt', 'wasabi_mdt', 'rcore_dispatch', 'cd_dispatch3d', 'cd_dispatch', 'qs-dispatch', 'core_dispatch', 'ps-dispatch' },
-    phone     = { 'lb-phone', 'yseries', 'yflip-phone', 'gksphone', 'okokPhone', 'renewed-phone', 'qb-phone' },
+    phone     = { 'lb-phone', 'yseries', 'yflip-phone', 'nn_phone', '17mov_Phone', 'qs-smartphone-pro', 'qs-smartphone', 'gksphone', 'okokPhone',
+        'npwd', 'roadphone', 'high-phone', 'renewed-phone', 'qb-phone' },
     housing   = { 'qs-housing', 'qb-houses', 'qb-apartments', 'ps-housing', 'qbx_properties', 'esx_property', 'loaf_housing', 'vms_housing', 'rtx_housing',
         'nolag_properties', 'op-housing', 'rcore_housing', 'RxHousing', 'rxscripts_housing', 'tk_housing', 'bcs_housing' },
     keys      = { 'nayzeee-garages', 'qbx_vehiclekeys', 'qb-vehiclekeys', 'wasabi_carlock', 'MrNewbVehicleKeys',
@@ -210,6 +212,8 @@ end
 Core.Expose('GetFramework', function() return Core.Framework end)
 Core.Expose('GetSystem', function(kind) return Adapters[kind] and (Core.Pick(kind)) or nil end)
 Core.Expose('GetVersion', function() return Core.Version end)
+Core.Expose('GetBuild', function() return Core.Build end)
+Core.Expose('Supports', function(name) return API[name] ~= nil end)
 Core.Expose('HasVersion', function(need) return Core.Newer(Core.Version, need) end)
 
 if Core.Name ~= 'nayzeee-bridge' then

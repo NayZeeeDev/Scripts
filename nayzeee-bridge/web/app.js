@@ -47,6 +47,13 @@ function notify(n) {
     if (toasts.length > 5) dismiss(toasts[0]);
 }
 
+// Tells other scripts how far down the notifications reach, so their own cards can move out of the way.
+let area = 0;
+new ResizeObserver(() => {
+    const box = $('#stack').getBoundingClientRect(), now = box.height ? Math.round(box.bottom / innerHeight * 1e4) / 1e4 : 0;
+    if (now !== area) post('area', { bottom: area = now });
+}).observe($('#stack'));
+
 /* ---------------- prompts ---------------- */
 const prompts = {};
 function prompt(p) {
@@ -98,7 +105,7 @@ function line(name, value, cls) {
     return l;
 }
 function panel(s) {
-    $('#version').textContent = s.version;
+    $('#version').textContent = s.build ? `${s.version} build ${s.build}` : s.version;
     const fw = FRAMEWORK[s.framework];
     $('#systems').replaceChildren(line('Framework', fw || 'Not found', fw ? '' : 'none'),
         ...SYSTEMS.map(([k, label]) => { const v = s.systems[k]; return line(label, v ? OWN[v] || v : 'Not found', !v ? 'none' : OWN[v] ? 'own' : ''); }));

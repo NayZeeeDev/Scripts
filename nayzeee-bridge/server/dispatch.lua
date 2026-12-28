@@ -10,7 +10,11 @@ local function wasabi(a)
         coords = { x = a.coords.x, y = a.coords.y, z = a.coords.z }, priority = ({ 4, 2, 1 })[a.priority], departments = a.jobs
     }
 end
-A['nayzeee-mdt'] = function(a) exports['nayzeee-mdt']:CreateDispatch(wasabi(a)) return true end
+-- CreateCall takes the MDT's own fields, 1 = urgent like here. CreateDispatch is for scripts written for wasabi_mdt.
+A['nayzeee-mdt'] = function(a)
+    exports['nayzeee-mdt']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, message = a.message, priority = a.priority, coords = a.coords, street = a.street })
+    return true
+end
 A['wasabi_mdt'] = function(a) TriggerEvent('wasabi_mdt:createExternalDispatch', wasabi(a)) return true end
 
 A['rcore_dispatch'] = function(a)

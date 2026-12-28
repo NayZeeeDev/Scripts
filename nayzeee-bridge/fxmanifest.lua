@@ -6,6 +6,7 @@ name 'nayzeee-bridge'
 author 'NAYZEEE Development'
 description 'One bridge for every NAYZEEE script: framework, inventory, target, keys, fuel, dispatch, society, housing, phone and UI'
 version '1.0.0'
+nayzeee_build '3' -- goes up with every new zip, the version only with a release
 
 shared_scripts {
     'config/config.lua',
@@ -20,6 +21,7 @@ server_scripts {
     'server/society.lua',
     'server/dispatch.lua',
     'server/services.lua',
+    'server/phone.lua',
     'server/housing.lua',
     'custom/server.lua',
     'server/main.lua'

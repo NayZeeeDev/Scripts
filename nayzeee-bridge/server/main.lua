@@ -8,7 +8,7 @@ end)
 local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'housing', 'phone', 'keys' }
 
 local function status()
-    local out = { version = Core.Version, framework = Core.Framework, systems = {}, scripts = {} }
+    local out = { version = Core.Version, build = Core.Build, framework = Core.Framework, systems = {}, scripts = {} }
     for _, kind in ipairs(SERVER_KINDS) do out.systems[kind] = Core.Pick(kind) or false end
     if out.systems.housing then out.systems.housing = table.concat(Core.All('housing'), ', ') end
     for name in pairs(connected) do
@@ -28,7 +28,7 @@ RegisterCommand(Config.Command, function(src)
         return
     end
     local s = status()
-    print(('^6nayzeee-bridge %s^7   framework: ^2%s^7'):format(s.version, s.framework))
+    print(('^6nayzeee-bridge %s build %d^7   framework: ^2%s^7'):format(s.version, s.build, s.framework))
     for _, kind in ipairs(SERVER_KINDS) do
         print(('  %-10s %s^7'):format(kind, s.systems[kind] and '^2' .. s.systems[kind] or '^3not found'))
     end
