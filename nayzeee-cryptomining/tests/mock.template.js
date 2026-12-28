@@ -96,13 +96,17 @@ window.addEventListener('nz-ready', () => {
   if (v === 'admin') return say({ action: 'open', page: 'admin', data: { list: DATA.admin } });
   if (v === 'panel' || v === 'dark') return say({ action: 'panel', data: { ...DATA[v], panel: 1, panels: 1 } });
   if (v === 'service' || v === 'meter') { say({ action: 'service', data: DATA.service }); setTimeout(() => { const e = document.querySelector('[data-act=sv-pick]'); if (e) e.click(); if (v === 'meter') setTimeout(() => document.querySelector('[data-act=sv][data-v=measure]').click(), 60); }, 60); return; }
+  if (v === 'guide') return say({ action: 'guide', n: 5, total: D.guide.length, title: D.guide[4].title, text: D.guide[4].text, how: 'Hold your target key (usually ALT) and click on it' });
+  if (v === 'start') S.panel.guide = { step: 4 };
+  if (!/^(tips|start|help)/.test(v)) localStorage.setItem('help', JSON.stringify(Object.fromEntries(['overview','planner','market','storage','rigs','repair','power','cooling','wallet','pools','security','crew'].map((k) => [k, 1]))));
+  else localStorage.removeItem('help');
   if (v === 'dust') return say({ action: 'dust', level: 70, ms: 4000 });
   if (['entrance', 'sale', 'invited', 'keypad'].includes(v)) return say({ action: 'open', page: 'entrance', data: { ...ent, keypad: v === 'keypad', sale: v === 'sale', role: v === 'entrance' ? 'owner' : null, invited: v === 'invited' } });
   say({ action: 'open', page: 'laptop', data: S });
-  const APP = { upgrades: 'overview', picker: 'planner', gpumix: 'planner', used: 'market', tune: 'rigs', care: 'rigs', exchange: 'wallet', contracts: 'pools', colo: 'pools', cctv: 'security' }, SUB = { upgrades: ['otab', 'up'], used: ['mtab', 'used'], tune: ['rtab', 'tune'], care: ['rtab', 'care'], exchange: ['wtab', 'ex'], contracts: ['ptab', 'contracts'], colo: ['ptab', 'colo'], cctv: ['cctv', '1'] };
-  const hit = (a, x) => { const e = document.querySelector(`[data-act="${a}"][data-v="${x}"]:not([data-n="-1"])`); if (e) e.click(); };
+  const APP = { upgrades: 'overview', picker: 'planner', gpumix: 'planner', used: 'market', tune: 'rigs', care: 'rigs', exchange: 'wallet', contracts: 'pools', colo: 'pools', cctv: 'security', tips: 'cooling', help: 'rigs' }, SUB = { upgrades: ['otab', 'up'], used: ['mtab', 'used'], tune: ['rtab', 'tune'], care: ['rtab', 'care'], exchange: ['wtab', 'ex'], contracts: ['ptab', 'contracts'], colo: ['ptab', 'colo'], cctv: ['cctv', '1'], help: ['help', ''] };
+  const hit = (a, x) => { const e = x === '' ? document.querySelector(`[data-act="${a}"]`) : document.querySelector(`[data-act="${a}"][data-v="${x}"]:not([data-n="-1"])`); if (e) e.click(); };
   setTimeout(() => {
-    if (v !== 'desktop') hit('app', APP[v] || v);
+    if (v !== 'desktop' && v !== 'start') hit('app', APP[v] || v);
     if (['planner', 'picker', 'gpumix'].includes(v)) { for (const x of ['nz_rack_20', 'nz_mobo_v2', 'nz_cpu_c8', 'nz_ram_32', 'nz_m2_1tb', 'nz_psu_dual_6k', 'nz_cooling_bank_pro']) { hit('pick', D.items[x].cat); hit('plan-pick', x); } hit('pick', 'gpu'); for (let i = 0; i < 12; i++) hit('gpu', 'nz_gpu_f140'); for (let i = 0; i < 5; i++) hit('gpu', 'nz_gpu_f180'); if (v !== 'gpumix') document.querySelector('.lib [data-act=modal-no]').click(); if (v === 'picker') hit('pick', 'cpu'); }
     if (v === 'care') hit('rig', S.rigs[1].id);
     if (SUB[v]) hit(...SUB[v]);

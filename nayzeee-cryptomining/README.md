@@ -26,6 +26,17 @@ The database tables are created on the first start (`sql/install.sql` holds the 
 
 4. In game: `/gridadmin`, **New**, **Place with the sphere**, aim at the door, scroll for the size of the zone, click, **Create facility**.
 
+## Updating from nayzeee-cryptominig
+
+The first release of version 2 had a letter missing in its name.
+
+1. Make a backup of your database.
+2. Remove `nayzeee-cryptominig` and `nayzeee-cryptominig-shells`, also from `server.cfg`, and install the new folders. Do not run both at once.
+3. Start the server. Everything is copied to the new tables once, with the values of the Server economy panel. The old tables stay as a backup.
+4. Copy the new pictures from `html/img` into your inventory. Item names did not change. For the new, simpler labels replace the items with those from `install/`.
+
+The old admin right, exports and events still work.
+
 ## Updating from nz_grid
 
 1. Make a backup of your database.
@@ -40,7 +51,9 @@ Facilities that already existed get no limit per rack row, so a hall that ran be
 
 ## How it plays
 
-1. **First time inside it is dark.** A light shows the breaker panel on the back wall. Push the main lever up, then use the breakers for lighting, rack rows, HVAC and aux.
+New owners are led through the first seven steps, from the power to the first sale: a card on the screen says what to do, the thing to use glows, and the laptop shows the whole list. `/mininghelp` switches this off and on for a player, `Config.Guide` for everybody. Every page of the laptop has a **Help** button with what to do and what the words mean.
+
+1. **First time inside it is dark.** The power panel on the back wall glows. Push the big lever up. The small switches turn lights, rack rows, cooling and security on and off; a green lamp means power, a red one that too much was used.
 2. **Laptop.** The camera glides into the screen. Plan a build, order it, or pick it up at the depot with a van for less money.
 3. **Place** racks from **Storage**. Scroll rotates, `Ctrl` places freely, aiming at a rack stacks on top (three high at most). Each row has its own breaker.
 4. **Open bench** at the rack and install the parts in order. The camera always looks for a free view of the slot; what still stands in the way turns transparent.
@@ -83,6 +96,7 @@ The warehouse needs a facility of tier 3 or higher.
 - `Config.OnInterior(inside)`: pause your weather or time sync inside.
 - `Config.Phone(src, title, msg)`: messages to the owner. lb-phone and qb-phone are prepared.
 - `Config.OnVehicle(vehicle, plate)`: keys for the freight van.
+- `Config.Shells[...].decor`: furniture of the game. The script measures every model and keeps it clear of walls, columns and your equipment, so any model can be used.
 - `Config.Fallback`: native models for the case that a prop is missing.
 
 **Your own interiors:** stream the shell, then fill in an entry of `Config.Shells`. All positions are relative to the shell origin, the centre of the floor.

@@ -776,8 +776,9 @@ end
 
 section('step by step guide')
 do
-    local g = Facilities.New({ id = 990, label = 'Guide', shell = 'compact', price = 1, tier = 1, max_tier = 5, entrance = json.encode({ x = 0, y = 0, z = 0, h = 0 }), levels = json.encode({ power = 1, cooling = 1, workbench = 1, network = 1, storage = 2, security = 1, automation = 1 }) })
-    g.owner = 'X' Rigs.Refresh(g)
+    S.advance(6000, 500)
+    local gid = good(S.call(ADMIN, 'admin:create', spec({ label = 'Guide', shell = 'compact', tier = 1, levels = { power = 1, cooling = 1, workbench = 1, network = 1, storage = 1, security = 1, automation = 1 } })), 'a fresh facility').id
+    local g = Facilities.Get(gid) ok(Guide.Next(g) == nil, 'no owner, no guide') g.owner = 'X' Rigs.Refresh(g)
     local function at_(id) local n = Guide.Next(g) return n and Guide.Steps[n.step].id == id end
     ok(at_('power'), 'first: the power') g.s.main, g.s.started = true, true
     ok(at_('order'), 'then the first order') g.orders[1] = { id = 'ORD-1', items = { nz_rack_10 = 1 }, mode = 'delivery', ready = Core.Now() + 60 }
@@ -793,7 +794,7 @@ do
     ok(Facilities.State(json.decode(json.encode(g.s))).guide == 'on', 'the guide survives a restart')
     Guide.Sold(g) ok(Guide.Next(g) == nil and g.s.guide == 'done', 'done after the first sale') g.s.main = false ok(Guide.Next(g) == nil, 'and never comes back')
     g.s = Facilities.State({ started = true }) ok(Guide.Next(g) == nil, 'facilities that already have equipment do not need it')
-    Facilities.list[990] = nil
+    g.owner = nil good(S.call(ADMIN, 'admin:delete', { id = gid }), 'cleaned up')
 end
 
 section('admin clean-up')

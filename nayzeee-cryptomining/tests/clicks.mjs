@@ -23,7 +23,7 @@ for (const n of msgs) if (!new RegExp(`\\b${n}[(:,]`).test(MSG)) fail(`message $
 // 2. every button
 const srv = http.createServer((q, s) => { const f = path.join(html, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', T[path.extname(f)] || 'text/plain'); fs.createReadStream(f).pipe(s); }).listen(0);
 await new Promise((r) => srv.once('listening', r)); const url = `http://127.0.0.1:${srv.address().port}/`;
-const views = (process.env.VIEWS || 'desktop,overview,upgrades,planner,picker,gpumix,market,used,storage,rigs,tune,care,repair,power,cooling,wallet,exchange,pools,contracts,colo,security,crew,cctv,keypad,panel,dark,service,meter,entrance,sale,invited,admin,gear,economy,coins,prices,bench').split(',');
+const views = (process.env.VIEWS || 'start,guide,tips,help,desktop,overview,upgrades,planner,picker,gpumix,market,used,storage,rigs,tune,care,repair,power,cooling,wallet,exchange,pools,contracts,colo,security,crew,cctv,keypad,panel,dark,service,meter,entrance,sale,invited,admin,gear,economy,coins,prices,bench').split(',');
 const br = await chromium.launch(), sent = []; let presses = 0;
 await Promise.all([0, 1, 2].map(async () => {
   for (let v; (v = views.shift());) {

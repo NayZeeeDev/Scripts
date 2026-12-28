@@ -68,7 +68,7 @@ for _, x in pairs(f.components) do if x.state ~= 'storage' and Config.Wear[Catal
 f.wallet.CDR, f.wallet.MRD = 214.5071, 3.4218
 call(2, 'market:order', { items = {}, supplies = { paste = 6, pads = 4, air = 3, spares = 8, riser = 1, cable = 1, fuel = 2 } }) S.advance(200000, 10000)
 call(2, 'access:set', { pin = '4711', motion = true })
-call(2, 'rig:tune', { rig = a, core = 4, mem = 6, volt = 96, fan = 0, curve = { 40, 65, 100 } })
+call(2, 'rig:tune', { rig = a, core = 2, mem = 3, volt = 104, fan = 0, curve = { 40, 65, 100 } })
 f.equipment[b].rig.dust = 64 f.equipment[b].rig.cable, f.equipment[b].rig.ch = 'daisy', 38
 do local n = 0 for _, x in pairs(f.components) do local k = Catalog.Items[x.item].cat if (k == 'gpu' or k == 'cpu') and x.state == 'storage' then n = n + 1 x.d.t = n % 2 == 0 or nil x.d.h = 40 + n * 17 x.d.p = math.max(12, 100 - n * 9) if n == 3 then x.d.f = 'vrm' x.cond = 44 elseif n == 5 then x.d.f, x.d.k = 'fan', true x.cond = 52 end elseif x.state == 'installed' and k == 'gpu' then x.d.t = true x.d.h = 210 end end end
 f.s.trip.row3 = true
@@ -76,7 +76,7 @@ for i = 1, 5 do Chain.Event() S.advance(700000, 60000) end
 for _ = 1, 260 do Market.Move() end
 local off = Contracts.offers local first for k in pairs(off) do if not first or k < first then first = k end end call(2, 'contract:accept', { id = first }) for _, c in pairs(Contracts.of[f.id]) do c.have = c.need * 0.62 end
 call(2, 'trade:create', { coin = 'CDR', type = 'limit', amount = 80, price = Market.prices.CDR.price * 1.12 }) call(2, 'trade:create', { coin = 'CDR', type = 'stop', amount = 100, price = Market.prices.CDR.price * 0.9 }) call(2, 'trade:create', { coin = 'VNT', type = 'auto', amount = 50, price = 12 })
-call(2, 'plan:save', { name = 'Frame 10 starter', build = { rack = 'nz_rack_10', gpus = { nz_gpu_f100 = 6 } } }) call(2, 'plan:save', { name = 'Hall 20', build = { rack = 'nz_rack_20', gpus = { nz_gpu_f180 = 20 } } })
+call(2, 'plan:save', { name = 'My first rig', build = { rack = 'nz_rack_10', gpus = { nz_gpu_f100 = 6 } } }) call(2, 'plan:save', { name = 'Big rig', build = { rack = 'nz_rack_20', gpus = { nz_gpu_f180 = 20 } } })
 f.s.cash = 18420
 do  -- a neighbour with a tier 3 hall: sells, rents slots
     local nid = make('Harmony Hash Hall', 'mega', 900000, 4) S.join(5, 'Theo', 9000000) S.players[5].pos = vector3(DOOR.x, DOOR.y, DOOR.z) call(5, 'buy', { id = nid }) local h = Facilities.Get(nid) h.levels.storage = 4 h.s.main, h.s.started = true, true h.levels.power = 4
