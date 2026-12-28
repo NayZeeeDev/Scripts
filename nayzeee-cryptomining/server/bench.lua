@@ -81,7 +81,7 @@ Core.Register('bench:finish', { args = { token = V.int(1, 1e9), equip = V.serial
     local job = Bench.jobs[ctx.src]
     if not job or job.token ~= a.token or job.e ~= a.equip or job.f ~= ctx.f.id then return false, 'Start this step again' end
     local now = GetGameTimer()
-    if now < job.ready then return false, 'That was too quick' end
+    if now < job.ready then return false, 'That was too fast. Try again' end
     Bench.Drop(ctx.src)
     if now > job.stop then return false, 'Start this step again' end
     local f, e, c = ctx.f, ctx.e, job.c

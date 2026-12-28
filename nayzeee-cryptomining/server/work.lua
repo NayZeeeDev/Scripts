@@ -57,7 +57,7 @@ for _, w in ipairs({ 'equipment', 'service' }) do
     if w == 'equipment' then args.equip = V.serial end
     Core.Register('work:' .. w, { args = args, where = w, perm = 'member', limit = { 8, 5000 } }, function(ctx, a)
         local k = Work.kinds[a.kind]
-        if k.where ~= w then return false, 'Not here' end
+        if k.where ~= w then return false, 'You can not do this here' end
         if not Core.Can(ctx.f, ctx.id, k.perm) then return false, 'You are not allowed to do this' end
         return begin(ctx, a)
     end)
@@ -67,7 +67,7 @@ Core.Register('work:finish', { args = { token = V.int(1, 1e9), result = V.option
     local j = Work.jobs[ctx.src]
     if not j or j.token ~= a.token or j.f ~= ctx.f.id then return false, 'Start again' end
     local now = GetGameTimer()
-    if now < j.ready then return false, 'That was too quick' end
+    if now < j.ready then return false, 'That was too fast. Try again' end
     Work.Drop(ctx.src)
     if now > j.stop then return false, 'Start again' end
     -- still next to it, and it is still there
@@ -141,7 +141,7 @@ Work.Kind('kit', { where = 'equipment', perm = 'build', seconds = 8.0,
     target = function(ctx, a)
         local e, why = rack(ctx, true)
         if not e then return false, why end
-        if a.what ~= 'riser' and a.what ~= 'cable' then return false, 'Unknown kit' end
+        if a.what ~= 'riser' and a.what ~= 'cable' then return false, 'This does not exist' end
         local ok, no = need(ctx.f, { [a.what] = 1 })
         if not ok then return false, no end
         return { e = e, what = a.what }
@@ -279,7 +279,7 @@ Work.Kind('repair', { where = 'service', perm = 'build', seconds = 10.0,
         local c, why = stored(ctx, a, FIX)
         if not c then return false, why end
         local d = c.d
-        if d.f and not d.k then return false, 'Find the fault with the multimeter first' end
+        if d.f and not d.k then return false, 'Press Measure first to find out what is broken' end
         local top = 100 - (d.n or 0) * Config.Care.repairLoss
         if not d.f and c.cond > top - 8 then return false, 'There is nothing to repair' end
         local list = { spares = d.f and PARTS[d.f] or math.max(1, math.ceil((top - c.cond) / 35)) }

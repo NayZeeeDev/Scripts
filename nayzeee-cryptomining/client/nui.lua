@@ -21,6 +21,7 @@ local function static()
         levels = Config.Levels, factor = Config.UpgradeFactor, maxTier = Config.MaxTier, shells = shells,
         tierRacks = Config.TierRacks, tierPrice = Config.TierPrice, sim = { warm = Config.Sim.warm, ambient = Config.Sim.ambient, warn = Config.Sim.warn, throttle = Config.Sim.throttle, fault = Config.Sim.fault },
         minCondition = Config.Bench.minCondition, radius = Config.Distance.entranceRadius, entranceR = Config.Distance.entrance, delivery = Config.Delivery, resell = Config.ResellRate, sellFee = Config.Market.sellFee,
+        guide = Guide.Steps,
         version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0),
     }
 end

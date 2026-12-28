@@ -112,6 +112,7 @@ local function stand(p, h)
 end
 
 local function clearRoom()
+    Guide.Clear()
     World.Clear()
     Room.Clear()
 end
@@ -138,7 +139,7 @@ function Grid.Enter(id)
     -- if the game closes in here, the next login starts at the entrance instead of under the map
     SetResourceKvp('nayzeee-cryptomining:back', json.encode(d.back))
     FreezeEntityPosition(PlayerPedId(), true)
-    Grid.inside = { id = id, shell = d.shell, label = d.label }
+    Grid.inside = { id = id, shell = d.shell, label = d.label, guest = d.guest }
     if not Room.Build(d.shell) then
         clearRoom()
         Grid.inside, Grid.moving = nil, false
@@ -147,13 +148,14 @@ function Grid.Enter(id)
         goTo(d.back)
         DeleteResourceKvp('nayzeee-cryptomining:back')
         fade(false)
-        Grid.Toast('error', 'Interior missing', ('The model %s is not streamed. Start the companion map resource.'):format(Config.Shells[d.shell].model), 9000)
+        Grid.Toast('error', 'Interior missing', ('Ask an admin: the resource nayzeee-cryptomining-shells is not running (%s).'):format(Config.Shells[d.shell].model), 9000)
         return
     end
     stand(Config.Shells[d.shell].door, Config.Shells[d.shell].door.h)
     Room.Apply(d.room, true)
     World.Apply(d.world)
     Room.Furnish()
+    Guide.Show(d.room.guide)
     Config.OnInterior(true)
     Wait(400)
     FreezeEntityPosition(PlayerPedId(), false)
@@ -201,6 +203,7 @@ RegisterNetEvent('nayzeee-cryptomining:world', function(list, room)
     Room.Apply(room)
     World.Apply(list)
     Room.Furnish()
+    Guide.Show(room.guide)
     Bench.Refresh()
     Panel.Refresh()
 end)

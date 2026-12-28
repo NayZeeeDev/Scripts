@@ -38,16 +38,28 @@ MATS = {
     'grey': dict(tex='grey', tile=.45, spec=.35, fall=28, bump=.6),
     'cable': dict(tex='cable', tile=.04, spec=.22, fall=16, bump=1.0),
     'wood': dict(tex='wood', tile=.80, spec=.18, fall=14, bump=1.0),
-    'atlas2': dict(tex='atlas2', tile=1.0, spec=.45, fall=40, bump=.6),
+    # version 2 equipment: painted, moulded and plated surfaces
+    'pgrey': dict(tex='pgrey', tile=.42, spec=.55, fall=42, bump=.8), 'pwhite': dict(tex='pwhite', nrm='pgrey', tile=.42, spec=.55, fall=42, bump=.8),
+    'pblack': dict(tex='pblack', nrm='pgrey', tile=.42, spec=.50, fall=38, bump=.8), 'pred': dict(tex='pred', tile=.42, spec=.80, fall=70, bump=.6),
+    'pteal': dict(tex='pteal', nrm='pgrey', tile=.42, spec=.60, fall=45, bump=.8), 'pyellow': dict(tex='pyellow', nrm='pgrey', tile=.42, spec=.55, fall=40, bump=.8),
+    'stain': dict(tex='stain', tile=.50, spec=.95, fall=80, bump=.5), 'galv': dict(tex='galv', tile=.45, spec=.75, fall=50, bump=.5),
+    'brass': dict(tex='brass', tile=.20, spec=1.0, fall=85, bump=.4), 'abs': dict(tex='abs', tile=.12, spec=.35, fall=24, bump=.9),
+    'absgrey': dict(tex='absgrey', nrm='abs', tile=.12, spec=.35, fall=24, bump=.9), 'soft': dict(tex='soft', tile=.14, spec=.16, fall=10, bump=1.0),
+    'beech': dict(tex='beech', tile=.90, spec=.35, fall=26, bump=.8), 'pine': dict(tex='pine', tile=.80, spec=.14, fall=12, bump=1.0),
+    'peg': dict(tex='peg', tile=.20, spec=.4, fall=30, bump=1.2), 'hose': dict(tex='hose', tile=.05, spec=.25, fall=18, bump=1.0),
+    'dark': dict(tex='dark', tile=1.0, spec=.1, fall=8, bump=0), 'fanblur': dict(tex='fanblur', tile=1.0, spec=.2, fall=14, bump=0), 'fanoff': dict(tex='fanoff', tile=1.0, spec=.2, fall=14, bump=0),
+    'atlas2': dict(tex='atlas2', tile=1.0, spec=.50, fall=40, bump=.6),
     'glass': dict(tex='glass', tile=1.0, spec=1.0, fall=140, bump=.0, alpha=1),
     'dust': dict(tex='dust', tile=.50, spec=.03, fall=4, bump=.6, alpha=1),
     # emissive (diffuse only shader)
     'fluid': dict(tex='fluid', tile=.60, em=1.3, alpha=1),
     'em_green': dict(tex='em_green', tile=1.0, em=6.0),
-    'em_lcd': dict(tex='lcd', tile=1.0, em=1.8),
+    'em_lcd': dict(tex='atlas2', tile=1.0, em=1.8),
     'em_teal': dict(tex='em_teal', tile=1.0, em=5.0),
     'em_amber': dict(tex='em_amber', tile=1.0, em=6.0),
     'em_red': dict(tex='em_red', tile=1.0, em=6.0),
+    'em_lamp': dict(tex='em_lamp', tile=1.0, em=3.0),
+    'lens_green': dict(tex='lens_green', tile=.0112, em=5.0), 'lens_amber': dict(tex='lens_amber', tile=.0112, em=5.0), 'lens_red': dict(tex='lens_red', tile=.0112, em=5.0),
     'em_screen': dict(tex='screen', tile=1.0, em=2.2),
     # companion shells (own dictionary)
     'epoxy': dict(tex='epoxy', tile=4.8, spec=.6, fall=55, bump=.7, txd='shell'),
@@ -118,6 +130,54 @@ def matte(n, seed, base, amp=1.8, spec=.35, height=.12, cloud=1.5):
     return tint(base, (g, amp), (l, cloud * .5)), spec + l * .01 + g * .02, g * height
 
 
+def paint(n, seed, base, scr=46, shade=1.0, gloss=.5):
+    """Powder coat: fine orange peel, faint handling marks, a breath of dust. No brush lines."""
+    peel, fine, l = grain(n, seed, 3.2, 3.2), grain(n, seed + 1, .9, .9), grain(n, seed + 2, 110, 110)
+    m, rub = grain(n, seed + 3, 26, 26), np.clip(grain(n, seed + 4, 30, 9) - 1.5, 0, 1)
+    sc = scratches(n, seed + 5, scr, 170, 1)
+    lum = (sum(base) / 3 + 60) / 200 * shade
+    return (tint(base, (l, 2.4 * lum), (m, 1.7 * lum), (peel, .9), (fine, 1.0), (sc, 12), (rub, 3)),
+            np.clip(gloss + l * .02 - m * .015 - rub * .05 - sc * .10 + peel * .012, 0, 1), peel * .15 + fine * .06 - sc * .5)
+
+
+def moulded(n, seed, base, amp=1.1, spec=.32, height=.24):
+    """Injection moulded plastic with a spark eroded texture."""
+    g, f, l = grain(n, seed, 1.7, 1.7), grain(n, seed + 1, .7, .7), grain(n, seed + 2, 60, 60)
+    return tint(base, (g, amp), (f, amp * .5), (l, 1.0)), np.clip(spec + g * .03 + l * .015, 0, 1), g * height
+
+
+def boards(n, seed, base, count, amp):
+    """Glued strips of wood, each with its own tone and grain."""
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    k = np.floor(yy * count).astype(int)
+    r = rng(seed)
+    tone, shift = r.normal(0, 1, count), r.integers(0, n, count)
+    w1, w2, pore = grain(n, seed + 1, 150, 2.0), grain(n, seed + 2, 220, 8), grain(n, seed + 3, 12, .7)
+    idx = (np.arange(n)[None, :] + shift[k]) % n
+    row = np.arange(n)[:, None]
+    w1, w2, pore = w1[row, idx], w2[row, idx], pore[row, idx]
+    cut = (np.floor((xx + (k * .37) % 1) * 2) != np.floor((xx + (k * .37) % 1 - 1 / n) * 2)).astype(float) if count > 6 else 0 * xx
+    joint = np.exp(-(line_dist(yy, 1 / count) * n / 1.2) ** 2) + cut * .7
+    return (tint(base, (tone[k], amp), (w1, amp * .8), (w2, amp * .9), (np.clip(pore - 1.2, 0, 2), -9), (joint, -34)),
+            np.clip(.34 + w1 * .02 - joint * .2, 0, 1), w1 * .22 - joint * 2 - np.clip(pore - 1.2, 0, 2) * .6)
+
+
+def spangle(n, seed, base, cells=260):
+    r = rng(seed)
+    p, br = r.uniform(0, 1, (cells, 2)), r.uniform(-1, 1, cells)
+    h = n // 2
+    best, who = np.full((h, h), 9.0), np.zeros((h, h), int)
+    y, x = np.mgrid[0:h, 0:h] / h
+    for k, (px, py) in enumerate(p):
+        dx, dy = np.abs(x - px), np.abs(y - py)
+        d = np.hypot(np.minimum(dx, 1 - dx), np.minimum(dy, 1 - dy))
+        w = d < best
+        best[w], who[w] = d[w], k
+    sp = np.kron(br[who], np.ones((2, 2)))
+    g, l = grain(n, seed + 1), grain(n, seed + 2, 60, 60)
+    return tint(base, (sp, 6), (l, 2.4), (g, 1.5)), np.clip(.62 + sp * .10 + l * .02, 0, 1), g * .05 + sp * .08
+
+
 def tiles():
     """name -> (diffuse float rgb, spec 0..1, height) ; diffuse only entries hold None."""
     n = 512
@@ -130,11 +190,27 @@ def tiles():
     T['nickel'] = metal(n, 50, (150, 152, 157), 5.0, 1.6, .8)
     T['copper'] = metal(n, 60, (176, 104, 66), 5.0, 2.0, .75)
     T['gold'] = metal(n, 70, (206, 166, 72), 3.0, 1.2, .85, .02)
-    T['plastic'] = matte(n, 80, (19, 20, 22), 1.4, .3, .16)
+    T['plastic'] = moulded(n, 80, (20, 21, 23), 1.0, .32, .2)
     T['fanblade'] = matte(n, 85, (31, 33, 37), 1.4, .38, .06)
     T['rubber'] = matte(n, 90, (17, 17, 18), 2.2, .1, .3)
-    T['teal'] = metal(n, 95, TEAL, 3.0, 1.4, .55, .03)
+    T['teal'] = paint(n, 95, TEAL, 16, .9, .55)
     T['glass_off'] = matte(n, 97, (11, 24, 25), .4, .8, .0, .6)
+    N = 1024
+    T['pgrey'], T['pwhite'] = paint(n, 500, (122, 127, 130)), paint(n, 510, (178, 182, 183))
+    T['pblack'], T['pred'] = paint(n, 520, (30, 32, 35), 60, 1.2, .46), paint(n, 530, (152, 24, 22), 40, .9, .66)
+    T['pteal'], T['pyellow'] = paint(n, 540, (9, 138, 129), 40, .9), paint(n, 550, (206, 152, 26), 50)
+    T['stain'] = metal(n, 560, (158, 161, 164), 5.5, 1.8, .82, .05, 90)
+    T['galv'] = spangle(n, 565, (142, 147, 151))
+    T['brass'] = metal(n, 570, (186, 148, 74), 4.0, 1.4, .85, .03)
+    T['abs'], T['absgrey'], T['soft'] = moulded(n, 575, (25, 26, 29)), moulded(n, 580, (92, 96, 100)), moulded(n, 585, (21, 22, 23), 1.4, .14, .5)
+    T['beech'], T['pine'] = boards(N, 590, (170, 126, 78), 14, 5.5), boards(n, 595, (176, 142, 94), 5, 6)
+    pg = np.hypot(line_dist(xx + .125, .25), line_dist(yy + .125, .25))
+    hole = 1 - np.clip((pg - .030) / .006, 0, 1)
+    edge = np.exp(-((pg - .038) / .008) ** 2)
+    d_, s_, h_ = paint(n, 600, (62, 66, 70), 20)
+    T['peg'] = (d_ * (1 - hole * .9)[..., None] + (edge * 16)[..., None], np.clip(s_ - hole * .4, 0, 1), h_ - hole * 9 + edge)
+    hc = np.abs((yy * 8) % 1 - .5) * 2
+    T['hose'] = (tint((26, 27, 30), (1 - hc, 14), (grain(n, 605), 1.2)), .24 + (1 - hc) * .12, -hc ** 2 * 6)
     # aluminium fin stack: 16 fins per tile, dark gaps
     f = (xx * 16) % 1
     fin = np.clip(1 - np.abs(f - .5) * 3.2, 0, 1) ** .7
@@ -159,9 +235,7 @@ def tiles():
     kn = np.abs(((xx + yy) * 2) % 1 - .5) + np.abs(((xx - yy) * 2) % 1 - .5)
     T['knurl'] = (tint((22, 23, 25), (kn, 22), (g, 1)), .3 + kn * .2, kn * 9)
     T['pcb'] = pcb(1024)
-    T['safety'] = metal(n, 300, (206, 158, 40), 3, 2.0, .45, .05)
-    T['red'] = metal(n, 304, (170, 34, 32), 2.4, 1.6, .55, .04)
-    T['grey'] = matte(n, 308, (112, 116, 120), 1.8, .35, .10)
+    T['safety'], T['red'], T['grey'] = paint(n, 300, (206, 156, 32), 20), paint(n, 304, (158, 28, 26), 20, .9, .62), paint(n, 308, (116, 121, 124), 20)
     cb = np.abs((yy * 6) % 1 - .5) * 2
     T['cable'] = (tint((18, 19, 21), (1 - cb, 16), (g, 1.2)), .22 + (1 - cb) * .1, -cb ** 2 * 5)
     w1, w2 = grain(n, 312, 120, 2.2), grain(n, 313, 180, 9)
@@ -397,101 +471,439 @@ ATLAS['screen'] = (0.004, 0.004, 0.996, 0.996)          # own texture
 ATLAS['full'] = (0, 0, 1, 1)
 for _k, (_x, _y, _w, _h) in SREG.items():
     ATLAS[_k] = ((_x + 1) / 1024, (_y + 1) / 1024, (_x + _w - 1) / 1024, (_y + _h - 1) / 1024)
-REG2 = {  # second decal sheet of the props, 1024 px
-    'main_lbl': (0, 0, 420, 90), 'sub_lbl': (0, 96, 420, 420), 'volt2': (430, 0, 150, 150), 'ups_lcd': (0, 524, 420, 200), 'sol_lcd': (430, 160, 300, 150),
-    'thermo': (430, 320, 220, 220), 'meter': (660, 320, 220, 280), 'tablet': (0, 732, 460, 284), 'wand': (470, 560, 180, 140), 'co2': (740, 0, 280, 310),
-    'bench_mat': (470, 710, 540, 306), 'parts': (660, 606, 350, 96), 'tank_lbl': (890, 320, 130, 280), 'paste': (590, 0, 140, 150),
+SIZE2 = {   # second decal sheet of the props: name -> size in px, packed into 2048 x 2048
+    'tablet': (720, 460), 'bench_mat': (820, 470), 'directory': (420, 560), 'co2': (460, 520), 'aircan': (420, 500), 'tank_lbl': (220, 480), 'on_lbl': (200, 150), 'off_lbl': (200, 150), 'hint': (512, 70), 'danger': (330, 420),
+    'thermo': (360, 360), 'meter_dial': (340, 340), 'paste': (200, 330), 'ups_lcd': (560, 300), 'sol_lcd': (480, 280), 'inspect': (200, 280), 'arc': (420, 260), 'bface': (330, 250),
+    'rating': (420, 240), 'gauge': (240, 240), 'wand': (320, 240), 'volt2': (200, 200), 'caution': (300, 190), 'fragile': (260, 180), 'tank_lcd': (360, 180), 'ground': (160, 160),
+    'arrow2': (160, 160), 'energy': (330, 150), 'meter_lcd': (330, 150), 'parts': (520, 150), 'qr': (140, 140), 'iron_lcd': (260, 130), 'main_lbl': (512, 110), 'panelname': (418, 110),
+    'sol_ports': (480, 90), 'flow_in': (200, 90), 'flow_out': (200, 90), 'barcode': (220, 90), 'ups_mod': (420, 80), 'hazard2': (512, 64), 'drawer': (300, 60),
 }
+ROWS = ('LIGHTS', 'ROW A', 'ROW B', 'ROW C', 'ROW D', 'ROW E', 'ROW F', 'COOLING', 'SECURITY')
+SIZE2.update({'row%d' % (k + 1): (400, 72) for k in range(9)})
+WIRE = {'c_red': (178, 34, 30), 'c_blue': (28, 74, 158), 'c_green': (40, 132, 62), 'c_white': (206, 208, 206), 'c_black': (20, 21, 23), 'c_orange': (222, 110, 26), 'c_yellow': (214, 178, 42), 'c_brown': (92, 56, 36)}
+SIZE2.update({k: (24, 24) for k in WIRE})
+SIZE2.update({'gen_lcd': (420, 230), 'kw3': (300, 110), 'kw7': (300, 110), 'kw12': (300, 110), 'fuel': (200, 110), 'ac_lcd': (380, 170), 'cold': (300, 80), 'filter': (300, 80), 'start': (260, 110), 'outlets': (260, 60)})
+N2 = 2048
+
+
+def pack(sizes, n, gap=4):
+    """Places every region in the free rectangle it fits best (MaxRects)."""
+    free, out = [(0, 0, n, n)], {}
+    for k, (w, h) in sorted(sizes.items(), key=lambda q: (-max(q[1]), -min(q[1]), q[0])):
+        W, H = w + gap, h + gap
+        fit = [(min(fw - W, fh - H), fy, fx) for fx, fy, fw, fh in free if fw >= W and fh >= H]
+        assert fit, 'decal sheet is full at ' + k
+        _, y, x = min(fit)
+        out[k] = (x, y, w, h)
+        cut = []
+        for fx, fy, fw, fh in free:
+            if x >= fx + fw or x + W <= fx or y >= fy + fh or y + H <= fy:
+                cut.append((fx, fy, fw, fh))
+                continue
+            if x > fx: cut.append((fx, fy, x - fx, fh))  # noqa: E701
+            if x + W < fx + fw: cut.append((x + W, fy, fx + fw - x - W, fh))  # noqa: E701
+            if y > fy: cut.append((fx, fy, fw, y - fy))  # noqa: E701
+            if y + H < fy + fh: cut.append((fx, y + H, fw, fy + fh - y - H))  # noqa: E701
+        free = [p for i, p in enumerate(cut) if not any(i != j and p[0] >= q[0] and p[1] >= q[1] and p[0] + p[2] <= q[0] + q[2] and p[1] + p[3] <= q[1] + q[3] and (p != q or i > j) for j, q in enumerate(cut))]
+    return out
+
+
+REG2 = None
+for _s in range(100, 60, -2):                                   # the largest scale that fits
+    try:
+        REG2 = pack({k: (round(w * _s / 100), round(h * _s / 100)) for k, (w, h) in SIZE2.items()}, N2)
+        break
+    except AssertionError:
+        pass
 for _k, (_x, _y, _w, _h) in REG2.items():
-    ATLAS[_k] = ((_x + 1) / 1024, (_y + 1) / 1024, (_x + _w - 1) / 1024, (_y + _h - 1) / 1024)
+    ATLAS[_k] = ((_x + 1) / N2, (_y + 1) / N2, (_x + _w - 1) / N2, (_y + _h - 1) / N2)
 
 
 def build_atlas2():
-    n = 1024
+    n = N2
     img = Image.new('RGB', (n, n), (30, 31, 34))
-    d = ImageDraw.Draw(img)
+    K, W, Y, R, O = (22, 23, 26), (232, 234, 234), (232, 186, 44), (196, 34, 32), (236, 122, 30)
+    LCD, GLOW, DIM = (6, 18, 20), (170, 246, 238), (76, 168, 160)
 
-    def at(k):
-        x, y, w, h = REG2[k]
-        return x, y, w, h
+    class Card:
+        """One region to draw in, with its own origin."""
+        def __init__(self, k, c):
+            self.k, (self.w, self.h) = k, SIZE2[k]
+            self.im = Image.new('RGB', (self.w, self.h), c)
+            self.d = ImageDraw.Draw(self.im)
 
-    def plate(k, c, r=8):
-        x, y, w, h = at(k)
-        d.rectangle([x, y, x + w, y + h], fill=c)
-        return x, y, w, h
-    T = lambda p, t, f, s, c, a='mm': d.text(p, t, font=font(f, s), fill=c, anchor=a)  # noqa: E731
-    hi, dim = (226, 229, 230), (130, 134, 138)
-    x, y, w, h = plate('main_lbl', (24, 25, 28))
-    T((x + 20, y + h / 2), 'MAIN BREAKER', BOLD, 40, hi, 'lm')
-    x, y, w, h = plate('sub_lbl', (196, 199, 200))
-    for k, t in enumerate(('LIGHTING', 'ROW A', 'ROW B', 'ROW C', 'ROW D', 'ROW E', 'ROW F', 'HVAC COOLING', 'AUX SECURITY')):
-        yy = y + 8 + k * 45.5
-        d.rectangle([x + 8, yy, x + w - 8, yy + 38], fill=(224, 226, 226))
-        T((x + 20, yy + 19), '%d' % (k + 1), MONO, 24, (90, 94, 98), 'lm')
-        T((x + 62, yy + 19), t, BOLD, 25, (30, 32, 35), 'lm')
-    x, y, w, h = plate('volt2', (222, 176, 46))
-    d.polygon([(x + 86, y + 18), (x + 44, y + 82), (x + 70, y + 82), (x + 56, y + 132), (x + 106, y + 66), (x + 78, y + 66)], fill=(20, 20, 22))
-    x, y, w, h = plate('ups_lcd', (8, 22, 24))
-    T((x + 24, y + 34), 'BATTERY', BOLD, 24, (90, 196, 188), 'lm')
-    T((x + 24, y + 96), '100%', MONO, 72, (150, 240, 232), 'lm')
-    for k in range(8):
-        d.rectangle([x + 236 + k * 21, y + 66, x + 252 + k * 21, y + 126], fill=TEAL)
-    T((x + 24, y + 166), 'ONLINE   0.0 KW', MONO, 24, (90, 196, 188), 'lm')
-    x, y, w, h = plate('sol_lcd', (8, 22, 24))
-    T((x + 20, y + 32), 'SOLAR INPUT', BOLD, 22, (90, 196, 188), 'lm')
-    T((x + 20, y + 84), '3.2 KW', MONO, 52, (150, 240, 232), 'lm')
-    d.line([(x + 20 + k * 13, y + 134 - 18 * math.sin(k / 20 * math.pi)) for k in range(21)], fill=TEAL, width=4)
-    x, y, w, h = plate('thermo', (8, 20, 22))
-    d.arc([x + 22, y + 22, x + w - 22, y + h - 22], 130, 410, fill=(30, 60, 60), width=12)
-    d.arc([x + 22, y + 22, x + w - 22, y + h - 22], 130, 280, fill=TEAL, width=12)
-    T((x + w / 2, y + h / 2), '24.0', MONO, 56, (170, 244, 238))
-    T((x + w / 2, y + h / 2 + 44), 'TARGET', BOLD, 17, (90, 196, 188))
-    x, y, w, h = plate('meter', (34, 35, 38))
-    d.rounded_rectangle([x + 18, y + 16, x + w - 18, y + 100], 8, fill=(156, 172, 160))
-    T((x + w - 30, y + 58), '12.04', MONO, 52, (24, 32, 28), 'rm')
-    d.ellipse([x + 50, y + 122, x + 170, y + 242], fill=(20, 21, 23), outline=(210, 176, 60), width=4)
-    d.line([x + 110, y + 182, x + 74, y + 146], fill=(230, 232, 232), width=8)
-    for k in range(9):
-        a = math.radians(200 + k * 35)
-        T((x + 110 + math.cos(a) * 76, y + 182 + math.sin(a) * 74), 'VAOmhFV~='[k], BOLD, 15, (200, 204, 206))
-    x, y, w, h = plate('tablet', (9, 11, 13))
-    T((x + 22, y + 32), 'DIAGNOSTICS', BOLD, 24, (240, 242, 244), 'lm')
-    for k in range(4):
-        yy = y + 62 + k * 52
-        d.rounded_rectangle([x + 18, yy, x + w - 18, yy + 42], 6, fill=(20, 22, 26))
-        T((x + 34, yy + 21), ('CORE', 'VRM', 'FAN', 'RISER')[k], BOLD, 18, (200, 204, 206), 'lm')
-        d.rectangle([x + 140, yy + 17, x + 380, yy + 25], fill=(40, 43, 48))
-        d.rectangle([x + 140, yy + 17, x + 140 + (210, 160, 236, 90)[k], yy + 25], fill=TEAL if k != 3 else (240, 180, 60))
-    x, y, w, h = plate('wand', (20, 10, 60))
-    for k in range(60):
-        r_ = 70 - k
-        t = k / 60
-        d.ellipse([x + 90 - r_, y + 70 - r_ * .8, x + 90 + r_, y + 70 + r_ * .8], fill=(int(40 + 215 * t), int(20 + 200 * t * t), int(110 * (1 - t))))
-    x, y, w, h = plate('co2', (232, 234, 232))
-    d.rectangle([x, y, x + w, y + 74], fill=(190, 38, 36))
-    T((x + w / 2, y + 38), 'FIRE SUPPRESSION', BOLD, 25, (255, 255, 255))
-    for k, t in enumerate(('AUTOMATIC RELEASE', 'LEAVE THE AREA WHEN', 'THE ALARM SOUNDS')):
-        T((x + w / 2, y + 116 + k * 34), t, BOLD, 21, (30, 32, 35))
-    T((x + w / 2, y + 262), 'CO2  45 KG', MONO, 32, (190, 38, 36))
-    x, y, w, h = plate('bench_mat', (18, 58, 66))
-    for k in range(0, w, 27):
-        d.line([x + k, y, x + k, y + h], fill=(28, 74, 82) if k % 135 else (52, 104, 112))
-    for k in range(0, h, 27):
-        d.line([x, y + k, x + w, y + k], fill=(28, 74, 82) if k % 135 else (52, 104, 112))
-    x, y, w, h = plate('parts', (198, 170, 122))
-    T((x + 18, y + h / 2), 'SPARE PARTS', BOLD, 38, (40, 34, 26), 'lm')
-    x, y, w, h = plate('tank_lbl', (222, 226, 226))
-    T((x + w / 2, y + 40), 'DIELECTRIC', BOLD, 18, (30, 32, 35))
-    T((x + w / 2, y + 66), 'FLUID', BOLD, 18, (30, 32, 35))
-    d.polygon([(x + 65, y + 90), (x + 40, y + 140), (x + 65, y + 166), (x + 90, y + 140)], fill=TEAL)
-    T((x + w / 2, y + 206), 'NON', BOLD, 18, (30, 32, 35))
-    T((x + w / 2, y + 230), 'CONDUCTIVE', BOLD, 16, (30, 32, 35))
-    x, y, w, h = plate('paste', (226, 228, 228))
-    T((x + w / 2, y + 50), 'TIM', BOLD, 44, TEAL)
-    T((x + w / 2, y + 100), '12 W/mK', BOLD, 24, (60, 64, 68))
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            x, y, w, h = REG2[self.k]
+            img.paste(self.im.resize((w, h), Image.LANCZOS), (x, y))
+
+        def t(self, x, y, s, size, c=K, a='lm', f=BOLD):
+            self.d.text((x, y), s, font=font(f, size), fill=c, anchor=a)
+
+        def edge(self, c, i=5, r=10, w=4):
+            self.d.rounded_rectangle([i, i, self.w - i, self.h - i], r, outline=c, width=w)
+
+        def bolt(self, x, y, s, c=K):
+            p = [(.14, -.5), (-.24, .08), (-.02, .08), (-.14, .5), (.26, -.10), (.04, -.10)]
+            self.d.polygon([(x + a * s, y + b * s) for a, b in p], fill=c)
+
+        def tri(self, x, y, s, bolt=True):
+            for q, c in ((1, K), (.80, Y)):
+                self.d.polygon([(x, y - s * .56 * q), (x - s * .62 * q, y + s * .46 * q), (x + s * .62 * q, y + s * .46 * q)], fill=c)
+            self.bolt(x, y + s * .10, s * .62) if bolt else self.t(x, y + s * .13, '!', s * .62, K, 'mm')
+
+        def screws(self, i=16):
+            for x in (i, self.w - i):
+                self.d.ellipse([x - 7, self.h / 2 - 7, x + 7, self.h / 2 + 7], fill=(150, 152, 156), outline=(60, 62, 66), width=2)
+                self.d.line([x - 4, self.h / 2, x + 4, self.h / 2], fill=(50, 52, 56), width=2)
+
+    # ── breaker panel
+    for k, s, z in (('main_lbl', 'MAIN SWITCH', 52), ('panelname', 'POWER PANEL', 38)):
+        with Card(k, K) as c:
+            c.edge((92, 96, 100), 6, 8, 3)
+            c.t(c.w / 2, c.h / 2, s, z, W, 'mm')
+            c.screws(26)
+    for i, s in enumerate(ROWS):
+        with Card('row%d' % (i + 1), (226, 228, 226)) as c:
+            c.d.rectangle([0, 0, 66, c.h], fill=TEAL if i in (0, 7, 8) else (44, 47, 52))
+            c.t(33, c.h / 2, str(i + 1), 40, (255, 255, 255), 'mm')
+            c.t(86, c.h / 2, s, 44, K)
+            c.d.rectangle([0, 0, c.w - 1, c.h - 1], outline=(150, 152, 152), width=2)
+    with Card('directory', (240, 238, 228)) as c:
+        c.d.rectangle([0, 0, c.w, 62], fill=(44, 47, 52))
+        c.t(c.w / 2, 32, 'WHAT EACH SWITCH DOES', 25, W, 'mm')
+        for i, (a, b) in enumerate(zip(ROWS, ('Lamps in the hall', 'Racks in row A', 'Racks in row B', 'Racks in row C', 'Racks in row D', 'Racks in row E', 'Racks in row F', 'Fans, air coolers', 'Cameras, network'))):
+            y = 92 + i * 46
+            c.t(20, y, str(i + 1), 24, TEAL)
+            c.t(52, y, a, 22)
+            c.t(198, y, b, 20, (70, 72, 74), 'lm', REG)
+            c.d.line([14, y + 23, c.w - 14, y + 23], fill=(200, 198, 188), width=2)
+        c.t(20, 520, 'SWITCH FELL DOWN? TOO MUCH LOAD.', 17, R)
+        c.t(20, 542, 'Stop a rig on that row, push it up again.', 16, (70, 72, 74), 'lm', REG)
+    with Card('energy', LCD) as c:
+        c.t(18, 28, 'ENERGY METER', 20, DIM)
+        c.t(18, 86, '04817.3', 54, GLOW, 'lm', MONO)
+        c.t(c.w - 14, 98, 'kWh', 22, DIM, 'rm')
+        for i in range(3):
+            c.d.ellipse([20 + i * 60, 126, 32 + i * 60, 138], fill=(60, 220, 120))
+            c.t(38 + i * 60, 132, 'L%d' % (i + 1), 16, DIM)
+    with Card('danger', W) as c:
+        c.edge(K, 5, 16, 4)
+        c.d.rounded_rectangle([14, 14, c.w - 14, 104], 10, fill=R)
+        c.t(c.w / 2, 60, 'DANGER', 60, (255, 255, 255), 'mm')
+        c.tri(c.w / 2, 208, 150)
+        c.t(c.w / 2, 316, 'HIGH VOLTAGE', 36, K, 'mm')
+        c.t(c.w / 2, 354, 'Switch off before', 24, K, 'mm', REG)
+        c.t(c.w / 2, 384, 'you work inside', 24, K, 'mm', REG)
+    with Card('arc', W) as c:
+        c.d.rectangle([0, 0, c.w, 70], fill=O)
+        c.tri(52, 36, 50, False)
+        c.t(100, 36, 'WARNING', 46)
+        for i, s in enumerate(('ARC FLASH HAZARD', 'Keep the door closed.', 'Do not remove the cover', 'while the power is on.')):
+            c.t(24, 104 + i * 36, s, 27 if not i else 24, K, 'lm', BOLD if not i else REG)
+        c.edge(K, 3, 8, 3)
+    with Card('rating', (176, 180, 184)) as c:
+        c.edge((90, 94, 98), 6, 8, 3)
+        for i, (a, b) in enumerate((('TYPE', 'DISTRIBUTION BOARD'), ('MAIN', '225 A'), ('VOLTS', '230 / 400 V'), ('PHASE', '3  50/60 Hz'), ('SERIAL', '26-04417'))):
+            y = 34 + i * 43
+            c.t(24, y, a, 22, (70, 74, 78))
+            c.t(140, y, b, 23, K, 'lm', MONO)
+            c.d.line([20, y + 21, c.w - 20, y + 21], fill=(140, 144, 148), width=2)
+    with Card('bface', (38, 40, 44)) as c:
+        c.t(24, 40, 'C63', 46, W)
+        c.t(24, 84, '400 V~', 24, (150, 154, 158), 'lm', MONO)
+        c.t(24, 116, '10 000 A', 24, (150, 154, 158), 'lm', MONO)
+        c.d.line([(200, 28), (200, 60), (226, 100)], fill=W, width=5)
+        c.d.line([(200, 104), (200, 134)], fill=W, width=5)
+        c.t(262, 34, 'I', 34, (60, 220, 120), 'mm')
+        c.t(262, 130, 'O', 34, (236, 80, 74), 'mm')
+        c.d.rectangle([0, 160, c.w, c.h], fill=(30, 32, 35))
+        for i in range(12):
+            c.d.rectangle([14 + i * 26, 176, 28 + i * 26, 236], fill=(22, 23, 25))
+    for k, s, q, up in (('on_lbl', 'ON', (30, 140, 72), 1), ('off_lbl', 'OFF', R, -1)):
+        with Card(k, q) as c:
+            c.t(100, 104 if up > 0 else 46, s, 66, (255, 255, 255), 'mm')
+            y = 34 if up > 0 else 116
+            c.d.polygon([(100, y - 24 * up), (62, y + 20 * up), (138, y + 20 * up)], fill=(255, 255, 255))
+    with Card('hint', Y) as c:
+        c.t(c.w / 2, 36, 'PUSH UP = POWER ON', 38, K, 'mm')
+    with Card('volt2', Y) as c:
+        c.edge(K, 5, 14, 5)
+        c.tri(c.w / 2, c.h / 2 - 2, 146)
+    with Card('ground', (34, 120, 60)) as c:
+        c.d.ellipse([10, 10, 150, 150], outline=W, width=6)
+        c.d.line([80, 36, 80, 84], fill=W, width=8)
+        for i, q in enumerate((42, 27, 12)):
+            c.d.line([80 - q, 84 + i * 16, 80 + q, 84 + i * 16], fill=W, width=8)
+    # ── power units
+    with Card('ups_lcd', LCD) as c:
+        c.t(28, 38, 'BATTERY BANK', 28, DIM)
+        c.d.ellipse([c.w - 120, 28, c.w - 100, 48], fill=(60, 220, 120))
+        c.t(c.w - 90, 38, 'OK', 26, (120, 240, 170))
+        c.t(28, 122, '100%', 92, GLOW, 'lm', MONO)
+        c.d.rounded_rectangle([290, 82, 520, 162], 10, outline=DIM, width=5)
+        c.d.rectangle([522, 106, 534, 138], fill=DIM)
+        for i in range(8):
+            c.d.rectangle([304 + i * 26, 94, 322 + i * 26, 150], fill=TEAL)
+        for i, (a, b) in enumerate((('IN', '230 V'), ('OUT', '230 V'), ('TIME', '45 MIN'))):
+            x = 28 + i * 178
+            c.d.rounded_rectangle([x, 196, x + 164, 276], 8, outline=(24, 70, 70), width=3)
+            c.t(x + 14, 218, a, 20, DIM)
+            c.t(x + 14, 252, b, 28, GLOW, 'lm', MONO)
+    with Card('ups_mod', (44, 47, 51)) as c:
+        c.t(18, 40, 'BATTERY', 30, (196, 200, 202))
+        c.t(c.w - 18, 40, '1.5 kWh', 26, (120, 124, 128), 'rm', MONO)
+    with Card('sol_lcd', LCD) as c:
+        c.t(24, 34, 'SOLAR POWER', 26, DIM)
+        c.t(24, 98, '3.2', 84, GLOW, 'lm', MONO)
+        c.t(190, 112, 'kW', 38, DIM)
+        p = [(24 + i * 14.4, 256 - 84 * max(0, math.sin((i - 3) / 25 * math.pi)) ** 1.2 * (1 if i % 7 else .86)) for i in range(31)]
+        c.d.polygon(p + [(p[-1][0], 260), (24, 260)], fill=(8, 60, 58))
+        c.d.line(p, fill=TEAL, width=5)
+        c.d.ellipse([388, 46, 440, 98], fill=(250, 196, 60))
+        for i in range(8):
+            a = i * math.pi / 4
+            c.d.line([414 + 34 * math.cos(a), 72 + 34 * math.sin(a), 414 + 46 * math.cos(a), 72 + 46 * math.sin(a)], fill=(250, 196, 60), width=5)
+    with Card('sol_ports', (196, 199, 201)) as c:
+        for i, s in enumerate(('SUN +', 'SUN -', 'GRID', 'EARTH')):
+            c.t(60 + i * 120, 45, s, 26, (R, K, (28, 74, 158), (34, 120, 60))[i], 'mm')
+    with Card('barcode', W) as c:
+        r_, x = rng(9), 12
+        while x < 204:
+            q = int(r_.integers(2, 7))
+            c.d.rectangle([x, 10, x + q, 62], fill=K)
+            x += q + int(r_.integers(3, 7))
+        c.t(110, 76, '2604 4170 0318', 18, K, 'mm', MONO)
+    with Card('qr', W) as c:
+        q = rng(12).random((17, 17)) > .5
+        for i in range(17):
+            for j in range(17):
+                on = q[i, j]
+                for a, b in ((3, 3), (3, 13), (13, 3)):
+                    e = max(abs(i - a), abs(j - b))
+                    if e <= 4:
+                        on = e in (3, 1, 0)
+                if on:
+                    c.d.rectangle([10 + i * 7, 10 + j * 7, 16 + i * 7, 16 + j * 7], fill=K)
+    # ── cooling
+    with Card('thermo', LCD) as c:
+        m = c.w / 2
+        for k in range(41):
+            a = math.radians(135 + k * 6.75)
+            on = k <= 17
+            c.d.line([m + 128 * math.cos(a), m + 128 * math.sin(a), m + (154 if on else 146) * math.cos(a), m + (154 if on else 146) * math.sin(a)], fill=TEAL if on else (30, 62, 62), width=6)
+        c.t(m, m - 6, '24', 118, GLOW, 'mm')
+        c.t(m + 92, m - 42, '\u00b0C', 28, DIM, 'mm')
+        c.t(m, m + 72, 'SET TO', 24, DIM, 'mm')
+        c.t(76, c.h - 34, '\u2212', 48, W, 'mm')
+        c.t(c.w - 76, c.h - 34, '+', 48, W, 'mm')
+    for k, s, q in (('flow_in', 'COLD IN', (28, 104, 190)), ('flow_out', 'HOT OUT', R)):
+        with Card(k, q) as c:
+            c.t(c.w / 2, 30, s, 30, (255, 255, 255), 'mm')
+            c.d.polygon([(40, 58), (130, 58), (130, 48), (164, 66), (130, 84), (130, 74), (40, 74)], fill=(255, 255, 255))
+    with Card('tank_lbl', W) as c:
+        c.d.rectangle([0, 0, c.w, 84], fill=TEAL)
+        c.t(c.w / 2, 30, 'COOLING', 30, (255, 255, 255), 'mm')
+        c.t(c.w / 2, 62, 'FLUID', 30, (255, 255, 255), 'mm')
+        x, y = c.w / 2, 178
+        c.d.ellipse([x - 46, y - 20, x + 46, y + 72], fill=TEAL)
+        c.d.polygon([(x, y - 78), (x - 42, y + 8), (x + 42, y + 8)], fill=TEAL)
+        c.t(x, 296, 'SAFE FOR', 28, K, 'mm')
+        c.t(x, 328, 'ELECTRONICS', 25, K, 'mm')
+        c.d.line([24, 360, c.w - 24, 360], fill=(150, 152, 152), width=3)
+        c.t(x, 390, 'No water. No drinks.', 19, (60, 62, 64), 'mm', REG)
+        c.t(x, 420, 'Close the lid', 19, (60, 62, 64), 'mm', REG)
+        c.t(x, 446, 'after work.', 19, (60, 62, 64), 'mm', REG)
+    with Card('tank_lcd', LCD) as c:
+        c.t(20, 30, 'FLUID', 24, DIM)
+        c.t(20, 98, '38\u00b0', 84, GLOW, 'lm', MONO)
+        c.t(220, 74, 'PUMP', 22, DIM)
+        c.t(220, 108, 'ON', 34, (120, 240, 170))
+        for i in range(12):
+            c.d.rectangle([20 + i * 27, 150, 40 + i * 27, 164], fill=TEAL if i < 7 else (24, 56, 56))
+    with Card('caution', Y) as c:
+        c.edge(K, 5, 12, 5)
+        c.tri(60, 98, 84, False)
+        c.t(116, 62, 'CAUTION', 34)
+        c.t(116, 104, 'Spinning fan', 24, K, 'lm', REG)
+        c.t(116, 136, 'Keep hands off', 22, K, 'lm', REG)
+    with Card('hazard2', Y) as c:
+        for i in range(-2, 18):
+            c.d.polygon([(i * 32, 64), (i * 32 + 16, 64), (i * 32 + 80, 0), (i * 32 + 64, 0)], fill=K)
+    with Card('gen_lcd', LCD) as c:
+        c.t(20, 28, 'GENERATOR', 24, DIM)
+        c.d.ellipse([306, 18, 326, 38], fill=(60, 220, 120))
+        c.t(336, 28, 'READY', 20, (120, 240, 170))
+        c.t(20, 98, '230', 80, GLOW, 'lm', MONO)
+        c.t(176, 112, 'V', 34, DIM)
+        c.t(236, 98, '50', 80, GLOW, 'lm', MONO)
+        c.t(342, 112, 'Hz', 34, DIM)
+        c.t(20, 176, 'FUEL', 22, DIM)
+        c.t(400, 176, 'FULL', 22, DIM, 'rm')
+        for i in range(16):
+            c.d.rectangle([20 + i * 24, 192, 39 + i * 24, 214], fill=TEAL if i < 14 else (24, 56, 56))
+    for k in ('3', '7', '12'):
+        with Card('kw' + k, TEAL) as c:
+            c.t(18, 56, k, 92, (255, 255, 255))
+            c.t(76 if len(k) < 2 else 138, 38, 'kW', 44, (255, 255, 255))
+            c.t(76 if len(k) < 2 else 138, 82, 'GENERATOR' if len(k) < 2 else 'POWER', 30, (214, 246, 242))
+    with Card('fuel', K) as c:
+        c.t(100, 34, 'FUEL', 44, Y, 'mm')
+        c.t(100, 80, 'DIESEL ONLY', 24, W, 'mm')
+    with Card('start', K) as c:
+        for i, (s, q) in enumerate((('START', (60, 220, 120)), ('AUTO', W), ('STOP', R))):
+            c.t(44 + i * 86, 55, s, 25, q, 'mm')
+    with Card('outlets', K) as c:
+        c.t(130, 30, 'POWER OUT', 30, W, 'mm')
+    with Card('ac_lcd', LCD) as c:
+        c.t(18, 28, 'COOLING', 24, DIM)
+        c.t(18, 104, '18\u00b0', 104, GLOW, 'lm', MONO)
+        x, y = 302, 92
+        for i in range(6):
+            a = i * math.pi / 3
+            c.d.line([x, y, x + 58 * math.cos(a), y + 58 * math.sin(a)], fill=TEAL, width=7)
+            for q in (-.5, .5):
+                c.d.line([x + 34 * math.cos(a), y + 34 * math.sin(a), x + 52 * math.cos(a + q * .7), y + 52 * math.sin(a + q * .7)], fill=TEAL, width=6)
+    with Card('cold', (28, 104, 190)) as c:
+        c.t(150, 40, 'COLD AIR', 44, (255, 255, 255), 'mm')
+    with Card('filter', W) as c:
+        c.t(150, 27, 'AIR FILTER', 32, K, 'mm')
+        c.t(150, 60, 'Keep it clean', 21, (70, 74, 78), 'mm', REG)
+    # ── fire suppression
+    with Card('co2', W) as c:
+        c.d.rectangle([0, 0, c.w, 112], fill=R)
+        c.t(c.w / 2, 40, 'FIRE', 46, (255, 255, 255), 'mm')
+        c.t(c.w / 2, 84, 'PUTS IT OUT BY ITSELF', 26, (255, 255, 255), 'mm')
+        x, y = 92, 214
+        c.d.rounded_rectangle([x - 26, y - 40, x + 18, y + 72], 14, fill=R)
+        c.d.rectangle([x - 14, y - 62, x + 6, y - 38], fill=R)
+        c.d.line([(x + 4, y - 54), (x + 46, y - 70), (x + 60, y - 14)], fill=R, width=10)
+        for i, s in enumerate(('1  Alarm sounds', '2  Leave the room', '3  Gas fills the hall')):
+            c.t(176, 166 + i * 46, s, 25)
+        c.d.line([24, 312, c.w - 24, 312], fill=(150, 152, 152), width=3)
+        c.t(c.w / 2, 356, 'CO2   45 KG', 46, R, 'mm', MONO)
+        c.t(c.w / 2, 410, 'Works once. Refill it after a fire.', 23, K, 'mm', REG)
+        c.d.rectangle([0, 446, c.w, c.h], fill=K)
+        c.t(c.w / 2, 484, 'DO NOT COVER', 30, Y, 'mm')
+    with Card('gauge', (238, 239, 238)) as c:
+        m = 120
+        c.d.ellipse([4, 4, 236, 236], fill=(238, 239, 238), outline=(110, 114, 118), width=6)
+        for a0, a1, q in ((150, 205, R), (205, 335, (44, 160, 78)), (335, 390, R)):
+            c.d.arc([26, 26, 214, 214], a0, a1, fill=q, width=20)
+        for k in range(13):
+            a = math.radians(150 + k * 20)
+            c.d.line([m + 66 * math.cos(a), m + 66 * math.sin(a), m + 78 * math.cos(a), m + 78 * math.sin(a)], fill=K, width=4)
+        a = math.radians(286)
+        c.d.line([m - 20 * math.cos(a), m - 20 * math.sin(a), m + 76 * math.cos(a), m + 76 * math.sin(a)], fill=K, width=8)
+        c.d.ellipse([m - 13, m - 13, m + 13, m + 13], fill=K)
+        c.t(m, 176, 'bar', 24, (90, 94, 98), 'mm')
+    with Card('inspect', (44, 160, 78)) as c:
+        c.d.ellipse([84, 14, 116, 46], fill=K)
+        c.d.rectangle([14, 60, c.w - 14, c.h - 14], fill=W)
+        c.t(100, 86, 'CHECKED', 28, (30, 110, 56), 'mm')
+        for i in range(4):
+            c.d.rectangle([26, 112 + i * 36, c.w - 26, 140 + i * 36], outline=(150, 152, 152), width=2)
+            c.t(36, 126 + i * 36, ('01/26', '04/26', '07/26', '10/26')[i], 19, (60, 62, 64), 'lm', MONO)
+            if i < 3:
+                c.d.line([(132, 126 + i * 36), (142, 135 + i * 36), (162, 116 + i * 36)], fill=(30, 110, 56), width=5)
+    # ── bench and tools
+    with Card('bench_mat', (14, 62, 66)) as c:
+        for k in range(0, c.w, 20):
+            c.d.line([k, 0, k, c.h], fill=(24, 80, 84) if k % 100 else (54, 122, 124), width=1 if k % 100 else 2)
+        for k in range(0, c.h, 20):
+            c.d.line([0, k, c.w, k], fill=(24, 80, 84) if k % 100 else (54, 122, 124), width=1 if k % 100 else 2)
+        c.edge((90, 160, 160), 6, 12, 3)
+        for k in range(1, 8):
+            c.t(k * 100 + 4, 22, str(k * 5), 18, (120, 186, 184))
+        for x, w_, s in ((540, 250, 'SCREWS'), (540, 250, 'BROKEN')):
+            y = 280 if s == 'SCREWS' else 372
+            c.d.rounded_rectangle([x, y, x + w_, y + 78], 8, outline=(120, 186, 184), width=3)
+            c.t(x + 14, y + 18, s, 18, (120, 186, 184))
+        c.t(34, c.h - 34, 'STATIC SAFE MAT', 26, (120, 186, 184))
+        c.bolt(300, c.h - 34, 30, Y)
+    with Card('iron_lcd', LCD) as c:
+        c.t(14, 26, 'IRON', 20, DIM)
+        c.t(14, 80, '350\u00b0', 72, (255, 176, 70), 'lm', MONO)
+    with Card('drawer', (228, 230, 228)) as c:
+        c.d.rectangle([0, 0, c.w - 1, c.h - 1], outline=(120, 122, 124), width=3)
+        c.t(c.w / 2, 31, 'SPARE PARTS', 28, K, 'mm')
+    with Card('parts', (190, 152, 98)) as c:
+        c.im.paste(Image.fromarray(np.clip(boards(1024, 595, (176, 142, 94), 5, 6)[0][:c.h, :c.w], 0, 255).astype(np.uint8)), (0, 0))
+        c.t(22, 52, 'SPARE PARTS', 58, (46, 36, 26))
+        c.t(22, 112, 'FANS  CHIPS  FUSES', 30, (70, 56, 40))
+        c.d.rectangle([4, 4, c.w - 5, c.h - 5], outline=(70, 56, 40), width=5)
+    with Card('fragile', W) as c:
+        c.edge(R, 5, 8, 6)
+        c.t(c.w / 2, 40, 'FRAGILE', 42, R, 'mm')
+        x, y = 74, 116
+        c.d.polygon([(x - 30, y - 40), (x + 30, y - 40), (x + 18, y), (x + 4, y + 8), (x + 4, y + 34), (x + 20, y + 42), (x - 20, y + 42), (x - 4, y + 34), (x - 4, y + 8), (x - 18, y)], fill=R)
+        for i in (0, 1):
+            x = 156 + i * 54
+            c.d.polygon([(x, 74), (x - 22, 106), (x - 9, 106), (x - 9, 154), (x + 9, 154), (x + 9, 106), (x + 22, 106)], fill=R)
+    with Card('arrow2', Y) as c:
+        c.d.polygon([(80, 16), (20, 84), (56, 84), (56, 144), (104, 144), (104, 84), (140, 84)], fill=K)
+    with Card('meter_lcd', (158, 176, 156)) as c:
+        c.t(c.w - 52, 78, '12.04', 80, (24, 30, 26), 'rm', MONO)
+        c.t(c.w - 12, 108, 'V', 36, (24, 30, 26), 'rm')
+        c.t(14, 22, 'AUTO', 18, (40, 48, 42))
+        c.d.rectangle([14, 126, 30 + 190, 134], fill=(24, 30, 26))
+    with Card('meter_dial', (30, 31, 34)) as c:
+        m = 170
+        for i, (s, q) in enumerate((('OFF', W), ('V~', Y), ('V=', Y), ('OHM', TEAL), ('BEEP', TEAL), ('A', R), ('mA', R), ('\u00b0C', O))):
+            a = math.radians(-90 + i * 45)
+            c.t(m + 136 * math.cos(a), m + 136 * math.sin(a), s, 26, q, 'mm')
+            c.d.line([m + 98 * math.cos(a), m + 98 * math.sin(a), m + 110 * math.cos(a), m + 110 * math.sin(a)], fill=q, width=5)
+        c.d.ellipse([m - 92, m - 92, m + 92, m + 92], outline=(74, 78, 82), width=4)
+    with Card('tablet', (10, 12, 14)) as c:
+        c.t(28, 40, 'PART CHECK', 36, W)
+        c.d.rounded_rectangle([540, 20, 692, 60], 20, fill=(60, 46, 14))
+        c.t(616, 40, '1 PROBLEM', 20, Y, 'mm')
+        for i, (a, v, s, q) in enumerate((('CHIP', .92, 'GOOD', TEAL), ('POWER', .74, 'GOOD', TEAL), ('FAN', .97, 'GOOD', TEAL), ('CABLE', .28, 'REPLACE', (240, 172, 50)))):
+            y = 84 + i * 88
+            c.d.rounded_rectangle([28, y, 692, y + 76], 10, fill=(20, 23, 27), outline=(38, 42, 48), width=2)
+            c.t(48, y + 38, a, 28, (222, 226, 228))
+            c.d.rounded_rectangle([200, y + 30, 520, y + 46], 8, fill=(40, 44, 50))
+            c.d.rounded_rectangle([200, y + 30, 200 + 320 * v, y + 46], 8, fill=q)
+            c.t(676, y + 38, s, 24, q, 'rm')
+    with Card('wand', (24, 8, 58)) as c:
+        gy, gx = np.mgrid[0:c.h, 0:c.w].astype(float)
+        heat = sum(a * np.exp(-(((gx - x) / sx) ** 2 + ((gy - y) / sy) ** 2)) for x, y, sx, sy, a in ((120, 118, 52, 44, 1), (224, 98, 44, 60, .62), (60, 200, 60, 30, .35)))
+        t_ = np.clip(heat, 0, 1)[..., None]
+        ramp = np.array([(20, 8, 60), (110, 16, 120), (214, 52, 60), (250, 150, 30), (255, 240, 170)], float)
+        f = np.clip(t_ * 4, 0, 3.999)
+        i0 = f.astype(int)[..., 0]
+        c.im.paste(Image.fromarray(np.clip(ramp[i0] * (1 - (f - i0[..., None])) + ramp[i0 + 1] * (f - i0[..., None]), 0, 255).astype(np.uint8)), (0, 0))
+        for a, b in (((106, 118), (134, 118)), ((120, 104), (120, 132))):
+            c.d.line([a, b], fill=(255, 255, 255), width=3)
+        c.t(c.w - 12, 24, '84\u00b0C', 30, (255, 255, 255), 'rm')
+    with Card('paste', (236, 238, 238)) as c:
+        c.d.rectangle([0, 0, c.w, 90], fill=TEAL)
+        c.t(100, 46, 'THERMAL', 32, (255, 255, 255), 'mm')
+        c.t(100, 124, 'PASTE', 44, K, 'mm')
+        c.t(100, 176, 'Keeps chips', 22, (70, 74, 78), 'mm', REG)
+        c.t(100, 202, 'cool', 22, (70, 74, 78), 'mm', REG)
+        c.d.rectangle([24, 236, 176, 300], outline=(150, 152, 152), width=3)
+        c.t(100, 268, '4 g', 34, K, 'mm', MONO)
+    with Card('aircan', (238, 240, 240)) as c:
+        c.d.rectangle([0, 0, c.w, 170], fill=TEAL)
+        c.t(c.w / 2, 60, 'CLEAN', 68, (255, 255, 255), 'mm')
+        c.t(c.w / 2, 124, 'AIR', 68, (255, 255, 255), 'mm')
+        c.t(c.w / 2, 214, 'DUST REMOVER', 40, K, 'mm')
+        for i in range(5):
+            y = 256 + i * 22
+            c.d.line([(60 + i * 12, y), (250 + (i % 3) * 40, y)], fill=TEAL, width=6)
+        c.t(c.w / 2, 400, '1  Hold the can upright', 24, (50, 54, 58), 'mm', REG)
+        c.t(c.w / 2, 434, '2  Short bursts', 24, (50, 54, 58), 'mm', REG)
+        c.d.rectangle([0, 460, c.w, c.h], fill=Y)
+        c.t(c.w / 2, 481, 'KEEP AWAY FROM FIRE', 24, K, 'mm')
+    for k, q in WIRE.items():
+        with Card(k, q):
+            pass
     a = np.asarray(img, float)
     lum = a.mean(-1)
-    return a + grain(n, 410)[..., None] * .8, np.clip(.35 + lum / 900, 0, 1), lum / 255 * .4
+    return a + grain(n, 410)[..., None] * .7, np.clip(.36 + lum / 900, 0, 1), lum / 255 * .4
 
 
 def fan_disc(size, blurred):
@@ -818,29 +1230,28 @@ def u8(a):
     return np.clip(a, 0, 255).astype(np.uint8)
 
 
-def build(out):
-    """Writes <out>/<txd>/*.dds + png previews. Returns {txd: [(name, usage, w, h, mips, fmt)]}"""
+def build(out, use):
+    """use = {dictionary: texture names}. Writes <out>/xml/<dictionary>/*.dds + png previews.
+    Returns {dictionary: [(name, usage, w, h, mips, fmt)]}"""
     from concurrent.futures import ProcessPoolExecutor
-    jobs = []
-    for txd, src in (('nayzeee_cryptomining_txd', tiles()), ('nayzeee_cryptomining_shells_txd', shell_tiles())):
-        for name, (dif, spec, hgt) in src.items():
-            jobs.append((txd, name, dif, spec, hgt, 1.0))
-    d, s, h = build_atlas()
-    jobs.append(('nayzeee_cryptomining_txd', 'atlas', d, s, h, 1.0))
     solid = lambda c, n=16: np.ones((n, n, 3)) * np.asarray(c, float)  # noqa: E731
-    d, sp, h = build_atlas2()
-    jobs.append(('nayzeee_cryptomining_txd', 'atlas2', d, sp, h, 1.0))
-    jobs.append(('nayzeee_cryptomining_txd', 'lcd', d, None, None, 0))
-    jobs.append(('nayzeee_cryptomining_txd', 'fluid', np.full((64, 64, 4), (24, 190, 178, 92.0)), None, None, 0))
-    for name, c in (('em_green', (40, 230, 110)), ('em_teal', (20, 214, 198)), ('em_amber', (255, 170, 40)), ('em_red', (255, 48, 44))):
-        jobs.append(('nayzeee_cryptomining_txd', name, solid(c), None, None, 0))
-    jobs.append(('nayzeee_cryptomining_txd', 'screen', np.asarray(build_screen().resize((1024, 512), Image.LANCZOS), float), None, None, 0))
-    jobs.append(('nayzeee_cryptomining_shells_txd', 's_light', solid((236, 244, 246)), None, None, 0))
-    jobs.append(('nayzeee_cryptomining_shells_txd', 's_exit', exit_sign(), None, None, 0))
-    jobs.append(('nayzeee_cryptomining_shells_txd', 's_teal', solid((20, 214, 198)), None, None, 0))
+    src = {**tiles(), **shell_tiles(), 'atlas': build_atlas(), 'atlas2': build_atlas2()}
+    blank = (np.full((16, 16), .1), np.zeros((16, 16)))
+    src['dark'] = (solid((7, 8, 9)), *blank)
+    for name, on in (('fanblur', True), ('fanoff', False)):
+        src[name] = (fan_disc(256, on), *blank)
+    src['fluid'] = (np.full((64, 64, 4), (24, 190, 178, 92.0)), None, None)
+    for name, c in (('em_green', (40, 230, 110)), ('em_teal', (20, 214, 198)), ('em_amber', (255, 170, 40)), ('em_red', (255, 48, 44)), ('em_lamp', (255, 246, 226)), ('s_light', (236, 244, 246)), ('s_teal', (20, 214, 198))):
+        src[name] = (solid(c), None, None)
+    rib = .52 + .48 * np.sin(np.linspace(0, math.pi, 32)) ** 1.5             # moulded rings of a lamp lens
+    for name, c in (('lens_green', (52, 236, 116)), ('lens_amber', (255, 172, 44)), ('lens_red', (255, 56, 48))):
+        src[name] = (np.repeat(np.repeat(rib[:, None, None], 32, 1), 3, 2) * np.asarray(c, float), None, None)
+    src['screen'] = (np.asarray(build_screen().resize((1024, 512), Image.LANCZOS), float), None, None)
+    src['s_exit'] = (exit_sign(), None, None)
+    jobs = [(out, txd, name, *(src[name] if (name in maps) else (src[name][0], None, None)), 1.0) for txd, (names, maps) in use.items() for name in sorted(names | maps)]
     res = {}
     with ProcessPoolExecutor(4) as ex:
-        for txd, items in ex.map(_one, [(out,) + j for j in jobs]):
+        for txd, items in ex.map(_one, jobs):
             res.setdefault(txd, []).extend(items)
     return res
 
@@ -856,7 +1267,7 @@ def _one(job):
     items.append((base + '_d', 'DIFFUSE') + write_dds(os.path.join(folder, base + '_d.dds'), im, 'DXT5' if im.mode == 'RGBA' else 'DXT1'))
     if spec is not None:
         half = max(32, im.size[0] // 2)
-        fine = half if name not in ('panel', 'ceiling') else im.size[0]      # profiles need their full normal map
+        fine = half if name != 'panel' else im.size[0]      # the ribs need their full normal map
         nm = Image.fromarray(u8((normal_from(hgt, 1.0) * .5 + .5) * 255)).resize((fine, fine), Image.BOX)
         half = min(half, 512) if txd.endswith('shells_txd') else half
         nm.save(os.path.join(png, base + '_n.png'))

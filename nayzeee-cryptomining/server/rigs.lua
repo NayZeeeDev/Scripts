@@ -155,7 +155,7 @@ function Rigs.CheckLoad(f)
         Rigs.StopAll(f, true)
         Rigs.Refresh(f)
         Log.Add(f, nil, 'breaker', ('Main breaker tripped at %.1f of %.1f kW'):format(live.load, live.capacity))
-        tell(f, 'error', 'Breaker tripped', ('Load of %.1f kW on a %.1f kW supply. Reset it at the panel.'):format(live.load, live.capacity))
+        tell(f, 'error', 'Main switch dropped', ('Too much power: %.1f of %.1f kW. Stop a rig, then push the big lever up again.'):format(live.load, live.capacity))
     end
     if hit then DB.SaveFacility(f) end
     return hit == true
@@ -262,7 +262,7 @@ Core.Register('rig:boot', { args = { rig = V.serial }, where = 'laptop', perm = 
     if e.rig.running then return false, 'This rig is already running' end
     if e.busy and next(e.busy) then return false, 'Somebody is working on this rack' end
     if ctx.f.fires[e.id] then return false, 'The rack is burning' end
-    if not Power.On(ctx.f, 'row' .. Catalog.Row(ctx.f.shell, e.x)) then return false, 'This row has no power. Check the breaker panel' end
+    if not Power.On(ctx.f, 'row' .. Catalog.Row(ctx.f.shell, e.x)) then return false, 'This row has no power. Check its switch at the power panel' end
     local checks, pass = Rigs.Integrity(ctx.f, e)
     e.rig.booted = pass
     if pass then e.rig.fault = nil end
@@ -277,19 +277,19 @@ Core.Register('rig:power', { args = { rig = V.serial, on = V.bool }, where = 'la
     local r = e.rig
     if a.on then
         if r.running then return false, 'This rig is already running' end
-        if not r.booted then return false, 'Run the first boot check' end
+        if not r.booted then return false, 'Press First boot before you start it' end
         if e.busy and next(e.busy) then return false, 'Somebody is working on this rack' end
-        if f.disconnected then return false, 'The supply is disconnected. Pay the open bill' end
-        if f.tripped then return false, 'Reset the main breaker at the panel first' end
-        if not f.s.main then return false, 'The main breaker is off. Switch it on at the panel' end
-        if not Power.On(f, 'row' .. Catalog.Row(f.shell, e.x)) then return false, 'The breaker of this row is off' end
+        if f.disconnected then return false, 'Your power was cut off. Pay the electricity bill first' end
+        if f.tripped then return false, 'The main switch dropped. Push the big lever up at the power panel' end
+        if not f.s.main then return false, 'The power is off. Push the big lever up at the power panel' end
+        if not Power.On(f, 'row' .. Catalog.Row(f.shell, e.x)) then return false, 'The switch of this row is off. Turn it on at the power panel' end
         if f.temp >= Config.Sim.throttle and r.fault == 'overheat' then return false, 'The room is still too hot' end
         local s = stats(f, e, 1)
-        if s.watts > s.supply then return false, 'The power supply is too small for this profile' end
+        if s.watts > s.supply then return false, 'The power supply of this rig is too weak for this. Choose Eco or build in a stronger one' end
         r.running, r.fault, r.resume = true, nil, false
         DB.SaveEquipment(f, e)
         Log.Add(f, ctx, 'rig', 'Started ' .. r.name)
-        if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'The breaker tripped' end
+        if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'Too much power was used and a switch dropped. Reset it at the power panel' end
     else
         if not r.running then return false, 'This rig is not running' end
         r.running, r.resume = false, false
@@ -308,12 +308,12 @@ Core.Register('rig:set', { args = { rig = V.serial, profile = V.optional(V.key(C
     if (a.profile or r.profile) == r.profile and (a.coin or r.coin) == r.coin then return true end
     if a.profile then
         local s = stats(f, e, 1, a.profile)
-        if s.watts > s.supply and s.gpus > 0 then return false, 'The power supply is too small for this profile' end
+        if s.watts > s.supply and s.gpus > 0 then return false, 'The power supply of this rig is too weak for this. Choose Eco or build in a stronger one' end
         r.profile = a.profile
     end
     if a.coin then r.coin = a.coin end
     DB.SaveEquipment(f, e)
-    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'The breaker tripped' end
+    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'Too much power was used and a switch dropped. Reset it at the power panel' end
     Facilities.Sync(f, false)
     return true
 end)
@@ -335,11 +335,11 @@ Core.Register('rig:tune', { args = { rig = V.serial, core = V.int(T.core[1], T.c
     local r, was, old = e.rig, e.rig.tune, e.rig.profile
     r.tune, r.profile = { core = a.core, mem = a.mem, volt = a.volt, fan = a.fan, curve = a.curve }, 'custom'
     local s = stats(f, e, 1)
-    if s.gpus > 0 and s.watts > s.supply then r.tune, r.profile = was, old return false, 'The power supply is too small for these settings' end
+    if s.gpus > 0 and s.watts > s.supply then r.tune, r.profile = was, old return false, 'The power supply of this rig is too weak for these settings. Lower the clocks' end
     r.fault = r.fault ~= 'crash' and r.fault or nil
     DB.SaveEquipment(f, e)
     Log.Add(f, ctx, 'rig', ('Flashed %s: core %+d%%, memory %+d%%, %d%% voltage'):format(r.name, a.core, a.mem, a.volt))
-    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'The breaker tripped' end
+    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'Too much power was used and a switch dropped. Reset it at the power panel' end
     Facilities.Sync(f, false)
     return { stable = Sim.Round(s.stable or 0, 1), over = Sim.Round(s.over or 0, 1) }
 end)
@@ -350,7 +350,7 @@ Core.Register('rig:night', { args = { rig = V.serial, on = V.bool }, where = 'la
     if not e then return false, 'Rig not found' end
     e.rig.night = a.on or nil
     DB.SaveEquipment(ctx.f, e)
-    if Rigs.CheckLoad(ctx.f) then Facilities.Sync(ctx.f) return false, 'The breaker tripped' end
+    if Rigs.CheckLoad(ctx.f) then Facilities.Sync(ctx.f) return false, 'Too much power was used and a switch dropped. Reset it at the power panel' end
     Facilities.Sync(ctx.f)
     return true
 end)
@@ -436,7 +436,7 @@ local function age(f, id, e, s, hours, mult, dirty)
     end
     if found then
         Log.Add(f, nil, 'fault', ('%s in %s reports an error'):format(found.serial, r.name))
-        tell(f, 'warning', r.name, ('%s is not running properly. Measure it on the repair bench.'):format(Catalog.Items[found.item].label))
+        tell(f, 'warning', r.name, ('%s is broken. Take it out and check it on the repair bench.'):format(Catalog.Items[found.item].label))
     end
     -- risk of a fire
     local critical = (s.core or 0) >= Config.Tuning.limit - 4 or f.temp >= Config.Sim.fault - 2 or wire > 1.12 and r.ch < 15

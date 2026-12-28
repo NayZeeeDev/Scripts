@@ -88,11 +88,11 @@ static class Program
             else if (name.EndsWith(".ytd")) File.WriteAllBytes(o, XmlYtd.GetYtd(LoadDoc(path), dds).Save());
             else if (name.EndsWith(".ytyp")) File.WriteAllBytes(o, XmlMeta.GetRSCData(LoadDoc(path)));
         }
-        var textures = new System.Collections.Generic.Dictionary<string, string>();
+        var textures = new System.Collections.Generic.HashSet<(string, uint)>();   // the same name may live in several dictionaries
         foreach (var p in Directory.GetFiles(outDir, "*.ytd"))
         {
             var ytd = new YtdFile(); ytd.Load(File.ReadAllBytes(p));
-            foreach (var t in ytd.TextureDict.Textures.data_items) textures[t.Name.ToLowerInvariant()] = Path.GetFileNameWithoutExtension(p);
+            foreach (var t in ytd.TextureDict.Textures.data_items) textures.Add((t.Name.ToLowerInvariant(), JenkHash.GenHash(Path.GetFileNameWithoutExtension(p))));
             Console.WriteLine($"{Path.GetFileName(p)}: {ytd.TextureDict.Textures.data_items.Length} textures, {new FileInfo(p).Length / 1024} KB");
         }
         var arch = new System.Collections.Generic.Dictionary<uint, uint>();
@@ -111,7 +111,7 @@ static class Program
             if (!arch.TryGetValue(JenkHash.GenHash(name), out var txd)) err += " NO_ARCHETYPE";
             foreach (var sh in d.ShaderGroup.Shaders.data_items)
                 foreach (var pr in sh.ParametersList.Parameters)
-                    if (pr.Data is TextureBase tb && (!textures.TryGetValue(tb.Name.ToLowerInvariant(), out var own) || JenkHash.GenHash(own) != txd)) err += " MISSING_TEX:" + tb.Name;
+                    if (pr.Data is TextureBase tb && !textures.Contains((tb.Name.ToLowerInvariant(), txd))) err += " MISSING_TEX:" + tb.Name;
             int lods = (d.DrawableModels.High != null ? 1 : 0) + (d.DrawableModels.Med != null ? 1 : 0) + (d.DrawableModels.Low != null ? 1 : 0);
             int kids = (d.Bound as BoundComposite)?.Children?.data_items?.Length ?? 0;
             if (err != "") bad++;

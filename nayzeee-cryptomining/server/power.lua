@@ -14,7 +14,7 @@ function Grid.Update(dt)
     local now, E = Core.Now(), Config.GridEvents
     if Grid.level < 1 and now >= Grid.until_ then
         Grid.level = 1.0
-        for _, f in pairs(Facilities.list) do if f.owner then Rigs.Refresh(f) Rigs.Tell(f, 'success', 'City grid', 'The supply is stable again') Rigs.Resume(f) end end
+        for _, f in pairs(Facilities.list) do if f.owner then Rigs.Refresh(f) Rigs.Tell(f, 'success', 'City power', 'The power is back') Rigs.Resume(f) end end
     elseif Grid.level >= 1 and E.chance > 0 and math.random() < E.chance * dt / 3600 then
         Grid.Outage(E.level[1] + math.random() * (E.level[2] - E.level[1]), math.random(E.minutes[1], E.minutes[2]))
     end
@@ -25,7 +25,7 @@ function Grid.Outage(level, minutes)
     Grid.level, Grid.until_ = level, Core.Now() + minutes * 60
     for _, f in pairs(Facilities.list) do
         if f.owner then
-            Rigs.Tell(f, 'warning', level < 0.1 and 'Blackout' or 'Brownout', level < 0.1 and 'The city grid is down' or ('The city grid delivers %d%%'):format(math.floor(level * 100)))
+            Rigs.Tell(f, 'warning', level < 0.1 and 'Blackout' or 'Weak power', level < 0.1 and 'The whole city has no power. It comes back by itself' or ('The city only delivers %d%% of its power for a while'):format(math.floor(level * 100)))
             if Rigs.CheckLoad(f) then Facilities.Sync(f) end
         end
     end
@@ -62,7 +62,7 @@ function Power.Trip(f, k, load, limit)
         end
     end
     Log.Add(f, nil, 'breaker', ('%s tripped at %.1f of %.1f kW'):format(Catalog.CircuitLabel(k), load, limit))
-    Rigs.Tell(f, 'error', Catalog.CircuitLabel(k) .. ' tripped', ('%.1f kW on a %.1f kW breaker. Reset it at the panel.'):format(load, limit))
+    Rigs.Tell(f, 'error', Catalog.CircuitLabel(k) .. ': switch dropped', ('Too much power: %.1f of %.1f kW. Stop a rig on this row, then push the switch up again.'):format(load, limit))
 end
 
 --- Panel by hand. circuit = 'main' or one of the circuits
@@ -70,7 +70,7 @@ Core.Register('panel:set', { args = { circuit = V.str(8, '^%l+%d?$'), on = V.boo
     local f, s = ctx.f, ctx.f.s
     if a.circuit == 'main' then
         if a.on then
-            if f.disconnected then return false, 'The supply is disconnected. Pay the open bill' end
+            if f.disconnected then return false, 'Your power was cut off. Pay the electricity bill first' end
             if s.main and not f.tripped then return true end
             local first = not s.started
             s.main, s.started, f.tripped = true, true, false
@@ -96,7 +96,7 @@ Core.Register('panel:set', { args = { circuit = V.str(8, '^%l+%d?$'), on = V.boo
     DB.SaveFacility(f)
     local dropped = Rigs.CheckLoad(f)
     Facilities.Sync(f)
-    if dropped then return false, 'It dropped again: too much load' end
+    if dropped then return false, 'It dropped again: too much power is used. Stop a rig first' end
     return { room = Facilities.Room(f) }
 end)
 
@@ -147,13 +147,13 @@ function Power.Review(f)
             reconnect(f)
             return back
         end
-        Core.Notify(src, 'warning', f.label, 'Auto-pay failed: not enough money in the bank')
+        Core.Notify(src, 'warning', f.label, 'The electricity bill could not be paid: not enough money in the bank')
     end
     if f.bill >= Config.Billing.floor and not f.disconnected then
         f.disconnected = true
         Rigs.StopAll(f, true)
         Log.Add(f, nil, 'power', 'Supply disconnected: the bill was not paid')
-        Rigs.Tell(f, 'error', 'Supply disconnected', ('The open bill of $%d was not paid'):format(due))
+        Rigs.Tell(f, 'error', 'Power cut off', ('The electricity bill of $%d was not paid. Pay it on the laptop'):format(due))
         return true
     end
 end
@@ -162,7 +162,7 @@ Core.Register('power:pay', { where = 'laptop', perm = 'power', limit = { 3, 5000
     local f = ctx.f
     local due = math.ceil(f.bill)
     if due < 1 then return false, 'There is nothing to pay' end
-    if not FW.Charge(ctx.src, due, 'electricity') then return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, due, 'electricity') then return false, 'You do not have enough money for this' end
     f.bill = 0
     DB.Ledger(f, ctx.id, 'power', -due)
     Log.Add(f, ctx, 'power', ('Paid the electricity bill of $%d'):format(due))
@@ -185,11 +185,11 @@ end)
 Core.Register('climate:set', { args = { target = V.optional(V.num(18, 40)), battery = V.optional(V.str(8, '^%l+$')) }, where = 'laptop', perm = 'rigs', limit = { 12, 5000 } }, function(ctx, a)
     local f = ctx.f
     if a.target then
-        if not (f.live and f.live.thermostat) then return false, 'Mount a thermostat first' end
+        if not (f.live and f.live.thermostat) then return false, 'Buy a thermostat and hang it on a wall first' end
         f.s.target = Sim.Round(a.target, 1)
     end
     if a.battery then
-        if a.battery ~= 'peak' and a.battery ~= 'backup' then return false, 'Unknown mode' end
+        if a.battery ~= 'peak' and a.battery ~= 'backup' then return false, 'This does not exist' end
         f.s.battery = a.battery
     end
     Rigs.Refresh(f)

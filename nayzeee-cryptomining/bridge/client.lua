@@ -47,7 +47,7 @@ function Bridge.OnUnload(cb)
     RegisterNetEvent('esx:onPlayerLogout', cb)
 end
 
-Target = { name = tgt }
+Target = { name = tgt, Hint = tgt and 'Hold your target key (usually ALT) and click on it' or 'Walk up to it and press the key on the screen' }
 local entries = {}
 
 if tgt == 'ox' then

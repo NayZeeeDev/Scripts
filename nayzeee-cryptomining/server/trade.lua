@@ -47,16 +47,16 @@ end
 -- limit and stop: amount in coins and a price. auto: amount in percent of the balance, price = hours between two payouts
 Core.Register('trade:create', { args = { coin = V.key(Config.Coins), type = V.str(5, '^%l+$'), amount = V.num(0.0001, 1e9), price = V.num(0.0001, 1e8) }, where = 'laptop', perm = 'sell', limit = { 6, 5000 } }, function(ctx, a)
     local f, n = ctx.f, 0
-    if a.type ~= 'limit' and a.type ~= 'stop' and a.type ~= 'auto' then return false, 'Unknown order' end
+    if a.type ~= 'limit' and a.type ~= 'stop' and a.type ~= 'auto' then return false, 'This does not exist' end
     for _ in pairs(Trades.of[f.id] or {}) do n = n + 1 end
     if n >= Config.Trade.maxOrders then return false, ('%d open orders at most'):format(Config.Trade.maxOrders) end
     local now, t = Market.prices[a.coin].price, { coin = a.coin, type = a.type, amount = a.amount, at = Core.Now(), by = FW.Name(ctx.src) }
     if a.type == 'auto' then
-        if a.amount > 100 or a.price < 1 or a.price > 168 then return false, 'Use 1 to 100 percent and 1 to 168 hours' end
+        if a.amount > 100 or a.price < 1 or a.price > 168 then return false, 'Choose 1 to 100 percent and 1 to 168 hours' end
         t.every, t.next = Sim.Round(a.price, 1), Core.Now() + math.floor(a.price * 3600)
     else
-        if a.type == 'limit' and a.price <= now then return false, 'A limit order needs a price above the market' end
-        if a.type == 'stop' and a.price >= now then return false, 'A stop order needs a price below the market' end
+        if a.type == 'limit' and a.price <= now then return false, 'Choose a price above the price right now' end
+        if a.type == 'stop' and a.price >= now then return false, 'Choose a price below the price right now' end
         t.price = Sim.Round(a.price, 4)
     end
     t.id = Core.Serial('trade')
@@ -126,7 +126,7 @@ Core.Register('list:create', { args = { serial = V.serial, price = V.int(Config.
     if not c or c.lock then return false, 'Not found' end
     local l = { serial = c.serial, item = c.item, price = a.price, at = Core.Now(), f = f.id, seller = f.label, kind = 'part' }
     if e then -- a complete rig straight from the floor
-        if not e.rig then return false, 'Return it to storage first' end
+        if not e.rig then return false, 'Put it back into storage first' end
         if e.rig.running then return false, 'Stop the rig first' end
         if e.busy and next(e.busy) or f.fires[e.id] then return false, 'Somebody is working on this rack' end
         if Placement.Child(f.equipment, e.id) then return false, 'Take the rack on top away first' end
@@ -176,7 +176,7 @@ Core.Register('list:buy', { args = { id = V.serial, price = V.int(1, Config.Trad
     for _, p in pairs(from.partsOf[c.serial] or {}) do if Catalog.Items[p.item].tier > f.tier then return false, ('%s needs a tier %d facility'):format(Catalog.Items[p.item].label, Catalog.Items[p.item].tier) end end
     if not Components.HasSpace(f) then return false, 'The storage is full' end
     Listings.list[l.id] = nil -- nobody else can buy it while the money moves
-    if not FW.Charge(ctx.src, l.price, 'hardware-marketplace') then Listings.list[l.id] = l return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, l.price, 'hardware-marketplace') then Listings.list[l.id] = l return false, 'You do not have enough money for this' end
     DB.DeleteRecord('listing', l.id)
     local parts = each(from.partsOf[c.serial])
     Components.Put(f, c, 'storage')

@@ -161,7 +161,7 @@ end
 Core.Register('storage:take', { args = { serial = V.serial }, where = 'laptop', perm = 'storage', limit = { 12, 5000 } }, function(ctx, a)
     local c = ctx.f.components[a.serial]
     if not c or c.state ~= 'storage' or c.lock then return false, 'This part is not in storage' end
-    if Components.Crated(ctx.f, c) then return false, 'This rack still has its parts mounted. Place it first' end
+    if Components.Crated(ctx.f, c) then return false, 'There are still parts in this rack. Place it first' end
     if not Components.Locked(c, ctx.src, Inv.Add, ctx.src, c.item, c.serial, c.cond) then return false, 'You can not carry this' end
     Components.Carry(c, ctx.id)
     Log.Add(ctx.f, ctx, 'storage', ('Took %s %s'):format(Catalog.Items[c.item].label, c.serial))
@@ -182,7 +182,7 @@ end)
 Core.Register('storage:resell', { args = { serial = V.serial }, where = 'laptop', perm = 'storage', limit = { 12, 5000 } }, function(ctx, a)
     local f, c = ctx.f, ctx.f.components[a.serial]
     if not c or c.state ~= 'storage' or c.lock then return false, 'This part is not in storage' end
-    if Components.Crated(f, c) then return false, 'This rack still has its parts mounted' end
+    if Components.Crated(f, c) then return false, 'There are still parts in this rack' end
     local price = Components.ResellPrice(c)
     Components.Delete(c) -- gone before the money moves
     if price > 0 and not FW.Pay(ctx.src, price, 'hardware-resale') then

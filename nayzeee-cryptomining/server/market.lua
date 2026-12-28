@@ -38,7 +38,7 @@ Core.Register('market:order', { args = { items = V.map(ITEM, V.int(1, 30), 40), 
     if #f.orders >= Config.Delivery.maxActive then return false, 'Too many open deliveries' end
     if parts > 0 and not Components.HasSpace(f, parts) then return false, 'Not enough storage space for this order' end
     if a.pickup then total = math.floor(total * (1 - Config.Freight.discount)) end
-    if not FW.Charge(ctx.src, total, 'hardware-order') then return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, total, 'hardware-order') then return false, 'You do not have enough money for this' end
     local now = Core.Now()
     local wait = math.min(Config.Delivery.maxSeconds, Config.Delivery.baseSeconds + count * Config.Delivery.perItemSeconds)
     if a.pickup then wait = Config.Freight.readySeconds end
@@ -138,6 +138,7 @@ Core.Register('wallet:sell', { args = { coin = V.key(Config.Coins), amount = V.n
         return false, 'The payment failed'
     end
     DB.SaveWallet(f, a.coin)
+    Guide.Sold(f)
     DB.Ledger(f, ctx.id, 'sale', payout, ('%.6f %s'):format(amount, a.coin))
     Log.Add(f, ctx, 'sale', ('Sold %.4f %s for $%d'):format(amount, Config.Coins[a.coin].ticker, payout))
     Facilities.Sync(f, false)
@@ -172,6 +173,7 @@ function Market.AutoSell(f, coin, amount, text)
     if pay < 1 then return 0 end
     f.wallet[coin] = f.wallet[coin] - amount
     DB.SaveWallet(f, coin)
+    Guide.Sold(f)
     Market.Credit(f, pay, 'sale', text)
     Log.Add(f, nil, 'sale', ('%s: %.4f %s for $%d'):format(text, amount, Config.Coins[coin].ticker, pay))
     return pay

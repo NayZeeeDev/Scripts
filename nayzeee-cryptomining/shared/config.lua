@@ -29,6 +29,9 @@ Config.Admin = {
     groups = { 'god', 'admin', 'superadmin' },  -- framework groups that also count
 }
 
+-- Step by step help for new owners: on the screen, on the laptop, and the next thing to use glows
+Config.Guide = { enabled = true, command = 'mininghelp' }
+
 -- ── Interiors (companion map resource) ──────────────────────────────────────
 -- Shells are spawned per player at `origin`; every facility has its own routing bucket.
 -- All positions below are relative to the shell origin (floor centre).

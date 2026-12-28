@@ -28,6 +28,7 @@ function Facilities.State(s)
         off = type(s.off) == 'table' and s.off or {}, trip = type(s.trip) == 'table' and s.trip or {},
         supplies = type(s.supplies) == 'table' and s.supplies or {}, cash = tonumber(s.cash) or 0,
         target = tonumber(s.target) or 26, battery = s.battery == 'backup' and 'backup' or 'peak',
+        guide = (s.guide == 'on' or s.guide == 'done') and s.guide or nil, sold = s.sold == true or nil, ran = s.ran == true or nil,
         access = type(s.access) == 'table' and s.access or {}, colo = type(s.colo) == 'table' and s.colo or {},
     }
 end
@@ -141,7 +142,7 @@ function Facilities.Room(f)
     local red = f.tripped or f.disconnected or next(s.trip) ~= nil or next(f.fires) ~= nil
     return { main = main, lever = s.main and not f.tripped, black = f.black, tripped = f.tripped, started = s.started, light = main and circuits.light == 'on', circuits = circuits,
         beacon = not main and not red and 'off' or red and 'red' or (f.temp >= Config.Sim.warn or live.load > live.capacity * 0.88 or live.faulty) and 'amber' or 'green',
-        temp = Sim.Round(f.temp, 1), target = s.target }
+        temp = Sim.Round(f.temp, 1), target = s.target, guide = Guide.Next(f) }
 end
 
 --- Pages never see framework identifiers, only a key that means nothing outside this list
@@ -254,7 +255,7 @@ Core.Register('buy', { facility = 'arg', args = { id = V.int(1, 1e9) }, where = 
     local pass, why = gate(f, ctx.src)
     if not pass then return false, why end
     f.owner = ctx.id -- taken before the money call, so two buyers can never both pay
-    if not FW.Charge(ctx.src, f.price, 'facility-purchase') then f.owner = nil return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, f.price, 'facility-purchase') then f.owner = nil return false, 'You do not have enough money for this' end
     f.ownerName = FW.Name(ctx.src)
     f.billNext = Core.Now() + Config.Billing.reviewHours * 3600
     f.autopay, f.bill, f.disconnected = false, 0, false
@@ -276,7 +277,7 @@ Core.Register('enter', { facility = 'arg', args = { id = V.int(1, 1e9) }, where 
     local ok, reason = Access.Pass(ctx, f)
     if not ok then return false, reason end
     Facilities.Put(ctx.src, f)
-    return { shell = f.shell, world = Equipment.World(f), room = Facilities.Room(f), label = f.label, back = f.entrance }
+    return { shell = f.shell, world = Equipment.World(f), room = Facilities.Room(f), label = f.label, back = f.entrance, guest = type(ctx.role) == 'table' and ctx.role.guest or nil }
 end)
 
 Core.Register('leave', { where = 'exit', limit = { 4, 5000 } }, function(ctx)
@@ -324,9 +325,9 @@ Core.Register('infra:upgrade', { args = { key = V.key(Config.Infrastructure) }, 
     local f = ctx.f
     local lvl = f.levels[a.key]
     if lvl >= Config.MaxTier then return false, 'Already at the highest level' end
-    if lvl >= f.tier then return false, 'Upgrade the facility tier first' end
+    if lvl >= f.tier then return false, 'Raise the tier of the facility first (Overview, Upgrades)' end
     local price = Facilities.InfraPrice(a.key, lvl)
-    if not FW.Charge(ctx.src, price, 'facility-upgrade') then return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, price, 'facility-upgrade') then return false, 'You do not have enough money for this' end
     f.levels[a.key] = lvl + 1
     DB.SaveFacility(f)
     DB.Ledger(f, ctx.id, 'upgrade', -price, a.key)
@@ -341,7 +342,7 @@ Core.Register('tier:upgrade', { where = 'laptop', perm = 'owner', limit = { 3, 5
     if f.tier >= f.maxTier then return false, 'This building can not grow any further' end
     local price = Config.TierPrice[f.tier + 1]
     if not price then return false, 'Not available' end
-    if not FW.Charge(ctx.src, price, 'facility-tier') then return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, price, 'facility-tier') then return false, 'You do not have enough money for this' end
     f.tier = f.tier + 1
     DB.SaveFacility(f)
     DB.Ledger(f, ctx.id, 'tier', -price, 'tier ' .. f.tier)
@@ -370,7 +371,7 @@ Core.Register('shell:upgrade', { where = 'laptop', perm = 'owner', limit = { 2, 
     if f.tier < n.tier then return false, ('Needs a tier %d facility'):format(n.tier) end
     if f.live and f.live.online > 0 then return false, 'Stop every rig first' end
     for _, e in pairs(f.equipment) do if e.busy and next(e.busy) then return false, 'Somebody is working on a rack' end end
-    if not FW.Charge(ctx.src, n.price, 'facility-building') then return false, 'You can not afford this' end
+    if not FW.Charge(ctx.src, n.price, 'facility-building') then return false, 'You do not have enough money for this' end
     f.shell = n.id
     f.s.legacy = nil
     local list, kept, leases = {}, {}, {}

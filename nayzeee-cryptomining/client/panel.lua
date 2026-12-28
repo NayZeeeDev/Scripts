@@ -25,7 +25,7 @@ function Panel.Open(i)
     Panel.open = i
     if not refresh() then Panel.open = nil return end
     TaskTurnPedToFaceCoord(PlayerPedId(), x.at.x, x.at.y, x.at.z, 600)
-    Room.Camera(vector3(x.at.x + 0.30, x.at.y - 1.05, x.at.z + 0.62), vector3(x.at.x + 0.16, x.at.y, x.at.z + 0.50), 46.0, 650)
+    Room.Camera(vector3(x.at.x + 0.26, x.at.y - 1.22, x.at.z + 0.56), vector3(x.at.x + 0.18, x.at.y, x.at.z + 0.49), 46.0, 650)
     SetNuiFocus(true, true)
     Room.Door(i, true)
 end
@@ -54,7 +54,7 @@ RegisterNUICallback('panel:set', function(a, cb)
     end
     local r = Grid.Call('panel:set', { circuit = a.circuit, on = a.on == true })
     if a.circuit == 'main' then Room.Sound(r.ok and a.on and 'lever_on' or 'lever_off', x.at, 0.9) else Room.Sound('switch', x.at, 0.8) end
-    if r.ok and r.data then Room.Apply(r.data.room) else Grid.Toast('error', nil, r.err) end
+    if r.ok and r.data then Room.Apply(r.data.room) Guide.Show(r.data.room.guide) else Grid.Toast('error', nil, r.err) end
     Wait(250)
     busy = false
     if Panel.open and not refresh() then Panel.Close() end

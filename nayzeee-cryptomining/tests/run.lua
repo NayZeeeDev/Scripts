@@ -184,7 +184,7 @@ local function mount(src, slot, serial, early)
 end
 bad(mount(OWNER, 'cpu', serials.nz_cpu_c4[1]), 'motherboard first', 'step order')
 bad(mount(OWNER, 'mobo', serials.nz_cpu_c4[1]), 'does not fit', 'wrong part in a slot')
-bad(mount(OWNER, 'mobo', serials.nz_mobo_lite[1], true), 'too quick', 'finishing instantly')
+bad(mount(OWNER, 'mobo', serials.nz_mobo_lite[1], true), 'too fast', 'finishing instantly')
 bad(S.call(OWNER, 'bench:finish', { token = 5, equip = rack }), 'again', 'made-up token')
 good(mount(OWNER, 'mobo', serials.nz_mobo_lite[1]), 'motherboard')
 good(mount(OWNER, 'cpu', serials.nz_cpu_c4[1]), 'cpu')
@@ -218,7 +218,7 @@ good(S.call(OWNER, 'panel:set', { circuit = 'light', on = true }), 'lighting on'
 
 section('running')
 laptop(OWNER)
-bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'first boot', 'no start before the boot check')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'First boot', 'no start before the boot check')
 local boot_ = good(S.call(OWNER, 'rig:boot', { rig = rack }), 'boot check')
 ok(boot_.pass and #boot_.checks == 11, 'all checks pass: ' .. #boot_.checks)
 good(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'start')
@@ -256,9 +256,9 @@ Config.Levels.power[1] = 0.5
 f.equipment[serials.nz_generator_3kw[1]].off = true
 local gd = Catalog.Items.nz_generator_3kw local gkw = gd.kw gd.kw = 0
 good(S.call(OWNER, 'rig:power', { rig = rack, on = false }), 'stop')
-bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'tripped', 'overload trips the breaker')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'switch dropped', 'overload trips the breaker')
 ok(f.tripped and not f.equipment[rack].rig.running, 'everything is off')
-bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'main breaker at the panel', 'no start on a tripped breaker')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'main switch dropped', 'no start on a tripped breaker')
 Config.Levels.power[1], gd.kw = cap, gkw
 bad(S.call(OWNER, 'power:reset'), 'distance', 'the breaker is reset at the panel') panel(OWNER)
 good(S.call(OWNER, 'power:reset'), 'reset')
@@ -296,7 +296,7 @@ laptop(OWNER)
 f.bill, f.billNext = 6000, os.time() + 30
 S.advance(120000, 60000)
 ok(f.disconnected and not f.equipment[rack].rig.running, 'unpaid bill above the floor cuts the supply')
-bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'disconnected', 'no start without supply')
+bad(S.call(OWNER, 'rig:power', { rig = rack, on = true }), 'cut off', 'no start without supply')
 before = S.players[OWNER].fw.PlayerData.money.bank
 local due = math.ceil(f.bill)
 good(S.call(OWNER, 'power:pay'), 'pay')
@@ -330,7 +330,7 @@ bad(S.call(CREW, 'bench:begin', { equip = rack, slot = 'gpu_05', serial = gpuS }
 laptop(OWNER)
 good(S.call(OWNER, 'crew:perms', { id = KEY, perms = { rigs = true, storage = true, build = true, sell = true, power = true } }), 'grant')
 good(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'upgrade within the tier')
-bad(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'tier first', 'level is capped by the tier')
+bad(S.call(OWNER, 'infra:upgrade', { key = 'network' }), 'tier', 'level is capped by the tier')
 
 section('race: two people, one part, one slot')
 laptop(OWNER)
@@ -511,7 +511,7 @@ good(S.call(CREW, 'equip:toggle', { equip = gen2, on = true }), 'generator on')
 do  -- a rig that needs the generator
     local real = Rigs.Refresh
     function Rigs.Refresh(x) local l = real(x) if x == g then l.online, l.load = 1, l.grid + 1 end return l end
-    bad(S.call(CREW, 'equip:toggle', { equip = gen2, on = false }), 'need this supply', 'a generator under load stays on')
+    bad(S.call(CREW, 'equip:toggle', { equip = gen2, on = false }), 'need this power', 'a generator under load stays on')
     Rigs.Refresh = real
     ok(not g.equipment[gen2].off, 'and is still switched on') Rigs.Refresh(g)
 end
@@ -635,13 +635,13 @@ local function work(where, a, result, wait) local r = S.call(CREW, 'work:' .. wh
 local card = own('nz_gpu_f180')
 local gc = g.components[card]
 near(4, 2)
-bad(work('service', { kind = 'bench', serial = card }, nil, 0.4), 'too quick', 'no instant benchmark')
+bad(work('service', { kind = 'bench', serial = card }, nil, 0.4), 'too fast', 'no instant benchmark')
 ok(not Components.One(gc).q, 'quality is unknown before the benchmark')
 local q = good(work('service', { kind = 'bench', serial = card }), 'benchmark')
 ok(q.grade and Components.One(gc).q.clock == q.clock and Silicon.Of({ serial = card, item = 'nz_gpu_f180' }).hash == Silicon.Of(gc).hash, 'quality follows from the serial number')
 gc.d.p = 12 good(work('service', { kind = 'repaste', serial = card }), 'repaste') ok(gc.d.p == 100 and g.s.supplies.paste == 4 and g.s.supplies.pads == 4, 'fresh paste and pads')
 gc.d.f, gc.d.k, gc.cond = 'vrm', nil, 40
-eq(Components.One(gc).fault, 'unknown', 'a fault shows, but not which') bad(work('service', { kind = 'repair', serial = card }), 'multimeter', 'measure first')
+eq(Components.One(gc).fault, 'unknown', 'a fault shows, but not which') bad(work('service', { kind = 'repair', serial = card }), 'Measure', 'measure first')
 local r1, i1 = work('service', { kind = 'measure', serial = card }, 4) ok(r1.ok and r1.data.right == false and gc.d.k == nil and #i1.info == 4, 'wrong guess')
 good(work('service', { kind = 'measure', serial = card }, 2), 'power stage') ok(gc.d.k, 'fault is known') local sp = g.s.supplies.spares
 good(work('service', { kind = 'repair', serial = card }), 'repair') ok(not gc.d.f and gc.cond > 70 and g.s.supplies.spares == sp - 2 and gc.d.n == 1, 'repaired with spare parts')
@@ -706,14 +706,14 @@ do
     bad(S.call(CREW, 'storage:take', { serial = card }), 'not in storage', 'an offered part can not be taken') bad(S.call(CREW, 'list:buy', { id = lr.id, price = 50000 }), 'your own', 'buying from yourself') bad(S.call(THIEF, 'list:buy', { id = lr.id, price = 1 }), 'changed', 'made-up price')
     b.tier = 1 bad(S.call(THIEF, 'list:buy', { id = lr.id, price = 50000 }), 'needs a tier', 'a rig does not smuggle parts past the tier') b.tier = 5 S.advance(6000, 1000)
     local cash, m = g.s.cash, S.players[THIEF].fw.PlayerData.money.bank good(S.call(THIEF, 'list:buy', { id = lr.id, price = 50000 }), 'buy the rig') ok(g.s.cash - cash == 47500 and m - S.players[THIEF].fw.PlayerData.money.bank == 50000, 'money moves, 5% fee')
-    ok(b.components[rk].state == 'storage' and Equipment.Parts(b, rk).gpu_08 and not g.components[rk] and Components.Crated(b, b.components[rk]), 'the rig arrives with its parts mounted') bad(S.call(THIEF, 'storage:resell', { serial = rk }), 'mounted', 'not sold as scrap by accident')
+    ok(b.components[rk].state == 'storage' and Equipment.Parts(b, rk).gpu_08 and not g.components[rk] and Components.Crated(b, b.components[rk]), 'the rig arrives with its parts mounted') bad(S.call(THIEF, 'storage:resell', { serial = rk }), 'still parts', 'not sold as scrap by accident')
     at(THIEF, -2, 0.7) good(S.call(THIEF, 'place', { serial = rk, pos = pos(-2, 2) }), 'and is placed in one piece') ok(b.equipment[rk] and Equipment.World(b)[1].parts.gpu_08, 'with all cards') bdesk()
     bad(S.call(THIEF, 'list:buy', { id = lr.id, price = 50000 }), 'gone', 'sold once') desk() good(S.call(CREW, 'list:cancel', { id = lc.id }), 'withdraw the card') eq(g.components[card].state, 'storage', 'back in storage')
 end
 do  -- the buyer rents a slot in the tank
     good(S.call(CREW, 'colo:offer', { open = true, slots = 3, fee = 50, cut = 0.2 }), 'offer slots') bdesk() local of = Colo.View(b).offers[1] ok(of and of.free == 3 and of.cut == 0.2, 'the offer is visible')
     at(THIEF, -2, 0.7) local bc = Equipment.Parts(b, rk).gpu_08.serial good(S.call(THIEF, 'bench:remove', { equip = rk, slot = 'gpu_08' }), 'take a card out') bdesk()
-    bad(S.call(THIEF, 'colo:rent', { host = id2, serial = bc, fee = 10, cut = 0.2 }), 'terms', 'made-up terms') good(S.call(THIEF, 'colo:rent', { host = id2, serial = bc, fee = 50, cut = 0.2 }), 'rent a slot')
+    bad(S.call(THIEF, 'colo:rent', { host = id2, serial = bc, fee = 10, cut = 0.2 }), 'has changed', 'made-up terms') good(S.call(THIEF, 'colo:rent', { host = id2, serial = bc, fee = 50, cut = 0.2 }), 'rent a slot')
     ok(g.components[bc] and g.components[bc].d.tn == ID3 and not b.components[bc], 'the card stands in the other hall') local coin = g.equipment[tk].rig.coin local t0, h0 = b.wallet[coin], g.wallet[coin] desk() S.call(CREW, 'rig:power', { rig = tk, on = true }) S.advance(3600000, 60000)
     ok(b.wallet[coin] > t0 and g.wallet[coin] > h0 and (g.s.colo.earned or 0) > 0, 'both earn') near(-3, -2) S.call(CREW, 'rig:power', { rig = tk, on = false }) desk() S.call(CREW, 'rig:power', { rig = tk, on = false }) near(-3, -2) local slot = g.components[bc].slot good(S.call(CREW, 'bench:remove', { equip = tk, slot = slot }), 'the host takes it out')
     ok(b.components[bc] and b.components[bc].state == 'storage' and not b.components[bc].d.tn, 'the card goes home, not to the host')
@@ -723,7 +723,7 @@ do  -- freight
     local o = g.orders[#g.orders] S.advance(60000) ok(#g.orders > 0 and g.orders[#g.orders] == o, 'it does not deliver itself') desk() local cl = good(S.call(CREW, 'freight:claim', { id = o.id }), 'claim') eq(cl.crates, 2, 'two crates') S.call(CREW, 'leave') Facilities.Eject(CREW, true)
     bad(S.call(CREW, 'freight:van'), 'far away', 'no van from afar') local D = Config.Freight S.players[CREW].pos = vector3(D.depot.x, D.depot.y, D.depot.z) local J = Freight.jobs[o.id]
     J.spawning = true bad(S.call(CREW, 'freight:van'), 'on its way', 'two quick requests give one van') J.spawning = nil
-    do local make = CreateVehicleServerSetter CreateVehicleServerSetter = function(...) Freight.jobs[o.id] = nil return make(...) end bad(S.call(CREW, 'freight:van'), 'no pickup', 'given up while the van spawns') CreateVehicleServerSetter = make ok(not next(S.vehicles), 'no van is left behind') Freight.jobs[o.id] = J S.advance(11000, 1000) end
+    do local make = CreateVehicleServerSetter CreateVehicleServerSetter = function(...) Freight.jobs[o.id] = nil return make(...) end bad(S.call(CREW, 'freight:van'), 'no order to pick up', 'given up while the van spawns') CreateVehicleServerSetter = make ok(not next(S.vehicles), 'no van is left behind') Freight.jobs[o.id] = J S.advance(11000, 1000) end
     good(S.call(CREW, 'freight:van'), 'van') good(S.call(CREW, 'freight:load'), 'first crate') bad(S.call(CREW, 'freight:load'), 'at a time', 'no crate spam') S.advance(3000) good(S.call(CREW, 'freight:load'), 'second crate')
     S.players[CREW].pos = vector3(DOOR.x, DOOR.y, DOOR.z) S.advance(3000) bad(S.call(CREW, 'freight:unload'), 'van is too far', 'crates do not fly') local v = next(S.vehicles) S.vehicles[v] = vector3(DOOR.x + 3, DOOR.y, DOOR.z) good(S.call(CREW, 'freight:unload'), 'unload') S.advance(3000) local fin = good(S.call(CREW, 'freight:unload'), 'unload') local n = 0 for _, c in pairs(g.components) do if c.item == 'nz_gpu_f100' then n = n + 1 end end ok(fin.done and n == 10 and not next(S.vehicles), 'ten cards in storage, van returned')
     good(S.call(CREW, 'enter', { id = id2 }), 'back in') desk()
@@ -772,6 +772,28 @@ if S.sql then
     S.pump()
     eq(tonumber(S.sql('SELECT COUNT(*) AS n FROM nayzeee_cryptomining_ledger')[1].n) > 5, true, 'ledger is written')
     Config.Limits.burst = 1e9
+end
+
+section('step by step guide')
+do
+    local g = Facilities.New({ id = 990, label = 'Guide', shell = 'compact', price = 1, tier = 1, max_tier = 5, entrance = json.encode({ x = 0, y = 0, z = 0, h = 0 }), levels = json.encode({ power = 1, cooling = 1, workbench = 1, network = 1, storage = 2, security = 1, automation = 1 }) })
+    g.owner = 'X' Rigs.Refresh(g)
+    local function at_(id) local n = Guide.Next(g) return n and Guide.Steps[n.step].id == id end
+    ok(at_('power'), 'first: the power') g.s.main, g.s.started = true, true
+    ok(at_('order'), 'then the first order') g.orders[1] = { id = 'ORD-1', items = { nz_rack_10 = 1 }, mode = 'delivery', ready = Core.Now() + 60 }
+    ok(at_('wait'), 'waiting for it') g.orders = {}
+    local c = {} for _, i in ipairs({ 'nz_rack_10', 'nz_mobo_lite', 'nz_cpu_c4', 'nz_ram_16', 'nz_m2_512', 'nz_psu_dual_3k', 'nz_cooling_bank', 'nz_gpu_f100' }) do c[Catalog.Items[i].cat] = Components.Create(g, i) end
+    ok(at_('place'), 'the rack is in storage')
+    local e = { id = c.rack.serial, item = 'nz_rack_10', x = 0, y = 0, z = 0, h = 0, level = 1, rig = { name = 'Rig 01', booted = false, running = false, profile = 'balanced', coin = 'CDR', dust = 0, rh = 100, ch = 100, riser = 'shielded', cable = 'dedicated' } }
+    Components.Put(g, c.rack, 'placed', e.id) g.equipment[e.id] = e
+    ok(at_('build') and Guide.Next(g).rack == e.id, 'the rack glows')
+    for cat, x in pairs(c) do if cat ~= 'rack' then Components.Put(g, x, 'installed', e.id, cat == 'gpu' and 'gpu_03' or cat) end end
+    ok(at_('start'), 'complete: start it, whichever slot the card is in') e.rig.booted, e.rig.running = true, true
+    ok(at_('sell'), 'it runs') e.rig.running = false ok(at_('sell'), 'a pause does not throw the player back')
+    ok(Facilities.State(json.decode(json.encode(g.s))).guide == 'on', 'the guide survives a restart')
+    Guide.Sold(g) ok(Guide.Next(g) == nil and g.s.guide == 'done', 'done after the first sale') g.s.main = false ok(Guide.Next(g) == nil, 'and never comes back')
+    g.s = Facilities.State({ started = true }) ok(Guide.Next(g) == nil, 'facilities that already have equipment do not need it')
+    Facilities.list[990] = nil
 end
 
 section('admin clean-up')

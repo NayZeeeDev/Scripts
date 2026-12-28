@@ -275,11 +275,11 @@ end
 
 --- Runs the gate and the handler. Returns the reply table.
 function Core.Call(src, name, args)
-    if not allowed(src, '*', Config.Limits.burst, Config.Limits.window) then return refuse(src, tostring(name):sub(1, 40), 'rate', 'Slow down a little') end
+    if not allowed(src, '*', Config.Limits.burst, Config.Limits.window) then return refuse(src, tostring(name):sub(1, 40), 'rate', 'Too many clicks. Wait a moment') end
     local cb = type(name) == 'string' and callbacks[name]
     if not cb then return refuse(src, tostring(name):sub(1, 40), 'unknown', 'Unknown request') end
     local o = cb.opts
-    if not allowed(src, name, o.limit[1], o.limit[2]) then return refuse(src, name, 'rate', 'Slow down a little') end
+    if not allowed(src, name, o.limit[1], o.limit[2]) then return refuse(src, name, 'rate', 'Too many clicks. Wait a moment') end
     if args == nil then args = {} end
     if type(args) ~= 'table' then return refuse(src, name, 'args', 'Invalid request') end
     local clean, bad = V.clean(o.args, args)

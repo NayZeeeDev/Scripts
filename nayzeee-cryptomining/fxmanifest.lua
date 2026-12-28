@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nayzeee-cryptomining'
 description 'Mining facilities: placeable racks, step by step rig assembly, power, cooling, coins and crew'
-version '2.0.0'
+version '2.1.0'
 
 shared_scripts {
     'shared/config.lua',
@@ -15,12 +15,14 @@ shared_scripts {
     'shared/assembly.lua',
     'shared/view.lua',
     'shared/economy.lua',
+    'shared/guide.lua',
 }
 
 client_scripts {
     'bridge/client.lua',
     'client/main.lua',
     'client/room.lua',
+    'client/guide.lua',
     'client/nui.lua',
     'client/world.lua',
     'client/ghost.lua',
@@ -40,6 +42,7 @@ server_scripts {
     'server/logs.lua',
     'server/silicon.lua',
     'server/facilities.lua',
+    'server/guide.lua',
     'server/components.lua',
     'server/equipment.lua',
     'server/bench.lua',

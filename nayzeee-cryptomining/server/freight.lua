@@ -55,7 +55,7 @@ end)
 
 Core.Register('freight:van', { facility = false, limit = { 3, 10000 } }, function(ctx)
     local j, F = mine(ctx.src), Config.Freight
-    if not j then return false, 'You have no pickup' end
+    if not j then return false, 'You have no order to pick up' end
     if not near(ctx.src, F.depot, 25.0) then return false, 'You are too far away' end
     if j.van and DoesEntityExist(j.van) then return { net = NetworkGetNetworkIdFromEntity(j.van), plate = j.plate } end
     if j.spawning then return false, 'The van is on its way' end
@@ -65,7 +65,7 @@ Core.Register('freight:van', { facility = false, limit = { 3, 10000 } }, functio
     while not DoesEntityExist(v) and GetGameTimer() < stop do Wait(50) end
     j.spawning = nil
     if not DoesEntityExist(v) then return false, 'No van available right now' end
-    if mine(ctx.src) ~= j then DeleteEntity(v) return false, 'You have no pickup' end -- given up or left while it was spawning
+    if mine(ctx.src) ~= j then DeleteEntity(v) return false, 'You have no order to pick up' end -- given up or left while it was spawning
     j.van, j.plate = v, ('MINE%04d'):format(math.random(0, 9999))
     SetVehicleNumberPlateText(v, j.plate)
     return { net = NetworkGetNetworkIdFromEntity(v), plate = j.plate }
@@ -73,7 +73,7 @@ end)
 
 local function step(ctx, load)
     local j, id = mine(ctx.src)
-    if not j then return false, 'You have no pickup' end
+    if not j then return false, 'You have no order to pick up' end
     local f = Facilities.Get(j.f)
     local o = f and order(f, id)
     if not o then Freight.jobs[id] = nil return false, 'The order is gone' end
@@ -103,7 +103,7 @@ end
 Core.Register('freight:load', { facility = false, limit = { 6, 5000 } }, function(ctx) return step(ctx, true) end)
 Core.Register('freight:unload', { facility = false, limit = { 6, 5000 } }, function(ctx) return step(ctx, false) end)
 Core.Register('freight:cancel', { facility = false, limit = { 4, 5000 } }, function(ctx)
-    if not mine(ctx.src) then return false, 'You have no pickup' end
+    if not mine(ctx.src) then return false, 'You have no order to pick up' end
     Freight.Drop(ctx.src)
     return true
 end)

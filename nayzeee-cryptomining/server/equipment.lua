@@ -201,10 +201,10 @@ Core.Register('equip:toggle', { args = { equip = V.serial, on = V.bool }, where 
     if not a.on and not f.tripped and live.online > 0 and live.load > live.capacity then
         e.off = was
         Rigs.Refresh(f)
-        return false, 'The rigs need this supply. Stop one first'
+        return false, 'The rigs need this power. Stop a rig first'
     end
     DB.SaveEquipment(f, e)
-    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'The breaker tripped' end
+    if Rigs.CheckLoad(f) then Facilities.Sync(f) return false, 'Too much power was used and a switch dropped. Reset it at the power panel' end
     Facilities.Sync(f)
     return true
 end)

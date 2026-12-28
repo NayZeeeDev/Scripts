@@ -85,6 +85,9 @@ local function list(shellId, n)
     return out
 end
 
+-- every circuit has its own place on the panel, next to its printed label
+local SEAT = { light = 1, row1 = 2, row2 = 3, row3 = 4, row4 = 5, row5 = 6, row6 = 7, hvac = 8, aux = 9 }
+
 local function buildPanels(shellId)
     local o, B = Grid.Origin(), Props.Breaker
     for i, p in ipairs(Config.Shells[shellId].panels) do
@@ -94,13 +97,13 @@ local function buildPanels(shellId)
         x.door = put('nz_breaker_door', d.x, d.y, d.z)
         x.arm = put('nz_breaker_lever', l.x, l.y, l.z)
         if x.arm then SetEntityRotation(x.arm, OFF, 0.0, 0.0, 2, true) end
-        for k, c in ipairs(x.circuits) do
-            local t = offset(at, B.toggles[k])
-            x.toggles[c] = { e = put('nz_breaker_toggle', t.x, t.y, t.z), on = nil }
+        for _, c in ipairs(x.circuits) do
+            local t = offset(at, B.toggles[SEAT[c]])
+            x.toggles[c] = { e = put('nz_breaker_toggle', t.x, t.y, t.z), led = offset(at, B.leds[SEAT[c]]) }
         end
         Room.panels[i] = x
         Target.Box('panel' .. i, vector3(at.x, at.y - 0.15, at.z + 0.45), vector3(0.9, 0.7, 1.3), 0.0, {
-            { label = 'Breaker panel', icon = 'bolt', canInteract = function() return not Grid.Busy() end, onSelect = function() Panel.Open(i) end },
+            { label = 'Power panel', icon = 'bolt', canInteract = function() return not Grid.Busy() end, onSelect = function() Panel.Open(i) end },
         })
     end
 end
@@ -108,6 +111,15 @@ end
 local function applyPanels(r)
     for _, x in ipairs(Room.panels) do
         local lever = r.lever and ON or OFF
+        -- lamps: green = has power, red = dropped because of too much load, dark = off
+        for k, t in pairs(x.toggles) do
+            local want = r.circuits[k] == 'trip' and 'red' or r.main and r.circuits[k] == 'on' and 'green' or nil
+            if t.lit ~= want then
+                t.lit = want
+                del(t.lamp)
+                t.lamp = want and put('nz_breaker_led_' .. want, t.led.x, t.led.y, t.led.z) or nil
+            end
+        end
         if x.lever ~= lever then
             local from = x.lever
             x.lever = lever
@@ -124,7 +136,7 @@ local function applyPanels(r)
         if x.beaconModel ~= m then
             x.beaconModel = m
             del(x.beacon)
-            x.beacon = put(m, x.at.x, x.at.y - 0.08, x.at.z + Props.Size.nz_breaker_box[3])
+            x.beacon = put(m, x.at.x, x.at.y - 0.115, x.at.z + 0.95)
         end
     end
 end
@@ -211,7 +223,7 @@ function Room.Apply(r, first)
         end
     end
     applyPanels(r)
-    if first and not r.started then Grid.Toast('info', 'No power', 'Find the breaker panel on the back wall and throw the main lever', 9000) end
+    if first and not r.started and not r.guide then Grid.Toast('info', 'No power', 'Find the power panel on the back wall and push the big lever up', 9000) end
 end
 
 function Room.Clear()
@@ -221,7 +233,7 @@ function Room.Clear()
         Target.Remove('panel' .. i)
         for _, e in ipairs({ x.box, x.door, x.arm, x.beacon }) do del(e) end
         for _, k in ipairs({ 'box', 'door', 'arm', 'beacon' }) do del(x[k]) end
-        for _, t in pairs(x.toggles) do del(t.e) end
+        for _, t in pairs(x.toggles) do del(t.e) del(t.lamp) t.lamp, t.lit = nil, nil end
     end
     for _, x in pairs(decor) do del(x.e) end
     del(shell) del(lamps) del(laptop)

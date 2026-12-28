@@ -96,7 +96,7 @@ function Colo.End(f, c, why)
     Components.Put(t or f, c, 'storage')
     if t then
         Log.Add(t, nil, 'colo', c.serial .. ' came back: ' .. why)
-        Rigs.Tell(t, 'info', 'Colocation', c.serial .. ' came back. ' .. why)
+        Rigs.Tell(t, 'info', 'Rented slot', c.serial .. ' came back. ' .. why)
         Facilities.Sync(t)
     end
     Log.Add(f, nil, 'colo', 'Lease of ' .. c.serial .. ' ended')
@@ -126,12 +126,12 @@ end)
 Core.Register('colo:rent', { args = { host = V.int(1, 1e9), serial = V.serial, fee = V.num(0, Config.Colo.maxFee), cut = V.num(0, Config.Colo.maxCut) }, where = 'laptop', perm = 'colo', limit = { 6, 5000 } }, function(ctx, a)
     local f, h, c = ctx.f, Facilities.Get(a.host), ctx.f.components[a.serial]
     if not h or h == f or free(h) < 1 then return false, 'This offer is gone' end
-    if math.abs(h.s.colo.fee - a.fee) > 0.01 or math.abs(h.s.colo.cut - a.cut) > 0.001 then return false, 'The terms have changed' end
+    if math.abs(h.s.colo.fee - a.fee) > 0.01 or math.abs(h.s.colo.cut - a.cut) > 0.001 then return false, 'The price or share has changed. Look again' end
     if not c or c.state ~= 'storage' or c.lock or Catalog.Items[c.item].cat ~= 'gpu' then return false, 'Choose a graphics card from your storage' end
     if c.d.f then return false, 'Repair the card first' end
     if Catalog.Items[c.item].tier > h.tier then return false, ('Needs a tier %d facility'):format(Catalog.Items[c.item].tier) end
     local e, slot = slotFor(h, c.item)
-    if not e then return false, 'There is no slot with enough power for this card' end
+    if not e then return false, 'No rack there has a free place with enough power' end
     c.d.tn, c.d.tl, c.d.fe, c.d.cu = f.id, f.label, h.s.colo.fee, h.s.colo.cut
     Components.Put(h, c, 'installed', e.id, slot)
     Log.Add(f, ctx, 'colo', ('Sent %s to %s'):format(c.serial, h.label))

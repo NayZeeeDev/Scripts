@@ -149,8 +149,8 @@ def shell(kind):
         for px, py in S['panels']:                                  # drops into the breaker panels
             _tray(b, (px + .55, py - .30), (px + .55, D * .30 - .2), zt + .06, .20, 3)
             for k in range(4):
-                b.cyl('s_steel', (px - .21 + k * .14, py - .045, 2.06 + (zt - 2.06) / 2), .020, zt - 2.06 + .1, 'z', 10, caps='')
-            b.box('s_steel', (px, py - .05, zt), (.70, .10, .07), .006)
+                b.cyl('s_steel', (px + (-.24, -.16, .16, .24)[k], py - .115, 2.06 + (zt - 2.06) / 2), .020, zt - 2.06 + .1, 'z', 10, caps='')
+            b.box('s_steel', (px, py - .115, zt), (.70, .14, .07), .006)
         dh, dw = (.26, .42) if kind == 'compact' else (.46, .70) if not big else (.70, 1.0)
         for y in ((0,) if kind != 'mega' else (-6.0, 6.0)):
             zd = H - (.42 if kind == 'compact' else .72 if not big else 1.15)

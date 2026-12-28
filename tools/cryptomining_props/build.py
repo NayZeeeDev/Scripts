@@ -49,7 +49,7 @@ def shader_xml(mat):
              vec('emissiveMultiplier', m['em']), vec('globalAnimUV1', 0, 1, 0), vec('globalAnimUV0', 1, 0, 0)]
         name = 'emissivestrong_alpha' if 'alpha' in m else 'emissivestrong'
     else:
-        p = [tex('DiffuseSampler', base + '_d'), tex('BumpSampler', base + '_n'), tex('SpecSampler', base + '_s'), vec('HardAlphaBlend', 1),
+        p = [tex('DiffuseSampler', base + '_d'), tex('BumpSampler', textures.P + m.get('nrm', m['tex']) + '_n'), tex('SpecSampler', textures.P + m.get('nrm', m['tex']) + '_s'), vec('HardAlphaBlend', 1),
              vec('useTessellation', 0), vec('wetnessMultiplier', 0), vec('bumpiness', m['bump']), vec('specMapIntMask', 1, 0, 0),
              vec('specularIntensityMult', m['spec']), vec('specularFalloffMult', m['fall']), vec('specularFresnel', .85)]
         name = 'normal_spec_alpha' if 'alpha' in m else 'normal_spec'
@@ -90,6 +90,54 @@ def skeleton_xml(name, bones):
                    f'<TransformUnk x="0" y="4" z="-3" w="0" /></Item>')
     return ('<Skeleton><Unknown1C value="16777216" /><Unknown50 value="567032952" /><Unknown54 value="2134582703" /><Unknown58 value="2503907467" />'
             f'<Bones>{"".join(out)}</Bones></Skeleton>')
+
+
+def bake(lods, ground, wall):
+    """Ambient occlusion per vertex, written into the vertex colour: red dims daylight, green dims lamps.
+    Corners, gaps and undersides get darker, the way real objects look. Needs trimesh and embreex."""
+    from trimesh import Trimesh
+    from trimesh.ray.ray_pyembree import RayMeshIntersector
+    solid = [(np.asarray(g.p), np.asarray(g.i).reshape(-1, 3)) for m, g in lods[0].items() if 'alpha' not in textures.MATS[m]]
+    if not solid:
+        return
+    V, F, n = [], [], 0
+    for p, i in solid:
+        V.append(p)
+        F.append(i + n)
+        n += len(p)
+    V, F = np.concatenate(V), np.concatenate(F)
+    size = float(np.linalg.norm(V.max(0) - V.min(0)))
+    for k, on in ((0, ground), (1, wall)):
+        if on:                                    # the floor below, or the wall behind
+            z = V[:, 2].min() - .0008 if k == 0 else V[:, 1].max() + .0008
+            q = np.array([(-9, -9, z), (9, -9, z), (9, 9, z), (-9, 9, z)] if k == 0 else [(-9, z, -9), (9, z, -9), (9, z, 9), (-9, z, 9)], float)
+            F = np.concatenate([F, np.array([(0, 1, 2), (0, 2, 3)]) + len(V)])
+            V = np.concatenate([V, q])
+    ray = RayMeshIntersector(Trimesh(V, F, process=False))
+    k = np.arange(40) + .5
+    z, a = np.sqrt(1 - k / 40), k * math.pi * (1 + 5 ** .5)
+    H = np.stack([np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z], -1)      # cosine weighted
+    reach = min(.45, max(.02, size * .45))
+    for geo in lods:
+        for m, g in geo.items():
+            if 'em' in textures.MATS[m] or 'alpha' in textures.MATS[m] or not g.p:
+                continue
+            P, N = np.asarray(g.p), np.asarray(g.n)
+            key = np.round(np.concatenate([P * 2000, N * 20], 1)).astype(np.int64)
+            _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
+            P, N = P[first], N[first]
+            t = np.where(np.abs(N[:, 2:]) < .9, (0, 0, 1.0), (1.0, 0, 0))
+            u = np.cross(N, t)
+            u /= np.linalg.norm(u, axis=1, keepdims=True)
+            v = np.cross(N, u)
+            D = (H[None, :, :1] * u[:, None] + H[None, :, 1:2] * v[:, None] + H[None, :, 2:] * N[:, None]).reshape(-1, 3)
+            O = np.repeat(P + N * max(.0006, size * .0006), len(H), 0)
+            tri, idx, loc = ray.intersects_id(O, D, return_locations=True, multiple_hits=False)
+            occ = np.zeros(len(O))
+            occ[idx] = np.clip(1 - np.linalg.norm(loc - O[idx], axis=1) / reach, 0, 1)
+            open_ = 1 - occ.reshape(len(P), -1).mean(1)
+            val = np.clip(.22 + .82 * open_ ** 1.25, .22, 1)[np.ravel(back)]
+            g.c = [(int(255 * q),) * 2 + (255, 255) if c == (255, 255, 255, 255) else c for q, c in zip(val, g.c)]
 
 
 F1 = 'MAP_WEAPON, MAP_DYNAMIC, MAP_ANIMAL, MAP_COVER, MAP_VEHICLE'
@@ -138,8 +186,11 @@ def make(job):
     lods = []
     for lod in range(3):
         b = Builder(lod, textures.MATS, textures.ATLAS)
+        b.sub = d['sub']
         d['fn'](b)
         lods.append(b.geo)
+    if d['lod'] < 300:
+        bake(lods, d['ground'], d['wall'])
     mats = []
     for g in lods:
         for m in g:
@@ -170,8 +221,8 @@ def make(job):
     # preview: high + a lod check
     pv = {'name': name, 'min': mn.tolist(), 'max': mx.tolist(), 'lods': []}
     for geo in lods:
-        pv['lods'].append([dict(mat=m, tex=textures.MATS[m]['tex'], em=textures.MATS[m].get('em', 0), p=np.round(g.p, 5).ravel().tolist(), n=np.round(g.n, 4).ravel().tolist(),
-                                uv=np.round(g.uv, 5).ravel().tolist(), t=np.round(g.t, 4).ravel().tolist(), i=g.i) for m, g in geo.items()])
+        pv['lods'].append([dict(mat=m, tex=textures.MATS[m]['tex'], nrm=textures.MATS[m].get('nrm', textures.MATS[m]['tex']), em=textures.MATS[m].get('em', 0), p=np.round(g.p, 5).ravel().tolist(), n=np.round(g.n, 4).ravel().tolist(),
+                                uv=np.round(g.uv, 5).ravel().tolist(), t=np.round(g.t, 4).ravel().tolist(), c=[q[0] for q in g.c], i=g.i) for m, g in geo.items()])
     with open(os.path.join(out, 'preview', name + '.json'), 'w') as f:
         json.dump(pv, f)
     tris = [sum(len(g.i) for g in geo.values()) // 3 for geo in lods]
@@ -267,7 +318,7 @@ def lua_props(res):
           "Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }", '',
           '-- equipment that hangs on a wall, and at which height', 'Props.Wall = { %s }' % ', '.join(f'{k} = {f6(v)}' for k, v in props.gear.WALL.items()), '',
           '-- moving parts of the breaker panel, relative to the box', 'Props.Breaker = {', '    z = %s, door = %s, lever = %s,' % (f6(props.gear.BREAKER['z']), n3(props.gear.BREAKER['door']), n3(props.gear.BREAKER['lever'])),
-          '    toggles = { %s },' % ', '.join(n3(v) for v in props.gear.BREAKER['toggles']), '}', '',
+          '    toggles = { %s },' % ', '.join(n3(v) for v in props.gear.BREAKER['toggles']), '    leds = { %s },' % ', '.join(n3(props.gear.LED(k)) for k in range(9)), '}', '',
           '-- laptop screen: centre, direction it looks to, width and height', 'Props.Laptop = { at = %s, normal = %s, w = .34, h = .204 }' % tuple(n3(v) for v in laptop_screen()), '']
     return '\n'.join(L)
 
@@ -277,13 +328,26 @@ def main():
     ap.add_argument('--out', default='out')
     ap.add_argument('--no-tex', action='store_true')
     ap.add_argument('--only', default='')
+    ap.add_argument('--tex', action='store_true', help='textures only')
     a = ap.parse_args()
     for s in ('xml', 'preview', 'png'):
         os.makedirs(os.path.join(a.out, s), exist_ok=True)
     if not a.no_tex:
-        for txd, items in textures.build(a.out).items():
+        use = {}                       # every dictionary only holds what its own models need
+        for n, d in props.P.items():
+            b = Builder(0, textures.MATS, textures.ATLAS)
+            d['fn'](b)
+            names, maps = use.setdefault(d['txd'], (set(), set()))
+            for m in b.geo:
+                q = textures.MATS[m]
+                names.add(q['tex'])
+                if 'em' not in q:
+                    maps.add(q.get('nrm', q['tex']))
+        for txd, items in textures.build(a.out, use).items():
             with open(os.path.join(a.out, 'xml', txd + '.ytd.xml'), 'w') as f:
                 f.write(ytd_xml(items))
+    if a.tex:
+        return
     names = [n for n in props.P if not a.only or a.only in n]
     with ProcessPoolExecutor(4) as ex:
         res = list(ex.map(make, [(n, a.out) for n in names]))

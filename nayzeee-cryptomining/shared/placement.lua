@@ -112,7 +112,7 @@ function Placement.Check(shellId, list, item, pos, ignore)
     local shell = Config.Shells[shellId]
     local def = Catalog.Items[item]
     if not shell or not def or not Catalog.IsPlaceable(item) then return false, 'This can not be placed' end
-    for _, k in ipairs({ 'x', 'y', 'z', 'h' }) do if not Placement.Finite(pos[k]) then return false, 'Bad position' end end
+    for _, k in ipairs({ 'x', 'y', 'z', 'h' }) do if not Placement.Finite(pos[k]) then return false, 'It does not fit here' end end
     local w, d, h = Placement.Size(item)
     if not w then return false, 'This can not be placed' end
     local rules = Config.Placement
@@ -149,7 +149,7 @@ function Placement.Check(shellId, list, item, pos, ignore)
         if def.immersion or Catalog.Items[base.item].immersion then return false, 'Tanks can not be stacked' end
         local spot = Placement.StackOn(base)
         if abs(spot.x - pos.x) > 0.01 or abs(spot.y - pos.y) > 0.01 or abs(spot.z - pos.z) > 0.01 or not sameHeading(spot.h, pos.h) then
-            return false, 'Not lined up with the rack below'
+            return false, 'Aim at the rack below, so both line up'
         end
         local on = Placement.Child(list, base.id)
         if on and on.id ~= ignore then return false, 'There is already a rack on top' end

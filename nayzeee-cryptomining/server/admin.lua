@@ -65,7 +65,7 @@ admin('save', EDIT, { 5, 5000 }, function(ctx, a)
     local f = ctx.f
     if a.tier < Config.Shells[a.shell].minTier then return false, ('%s needs tier %d'):format(Config.Shells[a.shell].label, Config.Shells[a.shell].minTier) end
     if a.shell ~= f.shell then
-        if next(f.equipment) then return false, 'Equipment is standing in this shell. Pack it up first' end
+        if next(f.equipment) then return false, 'There is still equipment in this building. Pack it up first' end
         for src, s in pairs(Core.sessions) do if s.id == f.id then Facilities.Eject(src) end end
         f.shell = a.shell
     end

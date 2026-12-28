@@ -13,11 +13,11 @@ def compose(name, parts):
     out = {}
     for n, at, R in parts:
         for g in load(n)['lods'][0]:
-            o = out.setdefault(g['mat'], dict(mat=g['mat'], tex=g['tex'], em=g['em'], p=[], n=[], uv=[], t=[], i=[]))
+            o = out.setdefault(g['mat'], dict(mat=g['mat'], tex=g['tex'], nrm=g.get('nrm'), em=g['em'], p=[], n=[], uv=[], t=[], i=[]))
             b = len(o['p']) // 3
             o['p'] += (np.reshape(g['p'], (-1, 3)) @ R.T + at).ravel().tolist()
             o['n'] += (np.reshape(g['n'], (-1, 3)) @ R.T).ravel().tolist()
-            o['uv'] += g['uv']; o['t'] += g['t']; o['i'] += [i + b for i in g['i']]
+            o['uv'] += g['uv']; o['t'] += g['t']; o.setdefault('c', []).extend(g['c']); o['i'] += [i + b for i in g['i']]
     P = np.concatenate([np.reshape(o['p'], (-1, 3)) for o in out.values()])
     json.dump(dict(name=name, min=P.min(0).tolist(), max=P.max(0).tolist(), lods=[list(out.values())]), open(os.path.join(B, 'preview', name + '.json'), 'w'))
 
@@ -30,7 +30,7 @@ for n, s in (('nz_mobo_v2', 'mb_slot'), ('nz_cpu_cooler_on', 'cooler_slot'), ('n
 parts += [('nz_gpu_f180_on', b['gpu_slot_%02d' % (i + 1)], I) for i in range(12)] + [('nz_tank_fluid', (0, 0, 0), I)]
 compose('check_tank', parts)
 K = gear.BREAKER
-panel = lambda door, lever: [('nz_breaker_box', (0, 0, 0), I), ('nz_breaker_door', K['door'], rot(rz=door)), ('nz_breaker_lever', K['lever'], rot(rx=lever))] + [('nz_breaker_toggle', t, rot(rx=-18 if k % 4 else 18)) for k, t in enumerate(K['toggles'])]  # noqa: E731
+panel = lambda door, lever: [('nz_breaker_box', (0, 0, 0), I), ('nz_breaker_door', K['door'], rot(rz=door)), ('nz_breaker_lever', K['lever'], rot(rx=lever)), ('nz_beacon_' + ('green' if lever < 90 else 'red'), (0, -.115, .966), I)] + [('nz_breaker_toggle', t, rot(rx=(0 if k == 3 else 18) if lever < 90 else -18)) for k, t in enumerate(K['toggles'])] + [('nz_breaker_led_' + ('red' if k == 3 else 'green'), gear.LED(k), I) for k in range(9) if lever < 90]  # noqa: E731
 compose('check_panel', panel(-118, 8) + [(n, np.add(p, (1.2, 0, 0)), R) for n, p, R in panel(0, 172)])
 
 

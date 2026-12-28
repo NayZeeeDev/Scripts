@@ -152,9 +152,14 @@ local function pose(m) local n = 0 for _, e in pairs(C.entities) do if e.model =
 local function at(x, y) P.pos = vector3(O.x + x, O.y + y, O.z + 1) end
 ok(pose('nz_shell_industrial') == 1 and pose('nz_shell_industrial_lights') == 0 and pose('nz_breaker_box') == 1 and pose('nz_breaker_toggle') == 6 and pose('nz_beacon_off') == 1, 'a new hall is dark: panel, six small breakers, no lamps')
 ok(pose('prop_pallettruck_01') == 1, 'furniture of the game stands around')
-at(-6, 5.2) ok(use('Breaker panel'), 'panel can be used') run(1200)
+at(-6, 5.2) ok(use('Power panel'), 'panel can be used') run(1200)
 ok(lastNui('panel').data and #lastNui('panel').data.list == 6 and C.focus, 'panel opens')
 do local r CreateThread(function() C.nuicb['panel:set']({ circuit = 'main', on = true }, function(x) r = x end) end) run(3500) ok(r and r.ok and pose('nz_shell_industrial_lights') == 1 and pose('nz_beacon_green') == 1 and pose('nz_beacon_off') == 0, 'the lever brings the lamps on, the beacon turns green') local snd for _, m in ipairs(C.nui) do if m.action == 'sound' and m.name == 'lever_on' then snd = true end end ok(snd, 'with a clunk') end
+do -- the lamp and the switch of a circuit sit next to its printed label
+    local seat_ = {} for _, e in pairs(C.entities) do if e.model == 'h_nz_breaker_toggle' then seat_[#seat_ + 1] = math.floor((e.pos.z - O.z - Props.Breaker.z) * 1000 + .5) end end table.sort(seat_, function(a, b) return a > b end)
+    local T = Props.Breaker.toggles local want = {} for _, i in ipairs({ 1, 2, 3, 4, 8, 9 }) do want[#want + 1] = math.floor(T[i][3] * 1000 + .5) end
+    ok(table.concat(seat_, ',') == table.concat(want, ','), 'every switch hangs at its own label') ok(pose('nz_breaker_led_green') == 6, 'six green lamps')
+end
 ui('close') run(1000) ok(not C.focus and not env.Panel.open, 'panel closes')
 at(seat.x, seat.y)
 ok(use('Use laptop'), 'laptop can be used') run(1200)

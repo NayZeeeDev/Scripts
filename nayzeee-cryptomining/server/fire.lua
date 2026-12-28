@@ -60,7 +60,7 @@ function Fire.Start(f, id)
     DB.SaveEquipment(f, e)
     Rigs.Refresh(f)
     Log.Add(f, nil, 'fire', e.rig.name .. ' caught fire')
-    Rigs.Tell(f, 'error', 'Fire', e.rig.name .. ' is burning')
+    Rigs.Tell(f, 'error', 'Fire', e.rig.name .. ' is burning! Go there and put it out')
     Access.Alert(f, 'Fire', e.rig.name .. ' is burning')
     Facilities.Sync(f)
     loop()
@@ -71,11 +71,11 @@ function Fire.Out(f, id, how)
     if not f.fires[id] then return end
     f.fires[id] = nil
     local e = f.equipment[id]
-    if how == 'canister' then Rigs.Tell(f, 'warning', 'Fire suppression', (e and e.rig.name or 'A rack') .. ' was flooded with CO2 and paused')
+    if how == 'canister' then Rigs.Tell(f, 'warning', 'Fire extinguisher', (e and e.rig.name or 'A rack') .. ' was put out by the fire extinguisher. The rig is off')
     elseif how == 'burnt' then
         burnt(f, id, 35)
         if e then e.rig.ch, e.rig.rh = 5, 10 DB.SaveEquipment(f, e) end
-        Rigs.Tell(f, 'error', 'Fire', (e and e.rig.name or 'A rack') .. ' burnt out')
+        Rigs.Tell(f, 'error', 'Fire', (e and e.rig.name or 'A rack') .. ' burnt out. Many parts are damaged')
     end
     if how ~= 'hand' then Log.Add(f, nil, 'fire', (e and e.rig.name or 'Rack') .. (how == 'canister' and ' was put out by the suppression system' or ' burnt out')) end
     Rigs.SaveWear(f)

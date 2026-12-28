@@ -216,7 +216,7 @@ def clips(b):
         x = k * .0065
         b.box('nickel', (x, 0, .0045), (.0056, .0042, .012), .0008)
         b.box('nickel', (x, -.0022, .0108), (.0056, .0066, .0022), .0006)
-        b.box('teal', (x, -.0050, .0116), (.0056, .0016, .0030), .0004)
+        b.box('teal', (x, -.0053, .0116), (.0060, .0016, .0034), .0004)
 
 
 def cooler(on=False):
@@ -337,7 +337,7 @@ def cpu(b):
         for sy in (-1, 1):
             for k in range(8):
                 b.box('copper', (-.0132 + k * .0038, sy * w * .455, .0022), (.0020, .0012, .0009))
-            b.box('gold', (-w * .46, -w * .46, .00185), (.0018, .0018, .0002))
+            b.box('gold', (-w * .46, -w * .46, .00190), (.0018, .0018, .0006))
 
 
 def ram(b):
@@ -490,7 +490,7 @@ def gpu(kind, on=False):
         # fin stack, shroud face with openings, chamfered top and bottom rails
         b.box('fins', (.002, 0, zc), (T - .016, L - .012, H - .016), skip='lr')
         cw = L / n
-        r = min(cw, H) / 2 * .90
+        r = min(cw, H - .022) / 2 * .92
         fx = -T / 2
         holes = [(-L / 2 + cw * (k + .5), 0, r, cw, H) for k in range(n)]
         with b.at(fx, 0, zc, rz=-90):
@@ -498,6 +498,14 @@ def gpu(kind, on=False):
                 b.plate_holes(sh, 0, 0, 0, holes, seg=24)
         for k in range(n):
             b.fan((fx, holes[k][0], zc), r, 'x', -1, on, depth=.013, blades=9 if k % 2 else 11)
+        for k in range(n - 1 if b.mid else 0):                   # braces between the fans, lit by a thin line
+            for s in (-1, 1):
+                with b.at(fx - .0014, holes[k][0] + cw / 2, zc + s * H * .30, rx=s * 34):
+                    b.box('black_alu', (0, 0, 0), (.0032, .0085, H * .34), .0010)
+                    b.box('teal', (-.0019, 0, 0), (.0008, .0016, H * .28))
+        for sy in (-1, 1):
+            for sz in (-1, 1):
+                b.bolt((fx, sy * (L / 2 - .008), zc + sz * (H / 2 - .016)), .0026, 'x', -1)
         for s, zz in ((1, z0 + H), (-1, z0)):
             b.box(sh, (fx + .008, 0, zz - s * .005), (.016, L, .010), .003)
             if b.hi:
@@ -754,8 +762,8 @@ one = lambda c, s: [(c, s)]  # noqa: E731
 P = {}
 
 
-def prop(name, fn, boxes, mat=HARD, lod=60, bones=None, txd='nayzeee_cryptomining_txd', lights=None, solid=True):
-    P[name] = dict(fn=fn, boxes=boxes, mat=mat, lod=lod, bones=bones or {}, txd=txd, lights=lights or [], solid=solid)
+def prop(name, fn, boxes, mat=HARD, lod=60, bones=None, txd='nayzeee_cryptomining_txd', lights=None, solid=True, ground=False, wall=False, sub=0.0):
+    P[name] = dict(fn=fn, boxes=boxes, mat=mat, lod=lod, bones=bones or {}, txd=txd, lights=lights or [], solid=solid, ground=ground, wall=wall, sub=sub)
 
 
 for g in (10, 20, 30):
@@ -785,4 +793,5 @@ for on in (False, True):
     for k, (W_, D_, H_) in AIRCON.items():
         prop('nz_aircon_%s%s' % (k, '_on' if on else ''), aircon(k, on), one((0, 0, H_ / 2), (W_, D_, H_)), HOLLOW, 80)
 import gear  # noqa: E402,F401  (registers the version 2 equipment)
+import machines  # noqa: E402,F401  (generators and air coolers)
 import shells  # noqa: E402,F401  (registers the interiors)
