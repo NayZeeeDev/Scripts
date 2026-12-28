@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nayzeee-bridge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stack" class="top"></div>
+<div id="bottom">
+    <div id="prompts"></div>
+    <div id="progress" class="hidden"><div class="row"><b></b><span class="num"></span><span class="cancel"><i class="key">X</i>Cancel</span></div><div class="bar"><i></i></div></div>
+</div>
+<div id="panel" class="hidden">
+    <header><i class="sq"></i><h1>NAYZEEE Bridge</h1><span class="num" id="version"></span><button id="close" aria-label="Close"><i class="key">ESC</i></button></header>
+    <main>
+        <section><h2>Systems</h2><div id="systems"></div></section>
+        <section><h2>Connected scripts<span class="count num" id="count"></span></h2><div id="scripts"></div></section>
+    </main>
+    <footer><span>Test the interface</span><button data-test="notify">Notifications</button><button data-test="prompt">Prompt</button><button data-test="progress">Progress bar</button></footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

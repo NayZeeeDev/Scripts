@@ -1,0 +1,50 @@
+Config = {}
+
+-- ═══════════════════════════════════════════════════════════
+--  SYSTEMS
+--  'auto' finds what is running. Or type the resource name.
+--  'none' turns a system off.
+-- ═══════════════════════════════════════════════════════════
+Config.Framework = 'auto'   -- 'qbx_core' | 'qb-core' | 'es_extended'
+
+Config.Systems = {
+    inventory = 'auto',     -- ox_inventory, qs-inventory(-pro), codem, tgiann, origen, core, ps, lj, qb
+    society   = 'auto',     -- Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount
+    dispatch  = 'auto',     -- nayzeee-mdt, wasabi_mdt, rcore, cd, qs, core, ps. 'internal' = the bridge's own alert
+    phone     = 'auto',     -- lb-phone, yseries, yflip-phone, gksphone, okokPhone, renewed-phone, qb-phone
+    keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys
+    fuel      = 'auto',     -- ox_fuel, LegacyFuel, cdn-fuel, ps-fuel, lj-fuel and more. 'native' = GTA fuel
+    target    = 'auto',     -- ox_target, qb-target
+    clothing  = 'auto',     -- illenium-appearance, fivem-appearance, esx_skin, 'native'
+    notify    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokNotify, ...
+    prompt    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokTextUI
+    progress  = 'auto'      -- 'auto' = the bridge's own. Or ox_lib
+}
+
+-- ═══════════════════════════════════════════════════════════
+--  ADMINS
+--  Anyone in these framework groups, or with this ACE:
+--  add_ace group.admin nayzeee.admin allow
+-- ═══════════════════════════════════════════════════════════
+Config.AdminGroups = { 'god', 'superadmin', 'admin' }
+Config.AdminAce = 'nayzeee.admin'
+
+Config.Command = 'nzbridge' -- status panel in game, status list in the server console
+
+-- ═══════════════════════════════════════════════════════════
+--  INTERFACE
+-- ═══════════════════════════════════════════════════════════
+Config.UI = {
+    notifyPosition = 'top',     -- 'top' | 'top-right' | 'top-left'
+    notifyDuration = 5000,      -- ms
+    cancelKey = 73              -- X, stops a progress bar that can be cancelled
+}
+
+-- Used by the bridge's own police alert ('internal')
+Config.Dispatch = {
+    jobs = { 'police', 'sheriff' },
+    blip = { sprite = 161, color = 1, scale = 1.0, seconds = 90, radius = 0.0 },
+    sound = true
+}
+
+Config.Debug = false

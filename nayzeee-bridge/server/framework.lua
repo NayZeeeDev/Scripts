@@ -1,0 +1,323 @@
+-- ESX, QBCore and Qbox: players, money, jobs, admins (server)
+local ESX, QBX = Core.ESX, Core.QBX
+local ANY = Core.Framework ~= 'none'
+
+if not ANY then
+    Core.Print(1, 'No framework found. Start es_extended, qb-core or qbx_core before nayzeee-bridge.')
+end
+
+local core
+local function framework()
+    if core or not ANY or QBX then return core end
+    local ok, obj = Core.Try('framework object', function()
+        if ESX then return exports.es_extended:getSharedObject() end
+        return exports['qb-core']:GetCoreObject()
+    end)
+    core = ok and obj or nil
+    return core
+end
+AddEventHandler('QBCore:Server:UpdateObject', function() core = nil end)
+
+-- the framework's own player object
+local function raw(src)
+    src = Core.Src(src)
+    if not src or not ANY then return nil end
+    local ok, p = Core.Try('get player', function()
+        if ESX then return framework().GetPlayerFromId(src) end
+        if QBX then return exports.qbx_core:GetPlayer(src) end
+        return framework().Functions.GetPlayer(src)
+    end)
+    return ok and p or nil
+end
+Core.RawPlayer = raw
+
+local function sex(v)
+    v = tostring(v or ''):lower()
+    if v == 'm' or v == '0' or v == 'male' then return 'male' end
+    if v == 'f' or v == '1' or v == 'female' then return 'female' end
+    return nil
+end
+
+local function shape(p)
+    if ESX then
+        if not p or not p.identifier then return nil end
+        local get = function(k)
+            if not p.get then return nil end
+            local ok, v = pcall(p.get, k)
+            return ok and v or nil
+        end
+        local name = p.getName and p.getName() or p.name
+        return {
+            source = Core.Src(p.source), identifier = p.identifier, name = name,
+            firstname = get('firstName') or tostring(name or ''):match('^(%S+)'), lastname = get('lastName') or tostring(name or ''):match('^%S+%s+(.+)$'),
+            dob = get('dateofbirth'), gender = sex(get('sex')), job = Core.Job(p.job)
+        }
+    end
+    local d = p and p.PlayerData
+    if not d or not d.citizenid then return nil end
+    local c = d.charinfo or {}
+    return {
+        source = Core.Src(d.source), identifier = d.citizenid, name = Core.Trim((c.firstname or '') .. ' ' .. (c.lastname or '')),
+        firstname = c.firstname, lastname = c.lastname, dob = c.birthdate, gender = sex(c.gender),
+        phone = c.phone and tostring(c.phone) or nil, job = Core.Job(d.job), gang = Core.Job(d.gang)
+    }
+end
+
+local function player(src) return shape(raw(src)) end
+Core.Expose('GetPlayer', player)
+Core.Expose('IsLoaded', function(src) return player(src) ~= nil end)
+Core.Expose('GetIdentifier', function(src) local p = player(src) return p and p.identifier end)
+Core.Expose('GetName', function(src)
+    local p = player(src)
+    if p and p.name and p.name ~= '' then return p.name end
+    return Core.Src(src) and GetPlayerName(tostring(src)) or nil
+end)
+Core.Expose('GetJob', function(src) local p = player(src) return p and p.job end)
+Core.Expose('GetGang', function(src) local p = player(src) return p and p.gang end)     -- nil on ESX
+Core.Expose('HasJob', function(src, jobs, onDuty)
+    local p = player(src)
+    return p ~= nil and Core.JobMatches(p.job, jobs) and (not onDuty or p.job.onDuty)
+end)
+
+Core.Expose('GetSource', function(identifier)
+    if type(identifier) ~= 'string' or not ANY then return nil end
+    local ok, p = Core.Try('get player by id', function()
+        if ESX then return framework().GetPlayerFromIdentifier(identifier) end
+        if QBX then return exports.qbx_core:GetPlayerByCitizenId(identifier) end
+        return framework().Functions.GetPlayerByCitizenId(identifier)
+    end)
+    p = ok and shape(p)
+    return p and p.source or nil
+end)
+
+-- everyone who picked a character
+Core.Expose('GetPlayers', function()
+    local out = {}
+    for _, id in ipairs(GetPlayers()) do
+        local p = player(id)
+        if p then out[#out + 1] = p end
+    end
+    return out
+end)
+
+-- sources of everyone with one of these jobs. Only those on duty unless anyDuty is true.
+local function withJob(jobs, anyDuty)
+    local out = {}
+    for _, id in ipairs(GetPlayers()) do
+        local p = player(id)
+        if p and Core.JobMatches(p.job, jobs) and (anyDuty or p.job.onDuty) then out[#out + 1] = p.source end
+    end
+    return out
+end
+Core.Expose('GetPlayersWithJob', withJob)
+Core.Expose('GetJobCount', function(jobs, anyDuty) return #withJob(jobs, anyDuty) end)
+
+Core.Expose('SetJob', function(src, name, grade)
+    local p = raw(src)
+    if not p then return false end
+    grade = tonumber(grade) or 0
+    local ok, done = Core.Try('set job', function()
+        if ESX then
+            local f = framework()
+            if f.DoesJobExist and not f.DoesJobExist(name, grade) then return false end
+            p.setJob(name, grade)
+            return true
+        end
+        if QBX then return exports.qbx_core:SetJob(src, name, grade) end
+        return p.Functions.SetJob(name, grade)
+    end)
+    return ok and done ~= false
+end)
+
+Core.Expose('SetDuty', function(src, on)     -- ESX itself has no duty
+    local p = raw(src)
+    if not p or ESX then return false end
+    return (Core.Try('set duty', function()
+        if QBX then exports.qbx_core:SetJobDuty(src, on == true) else p.Functions.SetJobDuty(on == true) end
+    end))
+end)
+
+-- { [job name] = { label, grades = { [grade] = { label, isBoss } } } }
+local function groups(list)
+    local out = {}
+    for name, j in pairs(list or {}) do
+        local grades = {}
+        for g, d in pairs(j.grades or {}) do
+            grades[tonumber(d.grade) or tonumber(g) or 0] = { label = d.label or d.name or '', isBoss = d.isboss == true or d.name == 'boss' }
+        end
+        out[type(name) == 'string' and name or j.name] = { label = j.label or name, grades = grades }
+    end
+    return out
+end
+Core.Expose('GetJobs', function()
+    local ok, list = Core.Try('get jobs', function()
+        if not ANY then return {} end
+        if ESX then return framework().GetJobs() end
+        if QBX then return exports.qbx_core:GetJobs() end
+        return framework().Shared.Jobs
+    end)
+    return groups(ok and list)
+end)
+Core.Expose('GetGangs', function()
+    local ok, list = Core.Try('get gangs', function()
+        if ESX or not ANY then return {} end
+        if QBX then return exports.qbx_core:GetGangs() end
+        return framework().Shared.Gangs
+    end)
+    return groups(ok and list)
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  MONEY   account = 'cash' | 'bank' | 'black' (ESX) | 'crypto' (QBCore)
+-- ═══════════════════════════════════════════════════════════
+local ACCOUNT = ESX and { cash = 'money', bank = 'bank', black = 'black_money' } or { cash = 'cash', bank = 'bank', crypto = 'crypto' }
+
+local function balance(p, account)
+    if ESX then
+        local ok, a = Core.Try('get money', p.getAccount, account)
+        return ok and a and tonumber(a.money) or nil
+    end
+    local m = p.PlayerData.money
+    return m and tonumber(m[account]) or nil
+end
+
+Core.Expose('GetMoney', function(src, account)
+    local p, a = raw(src), ACCOUNT[account or 'cash']
+    return p and a and balance(p, a) or 0
+end)
+
+Core.Expose('AddMoney', function(src, account, amount, reason)
+    local p, a = raw(src), ACCOUNT[account]
+    amount = Core.Amount(amount)
+    if not p or not a or not amount or not balance(p, a) then return false end
+    reason = reason or GetInvokingResource() or Core.Name
+    local ok, done = Core.Try('add money', function()
+        if ESX then p.addAccountMoney(a, amount, reason) return true end
+        if QBX then return exports.qbx_core:AddMoney(src, a, amount, reason) end
+        return p.Functions.AddMoney(a, amount, reason)
+    end)
+    return ok and done ~= false
+end)
+
+-- false when the player does not have enough. Never goes below zero.
+Core.Expose('RemoveMoney', function(src, account, amount, reason)
+    local p, a = raw(src), ACCOUNT[account]
+    amount = Core.Amount(amount)
+    if not p or not a or not amount or (balance(p, a) or 0) < amount then return false end
+    reason = reason or GetInvokingResource() or Core.Name
+    local ok, done = Core.Try('remove money', function()
+        if ESX then p.removeAccountMoney(a, amount, reason) return true end
+        if QBX then return exports.qbx_core:RemoveMoney(src, a, amount, reason) end
+        return p.Functions.RemoveMoney(a, amount, reason)
+    end)
+    return ok and done ~= false
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  METADATA   (hunger, licences, your own values)
+-- ═══════════════════════════════════════════════════════════
+Core.Expose('GetMetadata', function(src, key)
+    local p = raw(src)
+    if not p then return nil end
+    if not ESX then return (p.PlayerData.metadata or {})[key] end
+    local ok, v = Core.Try('get metadata', p.getMeta, key)
+    return ok and v or nil
+end)
+Core.Expose('SetMetadata', function(src, key, value)
+    local p = raw(src)
+    if not p then return false end
+    return (Core.Try('set metadata', function()
+        if ESX then p.setMeta(key, value)
+        elseif QBX then exports.qbx_core:SetMetadata(src, key, value)
+        else p.Functions.SetMetaData(key, value) end
+    end))
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  ADMINS
+-- ═══════════════════════════════════════════════════════════
+Core.Expose('IsAdmin', function(src)
+    if tonumber(src) == 0 then return true end      -- server console
+    src = Core.Src(src)
+    if not src then return false end
+    if IsPlayerAceAllowed(tostring(src), Config.AdminAce) then return true end
+    if ESX then
+        local p = raw(src)
+        local ok, group = Core.Try('get group', p and p.getGroup)
+        for _, g in ipairs(Config.AdminGroups) do if ok and g == group then return true end end
+        return false
+    end
+    for _, g in ipairs(Config.AdminGroups) do
+        if IsPlayerAceAllowed(tostring(src), 'group.' .. g) then return true end
+        if Core.Framework == 'qbcore' then
+            local ok, has = Core.Try('has permission', function() return framework().Functions.HasPermission(src, g) end)
+            if ok and has == true then return true end
+        end
+    end
+    return false
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  USABLE ITEMS (the framework's way, see server/inventory.lua)
+-- ═══════════════════════════════════════════════════════════
+function Core.FrameworkUsable(name, fn)
+    return (Core.Try('usable item', function()
+        if ESX then framework().RegisterUsableItem(name, fn)
+        elseif QBX then exports.qbx_core:CreateUseableItem(name, fn)
+        elseif ANY then framework().Functions.CreateUseableItem(name, fn) end
+    end))
+end
+
+-- ═══════════════════════════════════════════════════════════
+--  EVENTS   nayzeee-bridge:playerLoaded / playerUnloaded / jobChanged
+--  Plain server events. A player's game cannot send them.
+-- ═══════════════════════════════════════════════════════════
+local loaded, lastJob = {}, {}
+
+-- some scripts open these framework events to players: then one may only speak for themself
+local function own(src)
+    local from = tonumber(source)
+    return not from or from < 1 or from == src
+end
+
+local function onLoaded(src)
+    src = Core.Src(src)
+    if not src or loaded[src] or not own(src) then return end
+    if not player(src) then return end
+    loaded[src] = true
+    TriggerEvent('nayzeee-bridge:playerLoaded', src)
+end
+local function onUnloaded(src)
+    src = Core.Src(src)
+    if not src or not loaded[src] or not own(src) then return end
+    loaded[src], lastJob[src] = nil, nil
+    TriggerEvent('nayzeee-bridge:playerUnloaded', src)
+end
+local function onJob(src)
+    src = Core.Src(src)
+    if not src or not own(src) then return end
+    local p = player(src)
+    if not p or not p.job then return end
+    local key = ('%s:%d:%s'):format(p.job.name, p.job.grade, tostring(p.job.onDuty))
+    if lastJob[src] == key then return end
+    lastJob[src] = key
+    TriggerEvent('nayzeee-bridge:jobChanged', src, p.job)
+end
+
+if ESX then
+    AddEventHandler('esx:playerLoaded', onLoaded)
+    AddEventHandler('esx:playerLogout', onUnloaded)
+    AddEventHandler('esx:setJob', onJob)
+else
+    AddEventHandler('QBCore:Server:PlayerLoaded', function(p) onLoaded(p and p.PlayerData and p.PlayerData.source) end)
+    AddEventHandler('QBCore:Server:OnPlayerUnload', onUnloaded)
+    AddEventHandler('QBCore:Server:OnJobUpdate', onJob)
+    AddEventHandler('QBCore:Server:SetDuty', onJob)
+end
+AddEventHandler('playerDropped', function() onUnloaded(source) end)
+
+CreateThread(function()      -- the bridge was restarted with players online
+    for _, id in ipairs(GetPlayers()) do
+        if player(id) then loaded[Core.Src(id)] = true end
+    end
+end)
