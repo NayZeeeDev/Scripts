@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS nzm_bolos (
     KEY plate (plate), KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_evidence (
-    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, report_id INT, label VARCHAR(120), type VARCHAR(24), body TEXT, locker VARCHAR(40), photos TEXT, custody TEXT,
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, report_id INT, label VARCHAR(120), item VARCHAR(60), type VARCHAR(24), body TEXT, locker VARCHAR(40), photos TEXT, custody TEXT,
     status VARCHAR(10) DEFAULT 'stored', officer VARCHAR(80), officer_id VARCHAR(80), created INT, KEY report_id (report_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_plates (
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS nzm_impounds (
     hold_until INT DEFAULT 0, status VARCHAR(10) DEFAULT 'held', officer VARCHAR(80), officer_id VARCHAR(80), created INT, released_by VARCHAR(80), released INT, by_script VARCHAR(40), KEY plate (plate, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_weapons (
-    serial VARCHAR(32) NOT NULL PRIMARY KEY, label VARCHAR(60), identifier VARCHAR(80), name VARCHAR(80), status VARCHAR(12) DEFAULT 'registered', note TEXT, author VARCHAR(80),
+    serial VARCHAR(32) NOT NULL PRIMARY KEY, label VARCHAR(60), model VARCHAR(60), identifier VARCHAR(80), name VARCHAR(80), status VARCHAR(12) DEFAULT 'registered', note TEXT, author VARCHAR(80),
     created INT, updated INT, KEY identifier (identifier), KEY status (status, updated)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_weapon_log (

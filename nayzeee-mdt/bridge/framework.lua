@@ -164,6 +164,9 @@ function Bridge.Items(src)
     return p and p.PlayerData.items or {}
 end
 
+-- every item QBCore knows, {} on ESX
+function Bridge.ItemList() return QB and QB.Shared and QB.Shared.Items or {} end
+
 function Bridge.UsableItem(name, fn)
     if isESX then ESX.RegisterUsableItem(name, function(src) fn(src) end)
     elseif isQBX then exports.qbx_core:CreateUseableItem(name, function(src) fn(src) end)

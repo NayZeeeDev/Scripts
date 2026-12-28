@@ -63,9 +63,9 @@ Action('citizens:get', 'records.view', function(me, d)
     local full = Can(me, 'reports.view')
     local reports = MySQL.query.await('SELECT id, type, title, status, author, created' .. (full and ', location, LEFT(body, 700) AS body, officers, citizens, photos' or '') .. ' FROM nzm_reports WHERE citizens LIKE ? ORDER BY id DESC LIMIT 30', { tag }) or {}
     if full then for _, r in ipairs(reports) do r.officers, r.citizens, r.photos = Decode(r.officers), Decode(r.citizens), Decode(r.photos) end end
-    local evidence = Can(me, 'evidence.view') and MySQL.query.await([[SELECT e.id, e.label, e.type, e.status, e.photos, e.created FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id
+    local evidence = Can(me, 'evidence.view') and MySQL.query.await([[SELECT e.id, e.label, e.item, e.type, e.status, e.photos, e.created FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id
         WHERE r.citizens LIKE ? ORDER BY e.id DESC LIMIT 12]], { tag }) or {}
-    for _, x in ipairs(evidence) do x.photos = Decode(x.photos) end
+    for _, x in ipairs(evidence) do x.photos = Decode(x.photos) x.pics = x.item and Items.Pics(x.item) or nil end
     local vehicles = Bridge.VehiclesOf(id)
     for _, v in ipairs(vehicles) do v.model = ModelName(v.model) end
     local convictions = MySQL.query.await('SELECT * FROM nzm_convictions WHERE identifier = ? ORDER BY id DESC LIMIT 60', { id }) or {}
@@ -75,7 +75,7 @@ Action('citizens:get', 'records.view', function(me, d)
         photo = e.photo, notes = e.notes, tags = Decode(e.tags), wanted = e.wanted == 1 or e.wanted == true, licences = Bridge.Licences(id), vehicles = vehicles, convictions = convictions,
         warrants = MySQL.query.await('SELECT id, title, status, officer, created, expires FROM nzm_warrants WHERE identifier = ? ORDER BY id DESC LIMIT 30', { id }),
         reports = reports, evidence = evidence,
-        homes = Housing.Of(id), weapons = MySQL.query.await('SELECT serial, label, status FROM nzm_weapons WHERE identifier = ? ORDER BY updated DESC LIMIT 20', { id }),
+        homes = Housing.Of(id), weapons = Weapons.Pictured(MySQL.query.await('SELECT serial, label, model, status FROM nzm_weapons WHERE identifier = ? ORDER BY updated DESC LIMIT 20', { id })),
         bolos = MySQL.query.await('SELECT id, title, status, created FROM nzm_bolos WHERE identifier = ? ORDER BY id DESC LIMIT 10', { id }),
         exhibits = MySQL.scalar.await('SELECT COUNT(*) FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id WHERE r.citizens LIKE ?', { tag })
     }

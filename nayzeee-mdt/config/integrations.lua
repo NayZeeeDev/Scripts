@@ -6,7 +6,7 @@ Config.Integrations = {
     garage    = 'auto',     -- nayzeee-garages, qs-advancedgarages, vms_garagesv2, jg-advancedgarages, cd_garage, esx_garage, qbx_garages, qb-garages
     housing   = 'auto',     -- every housing script that runs is read, see bridge/link/housing.lua
     ambulance = 'auto',     -- op-ambulancejob, wasabi_ambulance(_v2), esx_death, or what the framework itself knows
-    inventory = 'auto',     -- ox_inventory, qs-inventory, codem-inventory, origen_inventory, tgiann-inventory, or the framework
+    inventory = 'auto',     -- ox_inventory, qs-inventory, codem-inventory, origen_inventory, tgiann-inventory, core_inventory, or the framework
 
     -- ── Phones ──────────────────────────────────────────────
     -- What people get on their phone. The in-game notification always comes too.
@@ -42,6 +42,10 @@ Config.Integrations = {
 
     -- ── Weapons ─────────────────────────────────────────────
     registerSales = true,   -- ox_inventory: a gun bought in a shop with registered serials is put on the buyer's name
+
+    -- Pictures of guns, medicine and evidence. 'auto' = from your inventory's own folder. false = only icons.
+    -- Another folder: 'nui://my_images/items' (file name = item name, .png)
+    itemImages = 'auto',
 
     monthSeconds = 60,      -- jail scripts that count in seconds: how long one month is
 

@@ -72,6 +72,13 @@ function fillPhotos(root) {
         img.onerror = () => img.remove();
     });
 }
+// picture of an item from the inventory script, the icon stays when there is none. The browser MDT gets it through the server.
+const pic = (pics, icon, cls = '') => {
+    const l = arr(pics).map(u => Env.remote && /^nui:/.test(u) ? 'item/' + u.split('/').pop() : u).filter(u => /^(nui|https):\/\/|^(item|img)\//.test(u));
+    return `<span class="tile ${cls}"><i class="fa-solid fa-${esc(icon)}"></i>${l.length ? `<img class="ipic" src="${esc(l[0])}" data-next="${esc(l.slice(1).join('|'))}" alt="" draggable="false">` : ''}</span>`;
+};
+document.addEventListener('load', e => e.target.classList?.contains('ipic') && e.target.parentElement?.classList.add('has'), true);
+document.addEventListener('error', e => { const i = e.target; if (!i.classList?.contains('ipic')) return; const [n, ...rest] = i.dataset.next.split('|'); if (!n) return i.remove(); i.dataset.next = rest.join('|'); i.src = n; }, true);
 const photo = id => `<img data-photo="${esc(id)}" alt="">`;
 const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const avatar = (p, n, cls = '') => `<span class="av ${cls}">${esc(initials(n))}${p ? photo(p) : ''}</span>`;

@@ -28,7 +28,8 @@ Action('reports:get', 'reports.view', function(me, d)
     local r = MySQL.single.await('SELECT * FROM nzm_reports WHERE id = ?', { Int(d.id) })
     if not r then return Fail('That report does not exist.') end
     unpackRow(r, 'officers', 'citizens', 'vehicles', 'tags', 'linked', 'photos')
-    r.evidence = MySQL.query.await('SELECT id, label, type, locker, status, officer, created FROM nzm_evidence WHERE report_id = ? ORDER BY id', { r.id })
+    r.evidence = MySQL.query.await('SELECT id, label, item, type, locker, status, officer, created FROM nzm_evidence WHERE report_id = ? ORDER BY id', { r.id }) or {}
+    for _, e in ipairs(r.evidence) do if e.item then e.pics = Items.Pics(e.item) end end
     r.convictions = MySQL.query.await('SELECT id, name, kind, charges, fine, jail, officer, created FROM nzm_convictions WHERE report_id = ? ORDER BY id', { r.id }) or {}
     for _, c in ipairs(r.convictions) do c.charges = Decode(c.charges) end
     r.warrants = MySQL.query.await('SELECT id, name, title, status FROM nzm_warrants WHERE report_id = ?', { r.id })
@@ -229,26 +230,33 @@ end)
 -- ═══════════════════════════════════════════════════════════
 --  EVIDENCE
 -- ═══════════════════════════════════════════════════════════
+local function pictured(rows)          -- the inventory's picture of the item
+    for _, r in ipairs(rows or {}) do if r.item then r.pics = Items.Pics(r.item) end end
+    return rows
+end
+
 Action('evidence:list', 'evidence.view', function(_, d)
     local q = Str(d.q, 60)
-    if q == '' then return MySQL.query.await('SELECT id, report_id, label, type, locker, status, officer, created FROM nzm_evidence ORDER BY id DESC LIMIT 60') end
-    return MySQL.query.await('SELECT id, report_id, label, type, locker, status, officer, created FROM nzm_evidence WHERE label LIKE ? OR locker LIKE ? OR id = ? OR report_id = ? ORDER BY id DESC LIMIT 60',
-        { Bridge.Like(q), Bridge.Like(q), tonumber(q) or 0, tonumber(q:match('^#(%d+)$')) or 0 })
+    if q == '' then return pictured(MySQL.query.await('SELECT id, report_id, label, item, type, locker, status, officer, created FROM nzm_evidence ORDER BY id DESC LIMIT 60')) end
+    return pictured(MySQL.query.await('SELECT id, report_id, label, item, type, locker, status, officer, created FROM nzm_evidence WHERE label LIKE ? OR locker LIKE ? OR id = ? OR report_id = ? ORDER BY id DESC LIMIT 60',
+        { Bridge.Like(q), Bridge.Like(q), tonumber(q) or 0, tonumber(q:match('^#(%d+)$')) or 0 }))
 end)
 
 Action('evidence:get', 'evidence.view', function(_, d)
     local r = MySQL.single.await('SELECT e.*, r.title AS report_title FROM nzm_evidence e LEFT JOIN nzm_reports r ON r.id = e.report_id WHERE e.id = ?', { Int(d.id) })
     if not r then return Fail('That exhibit does not exist.') end
+    r.pics = r.item and Items.Pics(r.item)
     return unpackRow(r, 'photos', 'custody')
 end)
 
 Action('evidence:create', 'evidence.create', function(me, d)
-    local label, report = Str(d.label, 120), Int(d.report)
+    local label, report, it = Str(d.label, 120), Int(d.report), Items.Get(d.item)
+    if label == '' and it then label = it.label end
     if label == '' then return Fail('Describe the exhibit.') end
     if report > 0 and not MySQL.scalar.await('SELECT id FROM nzm_reports WHERE id = ?', { report }) then return Fail('Report #' .. report .. ' does not exist.') end
     local locker = OneOf(d.locker, P.lockers, P.lockers[1])
-    local id = MySQL.insert.await('INSERT INTO nzm_evidence (report_id, label, type, body, locker, photos, custody, officer, officer_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', {
-        report > 0 and report or nil, label, OneOf(d.type, P.evidenceTypes, P.evidenceTypes[1]), Str(d.body, 2000), locker, json.encode(PhotoList(d.photos)),
+    local id = MySQL.insert.await('INSERT INTO nzm_evidence (report_id, label, item, type, body, locker, photos, custody, officer, officer_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', {
+        report > 0 and report or nil, label, it and it.name or nil, OneOf(d.type, P.evidenceTypes, P.evidenceTypes[1]), Str(d.body, 2000), locker, json.encode(PhotoList(d.photos)),
         json.encode({ { by = me.name, text = 'Logged into ' .. locker, at = os.time() } }), me.name, me.id, os.time()
     })
     Log(me, 'Evidence logged', ('#%d %s'):format(id, label), tostring(id))

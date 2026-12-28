@@ -54,6 +54,7 @@ server_scripts {
     'bridge/link/alerts.lua',
     'server/db.lua',
     'server/core.lua',
+    'bridge/link/items.lua',
     'server/dispatch.lua',
     'server/radio.lua',
     'server/records.lua',

@@ -105,13 +105,32 @@ The same alert again within 90 seconds and 80 metres counts up on the open call.
 
 The Firearms app holds serial numbers, owners, and the reports and evidence that name them. "Check a person" reads the guns of whoever stands next to the officer.
 
-ox_inventory (Source): a gun bought in a shop with `registered` metadata is put on the buyer's name. qs-inventory, codem-inventory, origen_inventory, tgiann-inventory (Same) and the QBCore inventory: checking a person.
+ox_inventory (Source): a gun bought in a shop with `registered` metadata is put on the buyer's name. qs-inventory, codem-inventory, origen_inventory, tgiann-inventory, core_inventory (Same) and the QBCore inventory: checking a person.
 
 ```lua
-exports['nayzeee-mdt']:RegisterWeapon({ serial = 'ABC123', label = 'Combat Pistol', identifier = identifier })
+exports['nayzeee-mdt']:RegisterWeapon({ serial = 'ABC123', label = 'Combat Pistol', model = 'WEAPON_COMBATPISTOL', identifier = identifier })
 exports['nayzeee-mdt']:GetWeapon('ABC123')      -- { serial, label, identifier, name, status, ... } or nil
 exports['nayzeee-mdt']:GetHomes(identifier)     -- { { label, address, x, y, z, role } }
 ```
+
+## Item pictures
+
+Guns, pharmacy products and evidence show the picture from your inventory. The MDT loads it from the inventory's own folder, nothing is copied. No picture there: the icon stays.
+
+| Inventory | Folder |
+| --- | --- |
+| ox_inventory | `web/images`, or your `inventory:imagepath` setting |
+| qb-inventory, ps-inventory, lj-inventory, qs-inventory | `html/images` |
+| codem-inventory | `html/itemimages` |
+| origen_inventory | `html/images` |
+| tgiann-inventory | `inventory_images/images` |
+| core_inventory | `html/img` |
+
+- Another folder: set `itemImages` in `config/integrations.lua`, for example `'nui://my_images/items'`. `false` turns pictures off.
+- One pharmacy product: add `image = 'nui://...'` to its line in `config/ems.lua`.
+- A gun that was typed in by hand gets its picture when the name matches the inventory, "Combat Pistol" for example. Picking it from the list always works.
+- ox_inventory: a custom `client.image` on an item is not visible to other scripts on the server. Name the file like the item, or use `itemImages`.
+- The browser MDT gets the pictures through your server, so it needs no extra setup.
 
 ## Your own adapter
 

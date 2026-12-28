@@ -218,7 +218,7 @@ app('pharmacy', {
     paint(w) {
         const all = arr(E().pharmacy), cats = [...new Set(all.map(p => p.category))], q = (w.s.q || '').toLowerCase();
         draw(w, seg('cat', ['All', ...cats].map(c => [c, c]), w.s.f), 'cat');
-        draw(w, cats.filter(c => w.s.f === 'All' || c === w.s.f).map(c => [c, all.filter(p => p.category === c && (p.label + p.category).toLowerCase().includes(q))]).filter(([, l]) => l.length).map(([c, l]) => `<div class="set"><span class="lab">${esc(c)}</span><div class="prods">${l.map(p => `<div class="prod"><span class="tile"><i class="fa-solid fa-${esc(p.icon)}"></i></span><span class="grow"><b class="cut">${esc(p.label)}</b><span class="num">${money(p.price)}</span></span>${btn('give', 'Dispense', '', 'sm primary', p.item)}</div>`).join('')}</div></div>`).join('') || empty('prescription-bottle-medical', 'Nothing with that name.'), 'list');
+        draw(w, cats.filter(c => w.s.f === 'All' || c === w.s.f).map(c => [c, all.filter(p => p.category === c && (p.label + p.category).toLowerCase().includes(q))]).filter(([, l]) => l.length).map(([c, l]) => `<div class="set"><span class="lab">${esc(c)}</span><div class="prods">${l.map(p => `<div class="prod">${pic(p.pics, p.icon)}<span class="grow"><b class="cut">${esc(p.label)}</b><span class="num">${money(p.price)}</span></span>${btn('give', 'Dispense', '', 'sm primary', p.item)}</div>`).join('')}</div></div>`).join('') || empty('prescription-bottle-medical', 'Nothing with that name.'), 'list');
     },
     input: { q(w, v) { w.s.q = v; w.app.paint(w); } },
     on: {

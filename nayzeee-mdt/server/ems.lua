@@ -10,7 +10,14 @@ end
 -- the pharmacy list without items that belong to a script this server does not run
 function Catalogue()
     local out = {}
-    for _, p in ipairs(E.pharmacy) do if not p.needs or Started(p.needs) then out[#out + 1] = p end end
+    for _, p in ipairs(E.pharmacy) do
+        if not p.needs or Started(p.needs) then
+            -- the inventory's picture, or the one the script itself brings
+            local o = { pics = Items.Pics(p.item, p.image, p.needs and ('nui://%s/html/img/items/%s.png'):format(p.needs, p.item)) }
+            for k, v in pairs(p) do o[k] = v end
+            out[#out + 1] = o
+        end
+    end
     return out
 end
 

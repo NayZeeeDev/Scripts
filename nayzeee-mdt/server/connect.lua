@@ -158,7 +158,7 @@ end)
 -- ═══════════════════════════════════════════════════════════
 --  FIREARMS
 -- ═══════════════════════════════════════════════════════════
-local FIND = 'SELECT serial, label, identifier, name, status, note, author, created, updated FROM nzm_weapons'
+local FIND = 'SELECT serial, label, model, identifier, name, status, note, author, created, updated FROM nzm_weapons'
 Action('weapons:list', 'records.view', function(_, d)
     local where, p = {}, {}
     if Has(Weapons.Status, d.filter) then where[1] = 'status = ?' p[1] = d.filter end
@@ -167,7 +167,7 @@ Action('weapons:list', 'records.view', function(_, d)
         where[#where + 1] = '(serial LIKE ? OR name LIKE ? OR label LIKE ?)'
         for _ = 1, 3 do p[#p + 1] = Bridge.Like(q) end
     end
-    return MySQL.query.await(FIND .. (#where > 0 and ' WHERE ' .. table.concat(where, ' AND ') or '') .. ' ORDER BY updated DESC, serial LIMIT 80', p) or {}
+    return Weapons.Pictured(MySQL.query.await(FIND .. (#where > 0 and ' WHERE ' .. table.concat(where, ' AND ') or '') .. ' ORDER BY updated DESC, serial LIMIT 80', p))
 end, { service = 'police' })
 
 -- where a gun has been: the registry, the evidence locker and reports in one list, newest first
@@ -200,7 +200,7 @@ Action('weapons:get', 'records.view', function(me, d)
     local w = MySQL.single.await(FIND .. ' WHERE serial = ?', { serial }) or { serial = serial, status = 'unknown' }
     local other = Weapons.Outside(serial)
     if other then
-        w.label = w.label or other.label
+        w.label, w.model = w.label or other.label, w.model or other.model
         if other.department then w.department = true end
         if w.status == 'unknown' then w.status = Has(Weapons.Status, other.status) and other.status or 'registered' w.source = other.script end
         if other.owner and not w.identifier then
@@ -213,10 +213,12 @@ Action('weapons:get', 'records.view', function(me, d)
         w.photo = MySQL.scalar.await('SELECT photo FROM nzm_citizens WHERE id = ?', { w.identifier })
     end
     if Can(me, 'evidence.view') then
-        w.evidence = MySQL.query.await('SELECT id, label, type, status, officer, created FROM nzm_evidence WHERE label LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(serial), Bridge.Like(serial) })
+        w.evidence = MySQL.query.await('SELECT id, label, item, type, status, officer, created FROM nzm_evidence WHERE label LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(serial), Bridge.Like(serial) })
     end
     if Can(me, 'reports.view') then w.reports = MySQL.query.await('SELECT id, title, type, status, created FROM nzm_reports WHERE title LIKE ? OR body LIKE ? ORDER BY id DESC LIMIT 10', { Bridge.Like(serial), Bridge.Like(serial) }) end
     w.history = history(me, w)
+    Weapons.Pictured({ w })
+    for _, e in ipairs(w.evidence or {}) do if e.item then e.pics = Items.Pics(e.item) end end
     if not Cooldown(('weapon:%s:%s'):format(me.id, serial), 60) then Log(me, 'Checked serial', serial, serial) end
     return w
 end, { service = 'police' })
@@ -234,6 +236,9 @@ Action('weapons:save', 'records.edit', function(me, d)
         serial = serial, label = d.label ~= nil and Str(d.label, 60) or old.label or 'Firearm', identifier = p and p.id or d.identifier == nil and old.identifier or nil, name = p and p.name or d.identifier == nil and old.name or nil,
         status = OneOf(d.status, Weapons.Status, old.status or 'registered'), note = d.note ~= nil and Str(d.note, 400) or old.note, by = me.name
     }
+    -- picked from the inventory's list, or found by the name that was typed
+    local it = Items.IsWeapon(d.model) and Items.Get(d.model)
+    w.model = it and it.name or Items.FindWeapon(w.label) or w.label == old.label and old.model or nil
     Weapons.Save(w)
     if w.status ~= old.status then CreateThread(function() Weapons.Tell(serial, w.status) end) end
     Log(me, old.serial and 'Weapon updated' or 'Weapon registered', ('%s, %s'):format(serial, w.status), serial)
@@ -266,6 +271,7 @@ Action('weapons:scan', 'records.view', function(me)
             if not Cooldown(('found:%s:%s'):format(w.serial, them and them.id or near), 600) then Weapons.Note(w.serial, 'found', 'Carried by ' .. (them and them.name or 'an unknown person'), me.name) end
         else w.status = 'no serial' end
     end
+    for _, w in ipairs(list) do w.pics, w.image = Items.Pics(w.name, w.image), nil end
     Notify(near, 'info', 'Police', me.name .. ' checks your weapons.')
     Log(me, 'Weapons checked', them and them.name or 'Unknown', them and them.id)
     return { name = them and them.name, id = them and them.id, weapons = list }
@@ -275,7 +281,7 @@ exports('RegisterWeapon', function(o)
     local serial = type(o) == 'table' and Weapons.Clean(o.serial) or ''
     if #serial < 3 or not DB.ready then return false end
     local p = o.identifier and Bridge.Person(o.identifier)
-    Weapons.Save({ serial = serial, label = Str(o.label or 'Firearm', 60), identifier = p and p.id, name = p and p.name, status = OneOf(o.status, Weapons.Status, 'registered'), note = Str(o.note, 400), by = Str(o.by or 'Weapon shop', 80), sold = o.by == nil })
+    Weapons.Save({ serial = serial, label = Str(o.label or 'Firearm', 60), model = Items.IsWeapon(o.model) and Str(o.model, 60) or Items.FindWeapon(o.label or ''), identifier = p and p.id, name = p and p.name, status = OneOf(o.status, Weapons.Status, 'registered'), note = Str(o.note, 400), by = Str(o.by or 'Weapon shop', 80), sold = o.by == nil })
     return true
 end)
 exports('GetWeapon', function(serial) return DB.ready and MySQL.single.await(FIND .. ' WHERE serial = ?', { Weapons.Clean(serial) }) or nil end)

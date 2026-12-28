@@ -71,7 +71,8 @@ function form({ title, fields, submit, label = 'Save', wide, danger, draft }) {
             if (!f) return;
             keep();
             if (e.target.dataset.btype) return void (val[k][+e.target.dataset.btype].type = e.target.value);
-            if (e.target.dataset.search) {
+            if (e.target.hasAttribute('data-search')) {
+                if (f.type === 'item') val[k] = { label: e.target.value.trim() };
                 clearTimeout(timer);
                 timer = setTimeout(() => search(k, e.target.value.trim()), 250);
             } else if (e.target.dataset.count) { val[k][+e.target.dataset.count].count = Math.max(1, Math.min(10, +e.target.value || 1)); totals(); }
@@ -85,6 +86,11 @@ function form({ title, fields, submit, label = 'Save', wide, danger, draft }) {
             const box = $(`[data-f="${k}"] .list`, m), f = F[k];
             if (f.type === 'charges') { box.innerHTML = chargeList(q, val[k]); return; }
             if (q.length < 2) { box.innerHTML = ''; return; }
+            if (f.type === 'item') {
+                const l = arr(await api('items:search', { q, weapons: !!f.weapons }, true));
+                box.innerHTML = l.map(x => `<button type="button" class="item" data-pick="${esc(JSON.stringify(x))}">${pic(x.pics, f.weapons ? 'gun' : 'box', f.weapons ? 'wide' : '')}<span class="grow"><b>${esc(x.label)}</b></span></button>`).join('');
+                return;
+            }
             const list = await api('citizens:search', { q }, true);
             box.innerHTML = arr(list).map(p => `<button type="button" class="item" data-pick="${esc(JSON.stringify({ id: p.id, name: p.name, photo: p.photo }))}">${avatar(p.photo, p.name, 'sm')}<span class="grow"><b>${esc(p.name)}</b></span><span class="muted small">${esc(p.dob || '')}</span></button>`).join('') || '<div class="item muted">Nobody found.</div>';
             fillPhotos(box);
@@ -102,7 +108,7 @@ function form({ title, fields, submit, label = 'Save', wide, danger, draft }) {
             if (t.dataset.tag) { const i = val[k].indexOf(t.dataset.tag); i < 0 ? val[k].push(t.dataset.tag) : val[k].splice(i, 1); draw(k); }
             else if (t.dataset.pick) {
                 const p = JSON.parse(t.dataset.pick);
-                if (f.type === 'person') val[k] = p; else if (!val[k].some(x => x.id === p.id)) val[k].push({ ...p, role: f.roles?.[0] });
+                if (f.type === 'person' || f.type === 'item') val[k] = p; else if (!val[k].some(x => x.id === p.id)) val[k].push({ ...p, role: f.roles?.[0] });
                 draw(k);
             } else if (t.dataset.charge) {
                 const c = arr(S.cfg.police?.charges).find(x => x.id === t.dataset.charge), had = val[k].find(x => x.id === c.id);
@@ -142,6 +148,8 @@ function field(f, v) {
         case 'body': return `${lab}<div class="bodyform">${Body.html(v, true)}<div class="stackv">${v.map((x, i) => `<div class="row"><span class="mk s${x.sev}">${i + 1}</span><span class="grow cut">${esc(x.part)}</span><select class="in" style="width:calc(130*var(--u))" data-btype="${i}">${opts(E().injuries, x.type)}</select><button type="button" class="btn sm" data-bsev="${i}" title="Severity">${['', 'Minor', 'Serious', 'Critical'][x.sev]}</button><button type="button" class="btn sm icon" data-drop="${i}"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="muted">Click the body where the patient is hurt.</p>'}</div></div>`;
         case 'plate': return `${lab}<div class="row"><input class="in" style="text-transform:uppercase" maxlength="12" value="${esc(v)}" placeholder="${ph}"><button type="button" class="btn icon" data-near title="Closest vehicle"><i class="fa-solid fa-car-side"></i></button></div>`;
         case 'photos': return `${lab}<div class="stackv">${v.length ? thumbs(v, true) : ''}<button type="button" class="btn sm" data-addphoto style="align-self:flex-start"><i class="fa-solid fa-camera"></i>Add photo</button></div>`;
+        case 'item': return v?.name ? `${lab}<div class="pickbox"><div class="item">${pic(v.pics, f.weapons ? 'gun' : 'box', f.weapons ? 'wide' : '')}<span class="grow"><b>${esc(v.label)}</b></span><button type="button" class="btn sm" data-clear>Change</button></div></div>`
+            : `${lab}<div class="pickbox"><input class="in" style="border:0" data-search="1" placeholder="${esc(f.placeholder || '')}" value="${esc(v?.label || '')}" maxlength="${f.max || 60}"><div class="list"></div></div>`;
         case 'person': return v ? `${lab}<div class="pickbox"><div class="item">${avatar(v.photo, v.name, 'sm')}<span class="grow"><b>${esc(v.name)}</b></span>${f.fixed ? '' : '<button type="button" class="btn sm" data-clear>Change</button>'}</div></div>`
             : `${lab}<div class="pickbox"><input class="in" style="border:0" data-search="1" placeholder="Type a name"><div class="list"></div></div>`;
         case 'people': return `${lab}<div class="pickbox">${v.map((p, i) => `<div class="item">${avatar(p.photo, p.name, 'sm')}<span class="grow"><b>${esc(p.name)}</b></span>${f.roles ? `<select class="in" style="width:calc(130*var(--u))" data-role="${i}">${opts(f.roles, p.role)}</select>` : ''}<button type="button" class="btn sm icon" data-drop="${i}"><i class="fa-solid fa-xmark"></i></button></div>`).join('')}<input class="in" style="border:0" data-search="1" placeholder="Type a name to add"><div class="list"></div></div>`;

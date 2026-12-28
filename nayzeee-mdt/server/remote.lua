@@ -119,7 +119,7 @@ SetHttpHandler(function(req, res)
             for _, e in ipairs(s.events) do if e[1] > since then out[#out + 1] = e end end
             return send(res, 200, { ok = true, seq = s.seq, events = out })
         end
-        local f = file(path == '' and 'index.html' or path)
+        local f = path:match('^item/') and Items.File(path:sub(6)) or file(path == '' and 'index.html' or path)
         if f then return send(res, 200, f.body, f.kind) end
         return send(res, 404, { ok = false })
     end

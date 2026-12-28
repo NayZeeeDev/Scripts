@@ -49,6 +49,8 @@ The live city map is the MDT. Calls run along the bottom, the panel on the right
 
 New permissions: `map.draw`, `pursuit.start`, `stops.use`, `impound.create`, `impound.release`, `cases.view`, `cases.edit`, `cases.delete`, `bulletins.post`, `stats.view`, `staff.file`, `triage.use`. If you keep an older `config.lua`, add them or nobody can use these parts.
 
+**Item pictures** come from your inventory script by themselves, see `INTEGRATIONS.md`.
+
 ## Permissions
 
 `Config.Permissions` holds the lowest grade for every action, per service. Use a table for one job: `{ default = 1, sheriff = 2 }`. `false` turns an action off. Bosses can do everything. The server checks every request.
