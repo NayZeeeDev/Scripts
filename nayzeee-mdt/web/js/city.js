@@ -69,7 +69,7 @@ const City = {
         }
         const on = arr(c.units).some(u => u.id === S.me.id), free = S.units.filter(u => !arr(c.units).some(x => x.id === u.id)), p = s.pursuits.find(x => x.call === c.id);
         draw(w, `<div class="scroll callv" data-s="call"><div class="row"><span class="code ${priorityCls(c)}">${esc(c.code || 'Call')}</span><span class="small sec grow">${ago(c.created)}${c.caller ? ', ' + esc(c.caller) : ''}</span>${btn('call', '', 'xmark', 'sm', '')}</div>
-            <h2>${esc(c.title)}</h2><p class="sec">${esc(c.street || '')}</p>${c.message ? `<p class="prose">${esc(c.message)}</p>` : ''}
+            <h2>${esc(c.title)}</h2><p class="sec">${esc([c.street, c.phone && 'Tel. ' + c.phone, c.reports > 1 && 'reported ' + c.reports + ' times'].filter(Boolean).join(', '))}</p>${c.message ? `<p class="prose">${esc(c.message)}</p>` : ''}
             ${p ? this.chase(p) : ''}
             ${c.plate ? `<button type="button" class="plate" style="align-self:flex-start" data-a="vehicle" data-v="${esc(c.plate)}">${esc(c.plate)}</button>` : ''}
             <div class="row">${on ? btn('leave', 'Leave call', 'right-from-bracket', 'grow') : btn('respond', 'Respond', 'location-arrow', 'primary grow', c.id)}${btn('gps', '', 'location-dot', '', c.x + ',' + c.y)}${can('dispatch.close') ? btn('close', '', 'check', '', c.id) : ''}</div>

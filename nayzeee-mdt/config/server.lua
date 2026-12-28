@@ -10,16 +10,18 @@ Config.Server = {
     },
     webhookName = 'Mobile data terminal',
 
-    -- Fines: 'auto' = nayzeee-billing invoice if it runs, else the bank account.
-    -- 'billing' | 'bank' | 'record' (only write it down)
+    -- Fines: 'auto' = an invoice from the billing script that runs, else the bank account.
+    -- 'nayzeee-billing' | 'okokBilling' | 'tgg-billing' | 'esx_billing' | 'bank' | 'record' (only write it down)
     fines = 'auto',
-    -- Where paid fines go: 'auto' | 'nayzeee-banking' | 'qb-banking' | 'Renewed-Banking' | 'okokBanking' | 'qb-management' | 'esx_addonaccount' | 'none'
+    -- Where paid fines go: 'auto' | 'nayzeee-banking' | 'qb-banking' | 'Renewed-Banking' | 'okokBanking' | 'fd_banking' | 'qb-management' | 'esx_addonaccount'
+    -- | 'op-policejob' | 'nn_policejob' | 'none'
     society = 'auto',
-    -- Jail: 'auto' | 'nayzeee-police' | 'xt-prison' | 'rcore_prison' | 'pickle_prisons' | 'qb-prison' | 'esx_jail' | 'custom' | 'none'
+    -- Jail: 'auto' | 'nayzeee-police' | 'xt-prison' | 'rcore_prison' | 'pickle_prisons' | 'op-policejob' | 'nn_policejob' | 'wasabi_police_v2'
+    -- | 'qb-prison' | 'esx_jail' | 'custom' | 'none'
     jail = 'auto',
-    -- Impound: called when a car is held or given back. data = { plate, owner, lot, fee, holdUntil, reason, officer }
-    -- Use them to tell your garage script. The events nayzeee-mdt:impounded and nayzeee-mdt:released carry the same data,
-    -- and exports['nayzeee-mdt']:IsImpounded(plate) answers true or false.
+    -- Impound: garage scripts are handled in config/integrations.lua. These two are for anything extra you want to do.
+    -- data = { plate, owner, lot, fee, holdUntil, reason, officer }. The events nayzeee-mdt:impounded and nayzeee-mdt:released
+    -- carry the same data, and exports['nayzeee-mdt']:IsImpounded(plate) answers true or false.
     onImpound = function(data)
         -- MySQL.update('UPDATE owned_vehicles SET stored = 2 WHERE plate = ?', { data.plate })
     end,

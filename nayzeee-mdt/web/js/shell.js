@@ -197,7 +197,7 @@ const Shell = {
 
 /* One box for everything: people, plates, records, apps, radio codes and orders like "10-6" or "backup" */
 const Palette = {
-    KIND: { person: ['Person', id => Common.citizen(null, id)], vehicle: ['Vehicle', id => Shell.open('vehicles', { plate: id })], report: ['Report', id => Shell.open('reports', { id })], case: ['Case', id => Shell.open('cases', { id })], warrant: ['Warrant', id => Shell.open('warrants', { id })], bolo: ['BOLO', id => Shell.open('bolos', { id })], evidence: ['Evidence', id => Shell.open('evidence', { id })], care: ['Care report', id => Shell.open('care', { id })], staff: ['Colleague', id => Shell.open('staff', { id })] },
+    KIND: { person: ['Person', id => Common.citizen(null, id)], vehicle: ['Vehicle', id => Shell.open('vehicles', { plate: id })], report: ['Report', id => Shell.open('reports', { id })], weapon: ['Firearm', serial => Shell.open('weapons', { serial })], case: ['Case', id => Shell.open('cases', { id })], warrant: ['Warrant', id => Shell.open('warrants', { id })], bolo: ['BOLO', id => Shell.open('bolos', { id })], evidence: ['Evidence', id => Shell.open('evidence', { id })], care: ['Care report', id => Shell.open('care', { id })], staff: ['Colleague', id => Shell.open('staff', { id })] },
     orders() {
         const o = [], add = (perm, icon, title, words, run) => can(perm) && o.push({ icon, title, words, tag: 'Order', run });
         if (S.me.onDuty) S.cfg.statuses.forEach(s => add('dispatch.view', 'signal', 'Status ' + s.label, s.code + ' status', () => setStatus(s.id)));
@@ -275,6 +275,7 @@ const Common = {
     care: (w, id) => Shell.open('care', { id: +id }),
     xray: (w, id) => Shell.open('xray', { id: +id }),
     exhibit: (w, id) => Shell.open('evidence', { id: +id }),
+    weapon: (w, serial) => Shell.open('weapons', { serial }),
     app: (w, id) => Shell.open(id),
     gps: (w, v) => { const [x, y] = v.split(','); waypoint(x, y); }
 };

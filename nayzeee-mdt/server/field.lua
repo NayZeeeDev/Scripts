@@ -278,20 +278,32 @@ Action('impound:create', 'impound.create', function(me, d)
     local v = Bridge.VehicleByPlate(plate)
     local fee, days = Int(d.fee, 0, Config.Impound.maxFee), Int(d.days, 0, Config.Impound.maxDays)
     local now, removed, model = os.time(), false, v and ModelName(v.model) or 'Not registered'
-    if me.src and Config.Impound.removeVehicle then
+    local ent
+    if me.src then
         local here = posOf(me)
-        for _, ent in ipairs(GetAllVehicles()) do
-            if Plate(GetVehicleNumberPlateText(ent)) == plate and #(GetEntityCoords(ent) - here) < 25.0 then model = ModelName(GetEntityModel(ent)) DeleteEntity(ent) removed = true break end
+        for _, e in ipairs(GetAllVehicles()) do
+            if Plate(GetVehicleNumberPlateText(e)) == plate and #(GetEntityCoords(e) - here) < 25.0 then ent, model = e, ModelName(GetEntityModel(e)) break end
         end
     end
     local data = { plate = plate, owner = v and v.ownerId, reason = Str(d.reason, 160), fee = fee, holdUntil = days > 0 and now + days * 86400 or 0, lot = OneOf(d.lot, Config.Impound.lots, Config.Impound.lots[1]), officer = me.name }
-    data.id = MySQL.insert.await('INSERT INTO nzm_impounds (plate, model, owner_id, owner, reason, lot, fee, hold_until, officer, officer_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        { plate, model, v and v.ownerId, v and v.ownerName, data.reason, data.lot, fee, data.holdUntil, me.name, me.id, now })
+    -- the garage script takes the car if there is one, otherwise the MDT only removes it
+    local took, script = false, nil
+    if v or ent then
+        took, script = Garages.Impound({ plate = v and v.plate or plate, ent = ent, net = ent and NetworkGetNetworkIdFromEntity(ent) or nil, src = me.src, lot = data.lot, fee = fee, hours = days * 24, reason = data.reason, officer = me.name })
+    end
+    if ent and took ~= 'form' and Config.Impound.removeVehicle then
+        if DoesEntityExist(ent) then DeleteEntity(ent) end
+        removed = true
+    end
+    data.id = MySQL.insert.await('INSERT INTO nzm_impounds (plate, model, owner_id, owner, reason, lot, fee, hold_until, officer, officer_id, created, by_script) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        { plate, model, v and v.ownerId, v and v.ownerName, data.reason, data.lot, fee, data.holdUntil, me.name, me.id, now, took and script or nil })
+    data.script = took and script or nil
     TriggerEvent('nayzeee-mdt:impounded', data)
     hook('onImpound', data)
+    Notice.Impound(data)
     Log(me, 'Vehicle impounded', plate, plate)
     Push('refresh', 'impound', { service = 'police' })
-    return { id = data.id, removed = removed }
+    return { id = data.id, removed = removed, form = took == 'form' or nil, script = data.script }
 end, { service = 'police', inGame = true })
 
 Action('impound:release', 'impound.release', function(me, d)
@@ -302,11 +314,13 @@ Action('impound:release', 'impound.release', function(me, d)
     local payment = 'none'
     if d.charge and r.fee > 0 and r.owner_id then payment = Services.Charge({ target = r.owner_id, officer = me.src, job = me.job, amount = r.fee, reason = 'Impound fee ' .. r.plate }) end
     local data = { id = r.id, plate = r.plate, owner = r.owner_id, lot = r.lot, officer = me.name, payment = payment }
+    if r.by_script then data.returned = Garages.Release({ plate = r.plate, src = me.src, lot = r.lot }) end
     TriggerEvent('nayzeee-mdt:released', data)
     hook('onRelease', data)
+    Notice.Release(data)
     Log(me, 'Vehicle released', r.plate, r.plate)
     Push('refresh', 'impound', { service = 'police' })
-    return { payment = payment }
+    return { payment = payment, returned = data.returned, script = r.by_script }
 end, { service = 'police' })
 
 Action('impound:list', 'records.view', function(_, d)

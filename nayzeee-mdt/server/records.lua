@@ -75,6 +75,7 @@ Action('citizens:get', 'records.view', function(me, d)
         photo = e.photo, notes = e.notes, tags = Decode(e.tags), wanted = e.wanted == 1 or e.wanted == true, licences = Bridge.Licences(id), vehicles = vehicles, convictions = convictions,
         warrants = MySQL.query.await('SELECT id, title, status, officer, created, expires FROM nzm_warrants WHERE identifier = ? ORDER BY id DESC LIMIT 30', { id }),
         reports = reports, evidence = evidence,
+        homes = Housing.Of(id), weapons = MySQL.query.await('SELECT serial, label, status FROM nzm_weapons WHERE identifier = ? ORDER BY updated DESC LIMIT 20', { id }),
         bolos = MySQL.query.await('SELECT id, title, status, created FROM nzm_bolos WHERE identifier = ? ORDER BY id DESC LIMIT 10', { id }),
         exhibits = MySQL.scalar.await('SELECT COUNT(*) FROM nzm_evidence e JOIN nzm_reports r ON r.id = e.report_id WHERE r.citizens LIKE ?', { tag })
     }

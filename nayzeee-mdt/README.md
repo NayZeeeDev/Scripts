@@ -40,7 +40,8 @@ The live city map is the MDT. Calls run along the bottom, the panel on the right
 - **Map**: turn units, calls, zones, cameras and hot spots on or off. Drawn zones show on every unit's game map for `Config.Zones.minutes`. Open a person or a car to see where its plates were read.
 - **Traffic stops**: plate, check, outcome in one flow. After `Config.Stops.welfareMinutes` the officer is asked if all is well. No answer sends backup.
 - **Pursuits**: the lead car draws the route on every map. If the lead drops out, the next unit takes over. Ending one can fill in the report.
-- **Impound**: `Config.Impound`. It deletes the car next to the officer and keeps the record. Your garage script has to be told: use `onImpound` and `onRelease` in `config/server.lua`, the server events `nayzeee-mdt:impounded` and `nayzeee-mdt:released`, or `exports['nayzeee-mdt']:IsImpounded(plate)`.
+- **Impound**: `Config.Impound`. The garage script takes the car when one of the supported ones runs, see `INTEGRATIONS.md`. Otherwise the car next to the officer is removed and the MDT keeps the record. `exports['nayzeee-mdt']:IsImpounded(plate)` tells other scripts.
+- **Firearms**: serial numbers, owners and status. "Check a person" reads the guns of whoever stands next to you.
 - **Case boards**: people, cars, reports, evidence, photos and notes tied together with string.
 - **Officer files**: hours, certificates (`Config.Certificates`), commendations and warnings. Warnings are only visible to the officer and command.
 - **Bulletins** and **Insights** for command.
@@ -52,12 +53,16 @@ New permissions: `map.draw`, `pursuit.start`, `stops.use`, `impound.create`, `im
 
 `Config.Permissions` holds the lowest grade for every action, per service. Use a table for one job: `{ default = 1, sheriff = 2 }`. `false` turns an action off. Bosses can do everything. The server checks every request.
 
+## Other scripts
+
+Phones, housing, garages, ambulance and police scripts, dispatch, billing and inventories are found by themselves. The full list, and how sure we are about each one, is in **`INTEGRATIONS.md`**. Settings: `config/integrations.lua`. Type `mdtcheck` in the server console to see what was found.
+
 ## Fines, jail and radio
 
 `config/server.lua` (players cannot read it):
 
-- **Fines**: an invoice through `nayzeee-billing` when it runs, else straight from the bank account into the department society. Not enough money, or offline: on record as unpaid.
-- **Jail**: finds xt-prison, rcore_prison, pickle_prisons, qb-prison or esx_jail. Another script goes in `customJail`. Without one, the sentence is recorded and the officer is told nobody was jailed.
+- **Fines**: an invoice through `nayzeee-billing`, `okokBilling` or `tgg-billing` when one runs, else straight from the bank account into the department society. Not enough money, or offline: on record as unpaid.
+- **Jail**: finds xt-prison, rcore_prison, pickle_prisons, op-policejob, nn_policejob, wasabi_police_v2, qb-prison or esx_jail. Another script goes in `customJail`. Without one, the sentence is recorded and the officer is told nobody was jailed.
 - **Radio**: `nayzeee-radio` or `pma-voice`. Channels are in `Config.Radio`.
 
 The adapters are in `bridge/services.lua`.
@@ -96,7 +101,7 @@ exports['nayzeee-mdt']:CreateCall({
 
 Also: `CloseCall(id)`, `GetCalls(service)`, `GetUnits(service)`, `OnDutyCount(service)`, `IsOfficer(src)`, `IsMedic(src)`, `IsOnDuty(src)`, `GetPursuits()`, `IsImpounded(plate)`.
 
-Scripts that send `cd_dispatch:AddNotification` work as they are. nayzeee-garages and nayzeee-drugselling look for `wasabi_mdt`: if you do not run that script, uncomment `provide 'wasabi_mdt'` at the end of `fxmanifest.lua` and they send their alerts here.
+Scripts made for ps-dispatch, cd_dispatch, qs-dispatch, rcore_dispatch and others work as they are, see `INTEGRATIONS.md`. nayzeee-garages and nayzeee-drugselling look for `wasabi_mdt`: if you do not run that script, uncomment `provide 'wasabi_mdt'` at the end of `fxmanifest.lua` and they send their alerts here.
 
 EMS calls: see `install/nayzeee-ambulance.md`.
 
@@ -128,8 +133,6 @@ The job names in `Config.Departments` must match the jobs of your nayzeee-police
 ## Look
 
 Police is teal, EMS is red. Change either in `Config.Accent`; every card, button and glow follows that colour. `Config.Accent.ems = '#08afa2'` makes both teal.
-
-The desktop shows up to nine app icons on the right. Every player picks their own: open the app grid (top left) and click the pin on an app. Open windows sit in the taskbar, and the screen button next to it hides or restores all of them.
 
 The map opens in the dark Tactical style; players switch to the colour Atlas with the layers button, or set `Config.Map.default = 'atlas'`.
 

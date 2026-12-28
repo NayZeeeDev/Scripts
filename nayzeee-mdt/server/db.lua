@@ -75,7 +75,10 @@ local T = {
     top_speed INT DEFAULT 0, distance INT DEFAULT 0, seconds INT DEFAULT 0, trail MEDIUMTEXT, started INT, ended INT, KEY started (started))]],
 [[CREATE TABLE IF NOT EXISTS nzm_impounds (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12) NOT NULL, model VARCHAR(40), owner_id VARCHAR(80), owner VARCHAR(80), reason VARCHAR(160), lot VARCHAR(40), fee INT DEFAULT 0,
-    hold_until INT DEFAULT 0, status VARCHAR(10) DEFAULT 'held', officer VARCHAR(80), officer_id VARCHAR(80), created INT, released_by VARCHAR(80), released INT, KEY plate (plate, status))]],
+    hold_until INT DEFAULT 0, status VARCHAR(10) DEFAULT 'held', officer VARCHAR(80), officer_id VARCHAR(80), created INT, released_by VARCHAR(80), released INT, by_script VARCHAR(40), KEY plate (plate, status))]],
+[[CREATE TABLE IF NOT EXISTS nzm_weapons (
+    serial VARCHAR(32) NOT NULL PRIMARY KEY, label VARCHAR(60), identifier VARCHAR(80), name VARCHAR(80), status VARCHAR(12) DEFAULT 'registered', note TEXT, author VARCHAR(80),
+    created INT, updated INT, KEY identifier (identifier), KEY status (status, updated))]],
 [[CREATE TABLE IF NOT EXISTS nzm_cases (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), summary TEXT, status VARCHAR(8) DEFAULT 'open', lead_name VARCHAR(80), lead_id VARCHAR(80), board MEDIUMTEXT, rev INT DEFAULT 0,
     created INT, updated INT, KEY status (status, updated))]],
@@ -99,7 +102,7 @@ CreateThread(function()
         if not ok then print('^1[nayzeee-mdt] Could not create a table, run sql/install.sql yourself: ' .. tostring(err) .. '^7') end
     end
     -- columns added after a table was first made
-    for _, c in ipairs({ { 'nzm_chat', 'channel', "VARCHAR(16) NOT NULL DEFAULT 'main'" }, { 'nzm_staff', 'certs', 'TEXT' }, { 'nzm_care', 'injuries', 'TEXT' }, { 'nzm_care', 'vlog', 'TEXT' } }) do
+    for _, c in ipairs({ { 'nzm_chat', 'channel', "VARCHAR(16) NOT NULL DEFAULT 'main'" }, { 'nzm_staff', 'certs', 'TEXT' }, { 'nzm_care', 'injuries', 'TEXT' }, { 'nzm_care', 'vlog', 'TEXT' }, { 'nzm_impounds', 'by_script', 'VARCHAR(40)' } }) do
         if (MySQL.scalar.await('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', { c[1], c[2] }) or 0) == 0 then
             local ok, err = pcall(MySQL.query.await, ('ALTER TABLE %s ADD COLUMN %s %s'):format(c[1], c[2], c[3]))
             if not ok then print(('^1[nayzeee-mdt] Could not add %s.%s: %s^7'):format(c[1], c[2], tostring(err))) end

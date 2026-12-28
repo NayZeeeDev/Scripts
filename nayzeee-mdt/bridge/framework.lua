@@ -147,6 +147,23 @@ function Bridge.GiveItem(src, item, count)
     return p and p.Functions.AddItem and p.Functions.AddItem(item, count) == true or false
 end
 
+-- metadata of an online character, {} on ESX
+function Bridge.Metadata(src)
+    if isESX then return {} end
+    local p = qbPlayer(src)
+    return p and p.PlayerData.metadata or {}
+end
+
+-- what the framework thinks a player carries
+function Bridge.Items(src)
+    if isESX then
+        local p = ESX.GetPlayerFromId(src)
+        return p and p.getInventory and p.getInventory() or {}
+    end
+    local p = qbPlayer(src)
+    return p and p.PlayerData.items or {}
+end
+
 function Bridge.UsableItem(name, fn)
     if isESX then ESX.RegisterUsableItem(name, function(src) fn(src) end)
     elseif isQBX then exports.qbx_core:CreateUseableItem(name, function(src) fn(src) end)

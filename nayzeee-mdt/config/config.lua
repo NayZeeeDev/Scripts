@@ -151,7 +151,18 @@ Config.Dispatch = {
     -- Also turn alerts meant for these scripts into calls here.
     -- They are client events, so each player is limited to a few per minute.
     listen = {
-        ['cd_dispatch:AddNotification'] = true
+        ['cd_dispatch:AddNotification'] = true,
+        ['ps-dispatch:server:notify'] = true,
+        ['rcore_dispatch:server:sendAlert'] = true,
+        ['qs-dispatch:server:CreateDispatchCall'] = true,
+        ['SendAlert:police'] = true            -- origen_police
+    },
+
+    -- Stand in for dispatch scripts you do NOT run: other scripts can keep calling their exports and the alert lands here.
+    -- Does nothing while the real one is started.
+    answerFor = {
+        ['ps-dispatch'] = true, ['cd_dispatch'] = true, ['cd_dispatch3d'] = true, ['qs-dispatch'] = true, ['rcore_dispatch'] = true, ['core_dispatch'] = true,
+        ['tk_dispatch'] = true, ['nn_dispatch'] = true, ['kibra-dispatch'] = true, ['lb-tablet'] = true, ['wasabi_mdt'] = true, ['op-policejob'] = true
     }
 }
 

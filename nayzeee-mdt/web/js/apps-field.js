@@ -53,7 +53,7 @@ app('stops', {
 async function newImpound(plate = '') {
     const I = S.cfg.police.impound;
     const r = await form({ title: 'Impound a vehicle', label: 'Impound', fields: [{ k: 'plate', label: 'Plate', type: 'plate', span: 3, value: plate }, { k: 'lot', label: 'Lot', type: 'select', span: 3, options: I.lots }, { k: 'fee', label: 'Fee', type: 'number', span: 3, value: 500, maxv: I.maxFee }, { k: 'days', label: 'Hold for days, 0 = none', type: 'number', span: 3, value: 0, maxv: I.maxDays }, { k: 'reason', label: 'Reason', max: 160 }], submit: v => api('impound:create', { ...v, fee: +v.fee, days: +v.days }) });
-    if (r) toast('success', 'Vehicle impounded', r.removed ? 'The car was towed away.' : 'It is on record. The car was not next to you.');
+    if (r) toast('success', 'Vehicle impounded', r.form ? 'Now fill in the form of the impound lot.' : r.removed ? 'The car was towed away.' : r.script ? 'It is at the impound lot now.' : 'It is on record. The car was not next to you.');
     return r;
 }
 app('impound', {
@@ -66,7 +66,53 @@ app('impound', {
     live(w, e) { if (e === 'refresh') this.list(w); }, input: { q(w, v) { w.s.q = v; w.app.list(w); } },
     on: {
         f(w, v) { w.s.f = v; w.app.load(w); }, new: () => newImpound(),
-        async out(w, id) { const x = w.s.l.find(q => q.id === +id), hold = x.hold_until > now(); const r = await form({ title: 'Release ' + x.plate, label: 'Release', fields: [x.owner_id && x.fee && { k: 'charge', label: `Charge ${x.owner} the ${money(x.fee)} fee`, type: 'toggle', value: true }, hold && { k: 'early', label: `The hold has ${until(x.hold_until)}. Release it early.`, type: 'toggle' }, { k: 'x', label: '', type: 'note', text: x.reason || 'No reason was written down.' }], submit: v => api('impound:release', { id: x.id, charge: v.charge, early: v.early }) }); if (r) toast('success', 'Released', r.payment === 'paid' ? 'The fee was paid.' : r.payment === 'billed' ? 'An invoice was sent.' : r.payment === 'unpaid' ? 'They could not pay the fee.' : null); }
+        async out(w, id) { const x = w.s.l.find(q => q.id === +id), hold = x.hold_until > now(); const r = await form({ title: 'Release ' + x.plate, label: 'Release', fields: [x.owner_id && x.fee && { k: 'charge', label: `Charge ${x.owner} the ${money(x.fee)} fee`, type: 'toggle', value: true }, hold && { k: 'early', label: `The hold has ${until(x.hold_until)}. Release it early.`, type: 'toggle' }, { k: 'x', label: '', type: 'note', text: x.reason || 'No reason was written down.' }], submit: v => api('impound:release', { id: x.id, charge: v.charge, early: v.early }) }); if (r) toast('success', 'Released', r.payment === 'paid' ? 'The fee was paid.' : r.payment === 'billed' ? 'An invoice was sent.' : r.payment === 'unpaid' ? 'They could not pay the fee.' : r.script && !r.returned ? 'The MDT record is closed. The car waits at the impound lot of the garage script.' : null); }
+    }
+});
+
+/* ---------------- firearms ---------------- */
+async function editWeapon(x = {}) {
+    const r = await form({ title: x.serial && x.author ? 'Firearm ' + x.serial : 'Register a firearm', label: 'Save', fields: [
+        { k: 'serial', label: 'Serial number', span: 3, max: 32, value: x.serial || '' }, { k: 'label', label: 'Model', span: 3, max: 60, value: x.label || '', placeholder: 'Combat Pistol' },
+        { k: 'person', label: 'Registered to', type: 'person', span: 3, value: x.identifier ? { id: x.identifier, name: x.name } : '' }, { k: 'status', label: 'Status', type: 'select', span: 3, options: WS.map(s => [s, cap(s)]), value: WS.includes(x.status) ? x.status : 'registered' },
+        { k: 'note', label: 'Note', type: 'area', max: 400, value: x.note || '' }], submit: v => api('weapons:save', { serial: v.serial, label: v.label, status: v.status, note: v.note, identifier: v.person?.id || false }) });
+    if (r) toast('success', null, 'Saved in the firearms registry.');
+    return r;
+}
+const WS = ['registered', 'stolen', 'seized', 'destroyed'];
+const weaponRow = x => item({ act: 'pick', v: x.serial, lead: '<span class="tile"><i class="fa-solid fa-gun"></i></span>', title: esc(x.serial), sub: esc([x.label, x.name || 'No owner'].filter(Boolean).join(', ')), end: state(x.status) + `<time>${ago(x.updated)}</time>` });
+app('weapons', {
+    title: 'Firearms', sub: 'Serial numbers and owners', icon: 'gun', group: 'Records', perm: 'records.view', service: 'police', refresh: 'weapons',
+    load(w, a) { if (a.serial) return this.show(w, a.serial); if (!w.s.id) this.front(w); },
+    front(w) {
+        w.s.id = null; w.s.f = w.s.f || 'all';
+        draw(w, `<div class="stackv fill"><div class="row">${find('Serial number, owner or model', w.s.q)}${seg('f', [['all', 'All'], ...WS.map(s => [s, cap(s)])], w.s.f)}${Env.remote ? '' : btn('scan', 'Check a person', 'magnifying-glass')}${can('records.edit') ? btn('new', 'Register', 'plus', 'primary') : ''}</div><section class="panel" style="flex:1"><div class="scroll" data-p="list"></div></section></div>`); this.list(w);
+    },
+    async list(w) {
+        const q = w.s.q || '', l = arr(await api('weapons:list', { q, filter: w.s.f === 'all' ? '' : w.s.f })); if (w.s.id) return;
+        draw(w, l.map(weaponRow).join('') || (q.length > 2 ? `${empty('gun', 'Nothing in the registry.')}<div class="row" style="justify-content:center">${btn('pick', 'Look up ' + q.toUpperCase(), 'magnifying-glass', 'sm', q)}</div>` : empty('gun', 'No firearms on file yet.')), 'list');
+    },
+    async show(w, serial) {
+        const x = await api('weapons:get', { serial }); if (!x) return; w.s.id = x.serial; w.s.x = x;
+        const unknown = x.status === 'unknown';
+        draw(w, `<div class="stackv fill"><div class="hero"><span class="tile"><i class="fa-solid fa-gun"></i></span><div class="grow"><span class="lab">${esc(x.label || 'Firearm')}</span><div class="row wrap"><h1 class="num">${esc(x.serial)}</h1>${unknown ? chip('Not registered', 'amber') : state(x.status)}${x.department ? chip('Department weapon', 'teal') : ''}</div></div>${btn('back', 'Back', 'arrow-left', 'sm')}${can('records.edit') ? btn('edit', unknown ? 'Register' : 'Edit', unknown ? 'plus' : 'pen', 'sm') : ''}${can('records.edit') && !unknown && x.status === 'registered' ? btn('mark', 'Seized', 'box-archive', 'sm', 'seized') + btn('mark', 'Stolen', 'triangle-exclamation', 'sm', 'stolen') : ''}</div>
+            <div class="grid" style="flex:1;grid-template-columns:calc(320*var(--u)) minmax(0,1fr) minmax(0,1fr)"><div class="stackv">${panel('Owner', x.identifier ? item({ act: 'citizen', v: x.identifier, lead: avatar(x.photo, x.name), title: esc(x.name), sub: 'Registered owner', end: x.wanted ? chip('Wanted', 'amber') : '' }) : `<div class="item muted">${unknown ? 'This serial number is not on file.' : 'Nobody is registered for it.'}</div>`, { style: 'flex:none' })}
+            ${panel('Details', pad(kv({ Registered: x.created && date(x.created), 'Last change': x.updated && date(x.updated), By: x.author, Source: x.source }) + (x.note ? `<p class="prose">${esc(x.note)}</p>` : '')), { cls: 'grow' })}</div>
+            ${panel('In evidence', `<div class="scroll">${arr(x.evidence).map(e => item({ act: 'exhibit', v: e.id, title: esc(e.label), sub: `#${e.id} ${esc(e.type)}, ${esc(e.officer)}`, end: state(e.status) + `<time>${ago(e.created)}</time>` })).join('') || empty('box-archive', 'No exhibit names this serial number.')}</div>`, { count: arr(x.evidence).length })}
+            ${panel('In reports', `<div class="scroll">${arr(x.reports).map(r => item({ act: 'report', v: r.id, title: esc(r.title), sub: `${esc(r.type)} #${r.id}`, end: state(r.status) + `<time>${ago(r.created)}</time>` })).join('') || empty('file-lines', 'No report names this serial number.')}</div>`, { count: arr(x.reports).length })}</div></div>`);
+    },
+    live(w, e) { if (e === 'refresh') w.s.id ? this.show(w, w.s.id) : this.list(w); }, input: { q(w, v) { w.s.q = v; w.app.list(w); } },
+    on: {
+        f(w, v) { w.s.f = v; w.app.front(w); }, pick: (w, v) => w.app.show(w, v), back: w => w.app.front(w),
+        async new(w) { const r = await editWeapon({ serial: w.s.q && w.s.q.length > 2 ? w.s.q.toUpperCase() : '' }); if (r) w.app.show(w, r.serial); },
+        async edit(w) { const r = await editWeapon(w.s.x); if (r) w.app.show(w, r.serial); },
+        async mark(w, status) { if (await api('weapons:save', { serial: w.s.id, status })) { toast('success', null, `Marked as ${status}.`); w.app.show(w, w.s.id); } },
+        async scan(w) {
+            const r = await api('weapons:scan'); if (!r) return; const l = arr(r.weapons);
+            draw(w, `<div class="stackv fill"><div class="hero"><span class="tile"><i class="fa-solid fa-magnifying-glass"></i></span><div class="grow"><span class="lab">Weapons on this person</span><h1>${esc(r.name || 'Unknown')}</h1></div>${btn('back', 'Back', 'arrow-left', 'sm')}${r.id ? btn('citizen', 'View profile', 'user', 'sm', r.id) : ''}</div>
+                <section class="panel" style="flex:1"><div class="scroll">${l.map(x => item({ ...(x.serial ? { act: 'pick', v: x.serial } : { tag: 'div' }), lead: '<span class="tile"><i class="fa-solid fa-gun"></i></span>', title: esc(x.label), sub: esc([x.serial || 'No serial number', x.owner && 'registered to ' + x.owner].filter(Boolean).join(', ')), end: x.status === 'unknown' ? chip('Not registered', 'amber') : x.status === 'no serial' ? chip('No serial', 'amber') : state(x.status) })).join('') || empty('gun', 'They carry no weapons.')}</div></section></div>`);
+            w.s.id = 'scan';
+        }
     }
 });
 

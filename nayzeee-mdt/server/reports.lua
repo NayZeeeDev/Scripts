@@ -139,6 +139,7 @@ Action('warrants:get', 'warrants.view', function(_, d)
     unpackRow(r, 'charges', 'flags', 'photos')
     if r.status == 'active' and r.expires > 0 and r.expires <= os.time() then r.status = 'expired' end
     r.photo = MySQL.scalar.await('SELECT photo FROM nzm_citizens WHERE id = ?', { r.identifier })
+    r.homes = Housing.Of(r.identifier)
     return r
 end)
 

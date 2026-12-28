@@ -55,6 +55,7 @@ Action('justice:apply', 'charges.apply', function(me, d)
         Notify(target, 'warning', kind == 'jail' and 'You have been sentenced' or 'You have been fined',
             ('%s%s%s for %s'):format(Config.Currency, fine, kind == 'jail' and jail > 0 and (' and %d months'):format(jail) or '', reason))
     end
+    if kind ~= 'record' then Notice.Sentence(p.id, { kind = kind, charges = charges, fine = fine, jail = jail, payment = payment, officer = me.name }) end
     Log(me, kind == 'jail' and 'Sentence' or kind == 'fine' and 'Fine' or 'Criminal record', ('%s: %s'):format(p.name, reason), p.id)
     Webhook('justice', kind == 'jail' and 'Sentence' or 'Charges filed', ('**%s**\n%s\nFine %s%d, jail %d months\nBy %s'):format(p.name, reason, Config.Currency, fine, jail, me.name))
     return { id = id, fine = fine, jail = jail, payment = payment, ref = ref, jailed = jailed, jailScript = Services.JailName() }

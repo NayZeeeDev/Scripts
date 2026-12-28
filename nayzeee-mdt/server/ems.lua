@@ -44,7 +44,7 @@ Action('patients:get', { ems = 'patients.view' }, function(me, d)
     end
     return {
         id = p.id, name = p.name, dob = p.dob, sex = p.sex, phone = p.phone, photo = e.photo, blood = e.blood, allergies = e.allergies, notes = e.med_notes,
-        online = Bridge.SourceOf(id) ~= nil, policy = Policy(id), events = events,
+        online = Bridge.SourceOf(id) ~= nil, policy = Policy(id), events = events, homes = Housing.Of(id), condition = Ambulance.Condition(id),
         care = MySQL.query.await('SELECT id, title, status, narrative, disposition, author, signed_by, created FROM nzm_care WHERE identifier = ? ORDER BY id DESC LIMIT 30', { id }),
         xrays = MySQL.query.await('SELECT id, region, side, finding, status, created FROM nzm_xray WHERE identifier = ? ORDER BY id DESC LIMIT 20', { id })
     }

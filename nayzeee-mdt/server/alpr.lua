@@ -25,6 +25,26 @@ CreateThread(function()
     end
 end)
 
+-- one plate that was read, by our reader or by another script's radar. Returns the reason it is flagged and the log row.
+function ALPR.Seen(me, o)
+    if o.plate == '' then return end
+    local hit, pos = flagOf(o.plate), o.pos
+    if Cooldown(('alpr:%s:%s'):format(me.id, o.plate), Config.ALPR.relog) then return hit end
+    local seen = { plate = o.plate, model = o.model, speed = o.speed, street = o.street, hit = hit, source = o.source, officer = me.name, created = os.time() }
+    MySQL.insert('INSERT INTO nzm_plates (plate, model, source, speed, street, x, y, hit, officer, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        { o.plate, o.model, o.source, o.speed, o.street, pos.x, pos.y, hit, me.name, os.time() })
+    if hit and not Cooldown('alprhit:' .. o.plate, 120) then
+        Push('alpr:hit', { plate = o.plate, model = o.model, reason = hit, street = o.street, by = me.name, x = pos.x, y = pos.y }, { service = 'police', everyone = true })
+        if Config.ALPR.makeCall then
+            Dispatch.Create({
+                service = 'police', code = '10-29', title = 'ALPR hit, ' .. o.plate, message = ('%s. %s read by %s.'):format(hit, o.model, me.name), priority = 1,
+                x = pos.x, y = pos.y, z = pos.z, street = o.street, plate = o.plate, source = 'alpr', caller = me.name
+            })
+        end
+    end
+    return hit, seen
+end
+
 Action('alpr:read', 'alpr.use', function(me, d)
     if not Config.ALPR.enabled or not me.onDuty then return Fail('The reader is off.') end
     local ped = GetPlayerPed(me.src)
@@ -35,23 +55,7 @@ Action('alpr:read', 'alpr.use', function(me, d)
     if #(GetEntityCoords(ped) - pos) > Config.ALPR.range + 30.0 then return { skip = true } end
     local plate = Plate(GetVehicleNumberPlateText(ent))
     if plate == '' then return { skip = true } end
-    local hit = flagOf(plate)
-    local seen
-    if not Cooldown(('alpr:%s:%s'):format(me.id, plate), Config.ALPR.relog) then
-        local model, speed, street = ModelName(GetEntityModel(ent)), Speed(ent), Str(d.street, 80)
-        seen = { plate = plate, model = model, speed = speed, street = street, hit = hit, source = d.side == 'rear' and 'alpr rear' or 'alpr front', officer = me.name, created = os.time() }
-        MySQL.insert('INSERT INTO nzm_plates (plate, model, source, speed, street, x, y, hit, officer, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            { plate, model, d.side == 'rear' and 'alpr rear' or 'alpr front', speed, street, pos.x, pos.y, hit, me.name, os.time() })
-        if hit and not Cooldown('alprhit:' .. plate, 120) then
-            Push('alpr:hit', { plate = plate, model = model, reason = hit, street = street, by = me.name, x = pos.x, y = pos.y }, { service = 'police', everyone = true })
-            if Config.ALPR.makeCall then
-                Dispatch.Create({
-                    service = 'police', code = '10-29', title = 'ALPR hit, ' .. plate, message = ('%s. %s read by %s.'):format(hit, model, me.name), priority = 1,
-                    x = pos.x, y = pos.y, z = pos.z, street = street, plate = plate, source = 'alpr', caller = me.name
-                })
-            end
-        end
-    end
+    local hit, seen = ALPR.Seen(me, { plate = plate, model = ModelName(GetEntityModel(ent)), speed = Speed(ent), street = Str(d.street, 80), source = d.side == 'rear' and 'alpr rear' or 'alpr front', pos = pos })
     return { plate = plate, hit = hit, seen = seen }
 end, { service = 'police', inGame = true })
 

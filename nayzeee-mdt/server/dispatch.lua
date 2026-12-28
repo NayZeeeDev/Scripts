@@ -10,7 +10,7 @@ local function public(c)
     table.sort(units, function(a, b) return a.name < b.name end)
     return {
         id = c.id, service = c.service, code = c.code, title = c.title, message = c.message, priority = c.priority, x = c.x, y = c.y, z = c.z, street = c.street,
-        caller = c.caller, plate = c.plate, source = c.source, created = c.created, panic = c.panic, units = units, notes = c.notes, first = c.first, arrived = c.arrived, canReply = c.callerSrc ~= nil or nil
+        caller = c.caller, plate = c.plate, source = c.source, created = c.created, panic = c.panic, units = units, notes = c.notes, first = c.first, arrived = c.arrived, phone = c.phone, reports = c.reports, canReply = c.callerSrc ~= nil or nil
     }
 end
 Dispatch.Public = public
@@ -41,7 +41,8 @@ function Dispatch.Create(o)
     local c = {
         service = OneOf(o.service, { 'police', 'ems', 'all' }, 'police'), code = Str(o.code, 12), title = Str(o.title, 90), message = Str(o.message, 400),
         priority = Int(o.priority or 2, 1, 3), x = x + 0.0, y = y + 0.0, z = (tonumber(o.z) or 0) + 0.0, street = Str(o.street, 80), caller = Str(o.caller, 60),
-        plate = o.plate and Plate(o.plate) or nil, source = Str(o.source or 'system', 24), created = os.time(), panic = o.panic == true or nil, units = {}, notes = {}
+        plate = o.plate and Plate(o.plate) or nil, source = Str(o.source or 'system', 24), created = os.time(), panic = o.panic == true or nil, units = {}, notes = {},
+        phone = o.phone and Str(o.phone, 20) or nil, key = o.key and Str(o.key, 60) or nil
     }
     if c.title == '' then c.title = 'Dispatch call' end
     c.touched = c.created
@@ -201,6 +202,7 @@ Action('dispatch:reply', 'dispatch.view', function(me, d)
     if text == '' then return Fail('Write a message first.') end
     if Cooldown('reply:' .. me.id, 2) then return Fail('Wait a moment.') end
     Notify(c.callerSrc, 'info', me.service == 'ems' and 'Ambulance dispatch' or 'Police dispatch', text)
+    Notice.Reply(c, me.service, text)
     if #c.notes >= 30 then table.remove(c.notes, 1) end
     c.notes[#c.notes + 1] = { by = me.name .. ' to caller', text = text, at = os.time() }
     changed(c)
@@ -216,6 +218,13 @@ Action('dispatch:status', 'dispatch.view', function(me, d)
     TriggerClientEvent('nzm:status', me.src, me.status, me.call and calls[me.call] and public(calls[me.call]) or nil)
     Push('units', nil, { service = me.service })
 end)
+
+-- an open call for this service close to a spot, not older than so many seconds
+function Dispatch.Near(service, pos, range, age, key)
+    for _, c in pairs(calls) do
+        if (c.service == service or c.service == 'all') and os.time() - c.created <= age and (not key or c.key == key or c.title == key) and #(vector2(pos.x, pos.y) - vector2(c.x, c.y)) <= range then return c end
+    end
+end
 
 local function selfCall(me, o)
     local pos = GetEntityCoords(GetPlayerPed(me.src))
@@ -338,6 +347,26 @@ local function fromExternal(o, source)
     })
 end
 
+-- an alert from another script. The same thing reported again nearby counts up on the open call instead of making a new one.
+function Alerts.In(o)
+    if type(o) ~= 'table' or not DB.ready then return nil end
+    local service = o.service or Alerts.Service(o.jobs)
+    if not service then return nil end                       -- meant for a job without a department here
+    local pos = o.coords
+    if (type(pos) ~= 'table' and type(pos) ~= 'vector3' and type(pos) ~= 'vector2') or not tonumber(pos.x) or not tonumber(pos.y) then return nil end
+    local title = Str(o.title, 90)
+    local same = Dispatch.Near(service, pos, 80.0, 90, o.key or title)
+    if same and same.source == 'external' then
+        same.reports, same.touched = (same.reports or 1) + 1, os.time()
+        changed(same)
+        return same.id
+    end
+    return Dispatch.Create({
+        service = service, code = o.code, title = title, message = o.message, priority = PRIO[o.priority] or tonumber(o.priority), x = pos.x, y = pos.y, z = type(pos) ~= 'vector2' and pos.z or 0,
+        street = o.street, plate = o.plate, caller = o.caller, source = 'external', key = o.key
+    })
+end
+
 -- exports['nayzeee-mdt']:CreateCall({ service = 'police'|'ems'|'all', title, message, code, priority = 1..3, coords, street, plate }) -> id
 -- Works from any thread; the id is only returned when the caller can wait for the database.
 local function createCall(o) return fromExternal(o, 'export') end
@@ -361,13 +390,29 @@ AddEventHandler('wasabi_mdt:createExternalDispatch', function(o)
     CreateThread(function() fromExternal(o, 'external') end)
 end)
 
-for event, on in pairs(Config.Dispatch.listen or {}) do
+-- a player's game may send four alerts in twenty seconds
+local sent = {}
+local function tooMany(src)
+    local now, r = os.time(), sent[src]
+    if not r or now - r.at >= 20 then r = { at = now, n = 0 } sent[src] = r end
+    r.n = r.n + 1
+    return r.n > 4
+end
+AddEventHandler('playerDropped', function() sent[source] = nil end)
+
+local listen = { ['nzm:alert'] = true }
+for event, on in pairs(Config.Dispatch.listen or {}) do listen[event] = on end
+for event, on in pairs(listen) do
     if on then
         RegisterNetEvent(event, function(o)
             local src = tonumber(source)
-            if type(o) ~= 'table' or not DB.ready or Started('nayzeee-police') then return end   -- it hears the same event and sends the call here
-            if src and src > 0 and Cooldown(('ext:%s:%s'):format(src, math.floor(os.time() / 20) % 3), 20) then return end
-            fromExternal(o, 'external')
+            if type(o) ~= 'table' or not DB.ready then return end
+            if event == 'cd_dispatch:AddNotification' and Started('nayzeee-police') then return end   -- it hears the same event and sends the call here
+            if src and src > 0 and tooMany(src) then return end
+            local convert = Alerts.Convert[event]
+            if not convert then return fromExternal(o, 'external') end
+            local ok, alert = pcall(convert, o)
+            if ok then Alerts.In(alert) end
         end)
     end
 end
