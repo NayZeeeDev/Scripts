@@ -2,7 +2,7 @@
 local T = {
 [[CREATE TABLE IF NOT EXISTS nzm_staff (
     id VARCHAR(80) NOT NULL PRIMARY KEY, name VARCHAR(80), job VARCHAR(40), grade INT DEFAULT 0, grade_label VARCHAR(60),
-    callsign VARCHAR(12), photo VARCHAR(255), on_duty TINYINT DEFAULT 1, status VARCHAR(16) DEFAULT 'available', minutes INT DEFAULT 0, seen INT DEFAULT 0,
+    callsign VARCHAR(12), photo VARCHAR(255), on_duty TINYINT DEFAULT 1, status VARCHAR(16) DEFAULT 'available', minutes INT DEFAULT 0, seen INT DEFAULT 0, certs TEXT,
     KEY job (job))]],
 [[CREATE TABLE IF NOT EXISTS nzm_citizens (
     id VARCHAR(80) NOT NULL PRIMARY KEY, photo VARCHAR(255), notes TEXT, tags TEXT, wanted TINYINT DEFAULT 0,
@@ -46,7 +46,7 @@ local T = {
 [[CREATE TABLE IF NOT EXISTS nzm_care (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identifier VARCHAR(80) NOT NULL, name VARCHAR(80), title VARCHAR(120), narrative MEDIUMTEXT, vitals TEXT, treatment TEXT,
     disposition VARCHAR(40), location VARCHAR(120), photos TEXT, status VARCHAR(8) DEFAULT 'draft', author VARCHAR(80), author_id VARCHAR(80),
-    signed_by VARCHAR(80), signed_at INT, created INT, updated INT, KEY identifier (identifier), KEY status (status))]],
+    signed_by VARCHAR(80), signed_at INT, created INT, updated INT, injuries TEXT, vlog TEXT, KEY identifier (identifier), KEY status (status))]],
 [[CREATE TABLE IF NOT EXISTS nzm_addenda (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, care_id INT NOT NULL, author VARCHAR(80), author_id VARCHAR(80), body TEXT, created INT, KEY care_id (care_id))]],
 [[CREATE TABLE IF NOT EXISTS nzm_beds (
@@ -62,7 +62,32 @@ local T = {
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), body MEDIUMTEXT, author VARCHAR(80), updated INT)]],
 [[CREATE TABLE IF NOT EXISTS nzm_log (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8), author VARCHAR(80), author_id VARCHAR(80), action VARCHAR(40), subject VARCHAR(160), target VARCHAR(80), created INT,
-    KEY service (service, id), KEY target (target))]]
+    KEY service (service, id), KEY target (target))]],
+[[CREATE TABLE IF NOT EXISTS nzm_shifts (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, staff_id VARCHAR(80) NOT NULL, service VARCHAR(8), started INT, ended INT, KEY staff_id (staff_id, ended))]],
+[[CREATE TABLE IF NOT EXISTS nzm_staff_notes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, staff_id VARCHAR(80) NOT NULL, kind VARCHAR(16), text TEXT, author VARCHAR(80), author_id VARCHAR(80), created INT, KEY staff_id (staff_id))]],
+[[CREATE TABLE IF NOT EXISTS nzm_stops (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12), model VARCHAR(40), reason VARCHAR(80), outcome VARCHAR(24), note TEXT, street VARCHAR(80), x FLOAT, y FLOAT,
+    officer VARCHAR(80), officer_id VARCHAR(80), identifier VARCHAR(80), name VARCHAR(80), started INT, ended INT, KEY plate (plate), KEY officer_id (officer_id))]],
+[[CREATE TABLE IF NOT EXISTS nzm_pursuits (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12), model VARCHAR(40), reason VARCHAR(120), outcome VARCHAR(40), note TEXT, lead_name VARCHAR(80), units TEXT,
+    top_speed INT DEFAULT 0, distance INT DEFAULT 0, seconds INT DEFAULT 0, trail MEDIUMTEXT, started INT, ended INT, KEY started (started))]],
+[[CREATE TABLE IF NOT EXISTS nzm_impounds (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12) NOT NULL, model VARCHAR(40), owner_id VARCHAR(80), owner VARCHAR(80), reason VARCHAR(160), lot VARCHAR(40), fee INT DEFAULT 0,
+    hold_until INT DEFAULT 0, status VARCHAR(10) DEFAULT 'held', officer VARCHAR(80), officer_id VARCHAR(80), created INT, released_by VARCHAR(80), released INT, KEY plate (plate, status))]],
+[[CREATE TABLE IF NOT EXISTS nzm_cases (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), summary TEXT, status VARCHAR(8) DEFAULT 'open', lead_name VARCHAR(80), lead_id VARCHAR(80), board MEDIUMTEXT, rev INT DEFAULT 0,
+    created INT, updated INT, KEY status (status, updated))]],
+[[CREATE TABLE IF NOT EXISTS nzm_bulletins (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8), title VARCHAR(120), body TEXT, kind VARCHAR(10), author VARCHAR(80), author_id VARCHAR(80), created INT, expires INT DEFAULT 0, KEY service (service, id))]],
+[[CREATE TABLE IF NOT EXISTS nzm_reads (
+    bulletin_id INT NOT NULL, staff_id VARCHAR(80) NOT NULL, name VARCHAR(80), at INT, PRIMARY KEY (bulletin_id, staff_id))]],
+[[CREATE TABLE IF NOT EXISTS nzm_incidents (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), x FLOAT, y FLOAT, street VARCHAR(80), status VARCHAR(8) DEFAULT 'open', author VARCHAR(80), created INT, closed INT)]],
+[[CREATE TABLE IF NOT EXISTS nzm_triage (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, incident INT NOT NULL, tag INT, colour VARCHAR(8), name VARCHAR(80), identifier VARCHAR(80), note VARCHAR(200), place VARCHAR(80), hospital VARCHAR(80),
+    status VARCHAR(8) DEFAULT 'scene', medic VARCHAR(80), created INT, updated INT, KEY incident (incident))]]
 }
 
 DB = { ready = false }
@@ -74,9 +99,11 @@ CreateThread(function()
         if not ok then print('^1[nayzeee-mdt] Could not create a table, run sql/install.sql yourself: ' .. tostring(err) .. '^7') end
     end
     -- columns added after a table was first made
-    if (MySQL.scalar.await('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = "nzm_chat" AND COLUMN_NAME = "channel"') or 0) == 0 then
-        local ok, err = pcall(MySQL.query.await, "ALTER TABLE nzm_chat ADD COLUMN channel VARCHAR(16) NOT NULL DEFAULT 'main'")
-        if not ok then print('^1[nayzeee-mdt] Could not add nzm_chat.channel: ' .. tostring(err) .. '^7') end
+    for _, c in ipairs({ { 'nzm_chat', 'channel', "VARCHAR(16) NOT NULL DEFAULT 'main'" }, { 'nzm_staff', 'certs', 'TEXT' }, { 'nzm_care', 'injuries', 'TEXT' }, { 'nzm_care', 'vlog', 'TEXT' } }) do
+        if (MySQL.scalar.await('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', { c[1], c[2] }) or 0) == 0 then
+            local ok, err = pcall(MySQL.query.await, ('ALTER TABLE %s ADD COLUMN %s %s'):format(c[1], c[2], c[3]))
+            if not ok then print(('^1[nayzeee-mdt] Could not add %s.%s: %s^7'):format(c[1], c[2], tostring(err))) end
+        end
     end
     if (MySQL.scalar.await('SELECT COUNT(*) FROM nzm_protocols') or 0) == 0 then
         for _, p in ipairs(Config.EMS.protocols or {}) do

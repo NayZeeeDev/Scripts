@@ -10,7 +10,7 @@ local function public(c)
     table.sort(units, function(a, b) return a.name < b.name end)
     return {
         id = c.id, service = c.service, code = c.code, title = c.title, message = c.message, priority = c.priority, x = c.x, y = c.y, z = c.z, street = c.street,
-        caller = c.caller, plate = c.plate, source = c.source, created = c.created, panic = c.panic, units = units, notes = c.notes
+        caller = c.caller, plate = c.plate, source = c.source, created = c.created, panic = c.panic, units = units, notes = c.notes, first = c.first, arrived = c.arrived, canReply = c.callerSrc ~= nil or nil
     }
 end
 Dispatch.Public = public
@@ -20,9 +20,15 @@ local function save(c)
 end
 
 local function changed(c)
+    for _, u in pairs(c.units) do      -- for the response times
+        c.first = c.first or os.time()
+        if u.status == 'onscene' then c.arrived = c.arrived or os.time() end
+    end
     save(c)
     Push('call', public(c), { service = c.service, everyone = true })
 end
+
+Dispatch.Changed = changed
 
 local function sees(me, c) return c.service == 'all' or c.service == me.service end
 
@@ -187,6 +193,19 @@ Action('dispatch:note', 'dispatch.view', function(me, d)
     changed(c)
 end)
 
+-- text back to the person who called 911
+Action('dispatch:reply', 'dispatch.view', function(me, d)
+    local c, text = callFor(me, d), Str(d.text, 240)
+    if not c then return Fail('That call is closed.') end
+    if not c.callerSrc or not GetPlayerName(c.callerSrc) then return Fail('The caller cannot be reached.') end
+    if text == '' then return Fail('Write a message first.') end
+    if Cooldown('reply:' .. me.id, 2) then return Fail('Wait a moment.') end
+    Notify(c.callerSrc, 'info', me.service == 'ems' and 'Ambulance dispatch' or 'Police dispatch', text)
+    if #c.notes >= 30 then table.remove(c.notes, 1) end
+    c.notes[#c.notes + 1] = { by = me.name .. ' to caller', text = text, at = os.time() }
+    changed(c)
+end)
+
 Action('dispatch:status', 'dispatch.view', function(me, d)
     if not TONES[d.status] then return Fail('Unknown status.') end
     if not me.onDuty then return Fail('Go on duty first.') end
@@ -280,7 +299,8 @@ for name, c in pairs(Config.Dispatch.commands or {}) do
         if text == '' then return Notify(src, 'warning', c.title, ('Write what happened: /%s your message'):format(name)) end
         if Cooldown('civ:' .. src, Config.Dispatch.commandCooldown) then return Notify(src, 'warning', c.title, 'You just called. Wait a moment.') end
         local p, pos = Bridge.Player(src), GetEntityCoords(GetPlayerPed(src))
-        Dispatch.Create({ service = c.service, code = c.code, title = c.title, message = text, priority = c.priority, x = pos.x, y = pos.y, z = pos.z, caller = p and p.name, source = '911' })
+        local id = Dispatch.Create({ service = c.service, code = c.code, title = c.title, message = text, priority = c.priority, x = pos.x, y = pos.y, z = pos.z, caller = p and p.name, source = '911' })
+        if id and Dispatch.calls[id] then Dispatch.calls[id].callerSrc = src Dispatch.Changed(Dispatch.calls[id]) end
         Notify(src, 'success', c.title, 'Your call has been sent. Help is on the way.')
     end, false)
 end

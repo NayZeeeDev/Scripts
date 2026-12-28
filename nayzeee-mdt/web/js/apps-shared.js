@@ -1,7 +1,7 @@
 // Dispatch, chat, radio, codes, roster, settings: the same for police and EMS.
 
 /* ---------------- shared pieces ---------------- */
-async function setStatus(status) { if (await api('dispatch:status', { status })) { S.me.status = status; Shell.me(); Cad.me(); } else Shell.me(); }
+async function setStatus(status) { if (await api('dispatch:status', { status })) { S.me.status = status; Shell.me(); Cad.me(); City.w && City.paint(); } else Shell.me(); }
 async function askBackup() {
     const r = await form({
         title: 'Request backup', label: 'Send request', fields: [
@@ -60,72 +60,6 @@ async function newCall(pos) {
 }
 
 /* ---------------- dispatch ---------------- */
-app('dispatch', {
-    title: 'Dispatch', sub: 'Calls and live map', icon: 'tower-broadcast', group: 'Operations', perm: 'dispatch.view', badge: () => S.calls.length,
-    async load(w, a) {
-        const s = w.s;
-        s.f = s.f || 'all';
-        if (!s.map) {
-            draw(w, `<div class="grid fill" style="grid-template-columns:calc(330*var(--u)) minmax(0,1fr) calc(290*var(--u))">
-                <section class="panel"><header><h3>Calls</h3><span class="count" data-p="n"></span><span class="grow"></span><span data-p="seg"></span></header><div class="scroll" data-p="list"></div></section>
-                <div class="panel" style="position:relative"><div data-map style="flex:1"></div><div class="mapbar">${can('dispatch.create') ? btn('new', 'New call', 'plus', 'primary') : ''}</div></div>
-                <div class="stackv fill"><div data-p="side" class="stackv" style="flex:1"></div>${can('radio.use') ? '<div data-p="radio" class="quickradio"></div>' : ''}</div></div>`);
-            this.radio(w);
-            s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map'), onPick: (x, y) => s.placing && (s.placing = false, newCall({ x, y })) });
-        }
-        const r = await api('dispatch:board');
-        if (!r) return;
-        S.calls = arr(r.calls); S.units = arr(r.units); s.others = arr(r.others);
-        if (a.call) { s.id = a.call; }
-        this.paint(w);
-        const c = S.calls.find(x => x.id === s.id);
-        if (c && a.call) s.map.go(c.x, c.y, 9);
-    },
-    async radio(w) { if (!can('radio.use')) return; const r = await api('radio:board', {}, true); if (r) draw(w, panel('Radio', `<div class="scroll">${channelRows(r)}</div>`, { right: chip(r.mine ? freq(r.mine) + ' MHz' : 'Off air', r.mine ? 'green' : '') }), 'radio'); },
-    paint(w) {
-        const s = w.s;
-        const c = S.calls.find(x => x.id === s.id);
-        if (!c) s.id = null;
-        draw(w, String(S.calls.length), 'n');
-        draw(w, callSeg('filter', s.f), 'seg');
-        draw(w, callList(s.f, s.id), 'list');
-        const on = arr(c?.units).some(u => u.id === S.me.id);
-        const free = S.units.filter(u => !arr(c?.units).some(x => x.id === u.id));
-        const units = S.units.map(u => { const st = statusOf(u.status); return item({ tag: 'div', lead: avatar(u.photo, u.name, 'sm'), title: esc(u.name), sub: esc([u.callsign, u.grade].filter(Boolean).join(', ')), end: chip(st.label, st.tone) }); }).join('') || empty('users', 'Nobody is on duty.');
-        draw(w, c ? `<section class="panel" style="flex:1"><header><span class="code ${priorityCls(c)}">${esc(c.code || 'Call')}</span><span class="grow"></span>${btn('call', '', 'xmark', 'sm', '')}</header><div class="scroll in-pad stackv" style="padding:calc(14*var(--u))" data-s="call">
-                <div><b style="font-size:calc(15*var(--u));font-weight:700">${esc(c.title)}</b><div class="small sec">${esc(c.street || '')}</div></div>
-                ${c.message ? `<p class="prose">${esc(c.message)}</p>` : ''}
-                ${kv({ Priority: ['', 'High', 'Normal', 'Low'][c.priority], Received: ago(c.created), Caller: c.caller })}
-                ${c.plate ? `<button type="button" class="plate" style="align-self:flex-start" data-a="vehicle" data-v="${esc(c.plate)}">${esc(c.plate)}</button>` : ''}
-                <div class="row">${on ? btn('leave', 'Leave call', 'right-from-bracket', 'grow') : btn('respond', 'Respond', 'location-arrow', 'primary grow', c.id)}${btn('gps', '', 'location-dot', '', c.x + ',' + c.y)}</div>
-                <div><span class="lab">Units on this call</span>${arr(c.units).map(u => `<div class="row" style="padding:calc(4*var(--u)) 0"><span class="dot ${statusOf(u.status).tone}"></span><span class="grow cut">${esc([u.callsign, u.name].filter(Boolean).join(' '))}</span><span class="small sec">${esc(statusOf(u.status).label)}</span>${can('dispatch.assign') && u.id !== S.me.id ? btn('assign', '', 'xmark', 'sm', u.id) : ''}</div>`).join('') || '<span class="sec">None yet.</span>'}
-                ${can('dispatch.assign') && free.length ? `<select class="in" style="margin-top:calc(8*var(--u))" data-a="assign">${opts([['', 'Assign a unit'], ...free.map(u => [u.id, [u.callsign, u.name].filter(Boolean).join(' ')])], '')}</select>` : ''}</div>
-                <div><span class="lab">Notes</span>${arr(c.notes).map(n => `<p style="margin-bottom:calc(6*var(--u))"><b style="font-weight:600">${esc(n.by)}</b> <span class="muted small">${clock(n.at)}</span><br><span class="sec">${esc(n.text)}</span></p>`).join('')}<div class="row"><input class="in" data-note data-enter="note" placeholder="Add a note" maxlength="240">${btn('note', '', 'plus')}</div></div>
-                ${can('dispatch.close') ? btn('close', 'Close call', 'check', 'block') : ''}</div></section>`
-            : panel('Units on duty', `<div class="scroll" data-s="units">${units}</div>`, { count: S.units.length, cls: 'grow' }) + (arr(s.others).length ? panel(S.service === 'police' ? 'EMS' : 'Police', `<div class="scroll" style="max-height:calc(200*var(--u))">${arr(s.others).map(u => item({ tag: 'div', title: esc(u.name), sub: esc(u.grade), end: chip(statusOf(u.status).label, statusOf(u.status).tone) })).join('')}</div>`, { count: s.others.length }) : ''), 'side');
-        s.map.set(callPins(s.id, c => { s.id = c.id; this.paint(w); }));
-    },
-    leave(w) { w.s.map?.destroy(); },
-    live(w, e) {
-        if (!w.s.map) return;
-        if (e === 'radio') return this.radio(w);
-        if (e === 'pos') w.s.map.set(callPins(w.s.id, c => { w.s.id = c.id; this.paint(w); }));
-        else if (/^call|^units/.test(e) && !w.body.querySelector('input:focus')) this.paint(w);
-    },
-    on: {
-        filter(w, v) { w.s.f = v; w.app.paint(w); },
-        call(w, v) { w.s.id = +v || null; w.app.paint(w); const c = S.calls.find(x => x.id === w.s.id); if (c) w.s.map.go(c.x, c.y); },
-        new(w) { w.s.placing = true; toast('info', 'New call', 'Click the map where it is happening.'); },
-        async respond(w, id) { if (await api('dispatch:respond', { id: +id })) w.app.paint(w); },
-        async tune(w, f) { if (await api('radio:set', { freq: +f })) setTimeout(() => w.app.radio(w), 320); },
-        leave: () => api('dispatch:leave'),
-        assign(w, unit) { if (unit) api('dispatch:assign', { id: w.s.id, unit }); },
-        async note(w) { const el = $('[data-note]', w.body); if (await api('dispatch:note', { id: w.s.id, text: el.value })) { el.blur(); w.app.paint(w); } },
-        async close(w) { if (await ask('Close call', 'Units on it go back to available.', 'Close call', false)) api('dispatch:close', { id: w.s.id }); }
-    }
-});
-
-/* ---------------- department chat ---------------- */
 app('chat', {
     title: 'Team chat', sub: 'Department messages', icon: 'comments', group: 'Operations', perm: 'chat.use',
     async load(w) {
@@ -213,19 +147,33 @@ app('codes', {
 });
 
 app('staff', {
-    get title() { return S.service === 'ems' ? 'Medics' : 'Officers'; }, sub: 'Department roster', icon: 'id-badge', group: 'Department', perm: 'staff.view',
-    async load(w) { w.s.list = arr(await api('staff:list')); draw(w, `<div class="stackv fill"><div class="row">${find('Name, callsign or rank')}</div>${`<section class="panel" style="flex:1"><div class="scroll" data-p="list"></div></section>`}</div>`); this.input.q(w, ''); },
-    input: {
-        q(w, v) {
-            w.s.q = v;
-            draw(w, w.s.list.filter(p => [p.name, p.callsign, p.grade, p.short].join(' ').toLowerCase().includes(v.toLowerCase())).map(p => { const st = statusOf(p.status); return item({
-                tag: 'div', lead: avatar(p.photo, p.name), title: esc(p.name), sub: esc([p.short, p.grade].filter(Boolean).join(', ')),
-                end: `<span class="sec small num" style="width:calc(110*var(--u))">${Math.floor(p.minutes / 60)}h on duty</span><span style="width:calc(80*var(--u))">${p.callsign ? chip(p.callsign, 'teal') : ''}</span><span style="width:calc(110*var(--u));text-align:right">${p.onDuty ? chip(st.label, st.tone) : `<span class="muted small">${p.online ? 'Off duty' : ago(p.seen)}</span>`}</span>${p.id === S.me.id || can('staff.manage') ? btn('edit', '', 'pen', 'sm', p.id) : ''}`
-            }); }).join('') || empty('users', 'Nobody with that name.'), 'list');
-        }
+    get title() { return S.service === 'ems' ? 'Medics' : 'Officers'; }, sub: 'Roster and personal files', icon: 'id-badge', group: 'Department', perm: 'staff.view',
+    async load(w, a = {}) {
+        if (!w.s.ready) { w.s.ready = true; draw(w, split(this.title, '')); draw(w, find('Name, callsign or rank'), 'tools'); }
+        await this.pull(w); if (a.id) this.show(w, a.id);
     },
-    live(w, e) { if (e === 'units' && w.s.list && !w.body.contains(document.activeElement)) this.load(w); },
-    on: { edit(w, id) { editStaff(w.s.list.find(p => p.id === id)).then(r => r && w.app.load(w)); } }
+    async pull(w) { w.s.l = arr(await api('staff:list')); this.rows(w); },
+    rows(w) {
+        const q = (w.s.q || '').toLowerCase(), l = w.s.l.filter(p => [p.name, p.callsign, p.grade, p.short].join(' ').toLowerCase().includes(q)).sort((a, b) => b.onDuty - a.onDuty);
+        draw(w, String(l.length), 'n');
+        draw(w, l.map(p => { const st = statusOf(p.status); return item({ act: 'pick', v: p.id, on: p.id === w.s.id, lead: avatar(p.photo, p.name), title: esc(p.name), sub: esc([p.callsign, p.short, p.grade].filter(Boolean).join(', ')), end: p.onDuty ? chip(st.label, st.tone) : `<span class="muted small">${p.online ? 'Off duty' : ago(p.seen)}</span>` }); }).join('') || empty('users', 'Nobody with that name.'), 'list');
+    },
+    async show(w, id) {
+        const p = await api('staff:get', { id }); if (!p) return; w.s.id = id; w.s.p = p; this.rows(w); const st = statusOf(p.status), K = { commendation: ['award', 'Commendation', 'green'], training: ['graduation-cap', 'Training', 'blue'], warning: ['triangle-exclamation', 'Warning', 'amber'] };
+        detail(w, `<div class="hero">${avatar(p.photo, p.name, 'lg')}<div class="grow"><div class="row wrap"><h1>${esc(p.name)}</h1>${p.onDuty ? chip(st.label, st.tone) : chip('Off duty')}</div>${kv({ Callsign: p.callsign, Rank: p.grade, Department: p.dept, 'Last seen': p.onDuty ? '' : ago(p.seen) })}</div>${id === S.me.id || can('staff.manage') ? btn('edit', 'Callsign and photo', 'pen', 'sm') : ''}</div>
+            <div class="stats">${stat('Hours in total', Math.floor(p.minutes / 60))}${stat('Last 14 days', Math.floor(p.twoWeeks / 60) + ' h')}${arr(p.work).map(([l, n]) => stat(l, n, '30 days')).join('')}</div>
+            <div class="grid" style="flex:1;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)"><div class="stackv"><section class="panel" style="flex:none"><header><h3>Hours on shift</h3></header>${columns(arr(p.days).map(m => Math.round(m / 6) / 10), i => i % 2 ? '' : new Date(Date.now() - (13 - i) * 864e5).toLocaleDateString('en-US', { day: 'numeric' }), i => new Date(Date.now() - (13 - i) * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</section>
+                ${panel('Certificates', pad(`<div class="row wrap">${arr(S.cfg.certs).map(c => { const on = arr(p.certs).includes(c); return p.canFile ? `<button type="button" class="chip ${on ? 'on' : ''}" data-a="cert" data-v="${esc(c)}">${esc(c)}</button>` : on ? chip(c, 'teal') : ''; }).join('') || '<span class="muted">None yet.</span>'}</div>`), { cls: 'grow' })}</div>
+                ${panel('File', `<div class="scroll">${arr(p.notes).map(n => { const [i, l, t] = K[n.kind] || K.training; return `<div class="note1"><span class="tile ${t}"><i class="fa-solid fa-${i}"></i></span><div class="grow"><div class="row"><b class="grow">${l}</b><time class="muted small">${ago(n.created)}</time></div><p class="prose">${esc(n.text)}</p><span class="muted small">${esc(n.author)}</span></div></div>`; }).join('') || empty('award', 'Nothing in this file yet.')}</div>`, { count: arr(p.notes).length, right: p.canFile ? btn('add', 'Add', 'plus', 'sm') : '' })}</div>`);
+    },
+    live(w, e) { if (e === 'units' && w.s.l && !w.body.contains(document.activeElement)) this.pull(w); },
+    input: { q(w, v) { w.s.q = v; w.app.rows(w); } },
+    on: {
+        pick: (w, id) => w.app.show(w, id),
+        async edit(w) { if (await editStaff(w.s.p)) { await w.app.pull(w); w.app.show(w, w.s.id); } },
+        async cert(w, c) { const p = w.s.p, l = arr(p.certs); if (await api('staff:file', { id: p.id, certs: l.includes(c) ? l.filter(x => x !== c) : [...l, c] })) w.app.show(w, p.id); },
+        async add(w) { if (await form({ title: 'Add to file', label: 'Add', fields: [{ k: 'kind', label: 'Kind', type: 'select', options: [['commendation', 'Commendation, everyone sees it'], ['training', 'Training'], ['warning', 'Warning']] }, { k: 'text', label: 'Text', type: 'area', h: 120, max: 1000 }], submit: v => api('staff:file', { id: w.s.p.id, ...v }) })) w.app.show(w, w.s.id); }
+    }
 });
 async function editStaff(p) {
     const r = await form({
@@ -242,14 +190,14 @@ app('settings', {
         const c = w.s.code;
         draw(w, `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
             ${panel('Your profile', `<div style="padding:calc(16*var(--u))" class="stackv"><div class="row">${avatar(S.me.photo, S.me.name)}<span class="grow"><b>${esc(S.me.name)}</b><br><span class="sec small">${esc(S.me.grade)}</span></span>${can('staff.view') ? btn('me', 'Edit', 'pen', 'sm') : ''}</div>
-                <div><span class="lab">Map</span>${seg('map', S.cfg.map.styles.map(s => [s.id, s.label]), Prefs.get('map', S.cfg.map.default))}</div><div>${btn('reset', 'Reset desktop', 'arrow-rotate-left', 'sm')}</div></div>`)}
+                <div><span class="lab">Map</span>${seg('map', S.cfg.map.styles.map(s => [s.id, s.label]), Prefs.get('map', S.cfg.map.default))}</div><div>${btn('reset', 'Reset layout', 'arrow-rotate-left', 'sm')}</div></div>`)}
             ${S.cfg.remote && !Env.remote ? panel('Browser access', `<div style="padding:calc(16*var(--u))" class="stackv"><p class="sec" style="line-height:1.6">Use this MDT in a normal browser, on a second screen or your phone, while you stay in the city.</p>
                 ${c ? `<div><span class="lab">Open this address</span><p class="prose teal">${esc(c.url || 'http://your-server-ip:30120/' + RES + '/')}</p></div><div><span class="lab">One-time code, ${c.minutes} minutes</span><b class="num" style="font-size:calc(30*var(--u));letter-spacing:.1em">${esc(c.code)}</b></div>` : ''}
                 <div class="row">${btn('code', c ? 'New code' : 'Get a code', 'key', 'primary')}${btn('revoke', 'Sign out browsers', 'right-from-bracket', 'danger')}</div></div>`) : ''}</div>`);
     },
     on: {
         map(w, v) { Prefs.set('map', v); GMap.style = v; w.app.load(w); },
-        reset() { Prefs.set('pins-' + S.service, undefined); const l = [...Shell.wins]; l.forEach(x => Shell.close(x)); Shell.open('home'); },
+        reset() { for (const k of ['dock-' + S.service, 'tabs-' + S.service, 'sheetw', 'mode', 'layers', 'recent-' + S.service]) Prefs.set(k, undefined); [...Shell.wins].forEach(x => Shell.close(x)); Shell.mode = 'side'; Shell.nav(); City.w && (City.w.s.layers = { units: true, calls: true, zones: true }, City.paint()); },
         me() { editStaff(S.me); },
         async code(w) { const r = await api('remote:code'); if (r) { w.s.code = r; w.app.load(w); } },
         async revoke(w) { if (await api('remote:revoke')) { w.s.code = null; w.app.load(w); toast('success', null, 'Every browser is signed out.'); } }

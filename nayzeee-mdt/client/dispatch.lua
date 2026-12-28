@@ -13,6 +13,7 @@ function ClearBlips()
     for _, b in pairs(unitBlips) do RemoveBlip(b) end
     for _, b in pairs(callBlips) do RemoveBlip(b.blip) if b.area then RemoveBlip(b.area) end end
     unitBlips, callBlips, lastAlert = {}, {}, nil
+    if DrawZones then DrawZones({}) end
 end
 
 local function removeCall(id)
@@ -120,6 +121,7 @@ function KeyName(command, fallback)
 end
 
 RegisterCommand('nzm_respond', function()
+    if WelfareOk() then return end
     if not lastAlert or not MDT.service or GetGameTimer() - lastAlert.at > D.cardTime * 1000 then return end
     local id = lastAlert.id
     lastAlert = nil

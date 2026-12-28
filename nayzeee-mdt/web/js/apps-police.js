@@ -1,8 +1,6 @@
 // Police: home, citizens, vehicles, reports, warrants, BOLOs, evidence, charges, CCTV, plate log.
 const P = () => S.cfg.police;
 const pad = html => `<div style="padding:calc(14*var(--u))" class="stackv">${html}</div>`;
-const greet = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon'; };
-const lastName = () => (S.me.name || '').split(' ').pop();
 // Records apps: a full-width card grid. Opening a record fills the window; Back and the arrows replace a side list.
 const split = (listTitle, controls) => `<div class="split fill"><header class="hero tool"><h1>${listTitle}</h1><span class="count" data-p="n"></span><div class="tools" data-p="tools"></div>${controls}</header><section class="panel browse"><div class="scroll cardlist" data-p="list"></div></section><div class="stackv front" data-p="front"></div>
     <div class="row crumbs">${btn('up', 'Back to ' + listTitle.toLowerCase(), 'arrow-left', 'sm')}<span class="grow"></span><span class="small sec num" data-p="pos"></span>${btn('step', '', 'chevron-left', 'sm', -1)}${btn('step', '', 'chevron-right', 'sm', 1)}</div><div class="stackv detail" data-p="main"></div></div>`;
@@ -18,18 +16,19 @@ function detail(w, html) {
     draw(w, html, 'main');
     crumbs(w);
 }
-Common.up = w => { browse(w); w.app.front?.(w); };
+Common.up = w => { browse(w); City.track(w, []); w.app.front?.(w); };
 Common.step = (w, d) => near(w, +d)[2]?.click();
 
 /* ---------------- forms used from many places ---------------- */
 async function newReport(preset = {}) {
     const r = await form({
-        title: preset.id ? 'Edit report #' + preset.id : 'New report', wide: true, label: preset.id ? 'Save changes' : 'Create report', fields: [
+        title: preset.id ? 'Edit report #' + preset.id : 'New report', wide: true, label: preset.id ? 'Save changes' : 'Create report', draft: Object.keys(preset).length ? null : 'draft-report', fields: [
             { k: 'title', label: 'Title', span: 4, value: preset.title || '', placeholder: 'Armed robbery, Fleeca Hawick' }, { k: 'type', label: 'Type', type: 'select', span: 2, options: P().reportTypes, value: preset.type },
+            !preset.id && !preset.body && arr(P().templates).length && { k: 'tpl', label: 'Start from', type: 'tpl', options: P().templates.map(t => ({ label: t.label, set: { type: t.type, title: t.title, body: t.body } })) },
             { k: 'location', label: 'Location', span: 3, value: preset.location || '' }, { k: 'vehicles', label: 'Plates, separated by commas', span: 3, value: arr(preset.vehicles).join(', '), max: 110 },
             { k: 'body', label: 'Report', type: 'area', h: 190, max: 12000, value: preset.body || '', placeholder: 'What happened, who was there, what was done.' },
             { k: 'citizens', label: 'People involved', type: 'people', roles: P().roles, value: arr(preset.citizens).map(c => ({ ...c })) },
-            { k: 'officers', label: 'Officers, separated by commas', span: 3, value: preset.id ? arr(preset.officers).join(', ') : S.me.name, max: 400 }, { k: 'linked', label: 'Linked reports, by number', span: 3, value: arr(preset.linked).join(', '), placeholder: '12, 15' },
+            { k: 'officers', label: 'Officers, separated by commas', span: 3, value: arr(preset.officers).join(', ') || S.me.name, max: 400 }, { k: 'linked', label: 'Linked reports, by number', span: 3, value: arr(preset.linked).join(', '), placeholder: '12, 15' },
             { k: 'tags', label: 'Tags', type: 'tags', options: P().tags, value: [...arr(preset.tags)] }, { k: 'photos', label: 'Scene photos', type: 'photos', value: [...arr(preset.photos)] }],
         submit: v => api('reports:save', { ...v, id: preset.id, vehicles: v.vehicles.split(',').map(x => x.trim()), officers: v.officers.split(',').map(x => x.trim()), linked: v.linked.split(/[,\s#]+/).map(Number).filter(Boolean), citizens: v.citizens.map(c => ({ id: c.id, role: c.role })) })
     });
@@ -76,53 +75,6 @@ Object.assign(Common, {
     newreport: () => newReport(), newfine: () => justice('fine'), newjail: () => justice('jail'), newwarrant: () => newWarrant(), newbolo: () => newBolo(), newpersonbolo: () => newBolo({ kind: 'person' })
 });
 
-/* ---------------- home ---------------- */
-app('home', {
-    title: 'Home', sub: 'Shift overview', icon: 'house', group: 'Operations',
-    async load(w) { return S.service === 'ems' ? EmsHome.load(w) : this.police(w); },
-    async police(w) {
-        const r = await api('police:home');
-        if (!r) return;
-        const s = w.s;
-        S.calls = arr(r.calls); S.units = arr(r.units); s.warrants = arr(r.warrants); s.bolos = arr(r.bolos); s.list = arr(r.chat); s.f = s.f || 'all'; s.t = s.t || 'warrants';
-        s.map?.destroy();
-        draw(w, `<div class="stackv fill"><div class="hero" style="padding:calc(10*var(--u)) calc(12*var(--u)) calc(10*var(--u)) calc(18*var(--u))"><h1 class="grow" style="font-size:calc(17*var(--u))">${greet()}, ${esc(S.me.grade)} ${esc(lastName())}</h1>
-            ${can('reports.create') ? btn('newreport', 'New report', 'file-pen', 'primary') : ''}${can('fine.issue') ? btn('newfine', 'Fine', 'receipt') : ''}${can('jail.issue') ? btn('newjail', 'Jail', 'lock') : ''}${can('warrants.create') ? btn('newwarrant', 'Warrant', 'gavel') : ''}${can('bolos.create') ? btn('newbolo', 'BOLO', 'car-on') : ''}</div>
-            <div class="stats" data-p="stats"></div>
-            <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.95fr)">
-                <section class="panel"><header><h3>Calls</h3><span class="grow"></span><span data-p="seg"></span></header><div class="scroll" data-p="calls"></div></section>
-                <div class="stackv"><div class="panel" style="flex:1.05;position:relative"><div data-map style="flex:1"></div><div class="maptag" data-p="tag"></div><div class="mapbar" style="justify-content:flex-end;right:calc(12*var(--u))">${btn('app', 'Open dispatch', 'tower-broadcast', 'primary sm', 'dispatch')}</div></div>
-                    <section class="panel" style="flex:1"><header><h3>Wanted</h3><span class="grow"></span><span data-p="wseg"></span></header><div class="scroll" data-p="wanted"></div></section></div>
-                <section class="panel"><header><h3>Department</h3><span class="grow"></span>${btn('app', 'Team chat', '', 'sm', 'chat')}</header><div class="scroll chat" data-p="msgs">${s.list.map(chatBubble).join('') || empty('comments', 'No messages yet.')}</div>${can('chat.use') ? chatInput() : ''}</section></div></div>`);
-        s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map') });
-        toBottom(w, 'msgs');
-        this.paint(w);
-    },
-    paint(w) {
-        const s = w.s, onCall = S.units.filter(u => u.call).length;
-        draw(w, stat('Active calls', S.calls.length, `${S.calls.filter(c => !arr(c.units).length).length} unassigned`) + stat('Priority', S.calls.filter(c => c.priority === 1).length, 'High priority') + stat('On shift', S.units.length, `${onCall} on a call`) + stat('Wanted', s.warrants.length + s.bolos.length, `${s.warrants.length} warrants, ${s.bolos.length} BOLOs`), 'stats');
-        draw(w, callSeg('filter', s.f), 'seg'); draw(w, callList(s.f), 'calls');
-        draw(w, chip(S.units.length + ' units', 'teal') + chip(S.calls.length + ' calls', 'blue'), 'tag');
-        draw(w, seg('wtab', [['warrants', `Warrants ${s.warrants.length}`], ['bolos', `BOLOs ${s.bolos.length}`]], s.t), 'wseg');
-        draw(w, s.t === 'warrants' ? s.warrants.map(x => item({ act: 'warrant', v: x.id, lead: avatar(x.photo, x.name), title: esc(x.name), sub: esc(x.title), end: `<time>${ago(x.created)}</time>` })).join('') || empty('gavel', 'No active warrants.')
-            : s.bolos.map(x => item({ act: 'bolo', v: x.id, lead: x.plate ? `<span class="plate">${esc(x.plate)}</span>` : avatar(null, x.name), title: esc(x.title), sub: esc(x.name || x.body), end: `<time>${ago(x.created)}</time>` })).join('') || empty('car-on', 'No active BOLOs.'), 'wanted');
-        s.map.set(callPins(null, c => Shell.open('dispatch', { call: c.id })));
-    },
-    leave(w) { w.s.map?.destroy(); },
-    live(w, e, p) {
-        if (S.service === 'ems') return EmsHome.live(w, e, p);
-        if (!w.s.map) return;
-        if (e === 'chat' || e === 'chat:delete') chatLive(w, e, p, w.s.list, 'msgs');
-        else if (e === 'pos') w.s.map.set(callPins(null, c => Shell.open('dispatch', { call: c.id })));
-        else if (/^call|^units/.test(e)) this.paint(w);
-        else if (e === 'bolo:new') this.load(w);
-    },
-    on: {
-        filter(w, v) { w.s.f = v; S.service === 'ems' ? EmsHome.paint(w) : w.app.paint(w); }, wtab(w, v) { w.s.t = v; w.app.paint(w); },
-        call(w, id) { Shell.open('dispatch', { call: +id }); }, send: sendChat, newcare: () => newCare()
-    }
-});
-
 // one report on a citizen's page: what happened, who else was in it, the pictures
 const incident = (x, self) => `<div class="incident"><div class="row"><b class="grow cut">${esc(x.title)}</b>${state(x.status)}<time class="muted small">${ago(x.created)}</time></div><span class="sec small">${esc([x.type + ' #' + x.id, x.location, x.author].filter(Boolean).join(', '))}</span>
     ${x.body ? `<p class="prose">${esc(x.body)}${x.body.length >= 700 ? '...' : ''}</p>` : ''}${arr(x.photos).length ? thumbs(arr(x.photos).slice(0, 4)) : ''}
@@ -142,6 +94,8 @@ app('citizens', {
         ['tags', 'convictions', 'warrants', 'reports', 'vehicles', 'bolos', 'evidence'].forEach(k => c[k] = arr(c[k]));
         w.s.id = id; w.s.c = c; w.s.t = w.s.t || 'all';
         this.list(w, w.s.l || [], w.s.recent); this.paint(w);
+        // where their cars were read, drawn on the city map
+        City.track(w, []); if (c.vehicles.length) api('map:trail', { plates: c.vehicles.map(v => v.plate) }, true).then(t => w.s.id === id && City.track(w, t));
     },
     paint(w) {
         const c = w.s.c, live = c.warrants.filter(x => x.status === 'active' && (!x.expires || x.expires > now()));
@@ -150,7 +104,7 @@ app('citizens', {
             ...c.reports.map(x => ({ k: 'reports', at: x.created, html: w.s.t === 'reports' ? incident(x, c.id) : item({ act: 'report', v: x.id, lead: '<span class="tile"><i class="fa-solid fa-file-lines"></i></span>', title: esc(x.title), sub: `${esc(x.type)} #${x.id}, ${esc(x.author)}`, end: state(x.status) + `<time>${ago(x.created)}</time>` }) }))].sort((a, b) => b.at - a.at).filter(h => w.s.t === 'all' || h.k === w.s.t);
         const edit = can('records.edit');
         detail(w, `<div class="hero"><button type="button" ${edit ? 'data-a="mug" title="Change mugshot"' : ''}>${avatar(c.photo, c.name, 'lg')}</button><div class="grow"><div class="row wrap"><h1>${esc(c.name)}</h1>${live.length || c.wanted ? chip('Wanted', 'amber') : ''}${c.online ? chip('In the city', 'green') : ''}${c.tags.map(t => chip(t, 'blue')).join('')}</div>${kv({ 'Citizen ID': c.id.length > 24 ? c.id.slice(0, 10) + '...' + c.id.slice(-5) : c.id, Born: c.dob, Sex: c.sex, Nationality: c.nationality, Phone: c.phone, Job: c.job })}</div>
-            <div class="stackv" style="gap:calc(8*var(--u))">${can('charges.apply') ? btn('record', 'New record', 'plus', 'primary sm') : ''}${can('fine.issue') ? btn('fine', 'Fine', 'receipt', 'sm') : ''}${can('jail.issue') ? btn('jail', 'Jail', 'lock', 'sm') : ''}</div></div>
+            <div class="stackv" style="gap:calc(8*var(--u))">${can('charges.apply') ? btn('record', 'New record', 'plus', 'primary sm') : ''}${can('fine.issue') ? btn('fine', 'Fine', 'receipt', 'sm') : ''}${can('jail.issue') ? btn('jail', 'Jail', 'lock', 'sm') : ''}${caseBtn('person', c.id, c.name, c.dob)}</div></div>
             <div class="stats">${stat('Records', c.convictions.length, c.convictions[0] ? 'Latest ' + ago(c.convictions[0].created) : 'None')}${stat('Warrants', live.length, live[0] ? 'Issued ' + ago(live[0].created) : 'None active')}${stat('Fines', money(c.convictions.filter(x => x.kind !== 'record').reduce((n, x) => n + x.fine, 0)), 'In total')}${stat('Exhibits', c.exhibits || 0, 'In evidence')}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(290*var(--u))"><section class="panel"><header><h3>History</h3><span class="grow"></span>${seg('tab', [['all', 'All'], ['records', 'Records'], ['warrants', 'Warrants'], ['fines', 'Fines'], ['reports', 'Incidents']], w.s.t)}</header><div class="scroll" data-s="h">${hist.map(h => h.html).join('') || empty('folder-open', 'Nothing on file.')}</div></section>
             <div class="stackv scroll" data-s="r">${panel('Status', pad(`<label class="row"><span class="grow">Wanted flag</span><span class="sw"><input type="checkbox" data-a="wanted" ${c.wanted ? 'checked' : ''} ${edit ? '' : 'disabled'}><i></i></span></label>${c.licences ? arr(c.licences).map(l => `<label class="row"><span class="grow">${esc(l.label)} licence</span><span class="sw"><input type="checkbox" data-a="lic" data-id="${l.id}" ${l.held ? 'checked' : ''} ${can('licences.edit') ? '' : 'disabled'}><i></i></span></label>`).join('') : ''}<div class="row">${can('warrants.create') ? btn('warrantnew', 'Warrant', 'gavel', 'sm grow') : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'user-tag', 'sm grow') : ''}</div>`), { style: 'flex:none' })}
@@ -188,18 +142,20 @@ app('vehicles', {
     async show(w, plate) {
         const v = await api('vehicles:get', { plate });
         if (!v) return;
-        w.s.plate = v.plate; w.s.v = v; this.list(w, w.s.l || []);
+        w.s.plate = v.plate; w.s.v = v; this.list(w, w.s.l || []); City.track(w, arr(v.reads).map(r => ({ ...r, plate: v.plate })));
         const edit = can('records.edit');
-        detail(w, `<div class="hero"><button type="button" class="plate big" data-a="back" title="Back to the registry">${esc(v.plate)}</button><div class="grow"><div class="row wrap"><h1>${esc(v.model)}</h1>${v.stolen ? chip('Stolen', 'amber') : ''}${arr(v.tags).map(t => chip(t, 'blue')).join('')}</div><p class="sec">${v.ownerName ? 'Registered to ' + esc(v.ownerName) : v.unregistered ? 'No owner in the registry' : ''}</p></div>${v.ownerId ? btn('citizen', 'Owner', 'user', 'sm', v.ownerId) : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'car-on', 'sm primary') : ''}</div>
-            ${v.flag ? `<div class="alertbar"><i class="fa-solid fa-triangle-exclamation"></i>${esc(v.flag)}</div>` : '<div class="alertbar okbar"><i class="fa-solid fa-check"></i>Nothing outstanding on this plate</div>'}
+        detail(w, `<div class="hero"><button type="button" class="plate big" data-a="back" title="Back to the registry">${esc(v.plate)}</button><div class="grow"><div class="row wrap"><h1>${esc(v.model)}</h1>${v.stolen ? chip('Stolen', 'amber') : ''}${arr(v.tags).map(t => chip(t, 'blue')).join('')}</div><p class="sec">${v.ownerName ? 'Registered to ' + esc(v.ownerName) : v.unregistered ? 'No owner in the registry' : ''}</p></div>${v.ownerId ? btn('citizen', 'Owner', 'user', 'sm', v.ownerId) : ''}${caseBtn('vehicle', v.plate, v.plate, [v.model, v.ownerName].filter(Boolean).join(', '))}${can('impound.create') && !v.impound && !Env.remote ? btn('tow', 'Impound', 'truck-pickup', 'sm') : ''}${can('bolos.create') ? btn('bolonew', 'BOLO', 'car-on', 'sm primary') : ''}</div>
+            ${v.impound ? `<div class="alertbar"><i class="fa-solid fa-truck-pickup"></i>Held at ${esc(v.impound.lot)} since ${day(v.impound.created)}${v.impound.reason ? ', ' + esc(v.impound.reason) : ''}</div>` : ''}${v.flag ? `<div class="alertbar"><i class="fa-solid fa-triangle-exclamation"></i>${esc(v.flag)}</div>` : '<div class="alertbar okbar"><i class="fa-solid fa-check"></i>Nothing outstanding on this plate</div>'}
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(300*var(--u))">${panel('Activity', `<div class="scroll">${arr(v.reads).map(readRow).join('') || empty('camera', 'No plate reads yet.')}</div>`, { count: arr(v.reads).length })}
             <div class="stackv scroll">${panel('Record', pad(`<label class="row"><span class="grow">Reported stolen</span><span class="sw"><input type="checkbox" data-a="stolen" ${v.stolen ? 'checked' : ''} ${edit ? '' : 'disabled'}><i></i></span></label>${v.photo ? thumbs([v.photo]) : ''}${v.notes ? `<p class="prose">${esc(v.notes)}</p>` : '<span class="muted">No notes.</span>'}`), { right: edit ? btn('edit', '', 'pen', 'sm') : '', style: 'flex:none' })}
+                ${arr(v.stops).length ? panel('Traffic stops', arr(v.stops).map(x => item({ tag: 'div', title: esc([x.outcome, x.reason].filter(Boolean).join(', ')), sub: esc(x.officer), end: `<time>${ago(x.started)}</time>` })).join(''), { count: arr(v.stops).length, style: 'flex:none' }) : ''}
                 ${panel('BOLOs and reports', [...arr(v.bolos).map(b => item({ act: 'bolo', v: b.id, title: esc(b.title), sub: 'BOLO, ' + ago(b.created), end: state(b.status) })), ...arr(v.reports).map(r => item({ act: 'report', v: r.id, title: esc(r.title), sub: `${esc(r.type)} #${r.id}`, end: state(r.status) }))].join('') || '<div class="item muted">None.</div>', { style: 'flex:none' })}</div></div>`);
     },
     live(w, e) { if (e === 'refresh' && !w.s.plate) this.front(w); },
     input: { async q(w, v) { if (v.length < 2) return; const l = await api('vehicles:search', { q: v }); if (l) w.app.list(w, arr(l).length ? arr(l) : [{ plate: v.toUpperCase().slice(0, 12), model: 'Check this plate anyway' }]); } },
     on: {
         pick: (w, p) => w.app.show(w, p), back: w => Common.up(w), bolonew: w => newBolo({ plate: w.s.plate }),
+        async tow(w) { if (await newImpound(w.s.plate)) w.app.show(w, w.s.plate); },
         async near(w) { const p = await native('plate'); typeof p === 'string' ? w.app.show(w, p) : toast('info', null, p?.error || 'No vehicle close enough.'); },
         async stolen(w, on) { await api('vehicles:save', { plate: w.s.plate, stolen: on }); w.app.show(w, w.s.plate); },
         async edit(w) { const v = w.s.v; if (await form({ title: 'Vehicle ' + v.plate, fields: [{ k: 'notes', label: 'Notes', type: 'area', value: v.notes || '' }, { k: 'tags', label: 'Tags', type: 'tags', options: P().tags, value: [...arr(v.tags)] }, { k: 'photos', label: 'Photo', type: 'photos', value: v.photo ? [v.photo] : [] }], submit: x => api('vehicles:save', { plate: v.plate, notes: x.notes, tags: x.tags, photo: x.photos[x.photos.length - 1] }) })) w.app.show(w, v.plate); }
@@ -224,7 +180,7 @@ app('reports', {
         if (!r) return;
         w.s.id = +id; w.s.r = r; this.list(w);
         detail(w, `<div class="hero"><div class="grow"><div class="row wrap"><span class="lab" style="margin:0">${esc(r.type)} #${r.id}</span>${state(r.status)}${arr(r.tags).map(t => chip(t, 'blue')).join('')}</div><h1>${esc(r.title)}</h1><p class="sec small">${esc(r.author)}, ${date(r.created)}${r.location ? ', ' + esc(r.location) : ''}</p></div>
-            ${r.canEdit ? btn('edit', 'Edit', 'pen', 'sm') : ''}${r.canClose ? btn('status', r.status === 'open' ? 'Close case' : 'Reopen', r.status === 'open' ? 'lock' : 'lock-open', 'sm') : ''}${can('reports.delete') ? btn('del', '', 'trash', 'sm danger') : ''}</div>
+            ${caseBtn('report', r.id, r.title, `#${r.id} ${r.type}`)}${r.canEdit ? btn('edit', 'Edit', 'pen', 'sm') : ''}${r.canClose ? btn('status', r.status === 'open' ? 'Close case' : 'Reopen', r.status === 'open' ? 'lock' : 'lock-open', 'sm') : ''}${can('reports.delete') ? btn('del', '', 'trash', 'sm danger') : ''}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) calc(300*var(--u))"><section class="panel"><header><h3>Report</h3></header><div class="scroll" data-s="b"><div style="padding:calc(16*var(--u))" class="stackv">${r.body ? `<p class="prose">${esc(r.body)}</p>` : '<span class="muted">Nothing written yet.</span>'}${arr(r.photos).length ? `<div><span class="lab">Scene photos</span>${thumbs(r.photos)}</div>` : ''}${arr(r.officers).length ? `<div><span class="lab">Officers</span><span class="sec">${esc(arr(r.officers).join(', '))}</span></div>` : ''}</div></div></section>
             <div class="stackv scroll" data-s="r">
                 ${panel('People', arr(r.citizens).map(c => item({ act: 'citizen', v: c.id, lead: avatar(null, c.name, 'sm'), title: esc(c.name), sub: esc(c.role) })).join('') || '<div class="item muted">Nobody added.</div>', { count: arr(r.citizens).length, style: 'flex:none' })}
@@ -354,7 +310,7 @@ app('charges', {
 /* ---------------- CCTV ---------------- */
 app('cctv', {
     title: 'CCTV', sub: 'Camera network', icon: 'video', group: 'Operations', perm: 'cctv.view', service: 'police', refresh: 'cctv',
-    async load(w) {
+    async load(w, a) {
         const s = w.s;
         if (!s.map) {
             s.area = 'All areas';
@@ -362,7 +318,7 @@ app('cctv', {
                 <section class="panel" style="flex:none"><header><h3>Cameras</h3><span class="count" data-p="n"></span><span class="grow"></span><div style="width:calc(250*var(--u))">${find('Street, name or camera ID')}</div><div data-p="area" style="width:calc(160*var(--u))"></div>${btn('all', 'Entire network', 'globe')}${can('cctv.manage') && !Env.remote ? btn('add', 'Add', 'plus', 'primary') : ''}</header><div class="strip" data-p="list"></div></section></div>`);
             s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map') }); s.map.zoomTo(2.2);
         }
-        s.l = arr(await api('cctv:list')); s.id = s.id || s.l[0]?.id; this.paint(w); this.street(w);
+        s.l = arr(await api('cctv:list')); s.id = a?.id || s.id || s.l[0]?.id; this.paint(w); this.street(w);
     },
     // the street name comes from the game, so it is missing in a browser
     async street(w) {

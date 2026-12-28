@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS nzm_staff (
     id VARCHAR(80) NOT NULL PRIMARY KEY, name VARCHAR(80), job VARCHAR(40), grade INT DEFAULT 0, grade_label VARCHAR(60),
-    callsign VARCHAR(12), photo VARCHAR(255), on_duty TINYINT DEFAULT 1, status VARCHAR(16) DEFAULT 'available', minutes INT DEFAULT 0, seen INT DEFAULT 0,
+    callsign VARCHAR(12), photo VARCHAR(255), on_duty TINYINT DEFAULT 1, status VARCHAR(16) DEFAULT 'available', minutes INT DEFAULT 0, seen INT DEFAULT 0, certs TEXT,
     KEY job (job)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_citizens (
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS nzm_chat (
 CREATE TABLE IF NOT EXISTS nzm_care (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, identifier VARCHAR(80) NOT NULL, name VARCHAR(80), title VARCHAR(120), narrative MEDIUMTEXT, vitals TEXT, treatment TEXT,
     disposition VARCHAR(40), location VARCHAR(120), photos TEXT, status VARCHAR(8) DEFAULT 'draft', author VARCHAR(80), author_id VARCHAR(80),
-    signed_by VARCHAR(80), signed_at INT, created INT, updated INT, KEY identifier (identifier), KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    signed_by VARCHAR(80), signed_at INT, created INT, updated INT, injuries TEXT, vlog TEXT, KEY identifier (identifier), KEY status (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS nzm_addenda (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, care_id INT NOT NULL, author VARCHAR(80), author_id VARCHAR(80), body TEXT, created INT, KEY care_id (care_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -83,3 +83,38 @@ CREATE TABLE IF NOT EXISTS nzm_protocols (
 CREATE TABLE IF NOT EXISTS nzm_log (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8), author VARCHAR(80), author_id VARCHAR(80), action VARCHAR(40), subject VARCHAR(160), target VARCHAR(80), created INT,
     KEY service (service, id), KEY target (target)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_shifts (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, staff_id VARCHAR(80) NOT NULL, service VARCHAR(8), started INT, ended INT, KEY staff_id (staff_id, ended)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_staff_notes (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, staff_id VARCHAR(80) NOT NULL, kind VARCHAR(16), text TEXT, author VARCHAR(80), author_id VARCHAR(80), created INT, KEY staff_id (staff_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_stops (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12), model VARCHAR(40), reason VARCHAR(80), outcome VARCHAR(24), note TEXT, street VARCHAR(80), x FLOAT, y FLOAT,
+    officer VARCHAR(80), officer_id VARCHAR(80), identifier VARCHAR(80), name VARCHAR(80), started INT, ended INT, KEY plate (plate), KEY officer_id (officer_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_pursuits (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12), model VARCHAR(40), reason VARCHAR(120), outcome VARCHAR(40), note TEXT, lead_name VARCHAR(80), units TEXT,
+    top_speed INT DEFAULT 0, distance INT DEFAULT 0, seconds INT DEFAULT 0, trail MEDIUMTEXT, started INT, ended INT, KEY started (started)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_impounds (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, plate VARCHAR(12) NOT NULL, model VARCHAR(40), owner_id VARCHAR(80), owner VARCHAR(80), reason VARCHAR(160), lot VARCHAR(40), fee INT DEFAULT 0,
+    hold_until INT DEFAULT 0, status VARCHAR(10) DEFAULT 'held', officer VARCHAR(80), officer_id VARCHAR(80), created INT, released_by VARCHAR(80), released INT, KEY plate (plate, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_cases (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), summary TEXT, status VARCHAR(8) DEFAULT 'open', lead_name VARCHAR(80), lead_id VARCHAR(80), board MEDIUMTEXT, rev INT DEFAULT 0,
+    created INT, updated INT, KEY status (status, updated)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_bulletins (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, service VARCHAR(8), title VARCHAR(120), body TEXT, kind VARCHAR(10), author VARCHAR(80), author_id VARCHAR(80), created INT, expires INT DEFAULT 0, KEY service (service, id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_reads (
+    bulletin_id INT NOT NULL, staff_id VARCHAR(80) NOT NULL, name VARCHAR(80), at INT, PRIMARY KEY (bulletin_id, staff_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_incidents (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, title VARCHAR(120), x FLOAT, y FLOAT, street VARCHAR(80), status VARCHAR(8) DEFAULT 'open', author VARCHAR(80), created INT, closed INT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS nzm_triage (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, incident INT NOT NULL, tag INT, colour VARCHAR(8), name VARCHAR(80), identifier VARCHAR(80), note VARCHAR(200), place VARCHAR(80), hospital VARCHAR(80),
+    status VARCHAR(8) DEFAULT 'scene', medic VARCHAR(80), created INT, updated INT, KEY incident (incident)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -22,7 +22,9 @@ Had the older ESX-only nayzeee-mdt? This replaces it. Remove the old folder. The
 | What | Default |
 | --- | --- |
 | Open the MDT | `/mdt` or F6 |
-| CAD, front seat of a patrol car | `/cad` or F7, then F1 to F6 for the pages |
+| CAD, front seat of a patrol car | `/cad` or F7, then F1 to F7 for the pages |
+| Search and all apps | Ctrl K or / inside the MDT and CAD |
+| Answer a welfare check | Y |
 | Respond to the newest alert | Y |
 | Patrol plate reader | `/alpr` or the ALPR page in the CAD |
 | Move the plate reader | `/alprmove`, or O in a patrol car: drag to move, scroll to resize, double click for the default spot |
@@ -30,6 +32,21 @@ Had the older ESX-only nayzeee-mdt? This replaces it. Remove the old folder. The
 | Civilian calls | `/911pd message`, `/911ems message` |
 
 Players can rebind the keys in GTA settings > Key Bindings > FiveM.
+
+## How the MDT works
+
+The live city map is the MDT. Calls run along the bottom, the panel on the right holds the call, wanted list, chat, radio and briefing. Records open as sheets beside the map: drag the left edge to resize, use the buttons on top for two sheets or the whole screen, click the map button to go back. Eight apps fit in the dock, pin them in the search box.
+
+- **Map**: turn units, calls, zones, cameras and hot spots on or off. Drawn zones show on every unit's game map for `Config.Zones.minutes`. Open a person or a car to see where its plates were read.
+- **Traffic stops**: plate, check, outcome in one flow. After `Config.Stops.welfareMinutes` the officer is asked if all is well. No answer sends backup.
+- **Pursuits**: the lead car draws the route on every map. If the lead drops out, the next unit takes over. Ending one can fill in the report.
+- **Impound**: `Config.Impound`. It deletes the car next to the officer and keeps the record. Your garage script has to be told: use `onImpound` and `onRelease` in `config/server.lua`, the server events `nayzeee-mdt:impounded` and `nayzeee-mdt:released`, or `exports['nayzeee-mdt']:IsImpounded(plate)`.
+- **Case boards**: people, cars, reports, evidence, photos and notes tied together with string.
+- **Officer files**: hours, certificates (`Config.Certificates`), commendations and warnings. Warnings are only visible to the officer and command.
+- **Bulletins** and **Insights** for command.
+- **EMS**: body map and vitals trend in care reports, triage board for mass casualty scenes.
+
+New permissions: `map.draw`, `pursuit.start`, `stops.use`, `impound.create`, `impound.release`, `cases.view`, `cases.edit`, `cases.delete`, `bulletins.post`, `stats.view`, `staff.file`, `triage.use`. If you keep an older `config.lua`, add them or nobody can use these parts.
 
 ## Permissions
 
@@ -77,7 +94,7 @@ exports['nayzeee-mdt']:CreateCall({
 })
 ```
 
-Also: `CloseCall(id)`, `GetCalls(service)`, `GetUnits(service)`, `OnDutyCount(service)`, `IsOfficer(src)`, `IsMedic(src)`, `IsOnDuty(src)`.
+Also: `CloseCall(id)`, `GetCalls(service)`, `GetUnits(service)`, `OnDutyCount(service)`, `IsOfficer(src)`, `IsMedic(src)`, `IsOnDuty(src)`, `GetPursuits()`, `IsImpounded(plate)`.
 
 Scripts that send `cd_dispatch:AddNotification` work as they are. nayzeee-garages and nayzeee-drugselling look for `wasabi_mdt`: if you do not run that script, uncomment `provide 'wasabi_mdt'` at the end of `fxmanifest.lua` and they send their alerts here.
 

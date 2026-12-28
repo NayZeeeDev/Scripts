@@ -3,6 +3,13 @@ Config.Police = {
     roles       = { 'Suspect', 'Victim', 'Witness' },
     tags        = { 'Armed & Dangerous', 'Gang Affiliated', 'Repeat Offender', 'Flight Risk', 'Informant', 'Mental Health', 'Narcotics', 'Stolen' },
     evidenceTypes = { 'Physical', 'Weapon', 'Narcotics', 'Digital', 'Biological', 'Document', 'Currency' },
+    -- one click fills the report form
+    templates = {
+        { label = 'Traffic stop', type = 'Traffic', title = 'Traffic stop', body = 'Reason for the stop:\n\nDriver and passengers:\n\nWhat was found:\n\nOutcome:' },
+        { label = 'Arrest', type = 'Arrest', title = 'Arrest', body = 'Reason for the arrest:\n\nRights read at:\n\nForce used:\n\nProperty taken:\n\nTransported to:' },
+        { label = 'Robbery', type = 'Incident', title = 'Robbery', body = 'Location and time:\n\nSuspects, clothing, weapons:\n\nTaken:\n\nHostages:\n\nDirection of travel:\n\nCameras checked:' },
+        { label = 'Shooting', type = 'Investigation', title = 'Shooting', body = 'Victims and condition:\n\nCasings and weapons:\n\nWitnesses:\n\nVehicles seen:\n\nNext steps:' }
+    },
     lockers     = { 'Locker A', 'Locker B', 'Locker C', 'Secure Vault', 'Digital Lab', 'Bio Lab' },
     warrantDays = 14,               -- 0 = never expires
     boloHours   = 72,               -- 0 = never expires

@@ -85,6 +85,13 @@ function Can(me, perm)
     return me.boss or me.grade >= need
 end
 
+local function endShift(s)
+    local now = os.time()
+    if now - s.since < 60 then return end
+    MySQL.update('UPDATE nzm_staff SET minutes = minutes + ? WHERE id = ?', { math.floor((now - s.since) / 60), s.id })
+    MySQL.insert('INSERT INTO nzm_shifts (staff_id, service, started, ended) VALUES (?, ?, ?, ?)', { s.id, s.service, s.since, now })
+end
+
 local function duty(p, off, row)
     if off then return false end
     if p.duty ~= nil then return p.duty end
@@ -124,9 +131,7 @@ end
 function Leave(src)
     local s = Staff[src]
     if not s then return end
-    if s.onDuty then
-        MySQL.update('UPDATE nzm_staff SET minutes = minutes + ? WHERE id = ?', { math.floor((os.time() - s.since) / 60), s.id })
-    end
+    if s.onDuty then endShift(s) end
     Staff[src], Viewers[src] = nil, nil
     if Dispatch then Dispatch.DropUnit(s) end
     if Remote then Remote.Drop(s.id) end
@@ -136,9 +141,7 @@ end
 
 function SetDuty(s, on, fromFramework)
     if s.onDuty == on then return end
-    if s.onDuty then
-        MySQL.update('UPDATE nzm_staff SET minutes = minutes + ? WHERE id = ?', { math.floor((os.time() - s.since) / 60), s.id })
-    end
+    if s.onDuty then endShift(s) end
     s.onDuty, s.since, s.status = on, os.time(), 'available'
     MySQL.update('UPDATE nzm_staff SET on_duty = ? WHERE id = ?', { on and 1 or 0, s.id })
     if not on and Dispatch then Dispatch.DropUnit(s) end
@@ -331,13 +334,15 @@ Action('boot', nil, function(me)
         cfg = {
             accent = Config.Accent[me.service], currency = Config.Currency, unit = Config.SpeedUnit, statuses = Config.Statuses, map = Config.Map, codes = Config.Codes,
             photos = { enabled = Config.Photos.enabled, links = Config.Photos.allowLinks }, remote = Config.Remote.enabled, radio = Services.RadioName(),
+            zones = Config.Zones.kinds, certs = Config.Certificates[me.service] or {},
             cctv = me.service == 'police' and { range = Config.CCTV.scanRange, pan = Config.CCTV.pan, fov = Config.CCTV.fov.max } or nil,
             police = me.service == 'police' and {
-                reportTypes = Config.Police.reportTypes, roles = Config.Police.roles, tags = Config.Police.tags, evidenceTypes = Config.Police.evidenceTypes,
+                reportTypes = Config.Police.reportTypes, roles = Config.Police.roles, tags = Config.Police.tags, evidenceTypes = Config.Police.evidenceTypes, templates = Config.Police.templates or {}, stops = Config.Stops, pursuit = Config.Pursuit, impound = Config.Impound,
                 lockers = Config.Police.lockers, maxReduction = Config.Police.maxReduction, charges = Config.Charges, jail = Services.JailName()
             } or nil,
             ems = me.service == 'ems' and {
-                dispositions = Config.EMS.dispositions, xray = Config.EMS.xray, fee = Config.EMS.serviceFee, fees = Config.EMS.fees or {}, plans = Config.EMS.plans, pharmacy = Catalogue()
+                hospitals = (function() local o = {} for _, h in ipairs(Config.EMS.hospitals) do o[#o + 1] = { h.id, h.label } end return o end)(),
+                dispositions = Config.EMS.dispositions, injuries = Config.EMS.injuries, xray = Config.EMS.xray, fee = Config.EMS.serviceFee, fees = Config.EMS.fees or {}, plans = Config.EMS.plans, pharmacy = Catalogue()
             } or nil,
             jobs = me.service == 'police' and Can(me, 'cctv.manage') and (function()
                 local out = {}

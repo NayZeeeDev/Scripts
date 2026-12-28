@@ -78,7 +78,7 @@ local function careRow(id) return MySQL.single.await('SELECT * FROM nzm_care WHE
 Action('care:get', { ems = 'patients.view' }, function(me, d)
     local r = careRow(d.id)
     if not r then return Fail('That report does not exist.') end
-    r.vitals, r.photos = Decode(r.vitals), Decode(r.photos)
+    r.vitals, r.photos, r.injuries, r.vlog = Decode(r.vitals), Decode(r.photos), Decode(r.injuries), Decode(r.vlog)
     r.addenda = MySQL.query.await('SELECT id, author, body, created FROM nzm_addenda WHERE care_id = ? ORDER BY id', { r.id })
     r.xrays = MySQL.query.await('SELECT id, region, side, finding, status FROM nzm_xray WHERE care_id = ?', { r.id })
     local mine = r.author_id == me.id
@@ -88,12 +88,24 @@ Action('care:get', { ems = 'patients.view' }, function(me, d)
 end)
 
 local VITALS = { 'hr', 'bp', 'spo2', 'rr', 'temp', 'gcs' }
+local function readVitals(v)
+    local out, any = {}, false
+    for _, k in ipairs(VITALS) do out[k] = Str(type(v) == 'table' and v[k], 10) any = any or out[k] ~= '' end
+    return out, any
+end
+-- marks on the body picture: { x, y = 0..100, side = 'front' | 'back', type, sev = 1..3 }
+local function injuries(list)
+    local out = {}
+    for _, i in ipairs(type(list) == 'table' and list or {}) do
+        if type(i) == 'table' and #out < 24 then out[#out + 1] = { x = Int(i.x, 0, 100), y = Int(i.y, 0, 100), side = i.side == 'back' and 'back' or 'front', type = OneOf(i.type, E.injuries, E.injuries[1]), sev = Int(i.sev or 1, 1, 3), part = Str(i.part, 30) } end
+    end
+    return out
+end
 Action('care:save', { ems = 'care.create' }, function(me, d)
     local title = Str(d.title, 120)
     if title == '' then return Fail('What is the report about? Add a title.') end
-    local vitals = {}
-    for _, k in ipairs(VITALS) do vitals[k] = Str(type(d.vitals) == 'table' and d.vitals[k], 10) end
-    local f = { title, Str(d.narrative, 12000), json.encode(vitals), Str(d.treatment, 4000), OneOf(d.disposition, E.dispositions, E.dispositions[1]), Str(d.location, 120), json.encode(PhotoList(d.photos)), os.time() }
+    local vitals, any = readVitals(d.vitals)
+    local f = { title, Str(d.narrative, 12000), json.encode(vitals), Str(d.treatment, 4000), OneOf(d.disposition, E.dispositions, E.dispositions[1]), Str(d.location, 120), json.encode(PhotoList(d.photos)), json.encode(injuries(d.injuries)), os.time() }
     local id = Int(d.id)
     if id > 0 then
         local r = careRow(id)
@@ -102,19 +114,36 @@ Action('care:save', { ems = 'care.create' }, function(me, d)
         if r.author_id ~= me.id and not Can(me, 'care.manage') then return Fail('Only the author can edit this draft.') end
         f[#f + 1] = id
         -- "AND status" closes the gap between the check above and somebody signing right now
-        local n = MySQL.update.await('UPDATE nzm_care SET title = ?, narrative = ?, vitals = ?, treatment = ?, disposition = ?, location = ?, photos = ?, updated = ? WHERE id = ? AND status = "draft"', f)
+        local n = MySQL.update.await('UPDATE nzm_care SET title = ?, narrative = ?, vitals = ?, treatment = ?, disposition = ?, location = ?, photos = ?, injuries = ?, updated = ? WHERE id = ? AND status = "draft"', f)
         if n == 0 then return Fail('This report was just signed.') end
     else
         local p = Bridge.Person(Str(d.identifier, 80))
         if not p then return Fail('Pick a patient first.') end
         if p.id == me.id and not E.allowSelfPatients then return Fail('You cannot write a report about yourself.') end
-        for _, v in ipairs({ p.id, p.name, me.name, me.id, os.time() }) do f[#f + 1] = v end
-        id = MySQL.insert.await([[INSERT INTO nzm_care (title, narrative, vitals, treatment, disposition, location, photos, updated, identifier, name, author, author_id, created)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]], f)
+        if any then vitals.at = os.time() end
+        for _, v in ipairs({ p.id, p.name, me.name, me.id, os.time(), json.encode(any and { vitals } or {}) }) do f[#f + 1] = v end
+        id = MySQL.insert.await([[INSERT INTO nzm_care (title, narrative, vitals, treatment, disposition, location, photos, injuries, updated, identifier, name, author, author_id, created, vlog)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)]], f)
         Log(me, 'Care report started', p.name .. ': ' .. title, p.id)
     end
     Push('refresh', 'care', { service = 'ems' })
     return { id = id }
+end)
+
+-- another set of vitals: the last one is the current one, all of them make the trend
+Action('care:vitals', { ems = 'care.create' }, function(me, d)
+    local r = careRow(d.id)
+    if not r then return Fail('That report does not exist.') end
+    if r.status ~= 'draft' then return Fail('This report is signed and locked.') end
+    if r.author_id ~= me.id and not Can(me, 'care.manage') then return Fail('Only the author can add vitals.') end
+    local v, any = readVitals(d.vitals)
+    if not any then return Fail('Enter at least one value.') end
+    local log = Decode(r.vlog)
+    if #log >= 40 then table.remove(log, 1) end
+    local set = { at = os.time() }
+    for k, x in pairs(v) do set[k] = x end
+    log[#log + 1] = set
+    MySQL.update.await('UPDATE nzm_care SET vitals = ?, vlog = ?, updated = ? WHERE id = ? AND status = "draft"', { json.encode(v), json.encode(log), os.time(), r.id })
 end)
 
 Action('care:sign', { ems = 'care.sign' }, function(me, d)

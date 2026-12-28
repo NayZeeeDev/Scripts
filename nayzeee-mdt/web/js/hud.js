@@ -168,3 +168,21 @@ const Feed = {
         if (id) toast('success', 'Snapshot saved', 'Find it under your last photos when you add a photo.');
     }
 };
+
+// pursuit and welfare cards while the MDT is closed
+const Field = {
+    pursuit(p) {
+        const old = $(`.toast[data-chase="${p.over?.id || p.id}"]`);
+        if (p.over) { dropCard(old); if (!S.open) toast('info', 'Pursuit over', [p.over.plate, p.over.outcome].filter(Boolean).join(', ')); return; }
+        if (S.open) return old?.remove();
+        const el = old || document.createElement('div'), t = p.seconds;
+        el.innerHTML = `<span class="ic"><i class="fa-solid fa-gauge-high"></i></span><div class="tx"><div class="t">Pursuit ${esc(p.plate || '')}</div><div class="m">${esc(p.reason)}</div><div class="meta"><i class="fa-solid fa-flag teal"></i><span class="grow cut">${esc(p.leadName)}</span><span>${arr(p.units).length} units</span></div></div><div class="spd"><b class="num">${p.speed}</b><em>${p.unit === 'kmh' ? 'km/h' : 'mph'}</em><span class="num">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</span></div>`;
+        if (!old) { el.className = 'toast warning chasecard'; el.dataset.chase = p.id; pushCard(el); }
+    },
+    welfare(d) {
+        dropCard($('.toast.welfare')); if (!d) return;
+        const el = document.createElement('div'); el.className = 'toast warning welfare'; el.style.setProperty('--life', d.seconds * 1000 + 'ms');
+        el.innerHTML = `<span class="ic"><i class="fa-solid fa-hand"></i></span><div class="tx"><div class="t">Dispatch: are you fine?</div><div class="m">No answer sends backup to your stop.</div><div class="meta"><b class="key main">${esc(d.key || 'MDT')}</b>I am fine</div></div><span class="life"></span>`;
+        el.onclick = () => S.open && native('welfareok'); if (S.open) el.style.pointerEvents = 'auto'; pushCard(el, d.seconds * 1000);
+    }
+};

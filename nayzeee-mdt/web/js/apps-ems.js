@@ -1,22 +1,29 @@
 // EMS: home, patients, care reports, hospital, X-ray, coverage, pharmacy, protocols, activity.
 const E = () => S.cfg.ems;
 const VITALS = [['hr', 'Heart rate', 'bpm'], ['bp', 'Blood pressure', 'mmHg'], ['spo2', 'SpO2', '%'], ['rr', 'Breathing', '/min'], ['temp', 'Temperature', 'C'], ['gcs', 'GCS', '/15']];
+// small line of every set taken so far, the last one is marked
+function trend(log, k) {
+    const l = log.map(x => [parseFloat(x[k]), x.at, x[k]]).filter(x => Number.isFinite(x[0])); if (l.length < 2) return '';
+    const a = Math.min(...l.map(x => x[0])), b = Math.max(...l.map(x => x[0])), X = i => 4 + i / (l.length - 1) * 112, Y = v => 24 - (v - a) / (b - a || 1) * 20;
+    return `<svg class="trend" viewBox="0 0 120 28" data-tip="${esc(l.slice(-6).map(x => `${clock(x[1])} ${x[2]}`).join(', '))}"><polyline points="${l.map((x, i) => `${X(i).toFixed(1)},${Y(x[0]).toFixed(1)}`).join(' ')}"/><circle cx="116" cy="${Y(l[l.length - 1][0]).toFixed(1)}" r="3.4"/></svg>`;
+}
 const careRow = (r, act = 'care', on) => item({ act, v: r.id, on, lead: avatar(r.photo, r.name), title: esc(r.title), sub: `${esc(r.name)}${r.author ? ', ' + esc(r.author) : ''}`, end: state(r.status) + `<time>${ago(r.created)}</time>` });
 
 async function newCare(patient, r) {
     if (!patient && !r) { const near = Env.remote ? [] : arr(await api('patients:nearby', {}, true)); if (near.length === 1) patient = near[0]; }
     const v0 = r?.vitals || {};
     const out = await form({
-        title: r ? 'Edit draft #' + r.id : 'New care report', wide: true, label: 'Save draft', fields: [
+        title: r ? 'Edit draft #' + r.id : 'New care report', wide: true, label: 'Save draft', draft: r || patient ? null : 'draft-care', fields: [
             !r && { k: 'person', label: 'Patient', type: 'person', value: patient || '' },
             { k: 'title', label: 'Complaint', span: 3, value: r?.title || '', placeholder: 'Chest pain, Mile High Club site' }, { k: 'location', label: 'Location', span: 3, value: r?.location || '' },
             ...VITALS.map(([k, l]) => ({ k: 'v_' + k, label: l, span: 2, max: 10, value: v0[k] || '' })),
+            { k: 'injuries', label: 'Injuries', type: 'body', value: arr(r?.injuries).map(x => ({ ...x })) },
             { k: 'narrative', label: 'Narrative', type: 'area', h: 150, max: 12000, value: r?.narrative || '', placeholder: 'What you found, what the patient told you, how they changed.' },
             { k: 'treatment', label: 'Treatment given', type: 'area', h: 80, value: r?.treatment || '' }, { k: 'disposition', label: 'Outcome', type: 'select', options: E().dispositions, value: r?.disposition },
             { k: 'photos', label: 'Photos', type: 'photos', value: [...arr(r?.photos)] }],
         submit: v => {
             if (!r && !v.person) { toast('warning', null, 'Pick a patient first.'); return null; }
-            return api('care:save', { id: r?.id, identifier: v.person?.id, title: v.title, location: v.location, narrative: v.narrative, treatment: v.treatment, disposition: v.disposition, photos: v.photos, vitals: Object.fromEntries(VITALS.map(([k]) => [k, v['v_' + k]])) });
+            return api('care:save', { id: r?.id, identifier: v.person?.id, title: v.title, location: v.location, narrative: v.narrative, treatment: v.treatment, disposition: v.disposition, photos: v.photos, injuries: v.injuries, vitals: Object.fromEntries(VITALS.map(([k]) => [k, v['v_' + k]])) });
         }
     });
     if (out) { toast('success', null, 'Draft saved. Sign it when the call is done.'); Shell.open('care', { id: out.id }); }
@@ -31,30 +38,6 @@ async function newXray(p) {
     return r;
 }
 Common.newcare = () => newCare();
-
-const EmsHome = {
-    async load(w) {
-        const r = await api('ems:home');
-        if (!r) return;
-        const s = w.s;
-        S.calls = arr(r.calls); S.units = arr(r.units); s.drafts = arr(r.drafts); s.recent = arr(r.recent); s.f = s.f || 'all';
-        s.map?.destroy();
-        draw(w, `<div class="stackv fill"><div class="hero" style="padding:calc(10*var(--u)) calc(12*var(--u)) calc(10*var(--u)) calc(18*var(--u))"><h1 class="grow" style="font-size:calc(17*var(--u))">${greet()}, ${esc(S.me.grade)} ${esc(lastName())}</h1>${can('care.create') ? btn('newcare', 'New report', 'file-medical', 'primary') : ''}${can('patients.view') ? btn('app', 'Find patient', 'magnifying-glass', '', 'patients') : ''}${can('hospital.view') ? btn('app', 'Hospital', 'hospital', '', 'hospital') : ''}</div>
-            <div class="stats" data-p="stats"></div><div class="grid" style="flex:1;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,1fr)"><section class="panel"><header><h3>Calls</h3><span class="grow"></span><span data-p="seg"></span></header><div class="scroll" data-p="calls"></div></section>
-            <div class="stackv"><div class="panel" style="flex:1.05;position:relative"><div data-map style="flex:1"></div><div class="maptag" data-p="tag"></div><div class="mapbar" style="justify-content:flex-end;right:calc(12*var(--u))">${btn('app', 'Open dispatch', 'tower-broadcast', 'primary sm', 'dispatch')}</div></div>${panel('Awaiting signature', `<div class="scroll">${s.drafts.map(x => careRow(x)).join('') || empty('file-signature', 'Every report is signed.')}</div>`, { count: s.drafts.length, style: 'flex:1' })}</div>
-            ${panel('Recent encounters', `<div class="scroll">${s.recent.map(x => careRow(x)).join('') || empty('notes-medical', 'No care reports yet.')}</div>`, { count: s.recent.length })}</div></div>`);
-        s.map = new GMap($('[data-map]', w.body), { style: Prefs.get('map') });
-        this.paint(w);
-    },
-    paint(w) {
-        const s = w.s;
-        draw(w, stat('Active calls', S.calls.length, `${S.calls.filter(c => !arr(c.units).length).length} unassigned`) + stat('Priority', S.calls.filter(c => c.priority === 1).length, 'Flagged for response') + stat('On shift', S.units.length, `${S.units.filter(u => u.call).length} on a call`) + stat('Draft reports', s.drafts.length, 'Awaiting signature'), 'stats');
-        draw(w, callSeg('filter', s.f), 'seg'); draw(w, callList(s.f), 'calls'); draw(w, chip(S.units.length + ' units', 'teal') + chip(S.calls.length + ' calls', 'blue'), 'tag');
-        s.map.set(callPins(null, c => Shell.open('dispatch', { call: c.id })));
-    },
-    live(w, e, p) { if (!w.s.map) return; if (e === 'pos') w.s.map.set(callPins(null, c => Shell.open('dispatch', { call: c.id }))); else if (/^call|^units/.test(e)) this.paint(w); else if (e === 'refresh' && p === 'care') this.load(w); }
-};
-Apps.home.refresh = 'care';
 
 /* ---------------- the bill, used by Patients and Health coverage ---------------- */
 const Cover = {
@@ -115,15 +98,16 @@ app('care', {
     async list(w) { const l = arr(await api('care:list', { q: w.s.q, filter: w.s.f })); draw(w, String(l.length), 'n'); draw(w, l.map(r => item({ act: 'pick', v: r.id, on: r.id === w.s.id, title: esc(r.title), sub: `${esc(r.name)}, ${ago(r.created)}`, end: state(r.status) })).join('') || empty('file-medical', 'No reports here.'), 'list'); },
     async show(w, id) {
         const r = await api('care:get', { id: +id }); if (!r) return; w.s.id = +id; w.s.r = r; this.list(w); const v = r.vitals || {};
-        detail(w, `<div class="hero"><div class="grow"><div class="row"><span class="lab" style="margin:0">Care report #${r.id}</span>${state(r.status)}</div><h1>${esc(r.title)}</h1><p class="sec small">${esc(r.author)}, ${date(r.created)}${r.location ? ', ' + esc(r.location) : ''}</p></div>${btn('citizen', r.name, 'user', 'sm', r.identifier)}${r.canEdit ? btn('edit', 'Edit', 'pen', 'sm') + btn('del', '', 'trash', 'sm danger') : ''}${r.canSign ? btn('sign', 'Sign report', 'file-signature', 'sm primary') : ''}${r.status === 'signed' && can('care.create') ? btn('add', 'Addendum', 'plus', 'sm primary') : ''}</div>
+        detail(w, `<div class="hero"><div class="grow"><div class="row"><span class="lab" style="margin:0">Care report #${r.id}</span>${state(r.status)}</div><h1>${esc(r.title)}</h1><p class="sec small">${esc(r.author)}, ${date(r.created)}${r.location ? ', ' + esc(r.location) : ''}</p></div>${btn('citizen', r.name, 'user', 'sm', r.identifier)}${r.canEdit ? btn('vitals', 'Vitals', 'heart-pulse', 'sm') + btn('edit', 'Edit', 'pen', 'sm') + btn('del', '', 'trash', 'sm danger') : ''}${r.canSign ? btn('sign', 'Sign report', 'file-signature', 'sm primary') : ''}${r.status === 'signed' && can('care.create') ? btn('add', 'Addendum', 'plus', 'sm primary') : ''}</div>
             ${r.status === 'signed' ? `<div class="alertbar okbar"><i class="fa-solid fa-lock"></i>Signed by ${esc(r.signed_by)}, ${date(r.signed_at)}. Changes are added as addenda.</div>` : ''}
-            <div class="stats">${VITALS.map(([k, l, u]) => stat(l, esc(v[k] || '-'), v[k] ? u : '')).join('')}</div>
+            <div class="stats vit">${VITALS.map(([k, l, u]) => `<div class="stat"><span class="lab">${l}</span><b>${esc(v[k] || '-')}</b><span>${v[k] ? u : ''}</span>${trend(arr(r.vlog), k)}</div>`).join('')}</div>
             <div class="grid" style="flex:1;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">${panel('Narrative', `<div class="scroll">${pad(`<p class="prose">${esc(r.narrative || 'Nothing written yet.')}</p>${r.treatment ? `<div><span class="lab">Treatment given</span><p class="prose">${esc(r.treatment)}</p></div>` : ''}${kv({ Outcome: r.disposition })}${arr(r.photos).length ? thumbs(r.photos) : ''}`)}</div>`)}
-            <div class="stackv">${panel('Addenda', `<div class="scroll">${arr(r.addenda).map(a => `<div style="padding:calc(12*var(--u)) calc(14*var(--u));border-bottom:1px solid var(--soft)"><div class="row small"><b style="font-weight:600">${esc(a.author)}</b><span class="muted">${date(a.created)}</span></div><p class="prose" style="margin-top:calc(4*var(--u))">${esc(a.body)}</p></div>`).join('') || empty('comment-medical', r.status === 'signed' ? 'No addenda.' : 'Possible after signing.')}</div>`, { count: arr(r.addenda).length, cls: 'grow' })}${arr(r.xrays).length ? panel('X-rays', arr(r.xrays).map(x => item({ act: 'xray', v: x.id, title: esc([x.side, x.region].filter(Boolean).join(' ')), sub: esc(x.finding || 'Not read yet'), end: state(x.status) })).join(''), { style: 'flex:none' }) : ''}</div></div>`);
+            <div class="stackv">${arr(r.injuries).length ? panel('Injuries', `<div class="scroll"><div class="bodyform">${Body.html(r.injuries)}<div class="stackv">${arr(r.injuries).map((x, i) => `<div class="row"><span class="mk s${x.sev}">${i + 1}</span><span class="grow"><b>${esc(x.type)}</b><br><span class="sec small">${esc(x.part)}</span></span></div>`).join('')}</div></div></div>`, { count: arr(r.injuries).length, style: 'flex:1.6' }) : ''}${panel('Addenda', `<div class="scroll">${arr(r.addenda).map(a => `<div style="padding:calc(12*var(--u)) calc(14*var(--u));border-bottom:1px solid var(--soft)"><div class="row small"><b style="font-weight:600">${esc(a.author)}</b><span class="muted">${date(a.created)}</span></div><p class="prose" style="margin-top:calc(4*var(--u))">${esc(a.body)}</p></div>`).join('') || empty('comment-medical', r.status === 'signed' ? 'No addenda.' : 'Possible after signing.')}</div>`, { count: arr(r.addenda).length, cls: 'grow' })}${arr(r.xrays).length ? panel('X-rays', arr(r.xrays).map(x => item({ act: 'xray', v: x.id, title: esc([x.side, x.region].filter(Boolean).join(' ')), sub: esc(x.finding || 'Not read yet'), end: state(x.status) })).join(''), { style: 'flex:none' }) : ''}</div></div>`);
     },
     live(w, e) { if (e === 'refresh') this.list(w); }, input: { q(w, v) { w.s.q = v; w.app.list(w); } },
     on: {
         filter(w, v) { w.s.f = v; w.app.tools(w); w.app.list(w); }, pick: (w, id) => w.app.show(w, id), edit: w => newCare(null, w.s.r),
+        async vitals(w) { if (await form({ title: 'New set of vitals', label: 'Add', fields: VITALS.map(([k, l, u]) => ({ k, label: `${l}, ${u}`, span: 2, max: 10 })), submit: v => api('care:vitals', { id: w.s.id, vitals: v }) })) w.app.show(w, w.s.id); },
         async sign(w) { if (await ask('Sign report', 'It locks for good. Later changes can only be added as addenda.', 'Sign and lock', false) && await api('care:sign', { id: w.s.id })) { toast('success', null, 'Report signed.'); w.app.show(w, w.s.id); } },
         async add(w) { if (await form({ title: 'Addendum', label: 'Add addendum', fields: [{ k: 'text', label: 'What changed or was missing', type: 'area', h: 150, max: 3000 }], submit: v => api('care:addendum', { id: w.s.id, text: v.text }) })) w.app.show(w, w.s.id); },
         async del(w) { if (await ask('Delete draft', 'The draft is removed for good.') && await api('care:delete', { id: w.s.id })) { w.s.id = null; browse(w); w.app.list(w); } }
@@ -260,4 +244,25 @@ app('activity', {
     title: 'Activity log', sub: 'Who did what', icon: 'clock-rotate-left', group: 'Department', perm: 'activity.view', service: 'ems',
     async load(w) { const l = arr(await api('log:list')); draw(w, panel('Last actions', `<div class="scroll">${l.map(x => item({ tag: 'div', title: esc(x.action), sub: esc(x.subject), end: `<span class="sec small">${esc(x.author)}</span><time style="width:calc(70*var(--u));text-align:right">${ago(x.created)}</time>` })).join('') || empty('clock-rotate-left', 'Nothing yet.')}</div>`, { count: l.length, cls: 'fill', right: btn('reload', '', 'arrows-rotate', 'sm') })); },
     on: { reload: w => w.app.load(w) }
+});
+
+/* ---------------- mass casualty triage ---------------- */
+const TRI = [['red', 'Immediate', 'Cannot wait'], ['yellow', 'Delayed', 'Serious, but stable'], ['green', 'Minor', 'Can walk'], ['black', 'Expectant', 'No signs of life']];
+app('triage', {
+    title: 'Triage', sub: 'Mass casualty scenes', icon: 'tags', group: 'Medical', perm: 'triage.use', service: 'ems', refresh: 'triage',
+    async load(w) {
+        const r = await api('triage:board', { id: w.s.id }); if (!r) return; const s = w.s; s.r = r; s.id = r.id || null; const list = arr(r.incidents), i = list.find(x => x.id === s.id), all = arr(r.patients), on = i?.status === 'open', here = all.filter(p => p.status === 'scene'), sent = all.filter(p => p.status !== 'scene');
+        draw(w, `<div class="stackv fill"><div class="hero"><div class="grow">${i ? `<span class="lab">${on ? 'Open scene' : 'Closed scene'}, ${ago(i.created)}</span><h1>${esc(i.title)}</h1><p class="sec">${esc(i.street || '')}</p>` : '<h1>No open scene</h1><p class="sec">Open one when there are more patients than medics.</p>'}</div>${list.length ? `<select class="in" style="width:calc(230*var(--u))" data-a="scene">${opts([!i && ['', 'Past scenes'], ...list.map(x => [x.id, `${x.title}, ${x.patients}`])].filter(Boolean), s.id)}</select>` : ''}${on ? btn('add', 'Tag patient', 'plus', 'primary') + btn('close', 'Close scene', 'check') : btn('open', 'Open a scene', 'plus', 'primary')}</div>
+            ${i ? `<div class="tri">${TRI.map(([k, l, t]) => { const p = here.filter(x => x.colour === k); return `<section class="tcol t-${k}" data-col="${k}"><header><b>${l}</b><span class="sec small grow">${t}</span><b class="num">${p.length}</b></header><div class="scroll">${p.map(x => `<div class="tag1" data-p1="${x.id}"><b class="num">${x.tag}</b><div class="grow"><b class="cut">${esc(x.name || 'Unknown patient')}</b><span class="sec small">${esc([x.note, x.place].filter(Boolean).join(', ') || x.medic)}</span></div>${on ? btn('send', '', 'truck-medical', 'sm', x.id) : ''}</div>`).join('')}</div></section>`; }).join('')}</div>
+            ${panel('Taken to hospital', `<div class="strip">${sent.map(x => item({ tag: 'div', lead: `<span class="code">${x.tag}</span>`, title: esc(x.name || 'Unknown patient'), sub: esc(x.hospital) })).join('') || '<span class="muted">Nobody yet.</span>'}</div>`, { count: sent.length, style: 'flex:none' })}` : `<section class="panel" style="flex:1">${empty('tags', 'Every medic sees the same board, live.')}</section>`}</div>`);
+        if (on) $$('.tag1', w.body).forEach(el => el.addEventListener('pointerdown', e => dragOnto(el, e, '.tcol', t => api('triage:move', { id: +el.dataset.p1, colour: t.dataset.col }))));
+    },
+    live(w, e) { if (e === 'refresh' && !$('.ghost')) this.load(w); },
+    on: {
+        scene(w, v) { w.s.id = +v; w.app.load(w); },
+        async open(w) { const at = await native('where'), r = await form({ title: 'Open a scene', label: 'Open scene', fields: [{ k: 'title', label: 'What happened', placeholder: 'Bus crash on Route 68', max: 120 }], submit: v => api('triage:open', { ...v, street: at?.street }) }); if (r) { w.s.id = r.id; w.app.load(w); } },
+        add: w => form({ title: 'Tag patient', label: 'Tag', fields: [{ k: 'colour', label: 'Colour', type: 'select', options: TRI.map(([k, l, t]) => [k, `${cap(k)}: ${l}. ${t}`]) }, { k: 'person', label: 'Patient, if known', type: 'person' }, { k: 'name', label: 'Or a description', max: 80, span: 3, placeholder: 'Woman, 30s, blue coat' }, { k: 'place', label: 'Where', max: 80, span: 3 }, { k: 'note', label: 'Injury', max: 200 }], submit: v => api('triage:add', { incident: w.s.id, colour: v.colour, identifier: v.person?.id, name: v.name, place: v.place, note: v.note }) }),
+        send: (w, id) => form({ title: 'Send to hospital', label: 'Send', fields: [{ k: 'hospital', label: 'Hospital', type: 'select', span: 4, options: E().hospitals }, { k: 'eta', label: 'Minutes', type: 'number', span: 2, value: 5, min: 1, maxv: 60 }], submit: v => api('triage:send', { id: +id, hospital: v.hospital, eta: +v.eta }) }),
+        async close(w) { if (await ask('Close scene', 'The board stays readable. Nobody can be added any more.', 'Close scene', false)) api('triage:close', { id: w.s.id }); }
+    }
 });

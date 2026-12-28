@@ -155,7 +155,9 @@ Action('vehicles:get', 'records.view', function(me, d)
     return {
         plate = plate, model = v.unregistered and 'Not registered' or ModelName(v.model), ownerId = v.ownerId, ownerName = v.ownerName, unregistered = v.unregistered, flag = flag,
         notes = e.notes, tags = Decode(e.tags), photo = e.photo, stolen = e.stolen == 1 or e.stolen == true, bolos = bolos,
-        reads = MySQL.query.await('SELECT id, source, speed, street, officer, created, hit FROM nzm_plates WHERE plate = ? ORDER BY id DESC LIMIT 20', { plate }),
+        stops = Can(me, 'stops.use') and MySQL.query.await('SELECT id, reason, outcome, officer, street, started FROM nzm_stops WHERE plate = ? AND ended IS NOT NULL ORDER BY id DESC LIMIT 10', { plate }) or {},
+        impound = MySQL.single.await('SELECT id, lot, fee, reason, hold_until, created FROM nzm_impounds WHERE plate = ? AND status = "held"', { plate }),
+        reads = MySQL.query.await('SELECT id, source, speed, street, officer, created, hit, x, y FROM nzm_plates WHERE plate = ? ORDER BY created DESC, id DESC LIMIT 20', { plate }),
         reports = MySQL.query.await('SELECT id, type, title, status, created FROM nzm_reports WHERE vehicles LIKE ? ORDER BY id DESC LIMIT 20', { '%"' .. plate:gsub('([\\%%_])', '\\%1') .. '"%' })
     }
 end)

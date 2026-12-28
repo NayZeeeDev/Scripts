@@ -1,5 +1,6 @@
 Config.EMS = {
     dispositions = { 'Treated on scene', 'Transported to hospital', 'Admitted', 'Refused care', 'Deceased' },
+    injuries = { 'Gunshot', 'Stab wound', 'Cut', 'Bruise', 'Burn', 'Fracture', 'Pain' },
     allowSelfPatients = false,      -- medics writing reports about themselves
 
     -- Hospitals on the bed board. ambulanceId = the hospital's id in nayzeee-ambulance (/nzadmin),

@@ -60,7 +60,18 @@ Config.Permissions = {
         ['chat.use']         = 0,
         ['chat.moderate']    = 3,
         ['staff.view']       = 0,
-        ['staff.manage']     = 3    -- callsigns of others
+        ['staff.manage']     = 3,   -- callsigns of others
+        ['staff.file']       = 3,   -- commendations, warnings, certificates of lower ranks
+        ['map.draw']         = 0,   -- perimeters and other zones
+        ['pursuit.start']    = 0,
+        ['stops.use']        = 0,   -- traffic stops
+        ['impound.create']   = 0,
+        ['impound.release']  = 1,
+        ['cases.view']       = 0,   -- case boards
+        ['cases.edit']       = 0,
+        ['cases.delete']     = 3,
+        ['bulletins.post']   = 3,
+        ['stats.view']       = 2
     },
     ems = {
         ['dispatch.view']    = 0,
@@ -85,7 +96,12 @@ Config.Permissions = {
         ['chat.use']         = 0,
         ['chat.moderate']    = 3,
         ['staff.view']       = 0,
-        ['staff.manage']     = 3
+        ['staff.manage']     = 3,
+        ['staff.file']       = 3,
+        ['map.draw']         = 0,
+        ['triage.use']       = 0,   -- mass casualty scenes
+        ['bulletins.post']   = 3,
+        ['stats.view']       = 2
     }
 }
 
@@ -266,6 +282,43 @@ Config.ALPR = {
         ['Palomino Fwy'] = 80, ['Senora Fwy'] = 80, ['Elysian Fields Fwy'] = 70, ['Great Ocean Hwy'] = 70,
         ['Route 68'] = 65, ['Senora Rd'] = 55, ['Vinewood Blvd'] = 40, ['Grove St'] = 30
     }
+}
+
+-- ═══════════════════════════════════════════════════════════
+--  ZONES, PURSUITS, STOPS, IMPOUND
+-- ═══════════════════════════════════════════════════════════
+Config.Zones = {
+    minutes = 60,                  -- a zone goes away by itself
+    blips   = true,                -- also on the game map of every unit on duty
+    kinds = {                      -- tone = colour in the MDT, colour = game blip colour, radius in metres
+        { id = 'perimeter', label = 'Perimeter',   tone = 'teal',  colour = 25, radius = 180, icon = 'draw-polygon' },
+        { id = 'danger',    label = 'Danger zone', tone = 'amber', colour = 47, radius = 90,  icon = 'triangle-exclamation' },
+        { id = 'staging',   label = 'Staging',     tone = 'blue',  colour = 38, radius = 40,  icon = 'flag' },
+        { id = 'roadblock', label = 'Roadblock',   tone = 'amber', colour = 47, radius = 30,  icon = 'road-barrier' },
+        { id = 'landing',   label = 'Landing zone',tone = 'green', colour = 25, radius = 30,  icon = 'helicopter' }
+    }
+}
+Config.Pursuit = {
+    refresh  = 3,                  -- seconds between route points, only while a pursuit runs
+    reasons  = { 'Failed to stop', 'Stolen vehicle', 'Wanted driver', 'Reckless driving', 'Armed robbery' },
+    outcomes = { 'Suspect in custody', 'Suspect fled', 'Crashed', 'Called off', 'Lost' }
+}
+Config.Stops = {
+    welfareMinutes = 6,            -- the officer is asked if all is well after this long, 0 = never
+    answerSeconds  = 45,           -- no answer in this time sends backup to them
+    reasons  = { 'Speeding', 'Reckless driving', 'Plate hit', 'Equipment', 'Suspicious', 'Other' },
+    outcomes = { 'Warning', 'Fined', 'Arrested', 'Vehicle impounded', 'Released', 'Fled' }
+}
+Config.Impound = {
+    removeVehicle = true,          -- delete the car when the officer stands next to it
+    lots    = { 'Mission Row', 'Davis', 'Sandy Shores', 'Paleto Bay' },
+    maxFee  = 10000,
+    maxDays = 14
+}
+-- Certificates command can hand out in an officer's file
+Config.Certificates = {
+    police = { 'Field training', 'Pursuit driving', 'Air support', 'K9', 'Tactical', 'Detective', 'Negotiator', 'Marine' },
+    ems    = { 'Field training', 'Paramedic', 'Flight medic', 'Surgery', 'Hazmat', 'Instructor' }
 }
 
 -- ═══════════════════════════════════════════════════════════
