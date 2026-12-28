@@ -16,7 +16,8 @@ Adapters.keys['qbx_vehiclekeys'] = {
     give = function(src, vehicle) return exports.qbx_vehiclekeys:GiveKeys(src, vehicle) end,
     remove = function(src, vehicle) return exports.qbx_vehiclekeys:RemoveKeys(src, vehicle) end
 }
-for _, res in ipairs({ 'qb-vehiclekeys', 'wasabi_carlock', 'MrNewbVehicleKeys', 'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys' }) do
+for _, res in ipairs({ 'qb-vehiclekeys', 'wasabi_carlock', 'MrNewbVehicleKeys', 'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys',
+    'cd_garage', 'okokGarage', 't1ger_keys', 'mk_vehiclekeys', 'tgiann-hotwire' }) do
     Adapters.keys[res] = {}
 end
 

@@ -178,6 +178,47 @@ Core.Expose('GetGangs', function()
     return groups(ok and list)
 end)
 
+-- Makes a job, or updates it. o = { label, type, defaultDuty, offDutyPay, grades = { [0] = { name, label, payment, isBoss } } }
+-- Grades that are not in the list stay on ESX, so nobody loses their rank. ESX keeps the job in its database;
+-- QBCore and Qbox forget it when the server stops, so call this at every start.
+-- With jaksam's jobs_creator a job that is already there is left alone.
+Core.Expose('CreateJob', function(name, o)
+    if not ANY or type(name) ~= 'string' or not name:match('^[%w_%-]+$') or type(o) ~= 'table' or type(o.grades) ~= 'table' or not next(o.grades) then return false end
+    local there = API.GetJobs()[name] ~= nil
+    if there and Core.Started('jobs_creator') then return true end
+    local label = tostring(o.label or name)
+    local ok, done = Core.Try('create job', function()
+        if ESX then
+            if there then MySQL.update.await('UPDATE jobs SET label = ? WHERE name = ?', { label, name })
+            else MySQL.insert.await('INSERT INTO jobs (name, label) VALUES (?, ?)', { name, label }) end
+            for g, d in pairs(o.grades) do
+                g = tonumber(g)
+                local short = d.isBoss and 'boss' or tostring(d.name or 'grade' .. g):lower():gsub('[^%w]+', '_')
+                local title, pay = tostring(d.label or d.name or 'Grade ' .. g), tonumber(d.payment) and math.floor(tonumber(d.payment))
+                local id = MySQL.scalar.await('SELECT id FROM job_grades WHERE job_name = ? AND grade = ?', { name, g })
+                if id then      -- only what was given: wages an admin set, and a grade named boss, stay
+                    MySQL.update.await('UPDATE job_grades SET label = ? WHERE id = ?', { title, id })
+                    if d.isBoss then MySQL.update.await("UPDATE job_grades SET name = 'boss' WHERE id = ?", { id }) end
+                    if pay then MySQL.update.await('UPDATE job_grades SET salary = ? WHERE id = ?', { pay, id }) end
+                else MySQL.insert.await("INSERT INTO job_grades (job_name, grade, name, label, salary, skin_male, skin_female) VALUES (?, ?, ?, ?, ?, '{}', '{}')", { name, g, short, title, pay or 0 }) end
+            end
+            local f = framework()
+            if f.RefreshJobs then f.RefreshJobs() end
+            return true
+        end
+        local job = { label = label, type = o.type, defaultDuty = o.defaultDuty == true, offDutyPay = o.offDutyPay == true, grades = {} }
+        for g, d in pairs(o.grades) do
+            g = tonumber(g)
+            job.grades[QBX and g or tostring(g)] = { name = tostring(d.label or d.name or 'Grade ' .. g), payment = math.floor(tonumber(d.payment) or 0), isboss = d.isBoss == true or nil }
+        end
+        if QBX then exports.qbx_core:CreateJob(name, job) return true end
+        local made = there and exports['qb-core']:UpdateJob(name, job) or not there and exports['qb-core']:AddJob(name, job)
+        core = nil      -- its job list is a copy
+        return made
+    end)
+    return ok and done ~= false
+end)
+
 -- ═══════════════════════════════════════════════════════════
 --  MONEY   account = 'cash' | 'bank' | 'black' (ESX) | 'crypto' (QBCore)
 -- ═══════════════════════════════════════════════════════════

@@ -65,7 +65,7 @@ end)
 Core.Expose('HasItem', function(item, n) return API.GetItemCount(item) >= (tonumber(n) or 1) end)
 
 -- on the client only the names matter
-for _, name in ipairs({ 'ox_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory', 'origen_inventory', 'core_inventory',
+for _, name in ipairs({ 'ox_inventory', 'jaksam_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory', 'origen_inventory', 'core_inventory',
     'ps-inventory', 'lj-inventory', 'qb-inventory' }) do Adapters.inventory[name] = {} end
 
 -- ═══════════════════════════════════════════════════════════

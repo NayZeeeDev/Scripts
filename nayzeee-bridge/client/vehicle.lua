@@ -28,6 +28,12 @@ K['vehicles_keys'] = {
     give = function(_, plate) TriggerServerEvent('vehicles_keys:selfGiveVehicleKeys', plate) end,
     remove = function(_, plate) TriggerServerEvent('vehicles_keys:selfRemoveKeys', plate) end
 }
+K['cd_garage'] = { give = function(_, plate) TriggerEvent('cd_garage:AddKeys', plate) end }
+K['okokGarage'] = { give = function(_, plate) TriggerServerEvent('okokGarage:GiveKeys', plate) end }
+K['t1ger_keys'] = { give = function(_, plate) TriggerServerEvent('t1ger_keys:updateOwnedKeys', plate, true) end }
+K['mk_vehiclekeys'] = { give = function(v) exports.mk_vehiclekeys:AddKey(v) end }
+K['tgiann-hotwire'] = { give = function(_, plate) exports['tgiann-hotwire']:GiveKeyPlate(plate, true) end }
+local SERVER_ONLY = { ['nayzeee-garages'] = true, ['qbx_vehiclekeys'] = true }
 -- These give keys on the server only. The bridge has no event for it on purpose:
 -- with one, a cheater could ask for the keys of any car.
 K['nayzeee-garages'], K['qbx_vehiclekeys'] = {}, {}
@@ -36,7 +42,7 @@ local function keys(action, vehicle, plate)
     local name, a = Core.Pick('keys')
     if not a then return false end
     if not a[action] then
-        Core.WarnOnce('serverkeys', ('%s only takes keys from the server. Use NZBridge.GiveKeys(source, vehicle) in a server file.'):format(name))
+        if SERVER_ONLY[name] then Core.WarnOnce('serverkeys', ('%s only takes keys from the server. Use NZBridge.GiveKeys(source, vehicle) in a server file.'):format(name)) end      -- the others cannot take keys back
         return false
     end
     plate = Core.Plate(plate or isVehicle(vehicle) and GetVehicleNumberPlateText(vehicle))
@@ -60,7 +66,8 @@ local statebag = {
     set = function(v, n) Entity(v).state:set('fuel', n, true) end
 }
 F['ox_fuel'], F['Renewed-Fuel'] = statebag, statebag
-for _, res in ipairs({ 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'ti_fuel' }) do
+for _, res in ipairs({ 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'ti_fuel', 'lc_fuel', 'qb-fuel', 'myFuel', 'ND_Fuel',
+    'BigDaddy-Fuel', 'rcore_fuel', 'esx-sna-fuel' }) do
     F[res] = {
         get = function(v) return exports[res]:GetFuel(v) end,
         set = function(v, n) exports[res]:SetFuel(v, n) end
@@ -83,4 +90,21 @@ Core.Expose('SetFuel', function(vehicle, n)
     if a then Core.Try(name .. ' set', a.set, vehicle, n) end
     SetVehicleFuelLevel(vehicle, n)
     return true
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  LOOK OF A VEHICLE   colours, tuning and damage, saved the way your framework and garage save it
+-- ═══════════════════════════════════════════════════════════
+local function functions()
+    if Core.ESX then return exports.es_extended:getSharedObject().Game end
+    return exports['qb-core']:GetCoreObject().Functions
+end
+Core.Expose('GetVehicleProperties', function(vehicle)
+    if not isVehicle(vehicle) or Core.Framework == 'none' then return nil end
+    local ok, props = Core.Try('get vehicle properties', function() return functions().GetVehicleProperties(vehicle) end)
+    return ok and props or nil
+end)
+Core.Expose('SetVehicleProperties', function(vehicle, props)
+    if not isVehicle(vehicle) or type(props) ~= 'table' or Core.Framework == 'none' then return false end
+    return (Core.Try('set vehicle properties', function() functions().SetVehicleProperties(vehicle, props) end))
 end)

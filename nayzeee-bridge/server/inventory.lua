@@ -18,7 +18,12 @@ A['ox_inventory'] = {
 }
 
 local function sharedItems()        -- the item list of the framework
-    if Core.ESX then return MySQL.query.await('SELECT name, label FROM items') end
+    if Core.ESX then
+        local out = MySQL.query.await('SELECT name, label FROM items') or {}
+        local esx = exports.es_extended:getSharedObject()
+        for _, w in pairs(esx.GetWeaponList and esx.GetWeaponList() or {}) do out[#out + 1] = { name = w.name, label = w.label } end
+        return out
+    end
     return exports['qb-core']:GetCoreObject().Shared.Items
 end
 local function folder(path) return function() return 'nui://' .. path end end
@@ -94,28 +99,68 @@ A['core_inventory'] = {
     list = function() return exports.core_inventory:getItemsList() end, images = folder('core_inventory/html/img')
 }
 
+A['jaksam_inventory'] = {
+    items = function(src)
+        local inv = exports.jaksam_inventory:getInventory(src)
+        return type(inv) == 'table' and (inv.items or inv) or {}
+    end,
+    add = function(src, item, n, meta) return (exports.jaksam_inventory:addItem(src, item, n, meta)) end,
+    remove = function(src, item, n, slot) return (exports.jaksam_inventory:removeItem(src, item, n, nil, slot)) end
+}
+
+local function isWeapon(item) return item:lower():sub(1, 7) == 'weapon_' end
+local function held(p, item)
+    local n = 0
+    for _, i in pairs(p.getInventory() or {}) do if i.name == item then n = n + (tonumber(i.count) or 0) end end
+    return n
+end
+
+-- weapon_pistol or WEAPON_PISTOL: every inventory gets it the way it is written there
+local CASE = { ['ox_inventory'] = 'upper', ['qb-inventory'] = 'lower', ['ps-inventory'] = 'lower', ['lj-inventory'] = 'lower', ['framework'] = Core.ESX and 'upper' or 'lower' }
+local function nameOf(item)
+    local case = type(item) == 'string' and isWeapon(item) and CASE[(Core.Pick('inventory'))]
+    return case and item[case](item) or item
+end
+
 -- no inventory resource: the framework keeps the items, without metadata on ESX
 A['framework'] = {
     items = function(src)
         local p = Core.RawPlayer(src)
         if not Core.ESX then return qbItems(src) end
-        return p and p.getInventory() or {}
+        local out = {}
+        for _, i in pairs(p and p.getInventory() or {}) do out[#out + 1] = i end
+        for _, w in pairs(p and p.getLoadout and p.getLoadout() or {}) do      -- guns are not items on plain ESX
+            out[#out + 1] = { name = w.name, label = w.label, count = 1, metadata = { ammo = w.ammo } }
+        end
+        return out
     end,
     add = function(src, item, n, meta)
         local p = Core.RawPlayer(src)
         if not p then return false end
-        if Core.ESX then p.addInventoryItem(item, n) return true end
+        if Core.ESX and isWeapon(item) then
+            if n > 1 or p.hasWeapon(item) then return false end
+            p.addWeapon(item, math.max(0, math.floor(tonumber(meta and meta.ammo) or 0)))
+            return Core.RawPlayer(src).hasWeapon(item) == true
+        end
+        if Core.ESX then      -- ESX says nothing about an item that does not exist, so look whether it arrived
+            local before = held(p, item)
+            p.addInventoryItem(item, n)
+            return held(Core.RawPlayer(src), item) >= before + n
+        end
         return p.Functions.AddItem(item, n, nil, meta)
     end,
     remove = function(src, item, n, slot)
         local p = Core.RawPlayer(src)
         if not p then return false end
+        if Core.ESX and isWeapon(item) then p.removeWeapon(item) return true end
         if Core.ESX then p.removeInventoryItem(item, n) return true end
         return p.Functions.RemoveItem(item, n, slot)
     end,
     carry = function(src, item, n)
         local p = Core.RawPlayer(src)
-        return not Core.ESX or not p or p.canCarryItem(item, n)
+        if not Core.ESX or not p then return true end
+        if isWeapon(item) then return n == 1 and not p.hasWeapon(item) end
+        return p.canCarryItem(item, n)
     end,
     list = sharedItems
 }
@@ -136,6 +181,7 @@ end
 
 local function count(src, item, meta)
     local n = 0
+    item = nameOf(item)
     for _, i in ipairs(items(src)) do if i.name == item and same(i.metadata, meta) then n = n + i.count end end
     return math.floor(n)
 end
@@ -144,6 +190,7 @@ Core.Expose('GetItems', items)
 Core.Expose('GetItemCount', count)
 Core.Expose('HasItem', function(src, item, n, meta) return count(src, item, meta) >= (tonumber(n) or 1) end)
 Core.Expose('GetItem', function(src, item, meta)
+    item = nameOf(item)
     for _, i in ipairs(items(src)) do if i.name == item and same(i.metadata, meta) then return i end end
 end)
 Core.Expose('GetItemBySlot', function(src, slot)
@@ -153,19 +200,20 @@ end)
 local function carry(src, item, n, meta)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
-    if not a or not Core.Src(src) or not n then return false end
+    if not a or not Core.Src(src) or type(item) ~= 'string' or not n then return false end
+    item = nameOf(item)
     if not a.carry then return true end      -- this inventory answers when the item is added
     local ok, can = try(name .. ' can carry', a.carry, Core.Src(src), item, n, meta)
     return not ok or can ~= false
 end
 Core.Expose('CanCarry', carry)
 
--- false when the player cannot carry it
+-- false when the player cannot carry it, already has that gun (plain ESX), or the item does not exist
 Core.Expose('AddItem', function(src, item, n, meta)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
     if not a or type(item) ~= 'string' or not n or not carry(src, item, n, meta) then return false end
-    return yes(try(name .. ' add item', a.add, Core.Src(src), item, n, meta))
+    return yes(try(name .. ' add item', a.add, Core.Src(src), nameOf(item), n, meta))
 end)
 
 -- false, and nothing is taken, when the player has less than n.
@@ -174,6 +222,7 @@ Core.Expose('RemoveItem', function(src, item, n, where)
     local name, a = Core.Pick('inventory')
     src, n = Core.Src(src), Core.Amount(n or 1)
     if not a or not src or type(item) ~= 'string' or not n then return false end
+    item = nameOf(item)
     local meta = type(where) == 'table' and where or nil
     local slot = type(where) == 'number' and where or nil
     if not meta and not slot then

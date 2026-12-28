@@ -15,17 +15,19 @@ Adapters = {
 -- 'auto' takes the first one that runs. Resources that pretend to be another one
 -- (qbx_core provides qb-core, ps-inventory provides qb-inventory) come first.
 local ORDER = {
-    inventory = { 'ox_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory',
+    inventory = { 'ox_inventory', 'jaksam_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory',
         'origen_inventory', 'core_inventory', 'ps-inventory', 'lj-inventory', 'qb-inventory' },
-    society   = { 'nayzeee-banking', 'Renewed-Banking', 'okokBanking', 'fd_banking', 'qb-banking', 'qb-management', 'esx_addonaccount' },
-    dispatch  = { 'nayzeee-mdt', 'wasabi_mdt', 'rcore_dispatch', 'cd_dispatch3d', 'cd_dispatch', 'qs-dispatch', 'core_dispatch', 'ps-dispatch' },
+    society   = { 'nayzeee-banking', 'Renewed-Banking', 'okokBanking', 'fd_banking', 'qb-banking', 'qb-management',
+        'jobs_creator', 'wasabi_banking', 'bcs_companymanager', 'esx_addonaccount', 'crm-banking', 'qs-banking' },
+    dispatch  = { 'nayzeee-mdt', 'nayzeee-police', 'wasabi_mdt', 'rcore_dispatch', 'cd_dispatch3d', 'cd_dispatch', 'qs-dispatch', 'core_dispatch', 'ps-dispatch' },
     phone     = { 'lb-phone', 'yseries', 'yflip-phone', 'nn_phone', '17mov_Phone', 'qs-smartphone-pro', 'qs-smartphone', 'gksphone', 'okokPhone',
         'npwd', 'roadphone', 'high-phone', 'renewed-phone', 'qb-phone' },
     housing   = { 'qs-housing', 'qb-houses', 'qb-apartments', 'ps-housing', 'qbx_properties', 'esx_property', 'loaf_housing', 'vms_housing', 'rtx_housing',
         'nolag_properties', 'op-housing', 'rcore_housing', 'RxHousing', 'rxscripts_housing', 'tk_housing', 'bcs_housing' },
     keys      = { 'nayzeee-garages', 'qbx_vehiclekeys', 'qb-vehiclekeys', 'wasabi_carlock', 'MrNewbVehicleKeys',
-        'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys' },
-    fuel      = { 'ox_fuel', 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'Renewed-Fuel', 'ti_fuel' },
+        'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys', 'cd_garage', 'okokGarage', 't1ger_keys', 'mk_vehiclekeys', 'tgiann-hotwire' },
+    fuel      = { 'ox_fuel', 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'Renewed-Fuel', 'ti_fuel',
+        'lc_fuel', 'qb-fuel', 'myFuel', 'ND_Fuel', 'BigDaddy-Fuel', 'rcore_fuel', 'esx-sna-fuel' },
     target    = { 'ox_target', 'qb-target' },
     clothing  = { 'illenium-appearance', 'fivem-appearance', 'esx_skin' },
     notify    = { 'nayzeee-notify' },
@@ -99,7 +101,7 @@ end
 function Core.All(kind)
     local want, first = Config.Systems[kind], Core.Pick(kind)
     if not first then return {} end
-    if want == first then return { first } end
+    if want == first or first == BUILTIN[kind] then return { first } end
     local out = {}
     for _, name in ipairs(ORDER[kind]) do
         -- qs-housing uses the tables of qb-houses: reading both would list a house twice

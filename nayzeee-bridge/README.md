@@ -48,17 +48,22 @@ end)
 | `HasJob(src, jobs, onDuty)` | jobs: `'police'`, `{ 'police', 'sheriff' }` or `{ police = 2 }` for the lowest grade |
 | `GetPlayersWithJob(jobs, anyDuty)` `GetJobCount(jobs, anyDuty)` | on duty only, unless `anyDuty` is true |
 | `SetJob(src, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | ESX has no duty |
+| `CreateJob(name, { label, type, defaultDuty, offDutyPay, grades })` | grades: `{ [0] = { name, label, payment, isBoss } }`. Makes or updates a job. Call it at every start: QBCore and Qbox forget it when the server stops |
 | `GetMoney(src, account)` `AddMoney(src, account, amount, reason)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (ESX), `crypto` (QBCore, Qbox). false when it did not work |
 | `GetMetadata(src, key)` `SetMetadata(src, key, value)` | |
 | `IsAdmin(src)` | `Config.AdminGroups` or the ACE `nayzeee.admin` |
 | `GetItems(src)` `GetItem(src, item, metadata)` `GetItemBySlot(src, slot)` | `{ name, label, count, slot, metadata }` |
 | `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count)` | |
-| `AddItem(src, item, count, metadata)` | false when the player cannot carry it |
+| `AddItem(src, item, count, metadata)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX |
 | `RemoveItem(src, item, count, where)` | where: nothing, a slot, or a metadata table. Takes nothing when there is too little |
 | `SetItemMetadata(src, slot, metadata)` | |
+| `RegisterStash(id, label, slots, weight)` `OpenStash(src, id)` | weight in grams. false without an inventory script that has stashes |
+| `OpenPlayerInventory(src, target)` | searching someone. Same |
+| `GetVehicleItems(plate)` | `{ trunk = items, glovebox = items }`. nil when the inventory cannot be asked: ox, qb, ps and lj can |
 | `GetItemList()` | every item: `{ [name] = { name, label, image } }`. Kept for ten minutes |
 | `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
 | `RegisterUsableItem(item, function(src, item) end)` | |
+| `HasSociety(job)` | true when there is an account money can go to, also when it is empty |
 | `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason)` `RemoveSocietyMoney(...)` | |
 | `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: see below. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
 | `HasHouseKey(who, house)` | true for the owner, a tenant or a key holder. house: the `id` from `GetHouses`. Always checked live |
@@ -86,6 +91,7 @@ end)
 | `AddTargetEntity(id, entity, options)` `AddTargetModel(id, models, options)` | |
 | `AddTargetVehicle(id, options)` `AddTargetPlayer(id, options)` `RemoveTarget(id)` `HasTarget()` | removed by themselves when the script stops |
 | `GiveKeys(vehicle, plate)` `RemoveKeys(...)` `GetFuel(vehicle)` `SetFuel(vehicle, value)` | use the server `GiveKeys` when you can: qbx_vehiclekeys and nayzeee-garages only allow that |
+| `GetVehicleProperties(vehicle)` `SetVehicleProperties(vehicle, props)` | the framework's own, so they fit what your garage saved |
 | `GetOutfit()` `SetOutfit(outfit)` | remember the clothes and put them back |
 
 Target option: `{ label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance, jobs, onDuty, item }`.
@@ -126,10 +132,19 @@ end)
 
 This counts messages from every script that uses `NZBridge.Notify`. It stays 0 when `Config.Systems.notify` is another notification script.
 
+## Weapons
+
+`weapon_pistol` and `WEAPON_PISTOL` are the same: ox, qb, ps, lj and plain ESX get it the way they write it. On ESX without an inventory script guns are not items. `AddItem`, `RemoveItem`, `HasItem` and `GetItems` use the loadout then: one of each gun, `metadata.ammo` is the ammunition, no serial numbers.
+
+## Dispatch
+
+`nayzeee-mdt` comes first, then `nayzeee-police`, then the others. When the first one fails or does not take calls for these jobs, the next one that runs is asked. If none takes it, everyone on duty in these jobs gets the bridge's own alert.
+
 ## Security
 
 - The server side has no event a player can send. Money, items and keys only move when a server script asks.
 - Amounts below 1, broken numbers and removals above the balance are refused.
+- `OpenStash`, `OpenPlayerInventory` and `CreateJob` do what the script says. The bridge cannot know who may do that.
 - Your own script still has to check who asks, where they stand and how often.
 
 ## Asset Escrow

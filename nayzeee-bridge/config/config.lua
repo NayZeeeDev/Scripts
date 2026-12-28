@@ -8,14 +8,14 @@ Config = {}
 Config.Framework = 'auto'   -- 'qbx_core' | 'qb-core' | 'es_extended'
 
 Config.Systems = {
-    inventory = 'auto',     -- ox_inventory, qs-inventory(-pro), codem, tgiann, origen, core, ps, lj, qb
-    society   = 'auto',     -- nayzeee-banking, Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount
-    dispatch  = 'auto',     -- nayzeee-mdt, wasabi_mdt, rcore, cd, qs, core, ps. 'internal' = the bridge's own alert
+    inventory = 'auto',     -- ox_inventory, jaksam, qs-inventory(-pro), codem, tgiann, origen, core, ps, lj, qb
+    society   = 'auto',     -- nayzeee-banking, Renewed-Banking, okokBanking, fd_banking, qb-banking, qb-management, esx_addonaccount and more
+    dispatch  = 'auto',     -- nayzeee-mdt, nayzeee-police, wasabi_mdt, rcore, cd, qs, core, ps. 'internal' = the bridge's own alert
     phone     = 'auto',     -- lb-phone, yseries, yflip, nn_phone, 17mov_Phone, qs-smartphone(-pro), gksphone, okokPhone,
                             -- npwd, roadphone, high-phone, renewed-phone, qb-phone
     housing   = 'auto',     -- qb-houses, qb-apartments, qbx_properties, ps, esx_property, qs, loaf, vms, rtx, nolag, op, rcore, Rx, tk, bcs
                             -- 'auto' reads all that run, a name reads only that one
-    keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys
+    keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys and more
     fuel      = 'auto',     -- ox_fuel, LegacyFuel, cdn-fuel, ps-fuel, lj-fuel and more. 'native' = GTA fuel
     target    = 'auto',     -- ox_target, qb-target
     clothing  = 'auto',     -- illenium-appearance, fivem-appearance, esx_skin, 'native'

@@ -15,6 +15,10 @@ A['nayzeee-mdt'] = function(a)
     exports['nayzeee-mdt']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, message = a.message, priority = a.priority, coords = a.coords, street = a.street })
     return true
 end
+A['nayzeee-police'] = function(a)
+    return exports['nayzeee-police']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, desc = a.message, priority = a.priority, coords = a.coords,
+        street = a.street, sprite = a.blip.sprite, color = a.blip.color, source = 'nayzeee-bridge' }) ~= nil
+end
 A['wasabi_mdt'] = function(a) TriggerEvent('wasabi_mdt:createExternalDispatch', wasabi(a)) return true end
 
 A['rcore_dispatch'] = function(a)
@@ -94,9 +98,11 @@ Core.Expose('SendDispatch', function(src, a)
         blip = { sprite = blip.sprite or base.sprite, color = blip.color or base.color, scale = blip.scale or base.scale,
             seconds = blip.seconds or base.seconds, radius = (blip.radius or base.radius) + 0.0 }
     }
-    local name, send = Core.Pick('dispatch')
-    if not send then return false end
-    local ok, sent = Core.Try(name .. ' alert', send, alert)
-    if ok and sent then return true end
-    return internal(alert)      -- the dispatch script failed: officers still get it
+    -- one board gets it. When that one failed or does not take calls for these jobs, the next one that runs is asked.
+    local boards = Core.All('dispatch')
+    for _, name in ipairs(boards) do
+        local ok, sent = Core.Try(name .. ' alert', A[name], alert)
+        if ok and sent then return true end
+    end
+    return #boards > 0 and internal(alert)      -- none did: officers still get it
 end)

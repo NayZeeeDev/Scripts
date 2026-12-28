@@ -4,7 +4,35 @@ local A = Adapters.society
 A['nayzeee-banking'] = {
     get = function(n) return exports['nayzeee-banking']:getSocietyBalance(n) end,
     add = function(n, amount, why) return exports['nayzeee-banking']:addSocietyMoney(n, amount, why) end,
-    remove = function(n, amount, why) return exports['nayzeee-banking']:removeSocietyMoney(n, amount, why) end
+    remove = function(n, amount, why) return exports['nayzeee-banking']:removeSocietyMoney(n, amount, why) end,
+    -- it answers 0 for an account that does not exist
+    exists = function(n) return MySQL.scalar.await("SELECT id FROM nz_bank_accounts WHERE owner = ? AND type = 'society' LIMIT 1", { n }) ~= nil end
+}
+A['jobs_creator'] = {
+    get = function(n) return exports.jobs_creator:getJobAccountMoney(n) end,
+    add = function(n, amount) return exports.jobs_creator:addSocietyMoney(n, amount) end,
+    remove = function(n, amount) return exports.jobs_creator:removeSocietyMoney(n, amount) end
+}
+A['wasabi_banking'] = {
+    get = function(n) return exports.wasabi_banking:GetAccountBalance(n, 'society') end,
+    add = function(n, amount) return exports.wasabi_banking:AddMoney('society', n, amount) end,
+    remove = function(n, amount) return exports.wasabi_banking:RemoveMoney('society', n, amount) end
+}
+A['bcs_companymanager'] = {
+    get = function(n) return exports.bcs_companymanager:GetCompanyMoney(n, 'money') end,
+    add = function(n, amount, why) exports.bcs_companymanager:AddCompanyMoney(n, 'money', amount, nil, why) return true end,
+    remove = function(n, amount, why) exports.bcs_companymanager:RemoveCompanyMoney(n, 'money', amount, nil, why) return true end
+}
+-- these two could not be confirmed
+A['crm-banking'] = {
+    get = function(n) return exports['crm-banking']:getSocietyMoney(n) end,
+    add = function(n, amount, why) return exports['crm-banking']:addSocietyMoney(n, amount, why) end,
+    remove = function(n, amount, why) return exports['crm-banking']:removeSocietyMoney(n, amount, why) end
+}
+A['qs-banking'] = {
+    get = function(n) return exports['qs-banking']:GetAccountBalance(n) end,
+    add = function(n, amount, why) return exports['qs-banking']:AddMoney(n, amount, why) end,
+    remove = function(n, amount, why) return exports['qs-banking']:RemoveMoney(n, amount, why) end
 }
 A['Renewed-Banking'] = {
     get = function(n) return exports['Renewed-Banking']:getAccountMoney(n) end,
@@ -32,7 +60,9 @@ end
 A['qb-banking'] = {
     get = function(n) return exports['qb-banking']:GetAccountBalance(n) end,
     add = function(n, amount, why) return ensure(n) and exports['qb-banking']:AddMoney(n, amount, why) end,
-    remove = function(n, amount, why) return exports['qb-banking']:RemoveMoney(n, amount, why) end
+    remove = function(n, amount, why) return exports['qb-banking']:RemoveMoney(n, amount, why) end,
+    -- makes the account of a job with the first deposit, so a real job counts
+    exists = function(n) return exports['qb-banking']:GetAccount(n) ~= nil or API.GetJobs()[n] ~= nil end
 }
 A['qb-management'] = {      -- only old versions still hold money
     get = function(n) return exports['qb-management']:GetAccount(n) end,
@@ -61,6 +91,18 @@ local function get(name)
     return ok and tonumber(money) or nil
 end
 
+-- is there an account money can go to
+local function exists(name, money)
+    if (money or 0) ~= 0 then return true end
+    local res, a = Core.Pick('society')
+    if not a or type(name) ~= 'string' then return false end
+    if not a.exists then return money ~= nil end
+    local ok, yes = Core.Try(res .. ' account', a.exists, (name:gsub('^society_', '')))
+    return ok and yes == true
+end
+Core.Expose('HasSociety', function(name) return exists(name, get(name)) end)
+
+-- The money, or 0 without an account. HasSociety tells an empty account from a missing one.
 Core.Expose('GetSocietyMoney', function(name) return get(name) or 0 end)
 
 local function change(action, name, amount, why)

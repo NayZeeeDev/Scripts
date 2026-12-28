@@ -80,3 +80,12 @@ local PHONE = {
 RegisterNetEvent('nayzeee-bridge:phone', function(action, d)
     if PHONE[action] then Core.Try('phone ' .. action, PHONE[action], d) end
 end)
+
+-- ═══════════════════════════════════════════════════════════
+--  STASHES AND SEARCHING, for inventories that open in the player's own game (server/storage.lua)
+-- ═══════════════════════════════════════════════════════════
+RegisterNetEvent('nayzeee-bridge:openLegacy', function(kind, id, data)
+    if kind == 'jaksam' then Core.Try('open inventory', function() exports.jaksam_inventory:openInventory(id) end) return end
+    TriggerServerEvent('inventory:server:OpenInventory', kind, id, data)
+    if kind == 'stash' then TriggerEvent('inventory:client:SetCurrentStash', id) end
+end)
