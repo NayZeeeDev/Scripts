@@ -153,8 +153,8 @@ def breaker_box(b):
         for k in range(4) if b.hi else ():
             b.box('abs', (lx - .078 + k * .052, DF - .026, zt), (.004, .008, .046), .0008)
     b.box('dark', (lx, DF - .0150, lz), (.030, .002, .250), faces={'f': ('dark', None)})
-    plate(b, 'on_lbl', lx - .062, DF - .014, lz + .110, .044, .033)
-    plate(b, 'off_lbl', lx - .062, DF - .014, lz - .110, .044, .033)
+    plate(b, 'on_lbl', lx - .0685, DF - .014, lz + .110, .037, .0278)
+    plate(b, 'off_lbl', lx - .0685, DF - .014, lz - .110, .037, .0278)
     for s in (-1, 1):                                          # steel cheeks around the lever
         x = lx + s * .0215
         b.box('stain', (x, DF - .027, lz), (.004, .026, .270), .001)
@@ -257,7 +257,6 @@ def breaker_door(b):
         b.screw((x - .018, -.0170, z + q), .0032)
     for z in (.100, H / 2, H - .100):
         hinge(b, 0, -.004, z, .075)
-    b.tube('atlas2', [(.03, .004, .06), (.06, .012, .08), (.09, .012, .05), (.11, .004, .07)], .003, 6, 3, rect='c_green')
 
 
 def breaker_lever(b):
