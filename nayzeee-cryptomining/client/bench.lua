@@ -178,49 +178,77 @@ end
 
 local STEP = {}
 
+--- How a part travels from the hand to its seat. k = 0 in the hand .. 1 seated; returns the offset and the tilt
+local MOVE = {
+    -- straight down for the last stretch, nothing slides over the contacts
+    default = function(k, lift, pull)
+        local over, down = ease(math.min(1.0, k / 0.55)), math.max(0.0, (k - 0.55) / 0.45)
+        return 0.0, -pull * (1 - over), lift * (1 - down * down * (3 - 2 * down)), 0.0
+    end,
+    -- a memory module stands in the slot, waits a moment and is pressed home
+    ram = function(k, lift, pull)
+        local over, down, press = ease(math.min(1.0, k / 0.45)), math.min(1.0, math.max(0.0, (k - 0.45) / 0.30)), math.max(0.0, (k - 0.86) / 0.14)
+        return 0.0, -pull * (1 - over), (lift - 0.006) * (1 - down * down * (3 - 2 * down)) + 0.006 * (1 - press), 0.0
+    end,
+    -- the drive slides into its connector at an angle, then it is laid down
+    m2 = function(k, lift, pull)
+        local over, slide, down = ease(math.min(1.0, k / 0.45)), math.min(1.0, math.max(0.0, (k - 0.45) / 0.25)), math.max(0.0, (k - 0.75) / 0.25)
+        local a, out = 20.0 * (1 - down * down * (3 - 2 * down)), 0.012 * (1 - slide)
+        local s, c = math.sin(math.rad(a)), math.cos(math.rad(a))
+        return -0.04 + (0.04 + out) * c, -pull * (1 - over), (0.04 + out) * s + lift * (1 - over), -a
+    end,
+}
+
 --- The part hovers over its seat, then goes in. A pair goes in one after the other.
 function STEP.place(s, ms)
     local front = job.slot == 'psu' or job.slot == 'cooling'
     local lift = job.cat == 'gpu' and 0.16 or front and 0.02 or 0.10
     local pull = front and 0.40 or 0.06
     local a = job.mounts[job.seats[1]]
-    local gpu = job.cat == 'gpu'
+    local gpu, move = job.cat == 'gpu', MOVE[job.cat] or MOVE.default
     focus({ a[1], a[2] - (gpu and 0.12 or 0.0), a[3] + (gpu and 0.09 or 0.03) }, gpu and 0.02 or 0.05, gpu and 25 or 32, 44.0, front and { 0.64, 0.80 } or { 0.52, 0.64, 0.80 })
     local objs = {}
-    for i, name in ipairs(job.seats) do
-        local e = spawn(job.def.model)
-        if not e then return false end
-        objs[i] = { e = e, at = job.mounts[name] }
+    local function add(model, at)
+        local e = spawn(model)
+        if e then objs[#objs + 1] = { e = e, at = at } end
+        return e ~= nil
+    end
+    if job.cat == 'ram' then -- the kit is two modules, each has its own slot
+        for _, x in ipairs({ -Props.RamGap, Props.RamGap }) do if not add('nz_ram_stick', { a[1] + x, a[2], a[3] }) then return false end end
+    else
+        for _, name in ipairs(job.seats) do if not add(job.def.model, job.mounts[name]) then return false end end
     end
     return play(ms, not s.auto, function(t, bob)
         for i, o in ipairs(objs) do
-            local k = ease(math.max(0.0, math.min(1.0, t * #objs - (i - 1))))
-            local drop = math.max(0.0, (k - 0.55) / 0.45)
-            attach(o.e, o.at[1], o.at[2] - pull * (1 - math.min(1.0, k / 0.6)), o.at[3] + lift * (1 - drop) + bob * (1 - k))
+            local k = math.max(0.0, math.min(1.0, t * #objs - (i - 1)))
+            local x, y, z, tilt = move(k, lift + (i - 1) * 0.03, pull)
+            attach(o.e, o.at[1] + x, o.at[2] + y, o.at[3] + z + bob * (1 - k), 0, tilt)
         end
     end)
 end
 
---- The load plate over the processor socket swings on its hinge
+--- The processor socket: first the lever, then the load plate; the other way round when it closes
 function STEP.latch(s, ms)
-    local at = job.mounts.latch_slot
+    local at, arm = job.mounts.latch_slot, job.mounts.lever_slot
     focus({ at[1], at[2] - 0.03, at[3] }, 0.03, 38, 40.0)
-    if not job.latch then hide('latch') job.latch = spawn('nz_cpu_latch') end
-    if not job.latch then return false end
+    if not job.latch then hide('latch') hide('lever') job.latch, job.lever = spawn('nz_cpu_latch'), spawn('nz_cpu_lever') end
+    if not job.latch or not job.lever then return false end
+    local function soft(k) k = math.max(0.0, math.min(1.0, k)) return k * k * (3 - 2 * k) end
     return play(ms, true, function(t)
-        local k = t * t * (3 - 2 * t)
-        attach(job.latch, at[1], at[2], at[3], -108.0 * (s.open and k or 1 - k))
+        local k = s.open and t or 1 - t
+        attach(job.lever, arm[1], arm[2], arm[3], Props.Open.lever * soft(k / 0.5))
+        attach(job.latch, at[1], at[2], at[3], Props.Open.latch * soft((k - 0.5) / 0.5))
     end)
 end
 
---- Both levers of the memory slots tilt outwards or back
+--- Both levers of the memory slots tilt outwards or snap back
 function STEP.clips(s, ms)
     local a, b = job.mounts.clip_slot_1, job.mounts.clip_slot_2
     focus({ a[1], (a[2] + b[2]) / 2, a[3] }, 0.03, 40, 40.0)
     if not job.clips then hide('clip1') hide('clip2') job.clips = { spawn('nz_ram_clips'), spawn('nz_ram_clips') } end
     if #job.clips < 2 then return false end
     return play(ms, true, function(t)
-        local k = 38.0 * (s.open and t or 1 - t)
+        local k = Props.Open.clips * (s.open and ease(t) or 1 - t * t)
         attach(job.clips[1], a[1], a[2], a[3], k)
         attach(job.clips[2], b[1], b[2], b[3], k, 0, 180.0)
     end)

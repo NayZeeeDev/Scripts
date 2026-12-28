@@ -16,8 +16,9 @@ Then copy `out/bin/*` to `nayzeee-cryptomining/stream/` (the three shells and `n
 - `props.py`: the models and all mount positions. The same numbers become bones on the racks and `Props.Mounts` in the script.
 - `textures.py`: materials, two sheets with labels and screens, the laptop screen. Each dictionary only gets what its models use and stays below 16 MB.
 - `gear.py`, `machines.py`, `shells.py`: equipment and tools, generators and air coolers, the three interiors.
+- `board.py`, `boardtex.py`: the mainboard with processor, memory, drive, levers and cooler, all drawn from one table of positions, and their prints. `fit_board.py out` (needs `python-fcl`) moves every part through its install movement and reports contact between the models.
 - `check.py` looks for gaps in the shells, `flicker.py` for surfaces that lie too close together.
 - `build.py` also bakes soft shading into every prop (ray traced, stored in the vertex colours). `--tex` and `--no-tex` build textures and geometry separately.
 - `meshlib.py`: boxes, cylinders, T-slot profiles, fans. Every prop is built three times for its three levels of detail.
 
-Bones on the racks: `mb_slot`, `cpu_slot`, `ram_slot`, `m2_slot`, `psu_slot_1`, `psu_slot_2`, `cool_slot`, `gpu_slot_01` to `gpu_slot_30`, `screw_01` to `screw_04`, `stack_top`.
+Bones on the racks: `mb_slot`, `cpu_slot`, `ram_slot`, `m2_slot`, `cooler_slot`, `latch_slot`, `lever_slot`, `clip_slot_1`, `clip_slot_2`, `psu_slot_1`, `psu_slot_2`, `cool_slot`, `gpu_slot_01` to `gpu_slot_30`, `screw_01` to `screw_04`, `stack_top`.

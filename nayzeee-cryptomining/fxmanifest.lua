@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nayzeee-cryptomining'
 description 'Mining facilities: placeable racks, step by step rig assembly, power, cooling, coins and crew'
-version '2.1.0'
+version '2.2.0'
 
 shared_scripts {
     'shared/config.lua',

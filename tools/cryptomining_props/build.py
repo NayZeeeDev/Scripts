@@ -15,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+import boardtex
 import props
 import textures
 from meshlib import Builder
@@ -140,6 +141,8 @@ def bake(lods, ground, wall):
             g.c = [(int(255 * q),) * 2 + (255, 255) if c == (255, 255, 255, 255) else c for q, c in zip(val, g.c)]
 
 
+textures.ATLAS.update(boardtex.UV3)
+textures.ATLAS['code'] = (.004, .004, .996, .996)
 F1 = 'MAP_WEAPON, MAP_DYNAMIC, MAP_ANIMAL, MAP_COVER, MAP_VEHICLE'
 F2 = ('VEHICLE_NOT_BVH, VEHICLE_BVH, PED, RAGDOLL, ANIMAL, ANIMAL_RAGDOLL, OBJECT, PLANT, PROJECTILE, EXPLOSION, FORKLIFT_FORKS, '
       'TEST_WEAPON, TEST_CAMERA, TEST_AI, TEST_SCRIPT, TEST_VEHICLE_WHEEL, GLASS')
@@ -285,7 +288,7 @@ def lua_props(res):
          '    Props.Size    footprint of every placeable or mountable model: width (x), depth (y), height (z)',
          '    Props.Mounts  seats on the racks, in rack space. The same seats exist as bones on the models',
          "                  (mb_slot, psu_slot_1, psu_slot_2, cool_slot, gpu_slot_01.., screw_01.., cpu_slot, ram_slot, m2_slot,",
-         "                  cooler_slot, latch_slot, clip_slot_1, clip_slot_2)",
+         "                  cooler_slot, latch_slot, lever_slot, clip_slot_1, clip_slot_2)",
          '    To use your own models change the names in shared/catalog.lua and the numbers here.', ']]', '', 'Props = {}', '', 'Props.Size = {']
     for n, mn, mx, *_ in res:
         s = np.subtract(mx, mn)
@@ -310,15 +313,16 @@ def lua_props(res):
         L.append('    %s = { %s },' % (n, ', '.join('{ %s }' % ', '.join(f6(float(v)) for v in (*c, *s)) for c, s in bx)))
     L += ['}', '', '-- screws that hold a part down: relative to that part\'s own seat', 'Props.Screws = {',
           '    mobo = { %s },' % ', '.join(n3((x, y, props.SCREW_Z)) for x, y in props.SCREWS),
-          '    m2 = { %s },' % n3((.0395, 0, .004)),
+          '    m2 = { %s },' % n3((.0405, 0, .0010)),
           '    psu = { %s },' % ', '.join(n3(v) for v in props.PSU_SCREWS),
-          '    cooler = { %s },' % ', '.join(n3((sx * props.COOLER_ARM, sy * props.COOLER_ARM, .0040)) for sx, sy in ((-1, -1), (1, 1), (1, -1), (-1, 1))),
+          '    cooler = { %s },' % ', '.join(n3((sx * props.COOLER_ARM, sy * props.COOLER_ARM, .0076)) for sx, sy in ((-1, -1), (1, 1), (1, -1), (-1, 1))),
           '    cooling = { %s },' % ', '.join(n3(v) for v in props.COOL_SCREWS), '}', '',
           '-- which way the screw head looks: up for boards, towards the player for the front flanges',
           "Props.ScrewAxis = { mobo = 'up', m2 = 'up', cooler = 'up', psu = 'front', cooling = 'front' }", '',
           '-- equipment that hangs on a wall, and at which height', 'Props.Wall = { %s }' % ', '.join(f'{k} = {f6(v)}' for k, v in props.gear.WALL.items()), '',
           '-- moving parts of the breaker panel, relative to the box', 'Props.Breaker = {', '    z = %s, door = %s, lever = %s,' % (f6(props.gear.BREAKER['z']), n3(props.gear.BREAKER['door']), n3(props.gear.BREAKER['lever'])),
           '    toggles = { %s },' % ', '.join(n3(v) for v in props.gear.BREAKER['toggles']), '    leds = { %s },' % ', '.join(n3(props.gear.LED(k)) for k in range(9)), '}', '',
+          '-- how far the levers of the board open, in degrees', 'Props.RamGap = %s' % props.board.RAM_DX, 'Props.Open = { latch = %d, lever = %d, clips = %d }' % tuple(props.board.OPEN[k] for k in ('latch', 'lever', 'clips')), '',
           '-- laptop screen: centre, direction it looks to, width and height', 'Props.Laptop = { at = %s, normal = %s, w = .34, h = .204 }' % tuple(n3(v) for v in laptop_screen()), '']
     return '\n'.join(L)
 
@@ -335,10 +339,13 @@ def main():
     if not a.no_tex:
         use = {}                       # every dictionary only holds what its own models need
         for n, d in props.P.items():
-            b = Builder(0, textures.MATS, textures.ATLAS)
-            d['fn'](b)
+            mats = set()
+            for lod in range(3):       # simpler models may use other materials than the close one
+                b = Builder(lod, textures.MATS, textures.ATLAS)
+                d['fn'](b)
+                mats |= set(b.geo)
             names, maps = use.setdefault(d['txd'], (set(), set()))
-            for m in b.geo:
+            for m in sorted(mats):
                 q = textures.MATS[m]
                 names.add(q['tex'])
                 if 'em' not in q:

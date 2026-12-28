@@ -63,12 +63,13 @@ local function wanted(e)
     if def.cat ~= 'rack' then return out end
     local mounts = Props.Mounts[def.model]
     local live = e.state == 'on' or e.state == 'warn'
-    -- moving parts of the board: the levers belong to it, the cooler comes with the processor and covers the latch
+    -- moving parts of the board: levers and load plate belong to it, the cooler comes with the processor
     if e.parts.mobo then
         out.clip1 = { model = 'nz_ram_clips', at = mounts.clip_slot_1 }
         out.clip2 = { model = 'nz_ram_clips', at = mounts.clip_slot_2, turn = 180.0 }
-        if e.parts.cpu then out.cooler = { model = live and 'nz_cpu_cooler_on' or 'nz_cpu_cooler', at = mounts.cooler_slot }
-        else out.latch = { model = 'nz_cpu_latch', at = mounts.latch_slot } end
+        out.latch = { model = 'nz_cpu_latch', at = mounts.latch_slot }
+        out.lever = { model = 'nz_cpu_lever', at = mounts.lever_slot }
+        if e.parts.cpu then out.cooler = { model = live and 'nz_cpu_cooler_on' or 'nz_cpu_cooler', at = mounts.cooler_slot } end
     end
     for slot, item in pairs(e.parts) do
         local d = Catalog.Items[item]

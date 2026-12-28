@@ -47,6 +47,7 @@ MATS = {
     'absgrey': dict(tex='absgrey', nrm='abs', tile=.12, spec=.35, fall=24, bump=.9), 'soft': dict(tex='soft', tile=.14, spec=.16, fall=10, bump=1.0),
     'beech': dict(tex='beech', tile=.90, spec=.35, fall=26, bump=.8), 'pine': dict(tex='pine', tile=.80, spec=.14, fall=12, bump=1.0),
     'peg': dict(tex='peg', tile=.20, spec=.4, fall=30, bump=1.2), 'hose': dict(tex='hose', tile=.05, spec=.25, fall=18, bump=1.0),
+    'steel2': dict(tex='steel2', tile=.25, spec=.9, fall=70, bump=.5), 'board': dict(tex='board', tile=1.0, spec=.55, fall=46, bump=.8), 'board2': dict(tex='board2', tile=.05, spec=.5, fall=40, bump=.4), 'atlas3': dict(tex='atlas3', tile=1.0, spec=.75, fall=60, bump=.7), 'em_code': dict(tex='em_code', tile=1.0, em=3.0),
     'dark': dict(tex='dark', tile=1.0, spec=.1, fall=8, bump=0), 'fanblur': dict(tex='fanblur', tile=1.0, spec=.2, fall=14, bump=0), 'fanoff': dict(tex='fanoff', tile=1.0, spec=.2, fall=14, bump=0),
     'atlas2': dict(tex='atlas2', tile=1.0, spec=.50, fall=40, bump=.6),
     'glass': dict(tex='glass', tile=1.0, spec=1.0, fall=140, bump=.0, alpha=1),
@@ -1236,6 +1237,8 @@ def build(out, use):
     from concurrent.futures import ProcessPoolExecutor
     solid = lambda c, n=16: np.ones((n, n, 3)) * np.asarray(c, float)  # noqa: E731
     src = {**tiles(), **shell_tiles(), 'atlas': build_atlas(), 'atlas2': build_atlas2()}
+    import boardtex
+    src.update(steel2=metal(512, 725, (112, 115, 119), 5.0, 1.8, .8, .05, 90), board=boardtex.board(), board2=boardtex.substrate(), atlas3=boardtex.small(), em_code=(boardtex.code(), None, None))
     blank = (np.full((16, 16), .1), np.zeros((16, 16)))
     src['dark'] = (solid((7, 8, 9)), *blank)
     for name, on in (('fanblur', True), ('fanoff', False)):

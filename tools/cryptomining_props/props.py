@@ -4,6 +4,8 @@ The mount offsets further down are the single source for the rack bones, the
 component seats used by the scripts (shared/props.lua) and the parts themselves."""
 import math
 
+import board
+
 # ── shared dimensions ──────────────────────────────────────────────────────
 RACK_W, RACK_D, POST = 1.30, 0.56, 0.04
 FOOT, BAY, TIER = 0.035, 0.36, 0.28          # feet height, base bay top, one graphics tier
@@ -20,14 +22,12 @@ def rack_height(gpus):
 MB = (-0.36, -0.02, 0.105)                   # motherboard tray seat inside the rack
 MOBO_W, MOBO_D = 0.305, 0.245
 SCREWS = [(-0.136, -0.106), (0.136, -0.106), (0.136, 0.106), (-0.136, 0.106)]
-SCREW_Z = 0.0145
-CPU_AT, RAM_AT, M2_AT = (-0.035, 0.035, 0.0162), (0.062, 0.035, 0.0165), (-0.03, -0.055, 0.0165)
+SCREW_Z = 0.0127
+CPU_AT, RAM_AT, M2_AT = (board.SEATS[k] for k in ('cpu', 'ram', 'm2'))
 PSU = [(0.10, -0.03, 0.083), (0.33, -0.03, 0.083)]
 PSU_SCREWS = [(-0.066, -0.0955, 0.035), (0.066, -0.0955, 0.035)]
 COOLER_ARM = 0.044                           # cooler screw posts around the socket centre
-COOLER_AT = (-0.035, 0.035, 0.0214)          # on top of the processor
-LATCH_AT = (-0.035, 0.071, 0.0188)           # hinge line of the socket load plate
-CLIPS_AT = [(0.062, -0.0375, 0.0135), (0.062, 0.1075, 0.0135)]   # pivots of the memory levers, front and back   # flange holes, relative to a PSU
+COOLER_AT, LATCH_AT, LEVER_AT, CLIPS_AT = (board.SEATS[k] for k in ('cooler', 'latch', 'lever', 'clips'))
 COOL = (0.0, 0.205, BAY + 0.035)
 COOL_SCREWS = [(-0.555, -0.031, 0.105), (0.555, -0.031, 0.105)]
 RAIL_Z = 0.03                                # riser top above the tier rails
@@ -50,7 +50,7 @@ def rack_bones(gpus):
     for i, (x, y) in enumerate(SCREWS, 1):
         b['screw_%02d' % i] = add(MB, (x, y, SCREW_Z))
     b['cpu_slot'], b['ram_slot'], b['m2_slot'] = add(MB, CPU_AT), add(MB, RAM_AT), add(MB, M2_AT)
-    b['cooler_slot'], b['latch_slot'] = add(MB, COOLER_AT), add(MB, LATCH_AT)
+    b['cooler_slot'], b['latch_slot'], b['lever_slot'] = add(MB, COOLER_AT), add(MB, LATCH_AT), add(MB, LEVER_AT)
     b['clip_slot_1'], b['clip_slot_2'] = add(MB, CLIPS_AT[0]), add(MB, CLIPS_AT[1])
     b['stack_top'] = (0.0, 0.0, rack_height(gpus))
     return b
@@ -134,121 +134,12 @@ def rack_led(mat):
     return f
 
 
-# ── motherboard ────────────────────────────────────────────────────────────
-def mobo(b):
-    w, d = MOBO_W, MOBO_D
-    b.box('steel', (0, 0, .002), (w, d, .004), .001)
-    b.box('pcb', (0, 0, .010), (w - .006, d - .006, .0045), skip='u')
-    x, y, z = (w - .006) / 2, (d - .006) / 2, .01225
-    b.poly('pcb', [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)], rect='full')
-    T = z
-    for sx, sy in SCREWS:
-        b.ring('nickel', (sx, sy, T + .0010), .0028, .0075, seg=14)
-        b.disc('black_alu', (sx, sy, T + .0008), .003, seg=8)
-    # CPU socket and bracket
-    cx, cy = CPU_AT[0], CPU_AT[1]
-    b.box('plastic', (cx, cy, T + .002), (.062, .062, .004), faces={'u': ('atlas', 'socket')})
-    for k, (dx, dy, sx, sy) in enumerate(((0, -.036, .080, .010), (0, .036, .080, .010), (-.036, 0, .010, .062), (.036, 0, .010, .062))):
-        b.box('nickel', (cx + dx, cy + dy, T + .0032), (sx, sy, .0064), .0012)
-    if b.hi:
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                b.bolt((cx + sx * .036, cy + sy * .036, T + .0064), .003)
-                b.cyl('gold', (cx + sx * COOLER_ARM, cy + sy * COOLER_ARM, T + .003), .003, .006, seg=8)
-    # VRM heatsinks with fins
-    for x0, y0, sx, sy in ((cx, cy + .062, .092, .022), (cx - .064, cy + .005, .022, .092)):
-        b.box('dark_alu', (x0, y0, T + .005), (sx, sy, .010), .001)
-        n = 9
-        if b.mid:
-            for k in range(n):
-                o = -.5 + (k + .5) / n
-                if sx > sy:
-                    b.box('dark_alu', (x0 + o * sx * .96, y0, T + .015), (.0045, sy * .92, .012), .0006)
-                else:
-                    b.box('dark_alu', (x0, y0 + o * sy * .96, T + .015), (sx * .92, .0045, .012), .0006)
-        else:
-            b.box('fins', (x0, y0, T + .015), (sx * .95, sy * .95, .012))
-    # dual DIMM slots
-    for k in range(2):
-        x0 = RAM_AT[0] + (-.0065 + k * .013)
-        b.box('plastic', (x0, RAM_AT[1], T + .0022), (.007, .142, .0044), .0006)
-    # M.2 slot and stand-off
-    b.box('plastic', (M2_AT[0] - .044, M2_AT[1], T + .0022), (.008, .024, .0044), .0006)
-    b.cyl('gold', (M2_AT[0] + .0395, M2_AT[1], T + .002), .0028, .004, seg=8)
-    # riser headers along the front edge
-    for k in range(6):
-        b.box('plastic', (-.115 + k * .039, -.097, T + .004), (.030, .013, .008), .001, faces={'u': ('atlas', 'riser')} if b.mid else None)
-    # chipset sink, power header, rear I/O
-    b.box('dark_alu', (.052, -.058, T + .005), (.044, .044, .010), .0015, faces={'u': ('atlas', 'chip')})
-    b.box('plastic', (.128, .03, T + .006), (.012, .056, .012), .001)
-    b.poly('atlas', [(.122, .058, T + .0123), (.122, .002, T + .0123), (.134, .002, T + .0123), (.134, .058, T + .0123)], rect='pin24')
-    b.box('nickel', (-.055, d / 2 - .014, T + .018), (.165, .026, .036), .001, faces={'b': ('atlas', 'io')})
-    b.box('dark_alu', (-.055, d / 2 - .03, T + .012), (.165, .010, .024), .002)
-    if b.hi:
-        for k in range(7):
-            b.cyl('plastic', (.09 + (k % 2) * .012, .092 - (k // 2) * .012 + .012, T + .0045), .004, .009, seg=10, capmat='nickel')
-        b.cyl('nickel', (.09, -.03, T + .0015), .0095, .003, seg=16)
-
-
+# ── motherboard: see board.py ───────────────────────────────────────────────
 def mobo_bones():
     b = {'cpu_slot': CPU_AT, 'ram_slot': RAM_AT, 'm2_slot': M2_AT}
     for i, (x, y) in enumerate(SCREWS, 1):
         b['screw_%02d' % i] = (x, y, SCREW_Z)
     return b
-
-
-def latch(b):
-    """Socket load plate, origin on its hinge (back edge), closed when lying flat towards -Y."""
-    c = -.036                                                  # socket centre from the hinge
-    b.cyl('nickel', (0, 0, 0), .0016, .060, 'x', 8)
-    for sx in (-1, 1):
-        b.box('nickel', (sx * .0275, c, .0006), (.011, .070, .0014), .0004)
-    b.box('nickel', (0, c + .0290, .0006), (.044, .012, .0014), .0004)
-    b.box('nickel', (0, c - .0290, .0006), (.044, .012, .0014), .0004)
-    b.box('nickel', (0, c - .0375, .0004), (.014, .007, .0014), .0004)
-    b.cyl('nickel', (.0375, c + .002, .0014), .0012, .074, 'y', 8)
-    b.box('nickel', (.0405, c - .036, .0014), (.008, .004, .0016), .0004)
-
-
-def clips(b):
-    """The two memory levers of one side, origin on the pivot, outer side -Y. Closed when upright."""
-    for k in (-1, 1):
-        x = k * .0065
-        b.box('nickel', (x, 0, .0045), (.0056, .0042, .012), .0008)
-        b.box('nickel', (x, -.0022, .0108), (.0056, .0066, .0022), .0006)
-        b.box('teal', (x, -.0053, .0116), (.0060, .0016, .0034), .0004)
-
-
-def cooler(on=False):
-    def f(b):
-        """Low profile downdraft cooler, origin on the processor lid."""
-        W = .078
-        b.box('copper', (0, 0, .0020), (.040, .040, .0040), .0006)
-        b.box('fins', (0, 0, .0170), (W - .004, W - .004, .0240), skip='ud')
-        b.box('dark_alu', (0, 0, .0052), (W, W, .0020), .0005)
-        b.box('dark_alu', (0, 0, .0292), (W, W, .0020), .0005)
-        for s in (-1, 1):
-            for k in range(3):
-                _tube(b, 'copper', (s * .040, -.020 + k * .020, .006), (s * .040, -.020 + k * .020, .026), .0028, 10)
-        # fan frame with a round opening
-        z, h, r = .0305, .0140, W / 2 * .92
-        for s in (-1, 1):
-            b.box('black_alu', (s * W / 2, 0, z + h / 2), (.002, W, h))
-            b.box('black_alu', (0, s * W / 2, z + h / 2), (W, .002, h))
-        with b.at(0, 0, z + h):
-            b.plate_holes('black_alu', 0, 0, 0, [(0, 0, r, W + .002, W + .002)], seg=24)
-        b.fan((0, 0, z + h), r, 'z', 1, on, depth=.012, blades=9)
-        # spring screws on the four mounting arms
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                x, y = sx * COOLER_ARM, sy * COOLER_ARM
-                with b.at(sx * .036, sy * .036, .0052, rz=math.degrees(math.atan2(sy, sx))):
-                    b.box('nickel', (.006, 0, 0), (.022, .008, .0020), .0004)
-                if b.hi:
-                    b.cyl('steel', (x, y, -.001), .0030, .010, seg=8, caps='')
-        if b.mid:
-            b.box('em_teal' if on else 'glass_off', (0, -W / 2 - .0016, z + h - .003), (W * .5, .0014, .0020))
-    return f
 
 
 # ── room air coolers ───────────────────────────────────────────────────────
@@ -320,67 +211,6 @@ def aircon(kind, on=False):
 
 
 # ── small parts ────────────────────────────────────────────────────────────
-def cpu(b):
-    w = .046
-    b.box('pcb', (0, 0, .0010), (w, w, .0016), faces={'d': ('atlas', 'cpu_pads')})
-    b.box('nickel', (0, 0, .0022), (w * .84, w * .84, .0010), .0003)
-    for sx in (-1, 1):
-        b.box('nickel', (sx * w * .44, 0, .0022), (w * .07, w * .28, .0010), .0002)
-    h, t, e = w * .36, .0052, .0008
-    b.box('nickel', (0, 0, .0036), (h * 2, h * 2, .0020), skip='u')
-    for q in range(4):
-        with b.at(rz=q * 90):
-            b.poly('nickel', [(-h, -h, .0046), (h, -h, .0046), (h - e, -h + e, t), (-h + e, -h + e, t)])
-    i = h - e
-    b.poly('atlas', [(-i, -i, t), (i, -i, t), (i, i, t), (-i, i, t)], rect='cpu_top')
-    if b.hi:
-        for sy in (-1, 1):
-            for k in range(8):
-                b.box('copper', (-.0132 + k * .0038, sy * w * .455, .0022), (.0020, .0012, .0009))
-            b.box('gold', (-w * .46, -w * .46, .00190), (.0018, .0018, .0006))
-
-
-def ram(b):
-    for k in (-1, 1):
-        x = k * .0065
-        b.box('pcb', (x, 0, .017), (.0014, .133, .030), skip='d')
-        for s in (-1, 1):
-            q = [(x + s * .0012, -s * .062, .0004), (x + s * .0012, s * .062, .0004), (x + s * .0012, s * .062, .005), (x + s * .0012, -s * .062, .005)]
-            b.poly('atlas', q, rect='fingers')
-        # chamfered heat spreader
-        prof = [(-.0040, .006), (.0040, .006), (.0040, .034), (.0026, .0385), (-.0026, .0385), (-.0040, .034)]
-        y0, y1 = -.0665, .0665
-        for i in range(6):
-            a, c = prof[i], prof[(i + 1) % 6]
-            m = 'teal' if i == 3 else 'dark_alu'
-            b._edge(m, [(x + a[0], y0, a[1]), (x + a[0], y1, a[1]), (x + c[0], y1, c[1]), (x + c[0], y0, c[1])], (a[0] + c[0], 0, a[1] + c[1] - .044))
-        b.poly('dark_alu', [(x + p[0], y0, p[1]) for p in prof])
-        b.poly('dark_alu', [(x + p[0], y1, p[1]) for p in reversed(prof)])
-        if b.hi:
-            for s in (-1, 1):
-                for j in range(5):
-                    b.box('black_alu', (x + s * .0041, -.045 + j * .0225, .021), (.0006, .013, .018), .0002)
-                b.poly('atlas', [(x + s * .0051, -s * .032, .0285), (x + s * .0051, s * .032, .0285), (x + s * .0051, s * .032, .0335), (x + s * .0051, -s * .032, .0335)], rect='dimm_label')
-            b.box('em_teal', (x, 0, .0386), (.0022, .120, .0006), skip='d')
-
-
-def m2(b):
-    L, W = .080, .022
-    b.box('pcb', (0, 0, .0009), (L, W, .0010), faces={'u': ('atlas', 'm2_top')})
-    if b.mid:
-        for x0, l in ((-.029, .015), (-.006, .016), (.0155, .016)):
-            b.box('plastic', (x0, 0, .0020), (l, .014, .0012), .0003)
-    # ribbed low profile heatsink over the packages
-    b.box('dark_alu', (-.004, 0, .0034), (.064, W - .001, .0016), .0003)
-    n = 7
-    if b.mid:
-        for k in range(n):
-            b.box('dark_alu', (-.004, -W / 2 + .0018 + k * (W - .0036) / (n - 1), .0052), (.062, .0014, .0022), .0002)
-    else:
-        b.box('fins', (-.004, 0, .0052), (.062, W - .002, .0020))
-    b.box('gold', (.0375, 0, .0009), (.004, W - .003, .0014))
-
-
 def psu(b):
     w, d, h = .150, .170, .086
     b.box('charcoal', (0, 0, h / 2), (w, d, h), .003, faces={'b': ('hex', None)})
@@ -409,7 +239,7 @@ def psu(b):
         b.box('charcoal', (s * .066, -d / 2 - .0075, h / 2 + 0), (.018, .015, .003), .0005)
         b.box('charcoal', (s * .066, -d / 2 - .0085, h / 2 - .008), (.018, .0025, .016), .0005)
         if b.hi:
-            b.ring('nickel', (s * .066, -d / 2 - .0098, h / 2 - .008), .0022, .0042, 'y', -1, 12)
+            b.ring('nickel', (s * .066, -d / 2 - .0100, h / 2 - .008), .0022, .0042, 'y', -1, 12)
             b.cyl('rubber', (s * .058, .06, -.0005), .006, .004, seg=8)
     # modular braided leads curling out of the port bank
     if b.hi:
@@ -770,10 +600,12 @@ for g in (10, 20, 30):
     prop('nz_rack_%d' % g, rack(g), _rack_boxes(g), HOLLOW, 90, rack_bones(g))
 for st, m in (('on', 'em_teal'), ('warn', 'em_amber'), ('fault', 'em_red')):
     prop('nz_rack_led_' + st, rack_led(m), None, lod=90)
-prop('nz_mobo_v2', mobo, one((0, 0, .02), (MOBO_W, MOBO_D, .04)), PLASTIC, 30, mobo_bones())
-prop('nz_cpu_chip', cpu, one((0, 0, .003), (.046, .046, .006)), PLASTIC, 20)
-prop('nz_ram_pair', ram, one((0, 0, .02), (.022, .134, .04)), PLASTIC, 20)
-prop('nz_m2_drive', m2, one((0, 0, .004), (.081, .022, .008)), PLASTIC, 20)
+BOARD = dict(txd='nayzeee_cryptomining_board_txd')
+prop('nz_mobo_v2', board.mobo, one((0, 0, .02), (MOBO_W, MOBO_D, .04)), PLASTIC, 40, mobo_bones(), ground=True, **BOARD)
+prop('nz_cpu_chip', board.cpu, one((0, 0, .003), (.050, .050, .006)), PLASTIC, 25, **BOARD)
+prop('nz_ram_pair', board.ram, one((0, 0, .02), (.030, .134, .04)), PLASTIC, 25, **BOARD)
+prop('nz_ram_stick', board.stick, None, lod=25, **BOARD)
+prop('nz_m2_drive', board.m2, one((0, 0, .003), (.081, .022, .008)), PLASTIC, 25, **BOARD)
 prop('nz_psu_unit', psu, one((0, 0, .043), (.15, .17, .086)), HOLLOW, 40)
 prop('nz_cooling_bank', cooling(False), one((0, 0, .105), (1.14, .06, .21)), HOLLOW, 60)
 prop('nz_cooling_bank_on', cooling(True), one((0, 0, .105), (1.14, .06, .21)), HOLLOW, 60)
@@ -786,10 +618,11 @@ prop('nz_storage_crate', crate, one((0, 0, .28), (.92, .60, .56)), PLASTIC, 90)
 prop('nz_control_laptop', laptop, [((0, 0, .010), (.36, .245, .020)), ((0, .155, .13), (.36, .07, .23))], PLASTIC, 40)
 prop('nz_prop_screwdriver', screwdriver, one((0, 0, .03), (.03, .03, .22)), PLASTIC, 25)
 prop('nz_rack_screw', screw, None, lod=12)
-prop('nz_cpu_latch', latch, None, lod=15)
-prop('nz_ram_clips', clips, None, lod=12)
+prop('nz_cpu_latch', board.latch, None, lod=20, **BOARD)
+prop('nz_cpu_lever', board.lever, None, lod=20, **BOARD)
+prop('nz_ram_clips', board.clips, None, lod=20, **BOARD)
 for on in (False, True):
-    prop('nz_cpu_cooler' + ('_on' if on else ''), cooler(on), one((0, 0, .022), (.090, .090, .046)), HOLLOW, 25)
+    prop('nz_cpu_cooler' + ('_on' if on else ''), board.cooler(on), one((0, 0, .026), (.090, .090, .052)), HOLLOW, 30, **BOARD)
     for k, (W_, D_, H_) in AIRCON.items():
         prop('nz_aircon_%s%s' % (k, '_on' if on else ''), aircon(k, on), one((0, 0, H_ / 2), (W_, D_, H_)), HOLLOW, 80)
 import gear  # noqa: E402,F401  (registers the version 2 equipment)

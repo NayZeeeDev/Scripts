@@ -2,6 +2,7 @@
      lua5.4 tests/client.lua <resource dir> [ox|qb|none] ]]
 local ROOT, MODE = arg[1] or '.', arg[2] or 'none'
 package.path = ROOT .. '/tests/?.lua;' .. package.path
+local PATHFILE = os.getenv('CRYPTOMINING_PATH')
 os.getenv = function() return nil end
 local S = require('stubs')
 if MODE == 'ox' then S.res.ox_target = 'started' elseif MODE == 'qb' then S.res['qb-target'] = 'started' end
@@ -41,7 +42,7 @@ N.SetEntityCoords = N.SetEntityCoordsNoOffset
 function N.CreateObjectNoOffset(m, x, y, z) if type(x) == 'table' then x, y, z = x.x, x.y, x.z end assert(C.loaded[m], 'model not loaded') C.next = C.next + 1 C.entities[C.next] = { pos = vector3(x, y, z), h = 0, model = m } return C.next end
 function N.DoesEntityExist(e) return C.entities[e] ~= nil end
 function N.DeleteEntity(e) assert(e ~= 1 and C.entities[e], 'delete of missing entity') C.entities[e] = nil end
-function N.AttachEntityToEntity(e, to, bone, x, y, z, rx, ry, rz, a, b, c, d, v, fixed) ent(e) ent(to) for _, n in ipairs({ bone, x, y, z, rx, ry, rz, v }) do assert(type(n) == 'number', 'attach arguments') end assert(fixed ~= nil, 'attach needs 15 arguments') C.entities[e].to, C.entities[e].at = to, { x, y, z } end
+function N.AttachEntityToEntity(e, to, bone, x, y, z, rx, ry, rz, a, b, c, d, v, fixed) ent(e) ent(to) for _, n in ipairs({ bone, x, y, z, rx, ry, rz, v }) do assert(type(n) == 'number', 'attach arguments') end assert(fixed ~= nil, 'attach needs 15 arguments') C.entities[e].to, C.entities[e].at, C.entities[e].rot = to, { x, y, z }, { rx, ry, rz } if C.path then C.path[#C.path + 1] = { C.entities[e].model, e, x, y, z, rx, ry, rz } end end
 function N.GetOffsetFromEntityInWorldCoords(e, x, y, z) return basis(ent(e), x, y, z) end
 function N.GetEntityModel(e) return e == 1 and 7 or ent(e).model end
 function N.IsModelInCdimage() return true end
@@ -212,9 +213,17 @@ local function install(slot, item, screws)
     ok(#seen == #Assembly.Steps(cat), ('%s: every move was played (%d)'):format(slot, #seen))
 end
 local before = count()
-install('mobo', 'nz_mobo_lite') install('cpu', 'nz_cpu_c4') install('ram', 'nz_ram_16') install('m2', 'nz_m2_512') install('psu', 'nz_psu_dual_3k') install('cooling', 'nz_cooling_bank') install('gpu_01', 'nz_gpu_f100') install('gpu_02', 'nz_gpu_f100')
+install('mobo', 'nz_mobo_lite')
+-- every move of the small parts is recorded; tools/cryptomining_props/fit_board.py checks the file for contact between the models
+local path = {}
+for _, p in ipairs({ { 'cpu', 'nz_cpu_c4' }, { 'ram', 'nz_ram_16' }, { 'm2', 'nz_m2_512' } }) do C.path = {} install(p[1], p[2]) path[p[1]], C.path = C.path, nil end
+local seen = {}
+for slot, list in pairs(path) do for _, m in ipairs(list) do seen[slot .. m[1]] = (seen[slot .. m[1]] or 0) + 1 end end
+for _, k in ipairs({ 'cpuh_nz_cpu_lever', 'cpuh_nz_cpu_latch', 'cpuh_nz_cpu_chip', 'ramh_nz_ram_clips', 'ramh_nz_ram_stick', 'm2h_nz_m2_drive' }) do ok((seen[k] or 0) > 20, k .. ' moves') end
+if PATHFILE then path.seat = Props.Mounts.nz_rack_10.mb_slot local h = io.open(PATHFILE, 'w') h:write(json.encode(path)) h:close() end
+ install('psu', 'nz_psu_dual_3k') install('cooling', 'nz_cooling_bank') install('gpu_01', 'nz_gpu_f100') install('gpu_02', 'nz_gpu_f100')
 run(1500)
-ok(count() - before == 12, ('nine parts, two pairs of clips and the cooler are drawn, no leftovers (%d)'):format(count() - before))
+ok(count() - before == 14, ('nine parts, the clips, the socket lever and plate and the cooler are drawn, no leftovers (%d)'):format(count() - before))
 local bad = 0
 local seats = Props.Mounts.nz_rack_10
 for _, e in pairs(C.entities) do if e.to == env.World.Entity(rack) then local hit for _, m in pairs(seats) do if math.abs(m[1] - e.at[1]) + math.abs(m[2] - e.at[2]) + math.abs(m[3] - e.at[3]) < 1e-6 then hit = true end end if not hit then bad = bad + 1 end end end

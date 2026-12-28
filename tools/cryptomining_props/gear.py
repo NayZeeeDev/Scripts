@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from props import (BAY, CLIPS_AT, COOLER_AT, CPU_AT, HOLLOW, LATCH_AT, M2_AT, PLASTIC, RACK_D, RACK_TIERS, RACK_W, RAM_AT, SCREW_Z, SCREWS, TIER, one, prop)
+from props import (BAY, CLIPS_AT, COOLER_AT, CPU_AT, HOLLOW, LATCH_AT, LEVER_AT, M2_AT, PLASTIC, RACK_D, RACK_TIERS, RACK_W, RAM_AT, SCREW_Z, SCREWS, TIER, one, prop)
 
 GEAR = {  # name -> footprint and height used by the placement rules
     'nz_breaker_box': (.64, .20, .96), 'nz_cable_ramp': (1.0, .32, .065), 'nz_cable_bundle': (1.2, .20, .08), 'nz_exhaust_fan': (.96, .26, .96),
@@ -33,7 +33,7 @@ def tank_bones(n=12):
     for k, (x, y) in enumerate(SCREWS):
         b['screw_%02d' % (k + 1)] = add(T_MB, (x, y, SCREW_Z))
     b['cpu_slot'], b['ram_slot'], b['m2_slot'] = add(T_MB, CPU_AT), add(T_MB, RAM_AT), add(T_MB, M2_AT)
-    b['cooler_slot'], b['latch_slot'] = add(T_MB, COOLER_AT), add(T_MB, LATCH_AT)
+    b['cooler_slot'], b['latch_slot'], b['lever_slot'] = add(T_MB, COOLER_AT), add(T_MB, LATCH_AT), add(T_MB, LEVER_AT)
     b['clip_slot_1'], b['clip_slot_2'] = add(T_MB, CLIPS_AT[0]), add(T_MB, CLIPS_AT[1])
     return b
 
