@@ -81,6 +81,10 @@ for part, room in M['parts']:
     n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high']); use(high, txd)
     xml, box = drawable_xml(n, {'High': high}, list(high), 0, [], 120, M['lights'].get(part, ())); (tmp / f'{n}.ydr.xml').write_text(xml)
     arch += '<Item type="CBaseArchetypeDef">' + archetype(n, *box, '', txd) % 'ASSET_TYPE_DRAWABLE' + '</Item>'; made += 1
+for part in M['outside']:   # what hangs on the shopfront: a map entity of its own
+    n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high']); use(high, 'nz_salon_tex_e')
+    xml, box = drawable_xml(n, {'High': high}, list(high), 0, [], 200); (tmp / f'{n}.ydr.xml').write_text(xml); OUTBOX = box
+    arch += '<Item type="CBaseArchetypeDef">' + archetype(n, *box, '', 'nz_salon_tex_e') % 'ASSET_TYPE_DRAWABLE' + '</Item>'; made += 1
 things = [dict(name=f'nz_salon_{p}', room=r, x=0, y=0, z=0, w=0) for p, r in M['parts']] + M['furniture']
 isdoor = lambda f: f['name'].endswith('_door')
 ents = ''.join(entity('CEntityDef', f['name'], (f['x'], f['y'], f['z']), f['w'], flags=1572872 if isdoor(f) else 1572864) for f in things)
@@ -117,12 +121,17 @@ mlo = f'<groupId value="0"/><floorId value="0"/><defaultEntitySets/><numExitPort
 (tmp / 'nz_salon_mlo.ymap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<CMapData><name>nz_salon_mlo</name><parent/><flags value="0"/><contentFlags value="73"/><streamingExtentsMin {v3(lo - 200)}/><streamingExtentsMax {v3(hi + 200)}/><entitiesExtentsMin {v3(lo)}/><entitiesExtentsMax {v3(hi)}/>'
     f'<entities>{entity("CMloInstanceDef", NAME, world(0, 0, 0), place["w"], mlo, 1572872)}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries><Item>{NAME}</Item></physicsDictionaries>'
     '<timeCycleModifiers itemType="CTimeCycleModifier"/><carGenerators itemType="CCarGen"/><block><version value="0"/><flags value="0"/><name>nz_salon_mlo</name><exportedBy/><owner/><time/></block></CMapData>')
+cs = np.array([world(x, y, z) for x in (OUTBOX[0][0], OUTBOX[1][0]) for y in (OUTBOX[0][1], OUTBOX[1][1]) for z in (OUTBOX[0][2], OUTBOX[1][2])]); lo, hi = cs.min(0), cs.max(0)
+(tmp / 'nz_salon_front.ymap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<CMapData><name>nz_salon_front</name><parent/><flags value="0"/><contentFlags value="1"/><streamingExtentsMin {v3(lo - 200)}/><streamingExtentsMax {v3(hi + 200)}/><entitiesExtentsMin {v3(lo)}/><entitiesExtentsMax {v3(hi)}/>'
+    f'<entities>{entity("CEntityDef", "nz_salon_front", world(0, 0, 0), place["w"])}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries/>'
+    '<timeCycleModifiers itemType="CTimeCycleModifier"/><carGenerators itemType="CCarGen"/><block><version value="0"/><flags value="0"/><name>nz_salon_front</name><exportedBy/><owner/><time/></block></CMapData>')
+(tmp / 'expect_front.txt').write_text(' '.join(['nz_salon_front', *map(f6, world(0, 0, 0)), f6(place['w'])]))
 # What cwbuild must find when it loads the map: name, world position and heading of every piece
 (tmp / 'expect.txt').write_text('\n'.join(' '.join([f['name'], *map(f6, world(f['x'], f['y'], f['z'])), f6((f['w'] + place['w']) % 360)]) for f in things))
 # The interior manifest: tells the game which collision belongs to the interior
 (tmp / '_manifest.ymf.xml').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
 <CPackFileMetaData><MapDataGroups itemType="CMapDataGroup"/><HDTxdBindingArray itemType="CHDTxdAssetBinding"/><imapDependencies itemType="CImapDependency"/>
-<imapDependencies_2 itemType="CImapDependencies"><Item><imapName>nz_salon_mlo</imapName><manifestFlags>INTERIOR_DATA</manifestFlags><itypDepArray><Item>nz_salon_props</Item></itypDepArray></Item></imapDependencies_2>
+<imapDependencies_2 itemType="CImapDependencies"><Item><imapName>nz_salon_mlo</imapName><manifestFlags>INTERIOR_DATA</manifestFlags><itypDepArray><Item>nz_salon_props</Item></itypDepArray></Item><Item><imapName>nz_salon_front</imapName><manifestFlags/><itypDepArray><Item>nz_salon_props</Item></itypDepArray></Item></imapDependencies_2>
 <itypDependencies_2 itemType="CItypDependencies"/><Interiors itemType="CInteriorBoundsFiles"><Item><Name>{NAME}</Name><Bounds><Item>{NAME}</Item></Bounds></Item></Interiors></CPackFileMetaData>''')
 
 # Every station, shelf slot and camera in world coordinates, straight into config/salons.lua

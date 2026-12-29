@@ -39,6 +39,15 @@ static class Program
         var inst = ymap.AllEntities.Single(e => e.IsMlo);
         Check(inst._CEntityDef.archetypeName.Hash == interior.Hash, "the map places a different interior");
         Check(ymap.AllEntities.Length == 1, "the map should hold only the interior");
+        // The shopfront signs: one ordinary entity, standing exactly where the interior does
+        var fm = Path.Combine(dst, "nz_salon_front.ymap");
+        File.WriteAllBytes(fm, XmlMeta.GetRSCData(Doc(Path.Combine(xml, "nz_salon_front.ymap.xml"))));
+        var front = new YmapFile(); front.Load(File.ReadAllBytes(fm));
+        var fx = File.ReadAllText(Path.Combine(xml, "expect_front.txt")).Split(' '); double fh = double.Parse(fx[4]) * Math.PI / 180;
+        Check(front.AllEntities.Length == 1 && front.AllEntities[0]._CEntityDef.archetypeName.Hash == JenkHash.GenHash(fx[0]), "the shopfront map places something else");
+        var fe = front.AllEntities[0]; var ff = SharpDX.Vector3.Transform(SharpDX.Vector3.UnitY, fe.Orientation);
+        Check((fe.Position - new SharpDX.Vector3(float.Parse(fx[1]), float.Parse(fx[2]), float.Parse(fx[3]))).Length() < .01, $"signs are at {fe.Position}");
+        Check(Math.Abs(ff.X + Math.Sin(fh)) + Math.Abs(ff.Y - Math.Cos(fh)) < .01, $"signs face {ff}");
         var mf = Path.Combine(dst, "_manifest.ymf");
         File.WriteAllBytes(mf, XmlPso.GetPso(Doc(Path.Combine(xml, "_manifest.ymf.xml"))).Save());
         var ymf = new YmfFile(); ymf.Load(File.ReadAllBytes(mf), null);
@@ -84,7 +93,7 @@ static class Program
 
     static int Main(string[] a)
     {
-        foreach (var n in new[] { "normal_spec", "normal", "emissive", "default", "spec", "glass" }) JenkIndex.Ensure(n);
+        foreach (var n in new[] { "normal_spec", "normal", "emissive", "emissivenight", "default", "spec", "glass" }) JenkIndex.Ensure(n);
         if (a[0] == "unpack") return Unpack(a[1], a[2]);
         string xml = a[0], tex = a[1], dst = a[2];
         Directory.CreateDirectory(dst);

@@ -348,8 +348,8 @@
       <lodDist value="15"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.01350" y="-0.01375" z="-0.03000"/>
-      <bbMax x="0.01350" y="0.01375" z="0.04600"/>
+      <bbMin x="-0.01390" y="-0.01369" z="-0.03000"/>
+      <bbMax x="0.01390" y="0.01369" z="0.04600"/>
       <bsCentre x="0.00000" y="0.00000" z="0.00800"/>
       <bsRadius value="0.03985"/>
       <hdTextureDist value="7.5"/>

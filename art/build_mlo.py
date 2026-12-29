@@ -227,6 +227,21 @@ def stock():
     room(K, HK, 'charcoal', ('plaster',) * 4, (), [STOCK])
     for x in (6.0, 8.1): B('charcoal', (x - .06, 15.4, HK - .06), (x + .06, 18.2, HK), .004); B('warm_glow', (x - .045, 15.42, HK - .064), (x + .045, 18.18, HK - .059), 0)
 
+def picture(mat, x0, x1, z0, z1, wall, face, rail, side):
+    """A framed picture facing the street, closed all round so that it hides what hangs behind it.
+    wall and face are its back and front; rail is the frame's width at the sides and at top and bottom."""
+    a, b = rail
+    B('charcoal', (x0 + .01, face + .012, z0 + .01), (x1 - .01, wall, z1 - .01), 0)
+    plane(mat, 'y', face, (x0 + a, x1 - a), (z0 + b, z1 - b), -1, step=9)
+    for p, q in (((x0, z0), (x0 + a, z1)), ((x1 - a, z0), (x1, z1)), ((x0 + a, z0), (x1 - a, z0 + b)), ((x0 + a, z1 - b), (x1 - a, z1))): B('gold', (p[0], face - side, p[1]), (q[0], face + .03, q[1]), .008)
+def front():
+    """The shop's own sign and posters, over the ones that are part of the game's building.
+    Measured there: board and lettering x -3.279 to 3.142, z 4.168 to 6.870, out to y -3.327;
+    posters x -6.077 to -4.570 and 4.367 to 5.875, z .908 to 3.191, out to y -.647."""
+    picture('front_sign', -3.38, 3.24, 4.035, 7.005, -3.10, -3.42, (.09, .0745), .035)
+    for a, b in (((-3.41, -3.135, 4.005), (3.27, -3.105, 7.035)),): B('front_glow', a, b, 0)      # a warm line round the sign, against the wall
+    for mat, x in (('front_hair', -5.3235), ('front_nails', 5.121)): picture(mat, x - .785, x + .785, .885, 3.215, -.39, -.70, (.05, .0625), .02)
+
 # --- collision: solid boxes. m = material index, r = room -------------------------------------
 boxes = []
 def C(a, b, r, m=1): boxes.append(dict(a=a, b=b, r=r, m=m))
@@ -282,6 +297,7 @@ if __name__ == '__main__':
     out = {}
     for name, fn, _ in PARTS:
         r = build(name, dict(fn=fn, lod=120, col=None, flags='mlo'), (0, 0, 0), reach=1.0, mlo=True); out[name] = r['tris']['high']
-    (HERE / 'mlo.json').write_text(json.dumps(dict(layout=layout, furniture=furniture, boxes=boxes, sizes=SIZES, floors=[(F[0], 0, F[1], 5.0), (H[0], 4.9, H[1], H[3])], rooms=rooms, portals=portals, lights=lights, parts=[[n, r] for n, _, r in PARTS]), indent=0))
+    build('front', dict(fn=front, lod=200, col=None, flags='map'), (0, 0, 0), reach=1.0, mlo=True)   # on the building, not in the interior
+    (HERE / 'mlo.json').write_text(json.dumps(dict(layout=layout, furniture=furniture, boxes=boxes, sizes=SIZES, floors=[(F[0], 0, F[1], 5.0), (H[0], 4.9, H[1], H[3])], rooms=rooms, portals=portals, lights=lights, parts=[[n, r] for n, _, r in PARTS], outside=['front']), indent=0))
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / 'nz_salon_mlo.blend'), compress=True); (HERE / 'attached/collision.json').write_text(json.dumps(shell_tris))
     kept, gone = sum(n for _, m, n in KEPT if m), sum(n for _, m, n in KEPT if not m); print('built', out, f'| studio triangles kept {kept}, replaced {gone}')

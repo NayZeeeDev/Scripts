@@ -17,6 +17,12 @@ The attached nail studio, reworked in place. World position, shopfront and floor
 - **Shading:** ambient occlusion baked into vertex colours
 - **Removed:** the pink band, wall lettering, framed prints and the fixed chairs, which could not be sat on by clients
 
+## Shopfront
+
+The shop's own sign and two posters hang over the ones that are part of the game's building ("She Nails" and its posters), which are left as they are. They are one model, `nz_salon_front`, placed by `nz_salon_front.ymap`: normal by day, lit after dark. Delete that file to go back to the original front.
+
+To change the artwork, replace `sign.png` (2.28 : 1) or the posters (2 : 3) in `art/signs/`, then run `build_props.py`, `build_mlo.py` and `compile.py`.
+
 ## Zones
 
 | Zone | Where |

@@ -75,6 +75,7 @@ A score of 0 pays 60% of the price and 100 pays all of it. The stylist gets thei
 - **The interior.** Check that you can't fall through the floor, that rooms don't vanish from any angle, and that the lighting suits you. Mirrors are lit glass and do not reflect.
 - **Poses.** If a client floats or sinks in a seat, adjust `Config.Pose` and `Config.SeatHeight`.
 - **Grips.** If a tool sits wrong in the hand, use `/salonattach`.
+- **Shop sign.** Beyond about 200 metres the game shows its own simple version of the building, old sign included.
 - **Truck sign.** Vanity Salon Supply is drawn on the sides of the box, where the script measures the panels to be. `truckSign = false` turns it off.
 - **Hair styles.** `Config.Cuts` maps the seven cuts to base-game hair numbers (`f` and `m`), which only roughly match the photos. Point them at your own hair pack for a closer match.
 

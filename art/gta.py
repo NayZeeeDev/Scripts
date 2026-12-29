@@ -11,20 +11,22 @@ SHADERS = {
     'spec': (0, [('DiffuseSampler', ''), ('SpecSampler', '_s'), *SPEC, ('specMapIntMask', (1, 0, 0)), ('specularIntensityMult', (.3,)), ('specularFalloffMult', (60,)), ('specularFresnel', (.9,)), *ANIM], False),
     'emissive': (0, [('DiffuseSampler', ''), ('matMaterialColorScale', (1, 0, 0, 1)), ('HardAlphaBlend', (1,)), ('useTessellation', (0,)), ('emissiveMultiplier', (1,)), *ANIM], False),
 }
+SHADERS['emissivenight'] = SHADERS['emissive']   # same settings, only lit at night
+GLOW = {'nz_screen': 1, 'nz_front_sign': 2, 'nz_front_glow': 3, 'nz_front_hair': 1.2, 'nz_front_nails': 1.2}   # everything else that glows: 4
 f6 = lambda x: f'{x:.6f}'
 v3 = lambda v: f'x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}"'
 
 def shader_of(mat):
     if mat in ('nz_tint', 'nz_hair'): return 'spec', 'nz_palette'
     s = bpy.data.materials[mat]['shader'][:-4]
-    return ('emissive' if s.startswith('emissive') else s), mat
+    return (s if s in SHADERS else 'emissive' if s.startswith('emissive') else s), mat
 
 def shader_xml(mat):
     s, tex = shader_of(mat); bucket, params, _ = SHADERS[s]; o = ''
     for n, d in params:
         if isinstance(d, str): o += f'<Item name="{n}" type="Texture"><Name>{tex}{d}</Name></Item>'
         else:
-            if n == 'emissiveMultiplier' and mat not in ('nz_screen', 'nz_fascia'): d = (4,)
+            if n == 'emissiveMultiplier': d = (GLOW.get(mat, 4),)
             v = (*d, 0, 0, 0)[:4]; o += f'<Item name="{n}" type="Vector" x="{v[0]:g}" y="{v[1]:g}" z="{v[2]:g}" w="{v[3]:g}"/>'
     return f'<Item><Name>{s}</Name><FileName>{s}.sps</FileName><RenderBucket value="{bucket}"/><Parameters>{o}</Parameters></Item>'
 

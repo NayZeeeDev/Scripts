@@ -8,7 +8,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 TEX = HERE / 'textures'; TEX.mkdir(exist_ok=True)
 pi = math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
-FIT = set()   # pictures, not tiles
+FIT = {'front_sign', 'front_hair', 'front_nails'}   # pictures, not tiles
 
 # --- materials: name -> (shader, colour, kind, size, roughness, metallic, alpha, emission) ---
 MATS = {
@@ -43,6 +43,11 @@ MATS = {
     'gold':          ('normal_spec.sps', (0.716, 0.423, 0.15), 'brushed', 512, .22, 1, 1, 0),
     'ring_glow':     ('emissivestrong.sps', (1.0, .97, .92), 'smooth', 512, .4, 0, 1, 4),
     'warm_glow':     ('emissivestrong.sps', (1.0, .80, .56), 'smooth', 512, .4, 0, 1, 3),
+    # The shopfront. emissivenight is what GTA uses for neon: plain by day, lit after dark
+    'front_sign':    ('emissivenight.sps', (1, 1, 1), 'img:signs/sign.png', 2048, .6, 0, 1, 0),
+    'front_hair':    ('emissivenight.sps', (1, 1, 1), 'img:signs/poster_hair.png', 2048, .6, 0, 1, 0),
+    'front_nails':   ('emissivenight.sps', (1, 1, 1), 'img:signs/poster_nails.png', 2048, .6, 0, 1, 0),
+    'front_glow':    ('emissivenight.sps', (1.0, .74, .46), 'smooth', 64, .4, 0, 1, 0),
     'screen':        ('emissive.sps', (0.965, 0.855, 0.708), 'screen', 512, .2, 0, 1, 1.2),
 }
 
@@ -59,7 +64,7 @@ def surface(kind, n):
     y, x = np.mgrid[0:n, 0:n] / n
     fine = noise(n, n // 4, 1)
     if kind == 'grain': return fine * .10, .97 + .06 * noise(n, 16, 2)
-    if kind == 'brushed': h = np.tile(np.random.default_rng(3).random(n)[:, None], (1, n)) * .12; return h, .92 + .6 * h
+    if kind == 'brushed': h = np.tile(np.random.default_rng(3).random(n)[:, None], (1, n)) * .12; return h * .2, .92 + .6 * h   # fine streaks, too shallow to look like grooves on a thin handle
     if kind == 'wood':
         warp = noise(n, 4, 4) * .5 + noise(n, 8, 5) * .2
         ring = .5 + .5 * np.sin(2 * pi * (x * 9 + warp * 2)); fibre = np.repeat(noise(n, n // 4, 6)[:: 16], 16, 0)[:n]
@@ -131,7 +136,7 @@ def srgb(v): return np.where(v <= .0031308, v * 12.92, 1.055 * np.power(np.maxim
 def material(name):
     shader, col, kind, size, rough, metal, alpha, glow = MATS[name]
     if kind.startswith('img:'):
-        im = bpy.data.images.load(str(HERE / kind[4:])); h = np.zeros((size, size))
+        im = bpy.data.images.load(str(HERE / kind[4:])); im.scale(size, size); h = np.zeros((64, 64))   # any shape of picture, stretched back over its face
         alb = np.array(im.pixels[:]).reshape(im.size[1], im.size[0], -1)[::-1, :, :3] * 255
     else:
         h, k = surface(kind, size)
@@ -140,7 +145,7 @@ def material(name):
     nrm = np.stack([dx * 1.6, dy * 1.6, np.ones_like(h)], 2); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     gloss = np.clip((1 - rough) * (.85 + .3 * h), 0, 1) * 255; spec = np.clip(.25 + .6 * metal + .25 * (1 - rough), 0, 1) * 255 * np.ones_like(h)
     dds(TEX / f'nz_{name}.dds', alb, np.full_like(h, alpha * 255) if alpha < 1 else None)
-    half = (lambda t: t.reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))) if size == 2048 else (lambda t: t)   # detail maps at half size: the colour map carries the sharpness
+    half = (lambda t: t.reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))) if h.shape[0] == 2048 else (lambda t: t)   # detail maps at half size: the colour map carries the sharpness
     dds(TEX / f'nz_{name}_n.dds', half((nrm * .5 + .5) * 255))
     dds(TEX / f'nz_{name}_s.dds', half(np.stack([spec, gloss, np.zeros_like(h)], 2)))
     m = bpy.data.materials.new(f'nz_{name}'); m.use_nodes = True; m['shader'] = shader
@@ -150,7 +155,6 @@ def material(name):
     nm = nt.nodes.new('ShaderNodeTexImage'); nm.image = bpy.data.images.load(str(TEX / f'nz_{name}_n.dds')); nm.image.colorspace_settings.name = 'Non-Color'; nm.image.filepath = f'//textures/nz_{name}_n.dds'
     nn = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(nm.outputs['Color'], nn.inputs['Color']); nt.links.new(nn.outputs['Normal'], b.inputs['Normal'])
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value, b.inputs['Alpha'].default_value = rough, metal, alpha
-    if kind.startswith('img:'): nt.links.new(img.outputs['Color'], b.inputs['Emission Color'])
     if glow: b.inputs['Emission Color'].default_value = (*col, 1); b.inputs['Emission Strength'].default_value = glow
     return m
 MAT = {n: material(n) for n in MATS}
