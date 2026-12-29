@@ -7,8 +7,6 @@ author 'NayZeeeDev'
 description 'Hair and nail salons: shifts, walk-ins, hands-on services, bookings, staff, stock and nail art'
 version '3.0.0'
 
-this_is_a_map 'yes'
-
 ui_page 'web/index.html'
 
 shared_scripts {
@@ -62,13 +60,10 @@ files {
     'web/*.css',
     'web/*.js',
     'web/img/**/*',
-    'stream/*.ytyp',
 }
-
--- If a prop is removed from stream/, Config.Props falls back to a native model.
-data_file 'DLC_ITYP_REQUEST' 'stream/*.ytyp'
 
 dependencies {
     '/onesync',
     'oxmysql',
+    'nz-salon-map',   -- the interior and props
 }

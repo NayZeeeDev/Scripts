@@ -5,7 +5,7 @@ Sim.tweak = function(env)
     env.Config.Salons.hills = { label = 'Hills', blip = false, layout = shift(env.Config.Salons.davis.layout) }
     env.Config.Salons.pier = { label = 'Pier', blip = false }   -- not placed yet
 end
-local sv, one = boot(); local two, pier = sv.S.salons.hills, sv.S.salons.pier; check(one.live and two.live and not pier.live, 'two salons are ready, the unplaced one is not')
+Sim.resources = { 'ccnailstu1.1' }; local sv, one = boot(); check(Sim.log:find('"ccnailstu1.1" puts a second building', 1, true), 'a second copy of the building is reported'); local two, pier = sv.S.salons.hills, sv.S.salons.pier; check(one.live and two.live and not pier.live, 'two salons are ready, the unplaced one is not')
 local a = join(one, 1, 'Ana', true); local b = join(two, 2, 'Bo'); eq(a.C.id, 'davis', 'Ana is at the first'); eq(b.C.id, 'hills', 'Bo is at the second')
 openSalon(sv, one, 1); eq(two.shift, nil, 'opening one leaves the other closed'); eq(sv.GlobalState['nzShift:hills'].open, false, 'and its sign'); refused(2, 'shift:toggle', nil, 'opening a salon you do not work at')
 openSalon(sv, two, 2); idle(2500); eq(a.page.screen, 'shift', 'both have a shift bar'); eq(b.page.screen, 'shift', 'of their own'); check(two.owner == 'license:2' and one.owner == 'license:1', 'separate owners')

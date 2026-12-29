@@ -125,14 +125,19 @@ CreateThread(function()
             if n then Nails.active['player:' .. id] = n end
         end
         close = {}
+        local found = {}
         if next(Nails.active) then
             local cam = GetFinalRenderedCamCoord()
             for bag, n in pairs(Nails.active) do
                 local net, src, ped = tonumber(bag:match('^entity:(%d+)')), tonumber(bag:match('^player:(%d+)')), nil
                 if net then ped = NetworkDoesNetworkIdExist(net) and NetworkGetEntityFromNetworkId(net) or nil; if not ped then Nails.active[bag] = nil end
                 elseif src then local p = GetPlayerFromServerId(src); ped = p ~= -1 and GetPlayerPed(p) or nil; if not ped then Nails.active[bag] = nil end end
-                if ped and ped ~= 0 and #(GetEntityCoords(ped) - cam) < Config.Nails.drawDistance then close[ped] = n end
+                local d = ped and ped ~= 0 and #(GetEntityCoords(ped) - cam) or 1e9
+                if d < Config.Nails.drawDistance then found[#found + 1] = { ped, n, d } end
             end
+            -- Every nail is drawn by hand each frame, so a crowd is kept within budget.
+            table.sort(found, function(a, b) return a[3] < b[3] end)
+            for i = 1, math.min(#found, Config.Nails.maxDrawn) do close[found[i][1]] = found[i][2] end
             if next(close) then loop() end
         end
         Wait(1000)

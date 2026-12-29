@@ -1,4 +1,4 @@
-"""Turns the props and the salon building into game files in nz-salon/stream.
+"""Turns the props and the salon building into game files in nz-salon-map/stream.
 
     blender -b -P build_props.py      first, if the props changed
     blender -b -P build_mlo.py        first, if the building changed
@@ -18,7 +18,7 @@ import gta
 from gta import f6, v3, read, drawable_xml, common, F1, F2
 
 HERE = pathlib.Path(__file__).resolve().parent
-OUT = HERE.parent / 'nz-salon/stream'
+OUT = HERE.parent / 'nz-salon-map/stream'
 bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_props.blend'))
 tmp = pathlib.Path(tempfile.mkdtemp(prefix='nzs')); TEX = tmp / 'tex'
 shutil.copytree(HERE / 'textures', TEX, ignore=shutil.ignore_patterns('nz_pal_*'))
@@ -90,9 +90,9 @@ isdoor = lambda f: f['name'].endswith('_door')
 ents = ''.join(entity('CEntityDef', f['name'], (f['x'], f['y'], f['z']), f['w'], flags=1572872 if isdoor(f) else 1572864) for f in things)
 rooms = ''.join(f'<Item><name>{r["name"]}</name><bbMin {v3(r["lo"])}/><bbMax {v3(r["hi"])}/><blend value="1"/><timecycleName>{r["tc"]}</timecycleName><secondaryTimecycleName/><flags value="{r["flags"]}"/>'
     f'<portalCount value="{sum(i in (p["a"], p["b"]) for p in M["portals"])}"/><floorId value="0"/><exteriorVisibiltyDepth value="-1"/><attachedObjects>{" ".join(str(k) for k, f in enumerate(things) if f["room"] == i and not isdoor(f))}</attachedObjects></Item>' for i, r in enumerate(M['rooms']))
-ports = ''.join(f'<Item><roomFrom value="{p["a"]}"/><roomTo value="{p["b"]}"/><flags value="0"/><mirrorPriority value="0"/><opacity value="0"/><audioOcclusion value="0"/><corners>' + '\n'.join(', '.join(f6(k) for k in c) for c in p['c']) + '</corners><attachedObjects>' + (' '.join(str(k) for k, f in enumerate(things) if isdoor(f)) if p['attach'] else '') + '</attachedObjects></Item>' for p in M['portals'])
+ports = ''.join(f'<Item><roomFrom value="{p["a"]}"/><roomTo value="{p["b"]}"/><flags value="0"/><mirrorPriority value="0"/><opacity value="0"/><audioOcclusion value="0"/><corners>' + ''.join(f'<Item>{f6(c[0])}, {f6(c[1])}, {f6(c[2])}, 0</Item>' for c in p['c']) + '</corners><attachedObjects>' + (' '.join(str(k) for k, f in enumerate(things) if isdoor(f)) if p['attach'] else '') + '</attachedObjects></Item>' for p in M['portals'])
 lo, hi = A(M['rooms'][0]['lo']), A(M['rooms'][0]['hi'])
-arch += ('<Item type="CMloArchetypeDef">' + archetype(NAME, lo, hi, (lo + hi) / 2, np.linalg.norm(hi - lo) / 2, NAME, '') % 'ASSET_TYPE_ASSETLESS'
+arch += ('<Item type="CMloArchetypeDef">' + archetype(NAME, lo, hi, (lo + hi) / 2, np.linalg.norm(hi - lo) / 2, NAME, '').replace('<flags value="32"/>', '<flags value="0"/>') % 'ASSET_TYPE_ASSETLESS'
     + f'<mloFlags value="0"/><entities>{ents}</entities><rooms itemType="CMloRoomDef">{rooms}</rooms><portals itemType="CMloPortalDef">{ports}</portals><entitySets itemType="CMloEntitySet"/><timeCycleModifiers itemType="CMloTimeCycleModifier"/></Item>')
 (tmp / 'nz_salon_props.ytyp.xml').write_text(re.sub(r'(?s)<archetypes>.*</archetypes>', lambda _: f'<archetypes>\n{arch}  </archetypes>', ytyp))
 
@@ -126,6 +126,7 @@ cs = np.array([world(x, y, z) for x in (OUTBOX[0][0], OUTBOX[1][0]) for y in (OU
     f'<entities>{entity("CEntityDef", "nz_salon_front", world(0, 0, 0), place["w"])}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries/>'
     '<timeCycleModifiers itemType="CTimeCycleModifier"/><carGenerators itemType="CCarGen"/><block><version value="0"/><flags value="0"/><name>nz_salon_front</name><exportedBy/><owner/><time/></block></CMapData>')
 (tmp / 'expect_front.txt').write_text(' '.join(['nz_salon_front', *map(f6, world(0, 0, 0)), f6(place['w'])]))
+(tmp / 'expect_portals.txt').write_text('\n'.join(' '.join(f6(k) for c in p['c'] for k in c) for p in M['portals']))
 # What cwbuild must find when it loads the map: name, world position and heading of every piece
 (tmp / 'expect.txt').write_text('\n'.join(' '.join([f['name'], *map(f6, world(f['x'], f['y'], f['z'])), f6((f['w'] + place['w']) % 360)]) for f in things))
 # The interior manifest: tells the game which collision belongs to the interior

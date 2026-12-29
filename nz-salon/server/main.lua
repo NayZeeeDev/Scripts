@@ -7,7 +7,20 @@ local function installTables()
     end
 end
 
+--- Two copies of the same building fight over the same map files, and that can
+--- take players' games down with them.
+local function warnAboutCopies()
+    for i = 0, GetNumResources() - 1 do
+        local name = GetResourceByFindIndex(i)
+        local state = name and GetResourceState(name)
+        if name and name:lower():find('nailstu') and (state == 'started' or state == 'starting') then
+            print(('^1[nz-salon] "%s" puts a second building in the same place, which can crash players. Remove it from server.cfg and restart the server.^0'):format(name))
+        end
+    end
+end
+
 function S.start()
+    warnAboutCopies()
     if Config.AutoInstallSQL then installTables() end
     for _, id in ipairs(Logic.salonIds) do S.loadSalon(id, Config.Salons[id]) end
     S.refundUnfinished()

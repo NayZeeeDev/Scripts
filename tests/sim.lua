@@ -80,7 +80,10 @@ local function base(env)
     env.Citizen = { Await = function(p) while not p.done do coroutine.yield(p) end return p.value end }
     env.json = Sim.json
     env.GetCurrentResourceName = function() return 'nz-salon' end
-    env.GetResourceState = function() return 'missing' end
+    Sim.resources = Sim.resources or {}
+    env.GetNumResources = function() return #Sim.resources end
+    env.GetResourceByFindIndex = function(i) return Sim.resources[i + 1] end
+    env.GetResourceState = function(n) for _, r in ipairs(Sim.resources) do if r == n then return 'started' end end return 'missing' end
     env.LoadResourceFile = function(_, f) return Sim.read(f) end
     env.GlobalState = GlobalState
     env.AddStateBagChangeHandler = function(key, filter, fn) handlers[#handlers + 1] = { key = key, filter = filter, fn = fn } end

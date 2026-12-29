@@ -51,7 +51,7 @@ def child(name, sock):
     Sim = L.globals().Sim
     Sim.read = lambda f: (RES / f).read_text()
     Sim.sql = sql
-    Sim.compiled = L.table_from({f.stem: True for f in (RES / 'stream').glob('*.ydr')})
+    Sim.compiled = L.table_from({f.stem: True for f in (HERE.parent / 'nz-salon-map/stream').glob('*.ydr')})
     Sim.json = L.table_from({'encode': lambda v: json.dumps(to_py(v)), 'decode': lambda s: to_lua(json.loads(s))})
     def bank(src, amount):
         sql('query', "INSERT INTO nzsalon_wallet (identifier, bank) VALUES (?, ?) ON DUPLICATE KEY UPDATE bank = VALUES(bank)", {1: f'license:{src}', 2: amount})

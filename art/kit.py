@@ -181,9 +181,11 @@ def material(name):
     nrm = np.stack([dx * 1.6, dy * 1.6, np.ones_like(h)], 2); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     gloss = np.clip((1 - rough) * (.85 + .3 * h), 0, 1) * 255; spec = np.clip(.25 + .6 * metal + .25 * (1 - rough), 0, 1) * 255 * np.ones_like(h)
     dds(TEX / f'nz_{name}.dds', alb, np.full_like(h, alpha * 255) if alpha < 1 else None)
-    half = (lambda t: t.reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))) if h.shape[0] == 2048 else (lambda t: t)   # detail maps at half size: the colour map carries the sharpness
-    dds(TEX / f'nz_{name}_n.dds', half((nrm * .5 + .5) * 255))
-    dds(TEX / f'nz_{name}_s.dds', half(np.stack([spec, gloss, np.zeros_like(h)], 2)))
+    def less(t, to):      # the colour map carries the sharpness, so surface maps are kept small to save video memory
+        while t.shape[0] > to: t = t.reshape(t.shape[0] // 2, 2, t.shape[0] // 2, 2, 3).mean((1, 3))
+        return t
+    dds(TEX / f'nz_{name}_n.dds', less((nrm * .5 + .5) * 255, 1024 if size == 2048 else 512))
+    dds(TEX / f'nz_{name}_s.dds', less(np.stack([spec, gloss, np.zeros_like(h)], 2), 256))
     m = bpy.data.materials.new(f'nz_{name}'); m.use_nodes = True; m['shader'] = shader
     nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     img = nt.nodes.new('ShaderNodeTexImage'); img.image = bpy.data.images.load(str(TEX / f'nz_{name}.dds')); img.image.filepath = f'//textures/nz_{name}.dds'

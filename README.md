@@ -4,8 +4,9 @@ A FiveM salon resource: shifts and walk-in clients, an eight-step manicure, colo
 
 | Folder | Contents |
 |---|---|
-| `nz-salon/` | The resource. This is the only folder your server needs |
-| `art/` | [Sources](art/README.md) for the custom props and the building, which ship compiled in `nz-salon/stream/` |
+| `nz-salon/` | The script. Goes on your server |
+| `nz-salon-map/` | The interior, shopfront and props. Goes on your server too |
+| `art/` | [Sources](art/README.md) for the custom props and the building, which ship compiled in `nz-salon-map/stream/` |
 | `tests/`, `tools/` | Simulator, interface tests, texture generator |
 
 ```
@@ -18,21 +19,29 @@ nz-salon/
   server/              one file per area; all scores, prices and stock live here
   client/              world, services, desk, deliveries
   web/                 the interface; see web/INTEGRATION.md
+nz-salon-map/
   stream/              building and props
 ```
 
 ## Install
 
-1. Copy `nz-salon` into `resources`, replacing any earlier version.
+1. Copy `nz-salon` **and** `nz-salon-map` into `resources`. Delete the old `nz-salon` folder first: earlier versions had the map inside it, and two copies must not run together.
 2. **Remove the original nail studio resource** (`ccnailstu`). This one contains it, reworked, and running both puts two buildings in the same place.
-3. Use the zip you were sent, not a plain copy of this repository. Files made from the original studio's own models belong to its author and are left out here: `stream/attached/`, `stream/nz_salon_int_studio.ydr` and `stream/mlo/nz_salon_int.ybn`. To rebuild them, see [art](art/README.md).
+3. Use the zip you were sent, not a plain copy of this repository. Files made from the original studio's own models belong to its author and are left out here: `attached/`, `nz_salon_int_studio.ydr` and `mlo/nz_salon_int.ybn` in `nz-salon-map/stream/`. To rebuild them, see [art](art/README.md).
 4. In `server.cfg`, after your framework and oxmysql:
    ```
+   ensure nz-salon-map
    ensure nz-salon
    add_ace group.admin nzsalon.admin allow
    ```
 5. Start the server. OneSync is required. Tables are created by themselves (or import `sql/salon.sql`).
 6. In game, run `/salonowner <player id>`, then clock in at the reception desk and flip the door sign.
+
+### Keeping it crash-free
+
+- **Never restart or stop `nz-salon-map` with players online.** Unloading an interior while someone is inside can crash their game. Change it, then restart the whole server. `nz-salon` itself can be restarted at any time.
+- Run only one copy of this building. The console warns you if a resource with `nailstu` in its name is running.
+- After an update, clear the server's `cache` folder so players get the new files.
 
 Version 3 uses new tables (`nzsalon_*`). Data from earlier versions (`nz_salon_*`) is left alone and not imported.
 
@@ -92,6 +101,7 @@ python tests/run.py               # plays every service in a simulator against a
 python tests/natives.py node_modules
 python tests/contract.py          # page, client and server agree on every message
 python tests/ui_config.py && node tests/ui.mjs <screenshot folder>    # needs playwright
+python tests/map.py               # crash audit of every streamed file (needs the .NET 8 SDK)
 python tests/mlo.py               # walking routes, floor and portals of the building
 blender -b -P tests/mlo_mesh.py   # flickering faces, gaps in walls, inside-out models
 ```

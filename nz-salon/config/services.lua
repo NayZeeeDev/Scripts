@@ -147,7 +147,7 @@ Config.Nails = {
     wrongShade = 0.6,               -- multiplies the final score
     holdPrep = 0.8, holdGlue = 0.6, holdPaint = 1.0, holdFile = 1.0, cure = 5.0,  -- seconds
     lift = 0.0065, setback = 0.010, -- metres from the finger joint to the nail bed
-    drawDistance = 7.0,
+    drawDistance = 7.0, maxDrawn = 6,   -- metres, and how many people's nails are drawn at once
 }
 
 --[[ NAIL ART STUDIO ------------------------------------------------------------ ]]
