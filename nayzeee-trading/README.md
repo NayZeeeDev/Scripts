@@ -31,6 +31,36 @@ Nobody can trade until they create an account on the laptop, tablet or terminal:
 - Forgotten PIN: `tradingadmin resetpin <player id>`. They choose a new one at the next sign-in.
 - Limits are in `Config.Account`. Players from earlier versions keep everything and choose a PIN once.
 
+## Money limits and tax
+
+Set in `Config.Bank` (`shared/config.lua`). Limits count per character and real-life day, over all of their accounts.
+
+| Setting | Default | |
+|---|---|---|
+| `maxDeposit` | $250,000 | Largest single deposit |
+| `dailyDeposit` | $500,000 | `false` for no limit |
+| `dailyWithdraw` | $250,000 | Includes challenge payouts. A larger payout is paid up to the limit, and the rest stays in the account |
+| `resetHour` | 6 | Hour of the server's clock when the day starts over |
+| `profitTax` | 0.10 | `0` for no tax |
+
+Tax applies only to money taken out beyond everything the player ever put in, so deposits are never taxed and the same profit is never taxed twice. Challenge fees count as money put in. To pay the tax into a government account, fill in `ServerConfig.onTax` in `server/settings.lua`.
+
+## Discord logs
+
+1. In Discord: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.
+2. Paste it into `webhook` in `server/settings.lua`, or add `set trading_webhook "<link>"` to `server.cfg`. Never put it in `shared/config.lua`: players can read that file.
+3. Restart the script and run `tradingadmin testlog`.
+
+| Channel | What is logged |
+|---|---|
+| `money` | Deposits and withdrawals from $10,000, challenge payouts and fees |
+| `trades` | Closed trades of $50,000 or more either way, liquidations |
+| `accounts` | New and closed accounts, challenge results, PIN changes |
+| `alerts` | More than $250,000 trading profit in a day, daily limits hit, PIN lockouts |
+| `admin` | Every `tradingadmin` command |
+
+Each kind can have its own webhook or be turned off. Paper trading is not logged.
+
 ## The desktop
 
 - **Icon rail:** opens apps. Click the active app's icon to minimise it, the house for the desktop, and the red power icon to leave it on, close the lid, shut down or sign out.
@@ -49,6 +79,8 @@ Nobody can trade until they create an account on the laptop, tablet or terminal:
 | `server/broker.lua` | Accounts, matching, brackets, margin calls, settlement, risk limits, journal |
 | `server/security.lua` | Rate limits, device sessions, distance checks |
 | `server/accounts.lua` | Sign-up, sign-in and PINs |
+| `server/treasury.lua` | Daily money limits and profit tax |
+| `server/settings.lua`, `logs.lua` | Server-only settings and Discord logs |
 | `server/alerts.lua`, `props.lua`, `database.lua`, `api.lua` | Alerts, placed laptops, SQL, request routing |
 | `client/prop_cam.lua`, `dui.lua`, `nui.lua`, `tablet.lua` | Placement and camera, live screen preview, terminal page, tablet |
 | `html/js/desktop.js` | Laptop desktop: icon rail, windows, status bar, home widgets |
@@ -79,6 +111,7 @@ tradingadmin halt <symbol> [seconds]
 tradingadmin regime <symbol> <TREND_UP|TREND_DOWN|RANGE_CHOP|VOLATILITY_EXPANSION|LIQUIDITY_SWEEP>
 tradingadmin margincall <player id>     (paper account only)
 tradingadmin resetpin <player id>
+tradingadmin testlog
 ```
 
 ## Previewing the interface

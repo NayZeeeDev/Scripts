@@ -3,7 +3,7 @@
 
 Database = {}
 
-local MIGRATIONS = { '001_init', '002_accounts_and_power' }
+local MIGRATIONS = { '001_init', '002_accounts_and_power', '003_treasury' }
 local writeQueue, writing = {}, false
 
 -- ── migrations ──────────────────────────────────────────────────
@@ -346,6 +346,24 @@ function Database.pruneCandles()
     for tf, days in pairs(Config.Market.retentionDays) do
         MySQL.query('DELETE FROM trading_candles WHERE tf = ? AND t < ?', { tf, os.time() - days * 86400 })
     end
+end
+
+-- ── treasury ────────────────────────────────────────────────────
+
+function Database.treasury(owner)
+    local row = MySQL.single.await('SELECT * FROM trading_treasury WHERE owner = ?', { owner }) or {}
+    local function number(v) return tonumber(v) or 0 end
+    return {
+        moneyIn = number(row.money_in), moneyOut = number(row.money_out), taxedProfit = number(row.taxed_profit), taxPaid = number(row.tax_paid),
+        dayKey = row.day_key, dayIn = number(row.day_in), dayOut = number(row.day_out),
+    }
+end
+
+function Database.treasuryStatement(owner, b)
+    return {
+        query = 'REPLACE INTO trading_treasury (owner, money_in, money_out, taxed_profit, tax_paid, day_key, day_in, day_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        values = { owner, b.moneyIn, b.moneyOut, b.taxedProfit, b.taxPaid, b.dayKey, b.dayIn, b.dayOut },
+    }
 end
 
 -- ── props ───────────────────────────────────────────────────────

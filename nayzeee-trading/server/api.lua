@@ -39,6 +39,7 @@ local function forget(src)
     if not owner or Broker.online[owner] ~= src then return end
     Broker.online[owner], profiles[owner] = nil, nil
     Broker.unload(owner)
+    Treasury.unload(owner)
     Alerts.unload(owner)
 end
 
@@ -48,7 +49,9 @@ local function loadProfile(src, owner)
     local profile = profiles[owner] or Database.getProfile(owner)
     if not profile then return nil end
     profiles[owner], owners[src], Broker.online[owner] = profile, owner, src
+    Accounts.names[owner] = profile.name
     Broker.loadOwner(owner)
+    Treasury.load(owner)
     Alerts.load(owner)
     return profile
 end
@@ -90,6 +93,7 @@ function handlers.signUp(src, owner, d)
         profiles[owner].activeAccount = chosen.id
         Database.saveProfile(owner, 'activeAccount', chosen.id)
     end
+    Logs.send('accounts', { title = 'New trading account', color = 'good', owner = owner, src = src, fields = { { 'Starts with', kind } } })
     return handlers.boot(src, owner)
 end
 
@@ -193,7 +197,11 @@ function handlers.tagTrade(_, _, d, a)
     return ok()
 end
 
-function handlers.bank(src) return ok(Bridge.getMoney(src, Config.Bank.account)) end
+function handlers.bank(src, owner)
+    local view = Treasury.view(owner)
+    view.balance = Bridge.getMoney(src, Config.Bank.account)
+    return ok(view)
+end
 function handlers.deposit(src, _, d, a) return result(Broker.deposit(a, src, d.amount)) end
 function handlers.withdraw(src, _, d, a) return result(Broker.withdraw(a, src, d.amount)) end
 function handlers.resetPaper(_, _, _, a) return result(Broker.resetPaper(a)) end
@@ -219,6 +227,7 @@ function handlers.closeAccount(_, _, _, a)
     a.status = 'closed'
     Database.commit({ Database.accountStatement(a) })
     Broker.accounts[a.id], Broker.byOwner[a.owner][a.id] = nil, nil
+    if a.kind ~= 'evaluation' then Logs.send('accounts', { title = 'Account closed', owner = a.owner, fields = { { 'Account', a.kind } } }) end
     return ok(accountViews(a.owner))
 end
 
@@ -423,11 +432,18 @@ local ADMIN = {
         Accounts.resetPin(player, owner, profiles[owner])
         reply(src, 'PIN cleared. They choose a new one at the next sign-in')
     end,
+    testlog = function(src)
+        local sent = Logs.test()
+        reply(src, #sent > 0 and ('Test sent for: %s. Check Discord in a few seconds'):format(table.concat(sent, ', ')) or 'No webhook is set. Add one in server/settings.lua')
+    end,
 }
 
 RegisterCommand('tradingadmin', function(src, args)
     local action = ADMIN[args[1]]
-    if not action then return reply(src, 'Usage: tradingadmin news | halt | regime | margincall | resetpin') end
+    if not action then return reply(src, 'Usage: tradingadmin news | halt | regime | margincall | resetpin | testlog') end
+    if args[1] ~= 'testlog' then
+        Logs.send('admin', { title = 'Admin command', color = 'warn', text = 'tradingadmin ' .. table.concat(args, ' '), fields = { { 'Used by', src == 0 and 'Server console' or ('%s (ID %d)'):format(GetPlayerName(src), src) } } })
+    end
     action(src, args)
 end, true)
 

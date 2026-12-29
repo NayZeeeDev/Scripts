@@ -10,7 +10,7 @@ Config.Target    = 'auto'    -- 'auto' | 'ox' | 'qb' | 'none'
 Config.Notify    = 'ui'      -- 'ui' (built-in cards) | 'ox' (ox_lib)
 
 Config.Ui = {
-    version = '5.2.0',
+    version = '5.3.0',
     accent  = '#08afa2',
     danger  = '#e5484d',
 }
@@ -266,7 +266,16 @@ Config.Regimes = {
 -- ACCOUNTS
 -- ═══════════════════════════════════════════════════════════════
 
-Config.Bank = { account = 'bank', minDeposit = 100, maxDeposit = 2500000 }
+Config.Bank = {
+    account       = 'bank',
+    minDeposit    = 100,
+    maxDeposit    = 250000,     -- per transfer
+    -- Per character and real-life day, over all accounts together. false = no limit.
+    dailyDeposit  = 500000,
+    dailyWithdraw = 250000,     -- includes challenge payouts
+    resetHour     = 6,          -- hour of the server's clock at which the day starts over
+    profitTax     = 0.10,       -- share of the profit held back on withdrawal; 0 = no tax
+}
 
 Config.Accounts = {
     paper  = { label = 'Paper',  startingBalance = 100000, resetCooldown = 30 },   -- minutes

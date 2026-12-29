@@ -1,7 +1,7 @@
 -- Trading account sign-up and sign-in. Nothing on the terminal works until the
 -- player has created an account and entered its PIN; only a hash of the PIN is stored.
 
-Accounts = { signedIn = {} }
+Accounts = { signedIn = {}, names = {} }   -- names: owner -> username, for the logs
 
 local RULES = Config.Account
 local attempts = {}      -- owner -> { count, lockedUntil }
@@ -46,6 +46,7 @@ local function checkPin(owner, profile, pin)
     tries.count = tries.count + 1
     if tries.count >= RULES.maxAttempts then
         tries.count, tries.lockedUntil = 0, now + RULES.lockSeconds
+        Logs.send('alerts', { title = 'Sign-in locked', color = 'warn', owner = owner, text = ('%d wrong PINs in a row.'):format(RULES.maxAttempts) })
         return ('Too many attempts. Try again in %d seconds'):format(RULES.lockSeconds)
     end
     return ('Wrong PIN. %d attempts left'):format(RULES.maxAttempts - tries.count)
@@ -66,7 +67,9 @@ function Accounts.signIn(src, owner, profile, pin)
 end
 
 function Accounts.changePin(owner, profile, old, new)
-    return checkPin(owner, profile, old) or setPin(owner, profile, new)
+    local problem = checkPin(owner, profile, old) or setPin(owner, profile, new)
+    if not problem then Logs.send('accounts', { title = 'PIN changed', owner = owner }) end
+    return problem
 end
 
 function Accounts.resetPin(src, owner, profile)

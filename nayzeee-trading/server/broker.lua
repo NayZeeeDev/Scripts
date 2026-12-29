@@ -366,6 +366,7 @@ local function closeTrade(a, s, trade, now, unit)
     trade.closed, trade.snapshot = now, takeSnapshot(s, trade)
     trade.realized, trade.fees = cents(trade.realized), cents(trade.fees)
     unit[#unit + 1] = Database.journalStatement(a.id, s.sym, trade)
+    Logs.trade(a, s.sym, trade)
 
     local net, risk = trade.realized - trade.fees, a.meta.risk or {}
     a.meta.streak = net < 0 and (a.meta.streak or 0) + 1 or 0
@@ -844,6 +845,7 @@ local function failEvaluation(a, reason)
     Broker.flatten(a)
     a.status, a.meta.failReason = 'failed', reason
     Database.commit({ Database.accountStatement(a) })
+    Logs.send('accounts', { title = a.meta.funded and 'Funded account lost' or 'Challenge failed', color = 'warn', owner = a.owner, fields = { { 'Challenge', planOf(a).label }, { 'Reason', reason } } })
     send(a.owner, 'trading:notice', { kind = 'error', title = a.meta.funded and 'Funded account closed' or 'Challenge failed', text = reason })
     touch(a)
 end
@@ -861,6 +863,7 @@ local function checkEvaluation(a, equity)
     a.meta.funded, a.meta.days = true, {}
     a.balance, a.peak, a.dayStart = a.startBalance, a.startBalance, a.startBalance
     Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'passed', 0, plan.label) })
+    Logs.send('accounts', { title = 'Challenge passed', color = 'good', owner = a.owner, fields = { { 'Challenge', plan.label }, { 'Profit', Logs.money(profit) } } })
     send(a.owner, 'trading:notice', { kind = 'success', title = 'Challenge passed', text = ('You now trade a funded %s account with a %d%% profit split.'):format(plan.label, floor(plan.split * 100)) })
     touch(a)
 end
@@ -878,7 +881,33 @@ function Broker.startEvaluation(owner, src, planId)
         Bridge.addMoney(src, Config.Bank.account, plan.fee, 'Trading challenge refund')
         return nil, 'Could not open the account'
     end
+    Treasury.putIn(owner, plan.fee, false)   -- a cost of trading, so it lowers the taxable profit
+    Database.commit({ Database.ledgerStatement(a.id, 'challenge fee', -plan.fee, plan.label), Treasury.statement(owner) })
+    Logs.send('money', { title = 'Challenge started', owner = owner, src = src, fields = { { 'Challenge', plan.label }, { 'Fee', Logs.money(plan.fee) } } })
     return a
+end
+
+-- Shared by withdrawals and payouts: takes the money out of the account, holds back tax and
+-- pays the bank. Everything is put back if the bank refuses. `apply` changes the account and
+-- returns what is needed to undo it.
+local function payToBank(a, src, amount, kind, note, apply)
+    local books = Treasury.snapshot(a.owner)
+    local undo = apply()
+    local tax = Treasury.takeOut(a.owner, amount)
+    if not Bridge.addMoney(src, Config.Bank.account, amount - tax, kind == 'payout' and 'Trading payout' or 'Brokerage withdrawal') then
+        apply(undo)
+        Treasury.restore(a.owner, books)
+        return nil, 'Your bank rejected the transfer'
+    end
+    local unit = { Database.accountStatement(a), Database.ledgerStatement(a.id, kind, tax - amount, note), Treasury.statement(a.owner) }
+    if tax > 0 then unit[#unit + 1] = Database.ledgerStatement(a.id, 'tax', -tax, 'Profit tax') end
+    Database.commit(unit)
+    touch(a)
+    Treasury.collect(src, tax)
+    Logs.transfer(kind == 'payout' and 'Challenge payout' or 'Withdrawal', a, src, amount, {
+        { 'Amount', Logs.money(amount) }, { 'Tax', Logs.money(tax) }, { 'Paid to bank', Logs.money(amount - tax) }, { 'Account', a.kind }, { 'Left in account', Logs.money(a.balance) },
+    }, 'warn')
+    return { amount = amount, tax = tax, net = amount - tax }
 end
 
 function Broker.payout(a, src)
@@ -890,12 +919,23 @@ function Broker.payout(a, src)
     local view = evaluationView(a)
     if view.bestDay > profit * plan.consistency and view.days > 1 then return nil, 'Your best day is too large a share of your profit' end
     local paid = floor(profit * plan.split)
-    a.balance, a.peak, a.dayStart, a.meta.days = a.balance - profit, a.startBalance, a.startBalance, {}
-    a.meta.paid = (a.meta.paid or 0) + paid
-    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'payout', -paid, plan.label) })
-    Bridge.addMoney(src, Config.Bank.account, paid, 'Trading payout')
-    touch(a)
-    return paid
+    if paid > Treasury.roomOut(a.owner) then   -- pay what today's limit allows; the rest stays in the account
+        Treasury.refused(a, src, 'Take a payout', paid)
+        paid = floor(Treasury.roomOut(a.owner))
+        if paid <= 0 then return nil, 'You have reached your withdrawal limit for today' end
+        profit = min(profit, math.ceil(paid / plan.split))
+    end
+    local paidOut, err = payToBank(a, src, paid, 'payout', plan.label, function(undo)
+        if undo then
+            a.balance, a.peak, a.dayStart, a.meta.days, a.meta.paid = undo[1], undo[2], undo[3], undo[4], undo[5]
+            return
+        end
+        local before = { a.balance, a.peak, a.dayStart, a.meta.days, a.meta.paid }
+        a.balance, a.meta.days, a.meta.paid = a.balance - profit, {}, (a.meta.paid or 0) + paid
+        a.peak, a.dayStart = a.balance, a.balance
+        return before
+    end)
+    return paidOut, err
 end
 
 -- ── cash movement ───────────────────────────────────────────────
@@ -904,11 +944,17 @@ function Broker.deposit(a, src, amount)
     if a.kind ~= 'cash' and a.kind ~= 'margin' then return nil, 'This account cannot be funded from your bank' end
     amount = floor(positive(amount) or 0)
     if amount < Config.Bank.minDeposit then return nil, ('The minimum deposit is $%d'):format(Config.Bank.minDeposit) end
-    if amount > Config.Bank.maxDeposit then return nil, 'Above the maximum deposit' end
+    if amount > Config.Bank.maxDeposit then return nil, ('The most you can deposit at once is %s'):format(Logs.money(Config.Bank.maxDeposit)) end
+    if amount > Treasury.roomIn(a.owner) then
+        Treasury.refused(a, src, 'Deposit', amount)
+        return nil, ('Above your daily deposit limit. %s left today'):format(Logs.money(Treasury.roomIn(a.owner)))
+    end
     if not Bridge.removeMoney(src, Config.Bank.account, amount, 'Brokerage deposit') then return nil, 'Not enough money in your bank' end
     a.balance, a.dayStart, a.startBalance = a.balance + amount, a.dayStart + amount, a.startBalance + amount
-    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'deposit', amount) })
+    Treasury.putIn(a.owner, amount, true)
+    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'deposit', amount), Treasury.statement(a.owner) })
     touch(a)
+    Logs.transfer('Deposit', a, src, amount, { { 'Amount', Logs.money(amount) }, { 'Account', a.kind }, { 'New balance', Logs.money(a.balance) } })
     return amount
 end
 
@@ -917,14 +963,15 @@ function Broker.withdraw(a, src, amount)
     amount = floor(positive(amount) or 0)
     if amount <= 0 then return nil, 'Enter an amount' end
     if amount > Broker.withdrawable(a) then return nil, 'Above your withdrawable cash' end
-    a.balance, a.dayStart, a.startBalance = a.balance - amount, a.dayStart - amount, a.startBalance - amount
-    if not Bridge.addMoney(src, Config.Bank.account, amount, 'Brokerage withdrawal') then
-        a.balance, a.dayStart, a.startBalance = a.balance + amount, a.dayStart + amount, a.startBalance + amount
-        return nil, 'Your bank rejected the transfer'
+    if amount > Treasury.roomOut(a.owner) then
+        Treasury.refused(a, src, 'Withdraw', amount)
+        return nil, ('Above your daily withdrawal limit. %s left today'):format(Logs.money(Treasury.roomOut(a.owner)))
     end
-    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'withdraw', -amount) })
-    touch(a)
-    return amount
+    return payToBank(a, src, amount, 'withdraw', '', function(undo)
+        local change = undo and amount or -amount
+        a.balance, a.dayStart, a.startBalance = a.balance + change, a.dayStart + change, a.startBalance + change
+        return true
+    end)
 end
 
 function Broker.resetPaper(a)
@@ -951,6 +998,7 @@ local function liquidate(a, s, why)
     local symbol = s.sym
     for _, o in pairs(a.orders) do if o.sym == symbol then Broker.finish(a, o, 'cancelled', 'Liquidation', true) end end
     Broker.reduce(a, symbol, 1)
+    Logs.liquidation(a, symbol, why)
     send(a.owner, 'trading:margin', { account = a.id, stage = 'liquidated', sym = symbol, reason = why })
     notifyAway(a.owner, 'Position liquidated', ('%s was closed: %s'):format(symbol, why))
 end
