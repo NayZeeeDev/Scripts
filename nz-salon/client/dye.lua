@@ -7,7 +7,7 @@ local function wash(s)
     s.arrived, s.poseStation = false, 'basin'
     CreateThread(function()
         local ped = Svc.ped()
-        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Logic.offset(basin, 0.75, 1.3), 14000) end
+        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Route.basins(basin)) end
         s.arrived = true
     end)
     local stand = Logic.offset(basin, 0.0, -1.0)
@@ -23,34 +23,57 @@ local function wash(s)
     Stage.open(head + vector3(0.0, 0.0, 0.85) - fwd * 0.18, vector3(-78.0, 0.0, basin.w + 0.0), 45.0)
     Stage.setTool('sprayer')
 
-    -- Wetness on a 4 x 3 patch of hair around the crown.
-    local cells, n = {}, Config.Dye.washCells
-    for i = 0, n - 1 do cells[#cells + 1] = { x = (i % 4 - 1.5) * 0.06, y = (math.floor(i / 4) - 1) * 0.06, wet = 0.0 } end
-    Svc.hud({ step = 1, steps = 3, title = 'Rinse the hair', hint = 'Hold left click for water and cover every part', strip = false })
-    Svc.loop(function(dt)
-        local p = Stage.onPlane(head + vector3(0.0, 0.0, 0.05), vector3(0.0, 0.0, 1.0)) or head
-        local tool = p - fwd * 0.10 + vector3(0.0, 0.0, 0.16)
-        Stage.moveTool(tool, vector3(-50.0, 0.0, basin.w + 0.0))
-        if Stage.held then
-            for k = 0, 13 do   -- streams, fanned and flickering
-                local a = k / 14 * math.pi * 2 + GetGameTimer() * 0.004
-                local e = p + vector3(math.cos(a), math.sin(a), 0.0) * (0.012 + 0.028 * (k % 3) / 2)
-                DrawLine(tool.x, tool.y, tool.z, e.x, e.y, e.z - 0.03, 205, 228, 236, 150)
+    -- The hair around the crown as a 4 x 3 patch; each pass fills every part of it.
+    local n = Config.Dye.washCells
+    local function pass(seconds, water, title, hint, rgb, skippable)
+        local cells = {}
+        for i = 0, n - 1 do cells[#cells + 1] = { x = (i % 4 - 1.5) * 0.06, y = (math.floor(i / 4) - 1) * 0.06, v = 0.0 } end
+        local skipped = false
+        Svc.hud({ step = 1, steps = 3, title = title, hint = hint, strip = false })
+        Svc.loop(function(dt)
+            local p = Stage.onPlane(head + vector3(0.0, 0.0, 0.05), vector3(0.0, 0.0, 1.0)) or head
+            local tool = p - fwd * 0.10 + vector3(0.0, 0.0, water and 0.16 or 0.05)
+            Stage.moveTool(tool, vector3(-50.0, 0.0, basin.w + 0.0))
+            if Stage.held and water then
+                for k = 0, 13 do   -- streams, fanned and flickering
+                    local a = k / 14 * math.pi * 2 + GetGameTimer() * 0.004
+                    local e = p + vector3(math.cos(a), math.sin(a), 0.0) * (0.012 + 0.028 * (k % 3) / 2)
+                    DrawLine(tool.x, tool.y, tool.z, e.x, e.y, e.z - 0.03, 205, 228, 236, 150)
+                end
             end
-        end
-        local wet = 0
-        for _, c in ipairs(cells) do
-            local w = head + right * c.x - fwd * c.y + vector3(0.0, 0.0, 0.06)
-            if Stage.held and #(w.xy - p.xy) < 0.055 then c.wet = math.min(1.0, c.wet + dt / 0.55) end
-            if c.wet >= 1.0 then wet = wet + 1 else
-                DrawMarker(28, w.x, w.y, w.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.007, 0.007, 0.007, 8, 175, 162, math.floor(150 * (1 - c.wet)) + 20, false, false, 2, false, nil, nil, false)
+            local done = 0
+            for _, c in ipairs(cells) do
+                local w = head + right * c.x - fwd * c.y + vector3(0.0, 0.0, 0.06)
+                if Stage.held and #(w.xy - p.xy) < 0.055 then c.v = math.min(1.0, c.v + dt / seconds * Svc.speed(s)) end
+                if c.v >= 1.0 then done = done + 1 end
+                if c.v < 1.0 or not water then
+                    local a = water and math.floor(150 * (1 - c.v)) + 20 or math.floor(40 + 170 * c.v)
+                    local size = water and 0.007 or 0.010 + 0.022 * c.v
+                    DrawMarker(28, w.x, w.y, w.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, size, size, water and size or 0.006, rgb[1], rgb[2], rgb[3], a, false, false, 2, false, nil, nil, false)
+                end
             end
-        end
-        Svc.hud({ done = wet, total = n })
-        return wet == n
-    end)
-    Stage.setTool(nil)
+            Svc.hud({ done = done, total = n })
+            if skippable and Stage.enter then skipped = true; return true end
+            return done == n
+        end)
+        return not skipped
+    end
+    pass(0.55, true, 'Rinse the hair', 'Hold left click for water and cover every part', { 8, 175, 162 })
     while not Call('dye:washed', nil, true) do Svc.check(); Wait(500) end
+
+    -- Conditioning mask: asked for, or offered for a slightly better tip.
+    local wanted = Logic.wants(s.req, 'mask')
+    Stage.setTool('mask_brush')
+    if pass(0.4, false, 'Conditioning mask', wanted and 'Hold left click and work it through' or 'Optional, for a better tip. Hold left click, or Enter to skip', { 236, 214, 186 }, not wanted) then
+        for _ = 1, 10 do
+            local ok, err = Call('dye:mask', nil, true)
+            if ok or not err then break end
+            Svc.check(); Wait(600)
+        end
+        Stage.setTool('sprayer')
+        pass(0.25, true, 'Rinse it out', 'Hold left click for water', { 236, 214, 186 })
+    end
+    Stage.setTool(nil)
 end
 
 -- Mixing runs in the page: the strip sends each action here -------------------------
@@ -61,7 +84,7 @@ local function mix(s)
         local chair, ped = C.layout.chairs[s.station], Svc.ped()
         if s.net and ped ~= 0 and Control(ped) then
             FreezeEntityPosition(ped, false); ClearPedTasksImmediately(ped)
-            WalkIn(ped, Logic.offset(chair, 0.85, 0.0), 14000)
+            WalkIn(ped, Route.chairs(chair))
             if Svc.active == s and DoesEntityExist(ped) then Sit(ped, chair, Config.SeatHeight.chairs) end
         elseif s.customer then s.poseStation = 'chair'; Svc.place('seat', chair, Config.SeatHeight.chairs) end
     end)
@@ -71,8 +94,7 @@ local function mix(s)
     local me = PlayerPedId()
     SetEntityHeading(me, shelf.w + 180.0)
     bowl = Props.hold(me, 'bowl')
-    local pos = vector3(0.0, 0.0, 0.0) + V.of(Logic.offset(shelf, -0.25, 1.35, 1.5))
-    Stage.open(pos, Stage.lookRot(pos, V.of(Logic.offset(shelf, 0.0, 0.0, 1.12))), 50.0)
+    Stage.at('colour', shelf, { -0.25, 1.45, 1.55 }, { 0.0, 0.0, 1.18 }, 50.0)
     Svc.hud({ step = 2, steps = 3, title = 'Mix the formula', hint = 'Pour pigments, then whisk. Nothing blends until you stir', strip = false, done = 0, total = 0 })
     mixing = true
     UI.send('mix', { stock = C.stock, shade = s.req.shade })
@@ -106,6 +128,42 @@ UI.on('mix:lock', during(function()
     mixing = false
     return { ok = true }
 end))
+
+--- Foils for highlights: two rows of four, each folded in with a click.
+local function foils(s, ped, wet)
+    Stage.setTool('foil')
+    local placed, sending = {}, false
+    Svc.hud({ step = 3, steps = 3, title = 'Fold in the foils', hint = 'Click each marked strand', strip = false })
+    Svc.loop(function()
+        local f = Hair.frame(ped)
+        local p = Stage.onPlane(f.top + f.back * 0.03, f.back)
+        if p then Stage.moveTool(p + f.back * 0.03, vector3(0.0, 0.0, C.layout.chairs[s.station].w + 0.0)) end
+        for i = 1, Config.Foils do
+            local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+            local x, y, up = -0.072 + col * 0.048 + row * 0.006, 0.0 + row * 0.085, f.back * 0.012
+            local a, b = Hair.point(f, x - 0.018, y) + up, Hair.point(f, x + 0.018, y) + up
+            local c, d = Hair.point(f, x + 0.018, y + 0.075) + up, Hair.point(f, x - 0.018, y + 0.075) + up
+            if placed[i] then
+                DrawQuad(a, b, c, d, 206, 212, 218, 255)
+                local fold = vector3(0.0, 0.0, 0.010)
+                DrawQuad(a + up * 0.1, b + up * 0.1, b - fold + up * 0.1, a - fold + up * 0.1, 160, 168, 176, 255)
+            else
+                DrawQuad(a, b, c, d, 8, 175, 162, 70)
+                if Stage.click and not sending and Stage.reach((a + c) / 2.0) < 0.045 then
+                    sending = true
+                    CreateThread(function()
+                        if Call('dye:foil', { i = i }) then placed[i] = true; PlaySoundFrontend(-1, 'SELECT', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true) end
+                        sending = false
+                    end)
+                end
+            end
+        end
+        local n = 0
+        for i = 1, Config.Foils do if placed[i] then n = n + 1 end end
+        Svc.hud({ done = n, total = Config.Foils })
+        return n == Config.Foils
+    end)
+end
 
 local function paint(s)
     local chair = C.layout.chairs[s.station]
@@ -156,6 +214,7 @@ local function paint(s)
         if Stage.enter and coverage < 0.4 then Toast('Cover at least 40% first.', 'warn') end
         return coverage >= 0.995 or (Stage.enter and coverage >= 0.4)
     end)
+    if Logic.wants(s.req, 'foils') then foils(s, ped, wet) end
     Stage.setTool(nil)
 end
 

@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS `nz_salon_staff` (
     `cutting` INT UNSIGNED NOT NULL DEFAULT 0,
     `styling` INT UNSIGNED NOT NULL DEFAULT 0,
     `manicure` INT UNSIGNED NOT NULL DEFAULT 0,
+    `esthetics` INT UNSIGNED NOT NULL DEFAULT 0,
     `served` INT UNSIGNED NOT NULL DEFAULT 0,
     `portrait` MEDIUMTEXT DEFAULT NULL,
     `hired_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -84,5 +85,28 @@ CREATE TABLE IF NOT EXISTS `nz_salon_log` (
     `owner_cut` INT UNSIGNED NOT NULL,
     `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    KEY `stylist` (`stylist`)
+    KEY `stylist` (`stylist`),
+    KEY `created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Visits by real players, for the loyalty stamps.
+CREATE TABLE IF NOT EXISTS `nz_salon_loyalty` (
+    `identifier` VARCHAR(80) NOT NULL,
+    `visits` INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (`identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Before and after photos people chose to add to the lookbook.
+CREATE TABLE IF NOT EXISTS `nz_salon_gallery` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `identifier` VARCHAR(80) NOT NULL,
+    `customer` VARCHAR(80) NOT NULL,
+    `stylist` VARCHAR(80) NOT NULL,
+    `kind` VARCHAR(10) NOT NULL,
+    `req` TEXT NOT NULL,
+    `score` TINYINT UNSIGNED NOT NULL,
+    `before_photo` MEDIUMTEXT DEFAULT NULL,
+    `after_photo` MEDIUMTEXT NOT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

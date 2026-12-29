@@ -32,8 +32,11 @@ local function setRoom(o, pos)
     local M, key = Config.MLO, 0
     if M.enabled then
         local a = math.rad(M.w)
-        local depth = (pos.y - M.y) * math.cos(a) - (pos.x - M.x) * math.sin(a)
-        key = joaat(depth > M.rooms.wall and M.rooms.stock or M.rooms.main)
+        local dx, dy = pos.x - M.x, pos.y - M.y
+        local x, y = dx * math.cos(a) + dy * math.sin(a), dy * math.cos(a) - dx * math.sin(a)
+        for _, r in ipairs(M.rooms) do
+            if x >= r.x0 - 0.2 and x <= r.x1 + 0.2 and y >= r.y0 and y <= r.y1 then key = joaat(r.name); break end
+        end
     elseif GetInteriorFromEntity(PlayerPedId()) == int then
         key = GetRoomKeyFromEntity(PlayerPedId())
     end

@@ -1,46 +1,64 @@
-"""Builds the salon building around one floor plan.
+"""Redesigns the attached nail studio around one floor plan.
 
     blender -b -P build_props.py     first: the furniture is placed from nz_salon_props.blend
     blender -b -P build_mlo.py       writes nz_salon_mlo.blend and mlo.json
 
-Origin: middle of the entrance, on the finished floor. The street is -Y, the salon +Y.
-mlo.json carries rooms, portals, furniture, collision, lights and the script's
-stations, so everything compile.py writes comes from the numbers in this file.
+Origin: middle of the shop door, on the finished floor. The car park is -Y, the
+salon +Y. The shopfront opening (x -3.82..3.83, up to 3.65 m) and floor level are
+the ones cut into the map by the original MLO; the rest extends into the empty
+shell of the same building. mlo.json carries rooms, portals, furniture,
+collision, lights and the script's stations, so nothing can drift apart.
 """
 import json, math, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from kit import *
 
-W, D, S0, S1 = 5.8, 13.0, 13.15, 17.0        # half width, depth of the salon, stock room from / to
-H, HS, T, GROUND = 3.4, 2.8, .2, -.05          # ceiling heights, wall thickness, pavement level
-DOOR, WIN_L, WIN_R = (-.9, .9, 0, 2.5), (-5.2, -1.4, .45, 2.9), (1.4, 5.2, .45, 2.9)
-STOCK = (2.5, 3.7, 0, 2.2)
+F = (-5.58, 5.87, .30, 4.82)       # front bar: x from/to, y from/to
+M = (-5.0, 9.4, 4.97, 14.6)        # main hall
+T = (-4.2, 3.05, 14.75, 19.0)      # treatment suite
+K = (3.25, 9.4, 14.75, 19.0)       # stock room
+HF, HM, HT, HK = 3.90, 3.70, 3.0, 2.9
+FRONT = (-3.82, 3.83, 0, 3.65); DOOR = (-1.14, 1.14, 0, 2.60)
+SUITE, STOCK = (-.42, .70, 0, 2.25), (3.55, 4.67, 0, 2.25)
 
-# --- stations and furniture ---------------------------------------------------------
-P = lambda x, y, w, z=0.0: dict(x=x, y=y, z=z, w=float(w))
+# --- stations ---------------------------------------------------------------------------
+P = lambda x, y, w, z=0.0: dict(x=x, y=y, z=z, w=float(w % 360))
 layout = dict(
-    entrance=P(0, .1, 180), door=P(-1.75, .20, 180, 1.60), hall=P(-1.0, 7.2, 0),
-    reception=P(.2, 9.2, 0),
-    chairs=[P(-4.1, y, 90) for y in (2.4, 4.6, 6.8)],
-    basins=[P(-4.0, y, 270) for y in (9.5, 11.5)],
-    desks=[P(4.0, y, 90) for y in (7.2, 9.4)],
-    colourShelf=P(-1.9, 12.99, 180), polishWall=P(5.79, 11.5, 90), kiosk=P(.4, 12.72, 180),
-    rack=P(-3.0, 16.75, 180), bin=P(.4, 16.7, 180), dock=P(3.1, 16.99, 180),
-    waiting=[P(5.2, y, 90) for y in (1.5, 2.6, 3.7, 4.8)],
-    dropBox=P(2.4, -1.7, 0, GROUND), clientSpawn=P(-14, -4, 270, GROUND), clientExit=P(14, -4, 270, GROUND),
-    truckSpawn=P(-70, -9, 270, GROUND), truckStop=P(0, -8.2, 270, GROUND), truckExit=P(80, -9, 270, GROUND),
+    entrance=P(0, .05, 180), door=P(1.95, .40, 180, 1.62), hall=P(3.0, 7.6, 0),
+    reception=P(.4, 4.95, 0), retail=P(-5.57, 2.35, 270),
+    chairs=[P(-3.3, y, 90) for y in (6.35, 8.55, 10.75)],
+    basins=[P(x, 12.85, 180) for x in (-3.75, -1.75)],
+    desks=[P(7.2, y, 90) for y in (9.95, 12.25)],
+    beds=[P(-2.55, 16.95, 180), P(1.75, 16.95, 180)], suiteDoor=P(.14, 14.67, 0),
+    colourShelf=P(2.1, 14.59, 180), polishWall=P(9.39, 11.1, 90), kiosk=P(-4.25, 4.55, 180),
+    booth=P(8.45, 6.6, 90), rack=P(6.6, 18.78, 180), bin=P(7.85, 18.6, 180), dock=P(4.6, 18.99, 180),
+    waiting=[P(5.32, y, 90) for y in (.98, 1.98, 2.98, 3.98)],
+    dropBox=P(3.2, -1.5, 0, .04), clientSpawn=P(-8.7, -13.2, 325), clientExit=P(-9.2, -18.0, 145, -.05),
+    truckSpawn=P(14.6, -42, 0, -.15), truckStop=P(13.2, -11.5, 0, -.13), truckExit=P(14.6, -44, 180, -.15),
 )
 def off(p, r, f, u=0, h=0):
     a = math.radians(p['w']); s, c = math.sin(a), math.cos(a)
-    return dict(x=p['x'] + r * c - f * s, y=p['y'] + r * s + f * c, z=p['z'] + u, w=(p['w'] + h) % 360)
+    return dict(x=round(p['x'] + r * c - f * s, 4), y=round(p['y'] + r * s + f * c, 4), z=round(p['z'] + u, 4), w=(p['w'] + h) % 360)
+# Shelf slots, left to right as you face the shelf, top row first
+rows = lambda p, ns, zs, gap, out: [off(p, ((n + 1) / 2 - k - 1) * gap, out, z) for n, z in zip(ns, zs) for k in range(n)]
+layout['slots'] = dict(dye=rows(layout['colourShelf'], (7, 6), (1.42, 1.10), .13, .09), polish=rows(layout['polishWall'], (6, 6), (1.42, 1.10), .13, .09), retail=rows(layout['retail'], (3, 3), (1.485, 1.065), .42, .16))
+# Cameras: position, and the point each looks at
+cam = lambda a, b: dict(pos=[round(a[k], 4) for k in 'xyz'], look=[round(b[k], 4) for k in 'xyz'])
+layout['cameras'] = dict(colour=cam(off(layout['colourShelf'], -.25, 1.45, 1.55), off(layout['colourShelf'], 0, 0, 1.18)), booth=cam(off(layout['booth'], 0, 1.62, 1.52), off(layout['booth'], 0, 0, 1.45)), kiosk=cam(off(layout['kiosk'], .55, .80, 1.60), off(layout['kiosk'], 0, .25, 1.0)))
 each = lambda k: layout[k] if isinstance(layout[k], list) else [layout[k]]
-furniture = []   # the same offsets as FURNITURE in client/world.lua
-for key, prop, o in [('chairs', 'chair', (0, 0, 0, 0)), ('basins', 'basin', (0, 0, 0, 0)), ('desks', 'nail_desk', (0, 0, 0, 0)), ('desks', 'stool', (0, .72, 0, 180)), ('desks', 'stool', (0, -.72, 0, 0)),
-                     ('reception', 'reception', (0, .75, 0, 180)), ('rack', 'rack', (0, 0, 0, 0)), ('bin', 'bin', (0, 0, 0, 0)), ('kiosk', 'kiosk', (0, 0, 0, 0)), ('waiting', 'lounge', (0, 0, 0, 0)),
-                     ('colourShelf', 'shelf', (0, 0, 1.15, 0)), ('polishWall', 'shelf', (0, 0, 1.15, 0)), ('dock', 'vac_dock', (0, 0, 0, 0))]:
-    for p in each(key): q = off(p, *o); furniture.append(dict(name='nz_salon_' + prop, room=2 if q['y'] > D else 1, **q))
+furniture = []   # key, prop, offset, room, name used in Config.Furniture
+def place(prop, q, room): furniture.append(dict(name='nz_salon_' + prop, room=room, **q))
+for key, prop, o, room in [('chairs', 'chair', (0, 0, 0, 0), 1), ('basins', 'basin', (0, 0, 0, 0), 1), ('desks', 'nail_desk', (0, 0, 0, 0), 1), ('desks', 'stool', (0, .72, 0, 180), 1), ('desks', 'stool', (0, -.72, 0, 0), 1),
+                           ('reception', 'reception', (0, .85, 0, 180), 1), ('kiosk', 'kiosk', (0, 0, 0, 0), 1), ('waiting', 'lounge', (0, 0, 0, 0), 1), ('colourShelf', 'shelf', (0, 0, 1.15, 0), 1), ('polishWall', 'shelf', (0, 0, 1.15, 0), 1),
+                           ('booth', 'ring_light', (0, 1.75, 0, 180), 1), ('beds', 'bed', (0, 0, 0, 0), 2), ('beds', 'stool', (0, -1.38, 0, 0), 2), ('beds', 'cart', (.78, -.75, 0, 0), 2), ('rack', 'rack', (0, 0, 0, 0), 3), ('bin', 'bin', (0, 0, 0, 0), 3), ('dock', 'vac_dock', (0, 0, 0, 0), 3)]:
+    for p in each(key): place(prop, off(p, *o), room)
+for c in layout['chairs']: place('cart', P(-4.22, c['y'] - 1.0, 90), 1)
+place('hamper', P(8.95, 15.35, 90), 3); place('hamper', P(-3.75, 15.25, 0), 2)
+# Two swinging leaves in the shop door, hinged at the outer edges
+doors = [P(-1.13, .06, 0, 1.27), P(1.13, .06, 180, 1.27)]
+for d in doors: place('door', d, 0)
 
-# --- modelling -------------------------------------------------------------------------
+# --- modelling ----------------------------------------------------------------------------
 def plane(mat, axis, at, u, v, side, holes=(), step=.8):
     """A flat wall, floor or ceiling cut into quads (for vertex light), with rectangular holes. side is the normal's sign."""
     cuts = lambda r, k: sorted({*np.linspace(r[0], r[1], max(1, round((r[1] - r[0]) / step)) + 1).round(4), *[min(max(h[i], r[0]), r[1]) for h in holes for i in (k, k + 1)]})
@@ -71,90 +89,144 @@ def plant(x, y, h=1.5, seed=1):
             prev = row
         g = bmesh.ops.duplicate(bm, geom=bm.faces[:]); bmesh.ops.reverse_faces(bm, faces=[f for f in g['geom'] if isinstance(f, bmesh.types.BMFace)]); add(bm, 'leaf')
 
-def salon():
-    plane('terrazzo', 'z', 0, (-W, W), (0, D), 1); plane('plaster', 'z', H, (-W, W), (T, D), -1)
-    plane('plaster', 'y', T, (-W, W), (0, H), 1, [DOOR, WIN_L, WIN_R]); plane('plaster', 'x', -W, (T, D), (0, H), 1); plane('plaster', 'x', W, (T, D), (0, H), -1); plane('plaster', 'y', D, (-W, W), (0, H), -1, [STOCK])
-    for r in (WIN_L, WIN_R): frame('charcoal', r, .1, T + .02); B('pane', (r[0] + .06, .105, r[2] + .06), (r[1] - .06, .117, r[3] - .06), 0); B('wood', (r[0] - .05, T, r[2] - .05), (r[1] + .05, T + .16, r[2]))
-    for k in (-3.3, 3.3): B('charcoal', (k - .03, .1, .5), (k + .03, T, 2.86))
-    frame('charcoal', DOOR, .1, T + .02, sill=False); frame('charcoal', STOCK, D - .03, S0 + .03, sill=False)
-    # skirting and a teal shadow line under the ceiling
-    for x in (-1, 1): B('charcoal', (x * W - .02 * (x > 0), T, 0), (x * W + .02 * (x < 0), D, .10)); B('accent', (x * W - .015 * (x > 0), T, H - .12), (x * W + .015 * (x < 0), D, H - .10), 0)
-    for a, b in ((-W, STOCK[0]), (STOCK[1], W)): B('charcoal', (a, D - .02, 0), (b, D, .10))
-    # styling wall: slats, mirrors with light bars, vanity ledges
-    y = 1.35
-    while y < 7.95: B('wood', (-W, y, .10), (-W + .03, y + .07, 2.9), .004); y += .105
-    for c in layout['chairs']:
-        y = c['y']; B('charcoal', (-W + .03, y - .50, .95), (-W + .06, y + .50, 2.45)); B('mirror', (-W + .06, y - .46, .99), (-W + .066, y + .46, 2.41), 0)
-        for s in (-1, 1): B('warm_glow', (-W + .06, y + s * .56 - .025, 1.0), (-W + .10, y + s * .56 + .025, 2.40), 0)
-        B('stone', (-W + .03, y - .62, .82), (-W + .40, y + .62, .86)); B('wood', (-W + .03, y - .58, .64), (-W + .36, y + .58, .82))
-        for i, m in enumerate(('accent', 'plastic_white', 'plastic_dark')): lathe(m, [(0, 0), (.026, 0), (.028, .01), (.028, .12), (.012, .15), (.012, .17), (0, .17)], (-W + .20, y - .50 + i * .075, .86), n=16)
-        tube('plastic_dark', [(-W + .22, y + .30, .885), (-W + .22, y + .47, .885)], [.035, .042], 14); tube('plastic_dark', [(-W + .22, y + .34, .88), (-W + .33, y + .33, .872)], .014, 10)
-    # wash corner: half-height tiled wall behind the basins, towel stack
-    B('stone', (-W, 8.35, .10), (-W + .05, 12.6, 1.35)); B('charcoal', (-W, 8.35, 1.35), (-W + .09, 12.6, 1.38))
-    B('wood', (-W + .05, 10.15, .80), (-W + .38, 10.85, .84))
-    for i in range(4): cushion('accent' if i % 2 else 'plastic_white', (.26, .40, .065), (-W + .21, 10.5, .875 + i * .062))
-    # nail side: panel, shelf light
-    B('wood', (W - .03, 6.3, .10), (W, 10.35, 2.2)); B('teal_glow', (W - .035, 6.4, 2.2), (W - .01, 10.25, 2.215), 0)
-    B('rug', (3.2, .75, .001), (5.75, 5.5, .012), .004)
-    for x, y, h, s in ((-5.3, .75, 1.5, 1), (5.3, .68, 1.2, 2), (-.55, 12.55, 1.6, 3), (1.75, 12.55, 1.4, 4), (5.3, 5.85, 1.5, 5)): plant(x, y, h, s)
-    # ceiling: light channels and pendants over reception
-    for x in (-3.5, 0, 3.5): B('warm_glow', (x - .06, 1.2, H - .012), (x + .06, 11.8, H - .002), 0); B('charcoal', (x - .08, 1.18, H - .006), (x + .08, 11.82, H), 0)
-    for x in (-.5, .2, .9): tube('metal', [(x, 9.95, H), (x, 9.95, 2.38)], .005, 6); lathe('charcoal', [(.02, .20), (.05, .18), (.13, .02), (.135, 0), (.125, .0), (.045, .165)], (x, 9.95, 2.2), n=24); lathe('warm_glow', [(0, 0), (.035, .01), (.045, .045), (.03, .08), (0, .09)], (x, 9.95, 2.23), n=16)
-def stock():
-    plane('charcoal', 'z', 0, (-W, W), (D, S1), 1); plane('plaster', 'z', HS, (-W, W), (S0, S1), -1)
-    plane('plaster', 'y', S0, (-W, W), (0, HS), 1, [STOCK]); plane('plaster', 'y', S1, (-W, W), (0, HS), -1); plane('plaster', 'x', -W, (S0, S1), (0, HS), 1); plane('plaster', 'x', W, (S0, S1), (0, HS), -1)
-    B('warm_glow', (-2.5, 15.0, HS - .03), (2.5, 15.12, HS - .002), 0)
-    for z in (.5, 1.0, 1.5, 2.0):   # built-in shelving along the left wall
-        B('wood', (-W, 13.4, z), (-W + .45, 16.3, z + .03))
-        for i in range(5):
-            if (i * 7 + int(z * 2)) % 4: B('cardboard', (-W + .06, 13.5 + i * .56, z + .03), (-W + .40, 13.92 + i * .56, z + .27 + .05 * (i % 3)))
-    for y in (13.4, 14.85, 16.27): B('metal', (-W + .41, y, 0), (-W + .45, y + .03, 2.05))
-    B('wood', (3.9, 15.9, .86), (5.75, 16.95, .90)); B('plastic_white', (3.95, 15.95, .10), (5.75, 16.95, .86))
-def shell():
-    X, Y, top = W + T, S1 + T, 4.3
-    plane('charcoal', 'y', 0, (-X, X), (GROUND - .6, top), -1, [(*DOOR[:2], -9, DOOR[3]), WIN_L, WIN_R]); plane('plaster', 'y', Y, (-X, X), (GROUND - .6, top), 1); plane('plaster', 'x', -X, (0, Y), (GROUND - .6, top), -1); plane('plaster', 'x', X, (0, Y), (GROUND - .6, top), 1)
-    plane('charcoal', 'z', 4.0, (-X + .2, X - .2), (.2, Y - .2), 1, step=2.5)
-    for a, b in (((-X, 0, 4.0), (X, .2, top)), ((-X, Y - .2, 4.0), (X, Y, top)), ((-X, .2, 4.0), (-X + .2, Y - .2, top)), ((X - .2, .2, 4.0), (X, Y - .2, top))): B('charcoal', a, b, .01)
-    for r in (WIN_L, WIN_R): frame('metal', r, -.05, .1)
-    for k in (-3.3, 3.3): B('metal', (k - .03, -.03, .5), (k + .03, .1, 2.86))
-    frame('metal', DOOR, -.05, .1, sill=False)
-    B('stone', (-X, -.45, GROUND - .6), (X, 0, GROUND + .012)); B('stone', (DOOR[0], -.45, GROUND), (DOOR[1], .02, -.004), .02)
-    B('wood', (-X, -.10, 3.05), (X, 0, 3.95), .01); B('accent', (-X, -.13, 3.0), (X, 0, 3.05), .004)
-    B('charcoal', (-X, -1.0, 2.96), (X, 0, 3.02), .01)                       # canopy over the pavement
-    for x in (-4.0, -1.4, 1.4, 4.0): B('warm_glow', (x - .1, -.62, 2.95), (x + .1, -.42, 2.962), 0)
-    plane('fascia', 'y', -.115, (-1.9, 1.9), (3.1, 3.9), -1, step=9)
-    for x in (-5.6, 5.6): B('plastic_dark', (x - .3, -.40, GROUND), (x + .3, -.02, .45), .02)
 
-# --- collision: solid boxes. m = material index, r = room -------------------------------
+def soffit(r, z, top, w=.55, led='warm_glow'):
+    """Lowered border round a ceiling with an LED strip hidden on its lip, washing the raised middle."""
+    x0, x1, y0, y1 = r
+    for a, b in (((x0, y0, z), (x1, y0 + w, top)), ((x0, y1 - w, z), (x1, y1, top)), ((x0, y0 + w, z), (x0 + w, y1 - w, top)), ((x1 - w, y0 + w, z), (x1, y1 - w, top))): B('plaster', a, b, .004)
+    i = w - .05
+    for a, b in (((x0 + i, y0 + w, z + .10), (x1 - i, y0 + w + .02, z + .14)), ((x0 + i, y1 - w - .02, z + .10), (x1 - i, y1 - w, z + .14)), ((x0 + w, y0 + w, z + .10), (x0 + w + .02, y1 - w, z + .14)), ((x1 - w - .02, y0 + w, z + .10), (x1 - w, y1 - w, z + .14))): B(led, a, b, 0)
+def slats(axis, at, u0, u1, z0, z1, side, gap=.105, w=.07, d=.03, mat='oak'):
+    u = u0
+    while u + w <= u1 + .001:
+        lo, hi = sorted((at, at + side * d)); B(mat, *(((lo, u, z0), (hi, u + w, z1)) if axis == 'x' else ((u, lo, z0), (u + w, hi, z1))), .004); u += gap
+def arch(x, y, w, z0, z1, side):
+    """A tall mirror with a round top on a wall facing +/-X, and a glowing halo behind it."""
+    r = w / 2; o = [(-r, z0), (r, z0)] + [(r * math.cos(a), z1 - r + r * math.sin(a)) for a in np.linspace(0, pi, 21)]
+    for mat, grow, d0, d1 in (('warm_glow', .035, .012, .030), ('charcoal', .018, .030, .048), ('mirror', 0, .048, .053)):
+        k = 1 + grow / r; bm = bmesh.new(); f = [[bm.verts.new((x + side * d, y + a * k, (z - (z0 + z1) / 2) * (1 + grow * 2 / (z1 - z0)) + (z0 + z1) / 2)) for a, z in o] for d in (d0, d1)]
+        bm.faces.new(f[1]); bm.faces.new(f[0][::-1])
+        for i in range(len(o)): j = (i + 1) % len(o); bm.faces.new((f[0][i], f[0][j], f[1][j], f[1][i]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); add(bm, mat)
+def door_trim(r, y0, y1): frame('charcoal', r, y0, y1, .05, False)
+
+def floors():
+    plane('terrazzo', 'z', 0, (F[0], F[1]), (0, M[2]), 1); plane('terrazzo', 'z', 0, (M[0], M[1]), (M[2], 14.675), 1)
+def shell():
+    # front bar
+    plane('plaster', 'z', HF, (F[0], F[1]), (0, 4.9), -1); plane('plaster', 'y', F[2], (F[0], F[1]), (0, HF), 1, [FRONT]); plane('clay', 'x', F[0], (0, 4.82), (0, HF), 1); plane('clay', 'x', F[1], (0, 4.82), (0, HF), -1)
+    B('plaster', (F[0], 4.82, 0), (-2.9, M[2], HF), .01); B('plaster', (-2.9, 4.80, 3.30), (F[1], 5.0, HF), .01); B('plaster', (F[1], 4.82, 0), (F[1] + .12, M[2], HF), .01)
+    for x in FRONT[:2]: B('charcoal', (x - .02, .0, 0), (x + .02, F[2] + .01, 3.67), .004)
+    B('charcoal', (FRONT[0], 0, 3.63), (FRONT[1], F[2] + .01, 3.67), .004)
+    # main hall
+    plane('plaster', 'z', HM, (M[0], M[1]), (4.9, M[3]), -1); plane('plaster', 'x', M[0], (4.9, M[3]), (0, HM), 1); plane('plaster', 'x', M[1], (4.9, M[3]), (0, HM), -1)
+    plane('plaster', 'y', M[2], (F[1], M[1]), (0, HM), 1); plane('plaster', 'y', M[3], (M[0], M[1]), (0, HM), -1, [SUITE, STOCK])
+    soffit((M[0], M[1], M[2], M[3]), 3.35, HM); soffit((F[0], F[1], F[2], 4.80), 3.55, HF, .45)
+    door_trim(SUITE, M[3] - .03, T[2] + .03); door_trim(STOCK, M[3] - .03, K[2] + .03)
+    for a, b in (((M[0], M[2], 0), (M[0] + .015, M[3], .09)), ((M[1] - .015, M[2], 0), (M[1], M[3], .09)), ((M[0], M[3] - .015, 0), (SUITE[0], M[3], .09)), ((SUITE[1], M[3] - .015, 0), (STOCK[0], M[3], .09)), ((STOCK[1], M[3] - .015, 0), (M[1], M[3], .09)), ((F[0], F[2], 0), (F[0] + .015, 4.82, .09)), ((F[1] - .015, F[2], 0), (F[1], 4.82, .09))): B('charcoal', a, b, .003)
+    # shopfront: posts, transom and glass either side of the doors
+    for x in (-3.80, -1.18, 1.18, 3.81): B('charcoal', (x - .03, .02, 0), (x + .03, .12, 3.64), .005)
+    for a, b in ((-3.80, -1.18), (1.18, 3.81)):
+        B('charcoal', (a, .02, 0), (b, .12, .10), .005); B('charcoal', (a, .03, 2.58), (b, .11, 2.65), .005); B('pane', (a + .03, .062, .10), (b - .03, .074, 2.58), 0); B('pane', (a + .03, .062, 2.65), (b - .03, .074, 3.62), 0)
+    B('charcoal', (-1.18, .02, 2.55), (1.18, .12, 2.65), .005); B('pane', (-1.15, .062, 2.65), (1.15, .074, 3.62), 0)
+def joinery():
+    # styling wall: oak slats, backlit arched mirrors, floating ledges with an accent line
+    slats('x', M[0], 5.05, 11.95, .09, 3.0, 1)
+    for i, c in enumerate(layout['chairs']):
+        y = c['y']; arch(M[0] + .03, y, .92, .98, 2.62, 1)
+        B('stone', (M[0] + .03, y - .66, .80), (M[0] + .42, y + .66, .835), .006); B('oak', (M[0] + .03, y - .62, .62), (M[0] + .38, y + .62, .80), .006); B('teal_glow', (M[0] + .37, y - .60, .608), (M[0] + .378, y + .60, .616), 0)
+        for k, m in enumerate(('accent', 'plastic_white', 'gold')): lathe(m, [(0, 0), (.026, 0), (.028, .01), (.028, .12), (.012, .15), (.012, .17), (0, .17)], (M[0] + .20, y - .55 + k * .075, .835), n=16)
+        for s in (-1, 1): lathe('gold', [(0, 0), (.035, .004), (.035, .02), (0, .02)], (M[0] + .03, y + s * .70, 2.02), (0, 90, 0), 18); lathe('warm_glow', [(0, -.11), (.030, -.11), (.030, .11), (0, .11)], (M[0] + .085, y + s * .70, 2.02), n=16)
+    # wash corner: glazed tile up to a brass line, towel ledge
+    B('tile', (M[0], M[3] - .04, .09), (SUITE[0] - .10, M[3], 2.10), 0); B('gold', (M[0], M[3] - .045, 2.10), (SUITE[0] - .10, M[3], 2.115), 0); B('tile', (M[0], 12.10, .09), (M[0] + .04, M[3], 2.10), 0); B('gold', (M[0], 12.10, 2.10), (M[0] + .045, M[3], 2.115), 0)
+    B('oak', (-4.75, M[3] - .26, 1.28), (-1.0, M[3] - .04, 1.31), .004); B('warm_glow', (-4.70, M[3] - .06, 1.262), (-1.05, M[3] - .045, 1.276), 0)
+    for k in range(5): cushion('plastic_white' if k % 2 else 'accent', (.34, .19, .062), (-2.75, M[3] - .15, 1.342 + k * .058))
+    for x, m in ((-4.4, 'gold'), (-4.27, 'accent'), (-1.35, 'plastic_white'), (-1.22, 'gold')): lathe(m, [(0, 0), (.032, 0), (.034, .01), (.034, .15), (.013, .175), (.013, .205), (0, .205)], (x, M[3] - .15, 1.31), n=18)
+    # colour bar: counter below the pigment shelf, backlit clay panel around it
+    B('clay', (.86, M[3] - .03, .09), (3.36, M[3], 2.75), .004); B('oak', (.92, 14.14, 0), (3.30, M[3] - .03, .80), .008); B('stone', (.88, 14.10, .80), (3.34, M[3] - .03, .84), .006); B('teal_glow', (.94, 14.118, .786), (3.28, 14.13, .794), 0)
+    for x in (.90, 3.31): B('warm_glow', (x - .01, M[3] - .038, .95), (x + .01, M[3] - .03, 2.70), 0)
+    lathe('metal', [(0, 0), (.12, 0), (.13, .012), (.125, .012), (.11, -.0), (0, .004)], (3.02, 14.34, .841), n=26)
+    # nail zone: panelled wall behind the polish shelf, low screen towards the booth
+    slats('x', M[1], 8.75, 13.45, .09, 2.55, -1); B('teal_glow', (M[1] - .035, 8.75, 2.55), (M[1] - .02, 13.42, 2.562), 0)
+    B('oak', (7.35, 8.36, 0), (M[1], 8.44, 1.30), .008); B('stone', (7.32, 8.34, 1.30), (M[1], 8.46, 1.33), .005)
+    # reveal booth: curved velvet backdrop between two glowing edges, round stage
+    n = 14; pts = [(9.36 - .42 * math.sin(pi * i / n) * 0 - .30 * abs(math.cos(pi * i / n)) ** 3, 5.35 + 2.5 * i / n) for i in range(n + 1)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((x0, y0, .05), (x0, y0, 2.9), (x1, y1, 2.9), (x1, y1, .05))]); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True); bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.x > 0]; add(bm, 'velvet')
+    for y in (5.33, 7.87): B('warm_glow', (9.03, y - .012, .10), (9.06, y + .012, 2.85), 0)
+    lathe('oak', [(0, .04), (.78, .04), (.80, .035), (.80, 0)], (8.45, 6.6, 0), n=44); lathe('teal_glow', [(.802, .010), (.806, .012), (.806, .018), (.802, .020)], (8.45, 6.6, 0), n=44)
+    # retail wall: lit shelves in an oak frame
+    x = F[0]
+    B('oak', (x, 1.05, .09), (x + .03, 3.65, 2.35), .004); [B('oak', (x, y, .09), (x + .34, y + .035, 2.35), .004) for y in (1.02, 3.65)]; B('oak', (x, 1.02, 2.35), (x + .34, 3.685, 2.385), .004); B('oak', (x, 1.055, .09), (x + .36, 3.65, .60), .006)
+    for z in (1.04, 1.46, 1.88): B('stone', (x + .03, 1.055, z), (x + .32, 3.65, z + .022), .003); B('warm_glow', (x + .04, 1.08, z - .012), (x + .055, 3.62, z - .002), 0)
+    for k in range(5): cushion(('plastic_white', 'accent', 'velvet')[k % 3], (.24, .30, .065), (x + .18, 1.42 + (k > 2) * 1.55, .635 + (k % 3) * .062))
+    for k, (y, m) in enumerate(((2.0, 'gold'), (2.13, 'accent'), (2.6, 'plastic_white'), (2.72, 'gold'))): lathe(m, [(0, 0), (.034, 0), (.036, .01), (.036, .13), (.014, .155), (.014, .19), (0, .19)], (x + .18, y, 1.902), n=18)
+    # kiosk alcove and lounge
+    slats('y', 4.82, -5.10, -3.38, .09, 2.75, -1); B('teal_glow', (-5.12, 4.785, 2.75), (-3.36, 4.80, 2.762), 0)
+    B('rug', (3.35, .55, .001), (5.8, 4.45, .012), .004)
+    for x, y, h, sd in ((-5.15, .75, 1.6, 1), (6.35, 5.35, 1.7, 3), (8.95, 14.15, 1.5, 4)):
+        plant(x, y, h, sd)
+    for x in (-.35, .4, 1.15): tube('metal', [(x, 5.75, 3.35), (x, 5.75, 2.42)], .004, 6); lathe('gold', [(.012, .17), (.02, .16), (.02, .13), (.012, .12)], (x, 5.75, 2.28), n=14); lathe('warm_glow', [(0, 0), (.05, .012), (.072, .06), (.05, .11), (.014, .13), (0, .13)], (x, 5.75, 2.27), n=20)
+    # soft round lamps over the floor, slim track along the styling chairs
+    for x, y in ((2.2, 8.2), (2.2, 11.3), (5.0, 9.8)): tube('metal', [(x, y, HM), (x, y, 3.22)], .004, 6); lathe('charcoal', [(0, .05), (.44, .05), (.45, .04), (.45, 0), (.43, 0)], (x, y, 3.17), n=40); lathe('warm_glow', [(0, .004), (.43, .004)], (x, y, 3.17), n=40)
+    B('charcoal', (-2.72, 5.7, 3.30), (-2.68, 11.5, 3.34), .003)
+    for y in np.arange(6.0, 11.4, .74): lathe('charcoal', [(0, .12), (.028, .12), (.030, .11), (.030, 0), (.026, 0)], (-2.7, y, 3.17), n=14); lathe('warm_glow', [(0, .003), (.026, .003)], (-2.7, y, 3.17), n=14)
+def suite():
+    plane('oak', 'z', 0, (T[0], T[1]), (14.675, T[3]), 1); plane('plaster', 'z', HT, (T[0], T[1]), (T[2], T[3]), -1); plane('clay', 'y', T[2], (T[0], T[1]), (0, HT), 1, [SUITE]); plane('plaster', 'y', T[3], (T[0], T[1]), (0, HT), -1); plane('plaster', 'x', T[0], (T[2], T[3]), (0, HT), 1); plane('clay', 'x', T[1], (T[2], T[3]), (0, HT), -1)
+    soffit(T, 2.72, HT, .42); slats('y', T[3], T[0] + .1, T[1] - .1, .09, 1.45, -1); B('oak', (T[0] + .1, T[3] - .16, 1.45), (T[1] - .1, T[3], 1.48), .004); B('warm_glow', (T[0] + .15, T[3] - .035, 1.484), (T[1] - .15, T[3] - .02, 1.496), 0)
+    for i, x in enumerate((-3.6, -3.45, -1.2, -1.05, .55, .72, 2.55)): lathe(('gold', 'plastic_white', 'accent')[i % 3], [(0, 0), (.028, 0), (.030, .01), (.030, .10), (.012, .125), (.012, .15), (0, .15)], (x, T[3] - .08, 1.48), n=16)
+    for b in layout['beds']: x = b['x']; lathe('oak', [(0, .02), (.36, .02), (.37, .012), (.37, 0), (.355, 0)], (x, 17.7, 2.93), n=36); lathe('warm_glow', [(0, .004), (.35, .004)], (x, 17.7, 2.93), n=36)
+    B('teal_glow', (T[0] + .003, 15.2, .11), (T[0] + .012, 18.8, .12), 0); plant(-3.75, 18.45, 1.3, 7)
+    B('stone', (2.55, 14.80, .82), (3.05, 15.9, .85), .005); B('oak', (2.60, 14.80, .09), (3.05, 15.86, .82), .006); lathe('ceramic', [(0, .85), (.13, .851), (.17, .90), (.175, .95), (.165, .95), (.12, .875), (0, .87)], (2.80, 15.35, 0), n=28); tube('gold', [(2.99, 15.35, .85), (2.99, 15.35, 1.10), (2.94, 15.35, 1.13), (2.87, 15.35, 1.10)], .009, 10)
+def stock():
+    plane('charcoal', 'z', 0, (K[0], K[1]), (14.675, K[3]), 1); plane('plaster', 'z', HK, (K[0], K[1]), (K[2], K[3]), -1); plane('plaster', 'y', K[2], (K[0], K[1]), (0, HK), 1, [STOCK]); plane('plaster', 'y', K[3], (K[0], K[1]), (0, HK), -1); plane('plaster', 'x', K[0], (K[2], K[3]), (0, HK), 1); plane('plaster', 'x', K[1], (K[2], K[3]), (0, HK), -1)
+    for x in (5.0, 7.6): B('charcoal', (x - .06, 15.4, HK - .06), (x + .06, 18.2, HK), .004); B('warm_glow', (x - .045, 15.42, HK - .064), (x + .045, 18.18, HK - .059), 0)
+    for z in (.45, .95, 1.45, 1.95):
+        B('oak', (8.95, 16.0, z), (K[1], 18.1, z + .03), .004)
+        for i in range(4):
+            if (i * 5 + int(z * 2)) % 4: B('cardboard', (9.0, 16.08 + i * .52, z + .03), (9.34, 16.48 + i * .52, z + .26 + .05 * (i % 3)), .004)
+    for y in (16.0, 17.03, 18.07): B('metal', (8.95, y, 0), (8.985, y + .03, 2.0), .002)
+    B('stone', (K[0], 15.9, .86), (K[0] + .58, 17.9, .90), .005); B('oak', (K[0], 15.93, .09), (K[0] + .54, 17.87, .86), .006)
+    for y in (16.42, 17.38): lathe('plastic_dark', [(0, 0), (.20, 0), (.21, .004), (.21, .012), (.17, .016), (0, .016)], (K[0] + .543, y, .47), (0, 90, 0), 28); lathe('mirror', [(0, .0165), (.165, .0165)], (K[0] + .543, y, .47), (0, 90, 0), 28)
+
+# --- collision: solid boxes. m = material index, r = room -------------------------------------
 boxes = []
 def C(a, b, r, m=1): boxes.append(dict(a=a, b=b, r=r, m=m))
-C((-W, 0, -.3), (W, D, 0), 1, 14); C((-W, D, -.3), (W, S1, 0), 2, 1); C((-W, 0, H), (W, D, H + .2), 1, 101); C((-W, S0, HS), (W, S1, HS + .2), 2, 101)
-def wall_y(y0, y1, h, holes, r, m):   # a wall with full-height gaps, plus what is above and below each hole
-    x = -W
+def wall_y(x0, x1, y0, y1, h, holes, r, m=101):
+    x = x0
     for a, b, c, d in sorted(holes):
-        C((x, y0, 0), (a, y1, h), r, m); C((a, y0, d), (b, y1, h), r, m); x = b
-        if c > 0: C((a, y0, 0), (b, y1, c), r, m)
-    C((x, y0, 0), (W, y1, h), r, m)
-wall_y(0, T, H, [DOOR, WIN_L, WIN_R], 1, 1); wall_y(D, S0, H, [STOCK], 1, 101)
-for r in (WIN_L, WIN_R): C((r[0], .09, r[2]), (r[1], .13, r[3]), 1, 113)
-C((-W - T, 0, 0), (-W, D, H), 1, 101); C((W, 0, 0), (W + T, D, H), 1, 101); C((-W - T, D, 0), (-W, S1, HS), 2, 1); C((W, D, 0), (W + T, S1, HS), 2, 1); C((-W, S1, 0), (W, S1 + T, HS), 2, 1)
-for c in layout['chairs']: C((-W, c['y'] - .62, .64), (-W + .40, c['y'] + .62, .86), 1, 70)
-for x, y in ((-5.3, .75), (5.3, .68), (-.55, 12.55), (1.75, 12.55), (5.3, 5.85)): C((x - .2, y - .2, 0), (x + .2, y + .2, .9), 1, 88)
-C((-W, 13.4, 0), (-W + .45, 16.3, 2.05), 2, 70); C((3.9, 15.9, 0), (5.75, 16.95, .90), 2, 70)
+        if a > x: C((x, y0, 0), (a, y1, h), r, m)
+        C((a, y0, d), (b, y1, h), r, m); x = b
+    if x < x1: C((x, y0, 0), (x1, y1, h), r, m)
+C((F[0], -.02, -.3), (F[1], M[2], 0), 1, 14); C((M[0], M[2], -.3), (M[1], 14.675, 0), 1, 14); C((T[0], 14.675, -.3), (3.15, T[3], 0), 2, 70); C((3.15, 14.675, -.3), (K[1], K[3], 0), 3, 1)
+C((F[0], 0, HF), (F[1], 4.9, HF + .2), 1, 101); C((M[0], 4.9, HM), (M[1], M[3], HM + .2), 1, 101); C((T[0], T[2], HT), (T[1], T[3], HT + .2), 2, 101); C((K[0], K[2], HK), (K[1], K[3], HK + .2), 3, 101)
+wall_y(F[0], F[1], 0, F[2], HF, [FRONT], 1, 1); C((F[0] - .15, 0, 0), (F[0], M[2], HF), 1); C((F[1], 0, 0), (F[1] + .12, M[2], HF), 1); C((F[0], 4.82, 0), (-2.9, M[2], HF), 1); C((F[1], 4.82, 0), (M[1] + .15, M[2], HM), 1); C((-2.9, 4.80, 3.3), (F[1], 5.0, HF), 1)
+C((M[0] - .15, M[2], 0), (M[0], M[3], HM), 1); C((M[1], M[2], 0), (M[1] + .15, K[3], HM), 1); wall_y(M[0], M[1], M[3], T[2], HM, [SUITE, STOCK], 1)
+C((T[0] - .15, T[2], 0), (T[0], T[3], HT), 2); C((3.05, T[2], 0), (3.25, T[3], HT), 2); C((T[0], T[3], 0), (3.15, T[3] + .15, HT), 2); C((3.15, K[3], 0), (K[1], K[3] + .15, HK), 3)
+for a, b in ((-3.80, -1.18), (1.18, 3.81)): C((a, .04, 0), (b, .10, 3.63), 1, 113)
+C((-1.18, .04, 2.55), (1.18, .10, 3.63), 1, 113)
+for x in (-1.18, 1.18): C((x - .03, .02, 0), (x + .03, .12, 2.6), 1, 58)
+for c in layout['chairs']: C((M[0], c['y'] - .66, .60), (M[0] + .42, c['y'] + .66, .835), 1, 70)
+C((.88, 14.10, 0), (3.34, M[3], .84), 1, 70); C((7.32, 8.34, 0), (M[1], 8.46, 1.33), 1, 70); C((F[0], 1.02, 0), (F[0] + .35, 3.685, 2.385), 1, 70)
+for x, y in ((-5.15, .75), (6.35, 5.35), (8.95, 14.15)): C((x - .2, y - .2, 0), (x + .2, y + .2, .9), 1, 88)
+C((9.03, 5.33, 0), (M[1], 7.87, 2.9), 1, 100); C((2.55, 14.80, 0), (3.05, 15.9, .85), 2, 70); C((-3.95, 18.25, 0), (-3.55, 18.65, .9), 2, 88); C((8.95, 16.0, 0), (K[1], 18.1, 2.0), 3, 70); C((K[0], 15.9, 0), (K[0] + .58, 17.9, .90), 3, 70)
 
-# --- rooms and portals. A portal's corners wind so (c1-c0) x (c2-c0) points from `a` to `b` ------
-def portal(r, y, a, b):
+# --- rooms and portals. A portal's corners wind so (c1-c0) x (c2-c0) points from `a` to `b` -------
+def portal(r, y, a, b, attach=()):
     x0, x1, z0, z1 = r; c = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]     # normal -Y
-    return dict(a=a, b=b, c=c if a == 1 and b == 0 else c[::-1])
-rooms = [dict(name='limbo', lo=(-W - T, -1, -1), hi=(W + T, S1 + T, 4.3), tc='', flags=0), dict(name='nz_salon_main', lo=(-W, 0, 0), hi=(W, D, H), tc='int_barber1', flags=96), dict(name='nz_salon_stock', lo=(-W, D, 0), hi=(W, S1, HS), tc='int_barber1', flags=96 | 4 | 8)]
-portals = [portal(DOOR, .1, 1, 0), portal(WIN_L, .1, 1, 0), portal(WIN_R, .1, 1, 0), portal(STOCK, D + .075, 1, 2)]
-lights = {'int_main': [(x, y, 3.1, 4.5, 6.0) for x in (-3.5, 0, 3.5) for y in (2.4, 6.5, 10.6)], 'int_stock': [(-2, 15.1, 2.5, 3.5, 5.5), (3, 15.1, 2.5, 3.5, 5.5)]}
+    return dict(a=a, b=b, attach=list(attach), c=c if b == 0 else c[::-1])
+rooms = [dict(name='limbo', lo=(-6.0, -.5, -.5), hi=(9.8, 19.4, 4.3), tc='', flags=0), dict(name='salon_floor', lo=(F[0], 0, 0), hi=(M[1], 14.675, HF), tc='int_barber1', flags=96),
+         dict(name='salon_suite', lo=(T[0], 14.675, 0), hi=(3.15, T[3], HT), tc='int_barber1', flags=96 | 4 | 8), dict(name='salon_stock', lo=(3.15, 14.675, 0), hi=(K[1], K[3], HK), tc='int_barber1', flags=96 | 4 | 8)]
+portals = [portal((-3.80, -1.18, 0, 3.64), .06, 1, 0), portal((-1.18, 1.18, 0, 3.64), .06, 1, 0, ('door',)), portal((1.18, 3.81, 0, 3.64), .06, 1, 0), portal(SUITE, 14.675, 1, 2), portal(STOCK, 14.675, 1, 3)]
+# x, y, z, strength, reach, colour
+WARM, COOL, TEAL = (255, 226, 194), (255, 244, 232), (40, 190, 176)
+lights = {'int_shell': [(x, y, 3.0, 4.2, 5.5, WARM) for x, y in ((2.2, 8.2), (2.2, 11.3), (5.0, 9.8), (-2.7, 7.4), (-2.7, 9.8), (-3.4, 2.4), (.3, 2.4), (4.2, 2.4), (.4, 5.9), (7.4, 11.1), (-2.7, 13.0))]
+          + [(-4.6, c['y'], 2.0, 2.6, 2.2, COOL) for c in layout['chairs']] + [(2.1, 14.0, 1.9, 2.2, 2.0, COOL), (6.75, 6.6, 1.6, 3.4, 3.2, COOL), (8.9, 11.1, 1.9, 2.0, 2.2, COOL), (-4.25, 4.2, 2.3, 1.6, 2.2, TEAL), (-5.0, 2.35, 1.6, 1.8, 2.2, WARM)],
+          'int_suite': [(x, 17.4, 2.5, 3.0, 4.0, WARM) for x in (-2.55, 1.75)] + [(-3.9, 17.0, .4, .8, 1.8, TEAL)], 'int_stock': [(5.0, 16.8, 2.5, 3.4, 4.5, COOL), (7.6, 16.8, 2.5, 3.4, 4.5, COOL)]}
+PARTS = [('int_floor', floors, 1), ('int_shell', shell, 1), ('int_joinery', joinery, 1), ('int_suite', suite, 2), ('int_stock', stock, 3)]
 
 if __name__ == '__main__':
     out = {}
-    for name, fn in (('int_main', salon), ('int_stock', stock), ('ext', shell)):
-        r = build(name, dict(fn=fn, lod=150, col=None, flags='mlo'), (0, 0, 0), reach=1.1, mlo=True); out[name] = r['tris']['high']
-    ext = [((-W - T, 0, GROUND - .6), (W + T, S1 + T, -.03)), ((-W - T, 0, 3.6), (W + T, S1 + T, 4.0)), ((-W - T, 0, 4.0), (W + T, .2, 4.3)), ((-W - T, -1.0, 2.96), (W + T, 0, 3.02)), ((DOOR[0], -.45, GROUND - .3), (DOOR[1], 0, -.004))]
-    ext += [((x - .3, -.40, GROUND), (x + .3, -.02, .45)) for x in (-5.6, 5.6)]
-    (HERE / 'mlo.json').write_text(json.dumps(dict(layout=layout, furniture=furniture, boxes=boxes, ext=ext, rooms=rooms, portals=portals, lights=lights), indent=0))
+    for name, fn, _ in PARTS:
+        r = build(name, dict(fn=fn, lod=120, col=None, flags='mlo'), (0, 0, 0), reach=1.0, mlo=True); out[name] = r['tris']['high']
+    (HERE / 'mlo.json').write_text(json.dumps(dict(layout=layout, furniture=furniture, boxes=boxes, rooms=rooms, portals=portals, lights=lights, parts=[[n, r] for n, _, r in PARTS]), indent=0))
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / 'nz_salon_mlo.blend'), compress=True); print('built', out)

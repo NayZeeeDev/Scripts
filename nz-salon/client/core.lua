@@ -107,13 +107,39 @@ function Sit(ped, point, height)
     TaskStartScenarioAtPosition(ped, Config.SeatScenario, point.x + 0.0, point.y + 0.0, point.z + height, point.w + 0.0, -1, true, true)
 end
 
---- Cross the salon: by way of the open middle of the room, so nobody walks
---- through chairs. `still` works as in WalkTo.
-function WalkIn(ped, p, timeout, still)
-    local hall = C.layout.hall
+--- Cross the salon by way of the open middle of the room, then through each
+--- point in turn, so nobody walks through furniture. `still` works as in WalkTo.
+function WalkIn(ped, points, still)
+    local hall, d = C.layout.hall, C.layout.suiteDoor
+    local function inSuite(p)
+        local h = V.heading(d.w)
+        return h.x * (p.x - d.x) + h.y * (p.y - d.y) > 0.3 and Logic.dist({ x = p.x, y = p.y, z = d.z }, d) < 7.0
+    end
+    if d and inSuite(GetEntityCoords(ped)) then
+        if inSuite(points[#points]) then return WalkTo(ped, points[#points], 12000, still) end   -- already in the right room
+        for _, f in ipairs({ 0.9, -0.9 }) do
+            local p = Logic.offset(d, 0.0, f)
+            WalkTo(ped, { x = p.x, y = p.y, z = p.z }, 12000, still)
+        end
+    end
     if hall then WalkTo(ped, { x = hall.x, y = hall.y, z = hall.z }, 12000, still) end
-    if not still or still() then WalkTo(ped, p, timeout, still) end
+    for i, p in ipairs(points) do
+        if still and not still() then return end
+        local last = i == #points
+        WalkTo(ped, last and p or { x = p.x, y = p.y, z = p.z }, 12000, still)
+    end
 end
+
+--- How a client reaches each kind of station, ending beside it.
+Route = {
+    chairs = function(p) return { Logic.offset(p, 0.85, -1.4), Logic.offset(p, 0.85, 0.0) } end,
+    basins = function(p) return { Logic.offset(p, -0.75, 1.3) } end,
+    desks = function(p) return { Logic.offset(p, 0.0, 1.45) } end,
+    beds = function(p)
+        local d = C.layout.suiteDoor
+        return { Logic.offset(d, 0.0, -0.9), Logic.offset(d, 0.0, 0.9), Logic.offset(p, 0.0, 1.25) }
+    end,
+}
 
 function Control(entity)
     local till = GetGameTimer() + 2500
@@ -160,6 +186,15 @@ function Stage.open(pos, rot, fov, ms)
     Stage.cam = new
     C.busy = true
     Interact.refresh()
+end
+
+--- Open on a camera from Config.Layout.cameras, or the same view worked out from
+--- the station when that station has been moved.
+function Stage.at(name, point, from, to, fov)
+    local c = Config.MLO.enabled and C.layout.cameras and C.layout.cameras[name]
+    local a = V.of(c and c.pos or Logic.offset(point, from[1], from[2], from[3]))
+    local b = V.of(c and c.look or Logic.offset(point, to[1], to[2], to[3]))
+    Stage.open(a, Stage.lookRot(a, b), fov)
 end
 
 function Stage.lookRot(from, to)
@@ -266,7 +301,8 @@ local uiReady = false
 UI.on('ready', function()
     uiReady = true
     return {
-        brand = Config.Brand, keys = Config.Keys, dyes = Config.Dyes, polishes = Config.Polishes, cuts = Config.Cuts, shades = Config.Shades,
+        keys = Config.Keys, dyes = Config.Dyes, polishes = Config.Polishes, retail = Config.Retail, brows = Config.Brows, facials = Config.Facials, addons = Config.Addons,
+        finishes = Config.Finishes, bundles = Config.Bundles, boost = Config.FacialBoost.minutes, facialSteps = Config.FacialSteps, loyalty = Config.Loyalty, cuts = Config.Cuts, shades = Config.Shades,
         shapes = Config.Shapes, designs = Config.Designs, kiosk = Config.Kiosk, uses = Config.Uses, stock = Config.Stock, nailRange = Config.Nails.length,
         staff = { min = Config.Staff.minPercent, max = Config.Staff.maxPercent, note = Config.Staff.noteLength, maxLevel = Config.Staff.maxLevel },
         dye = { max = Config.Dye.maxMeasures, strands = Config.Dye.strandTests }, minShare = Config.Pay.minShare,
@@ -301,7 +337,7 @@ if Config.Blip.enabled then
         local d = C.layout.door
         local b = AddBlipForCoord(d.x + 0.0, d.y + 0.0, d.z + 0.0)
         SetBlipSprite(b, Config.Blip.sprite); SetBlipColour(b, Config.Blip.colour); SetBlipScale(b, Config.Blip.scale); SetBlipAsShortRange(b, true)
-        BeginTextCommandSetBlipName('STRING'); AddTextComponentSubstringPlayerName(Config.Brand.name); EndTextCommandSetBlipName(b)
+        BeginTextCommandSetBlipName('STRING'); AddTextComponentSubstringPlayerName(Config.Name); EndTextCommandSetBlipName(b)
         C.blip = b
     end)
 end

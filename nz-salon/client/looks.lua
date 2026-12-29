@@ -25,7 +25,15 @@ function Looks.applyHair(ped, hair, save)
     local cut = hair.cut and Logic.find(Config.Cuts, hair.cut)
     if cut then SetPedComponentVariation(ped, 2, cut[sex(ped)], 0, 0) end
     local tint = hair.rgb and Looks.palette(hair.rgb)
-    if tint then SetPedHairColor(ped, tint, tint) end
+    if tint then
+        local light = tint   -- foils: strands a good step lighter than the base
+        if hair.foils then light = Looks.palette({ math.min(255, hair.rgb[1] * 1.45 + 45), math.min(255, hair.rgb[2] * 1.45 + 38), math.min(255, hair.rgb[3] * 1.45 + 26) }) end
+        SetPedHairColor(ped, tint, light)
+    end
+    if hair.brow and Config.BrowOverlay[hair.brow] then
+        SetPedHeadOverlay(ped, 2, Config.BrowOverlay[hair.brow], 1.0)
+        SetPedHeadOverlayColor(ped, 2, 1, math.max(0, GetPedHairColor(ped)), 0)
+    end
     if save then
         ClientBridge.saveHair(ped, GetPedDrawableVariation(ped, 2), tint or math.max(0, GetPedHairColor(ped)))
     end
@@ -42,10 +50,10 @@ function Looks.dress(ped, look)
     SetPedHeadBlendData(ped, look.face, look.face, 0, look.skin, look.skin, 0, 0.5, 0.5, 0.0, false)
     for _, c in ipairs(Config.Outfits[look.g][look.outfit]) do SetPedComponentVariation(ped, c[1], c[2], c[3], 0) end
     if look.cut then
-        Looks.applyHair(ped, { cut = look.cut, rgb = look.rgb })
+        Looks.applyHair(ped, { cut = look.cut, rgb = look.rgb, foils = look.foils })
     else
         SetPedComponentVariation(ped, 2, look.g == 'f' and 4 or 7, 0, 0)
-        Looks.applyHair(ped, { rgb = look.rgb })
+        Looks.applyHair(ped, { rgb = look.rgb, foils = look.foils })
     end
 end
 

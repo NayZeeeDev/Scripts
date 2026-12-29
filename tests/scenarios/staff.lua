@@ -51,3 +51,10 @@ local mood; for _, x in ipairs(sv.GlobalState.nzClients) do if x.id == w.id then
 local rating = sv.S.rating(); w.patience = 0.3; Sim.untilTrue(function() return not sv.S.clients[w.id] end, 5000); check(sv.S.rating() < rating, 'a walk-out hurts the rating')
 local v = walkIn(sv, 'cut', { cut = 'metsi' }); tp(2, at(sv, 'door')); press(2, 'Close the salon'); assert(Sim.untilTrue(function() return not sv.S.shift end, 6000), 'did not close')
 check(sv.S.clients[v.id] == nil, 'closing sends waiting clients home')
+
+-- the owner's dashboard adds up
+tp(1, desk); refused(2, 'owner:report', nil, 'staff reading the books')
+local rep = assert(call(1, 'owner:report')); eq(#rep.days, 1, 'one day of trade'); eq(rep.days[1].day, rep.today, 'dated today'); eq(rep.pay[1].name, 'Ben', 'payroll by name'); eq(rep.pay[1].cut, 77, "Ben's $77"); check(rep.log[1].at ~= nil, 'ledger lists entries')
+-- a database from the first release gains the new skill column
+Sim.sql('query', 'ALTER TABLE nz_salon_staff DROP COLUMN esthetics'); local again = Sim.server(); Sim.load(again, Sim.files.shared); Sim.load(again, Sim.files.server); again.CreateThread(again.S.start); Sim.untilTrue(function() return again.S.ready end, 20000)
+eq(Sim.sql('scalar', "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'nz_salon_staff' AND column_name = 'esthetics'"), 1, 'old databases are upgraded'); eq(again.S.staff['license:2'].percent, 35, 'and keep their staff')

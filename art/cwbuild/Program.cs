@@ -27,17 +27,21 @@ static class Program
         Check(bvh.Polygons.Length == want, $"collision has {bvh.Polygons.Length} triangles, source has {want}");
         Check(bvh.BVH?.Nodes?.data_items?.Length > 0, "collision has no search tree");
         var ids = bvh.Polygons.Select((_, i) => (int)bvh.GetMaterial(i).RoomId).ToHashSet();
-        Check(ids.SetEquals(new[] { 1, 2 }), "collision rooms are " + string.Join(",", ids));
-        // The two floors (the only big faces at height 0) must point up, or people fall through them
-        var up = bvh.Polygons.OfType<BoundPolygonTriangle>().Where(t => new[] { t.Vertex1, t.Vertex2, t.Vertex3 }.All(v => Math.Abs(v.Z) < .001f) && SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Length() > 30).ToArray();
-        Check(up.Length == 4 && up.All(t => SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Z > 0), $"floor faces the wrong way ({up.Length})");
+        Check(ids.SetEquals(Enumerable.Range(1, interior.rooms.Length - 1)), "collision rooms are " + string.Join(",", ids));
+        // The floors (the only big faces at height 0) must point up, or people fall through them
+        var up = bvh.Polygons.OfType<BoundPolygonTriangle>().Where(t => new[] { t.Vertex1, t.Vertex2, t.Vertex3 }.All(v => Math.Abs(v.Z) < .001f) && SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Length() > 24).ToArray();
+        Check(up.Length >= 6 && up.All(t => SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Z > 0), $"floor faces the wrong way ({up.Length})");
 
         var ym = Path.Combine(dst, "nz_salon_mlo.ymap");
         File.WriteAllBytes(ym, XmlMeta.GetRSCData(Doc(Path.Combine(xml, "nz_salon_mlo.ymap.xml"))));
         var ymap = new YmapFile(); ymap.Load(File.ReadAllBytes(ym));
         var inst = ymap.AllEntities.Single(e => e.IsMlo);
         Check(inst._CEntityDef.archetypeName.Hash == interior.Hash, "the map places a different interior");
-        Check(ymap.AllEntities.Length == 2, "the map should hold the interior and the outside");
+        Check(ymap.AllEntities.Length == 1, "the map should hold only the interior");
+        var mf = Path.Combine(dst, "_manifest.ymf");
+        File.WriteAllBytes(mf, XmlPso.GetPso(Doc(Path.Combine(xml, "_manifest.ymf.xml"))).Save());
+        var ymf = new YmfFile(); ymf.Load(File.ReadAllBytes(mf), null);
+        Check(MetaXml.GetXml(ymf, out _).Contains("CInteriorBoundsFiles"), "the interior manifest did not load");
         var expect = File.ReadAllLines(Path.Combine(xml, "expect.txt")).Select(l => l.Split(' ')).ToArray();
         Check(interior.entities.Length == expect.Length, "furniture count differs");
         for (int i = 0; i < Math.Min(expect.Length, interior.entities.Length); i++)
@@ -49,10 +53,10 @@ static class Program
             var f = SharpDX.Vector3.Transform(SharpDX.Vector3.UnitY, e.Orientation);
             Check(Math.Abs(f.X + Math.Sin(h)) + Math.Abs(f.Y - Math.Cos(h)) < .01, $"{x[0]} faces {f}, heading should be {x[4]}");
         }
-        var attached = interior.rooms.SelectMany(r => r.AttachedObjects ?? new uint[0]).OrderBy(v => v).ToArray();
+        var attached = interior.rooms.SelectMany(r => r.AttachedObjects ?? new uint[0]).Concat(interior.portals.SelectMany(p => p.AttachedObjects ?? new uint[0])).OrderBy(v => v).ToArray();
         Check(attached.SequenceEqual(Enumerable.Range(0, interior.entities.Length).Select(v => (uint)v)), "some furniture is in no room, or in two");
         foreach (var r in interior.rooms) Console.WriteLine($"  room {r.RoomName}: {r.AttachedObjects?.Length ?? 0} pieces, {r._Data.portalCount} portals");
-        Check(interior.portals.Length == 4 && interior.portals.All(p => p.Corners?.Length == 4), "portals did not load");
+        Check(interior.portals.Length == 5 && interior.portals.All(p => p.Corners?.Length == 4), "portals did not load");
         Console.WriteLine($"interior at {inst.Position}: {interior.entities.Length} pieces, {interior.portals.Length} portals, {want} collision triangles");
     }
     static XmlDocument Doc(string p) { var d = new XmlDocument(); d.Load(p); return d; }
@@ -62,12 +66,14 @@ static class Program
     {
         string xml = a[0], tex = a[1], dst = a[2];
         Directory.CreateDirectory(dst);
-        var textures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var dicts = new Dictionary<uint, HashSet<string>>();   // texture dictionary -> its textures
+        var needs = new Dictionary<uint, HashSet<string>>();   // model -> textures it uses
         foreach (var f in Directory.GetFiles(xml, "*.ytd.xml"))
         {
             var o = Path.Combine(dst, Path.GetFileName(f)[..^4]);
             File.WriteAllBytes(o, XmlYtd.GetYtd(Doc(f), tex).Save());
             var y = new YtdFile(); y.Load(File.ReadAllBytes(o));
+            var textures = dicts[JenkHash.GenHash(Path.GetFileName(f)[..^8])] = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var t in y.TextureDict.Textures.data_items)
             {
                 textures.Add(t.Name);
@@ -87,7 +93,10 @@ static class Program
             Check(string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase), $"{name}: drawable is called {d.Name}");
             foreach (var s in d.ShaderGroup.Shaders.data_items)
                 foreach (var p in s.ParametersList.Parameters.Where(p => p.DataType == 0))
-                    Check(p.Data is TextureBase t && textures.Contains(t.Name), $"{name}: a texture is missing from the dictionary ({(p.Data as TextureBase)?.Name})");
+                {
+                    Check(p.Data is TextureBase, $"{name}: a texture slot is empty");
+                    if (p.Data is TextureBase t) { if (!needs.TryGetValue(JenkHash.GenHash(name), out var u)) needs[JenkHash.GenHash(name)] = u = new(); u.Add(t.Name); }
+                }
             int Tris(DrawableModel[] m) => m?.Sum(x => x.Geometries.Sum(g => (int)g.IndicesCount / 3)) ?? 0;
             foreach (var (tag, m) in new[] { ("High", d.DrawableModels.High), ("Medium", d.DrawableModels.Med), ("Low", d.DrawableModels.Low) })
             {
@@ -95,7 +104,7 @@ static class Program
                 Check((want > 0 || tag != "High") && Tris(m) == want, $"{name}: {tag} has {Tris(m)} triangles, source has {want}");
             }
             int cols = src.SelectNodes("/Drawable/Bounds/Children/Item").Count;
-            Check(((d.Bound as BoundComposite)?.Children?.data_items?.Length ?? 0) == cols, $"{name}: collision boxes do not match");
+            Check(name.EndsWith("_door") ? d.Bound is BoundBox : ((d.Bound as BoundComposite)?.Children?.data_items?.Length ?? 0) == cols, $"{name}: collision boxes do not match");
         }
         Console.WriteLine($"{bounds.Count} models, {total / 1024} KB, largest {largest / 1024} KB");
         foreach (var f in Directory.GetFiles(xml, "*.ytyp.xml"))
@@ -106,6 +115,7 @@ static class Program
             foreach (var t in y.AllArchetypes)
             {
                 if (t is MloArchetype m) { interior = m; continue; }
+                if (needs.TryGetValue(t.Hash, out var want)) foreach (var x in want) Check(dicts.TryGetValue(t._BaseArchetypeDef.textureDictionary, out var have) && have.Contains(x), $"{t.Name}: {x} is not in its texture dictionary");
                 if (!bounds.Remove(t.Hash, out var d)) { bad.Add($"{t.Name}: archetype without a model"); continue; }
                 Check((t.BBMin - d.BoundingBoxMin).Length() < .002 && (t.BBMax - d.BoundingBoxMax).Length() < .002, $"{t.Name}: archetype bounds differ from the model");
             }

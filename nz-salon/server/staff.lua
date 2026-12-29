@@ -1,6 +1,8 @@
 -- Hiring, clocking in, skills, and everything the reception panel shows.
 
-local skillOf = { cut = { 'cutting', 'styling' }, dye = { 'colouring', 'styling' }, nails = { 'manicure' } }
+local skillOf = { cut = { 'cutting', 'styling' }, dye = { 'colouring', 'styling' }, nails = { 'manicure' }, lash = { 'esthetics' }, facial = { 'esthetics' } }
+local SKILLS = { 'colouring', 'cutting', 'styling', 'manicure', 'esthetics' }
+local function fresh(row) for _, k in ipairs(SKILLS) do row[k] = row[k] or 0 end; row.served = row.served or 0; return row end
 
 function S.staffRow(src) return S.staff[S.ids[src] or ''] end
 
@@ -9,7 +11,7 @@ function S.staffRow(src) return S.staff[S.ids[src] or ''] end
 local function ensureOwnerRow(src)
     local id = S.ids[src]
     if S.staff[id] then return end
-    S.staff[id] = { identifier = id, name = S.names[src], percent = 100, colouring = 0, cutting = 0, styling = 0, manicure = 0, served = 0 }
+    S.staff[id] = fresh({ identifier = id, name = S.names[src], percent = 100 })
     MySQL.insert('INSERT IGNORE INTO nz_salon_staff (identifier, name, percent) VALUES (?, ?, 100)', { id, S.names[src] })
 end
 
@@ -24,8 +26,8 @@ function S.addSkill(src, kind, score)
     local xp = Logic.round(Config.Staff.xpPerService * score / 100)
     for i, skill in ipairs(skillOf[kind]) do row[skill] = row[skill] + (i == 1 and xp or math.floor(xp / 2)) end
     row.served = row.served + 1
-    MySQL.update('UPDATE nz_salon_staff SET colouring = ?, cutting = ?, styling = ?, manicure = ?, served = ? WHERE identifier = ?',
-        { row.colouring, row.cutting, row.styling, row.manicure, row.served, row.identifier })
+    MySQL.update('UPDATE nz_salon_staff SET colouring = ?, cutting = ?, styling = ?, manicure = ?, esthetics = ?, served = ? WHERE identifier = ?',
+        { row.colouring, row.cutting, row.styling, row.manicure, row.esthetics, row.served, row.identifier })
 end
 
 function S.percentFor(src)
@@ -55,8 +57,8 @@ RPC.on('staff:clock', { near = 'reception' }, function(src)
 end)
 
 -- Applications ---------------------------------------------------------------
-local function validPortrait(p)
-    return p == nil or (type(p) == 'string' and #p <= Config.Staff.portraitMaxBytes and p:match('^data:image/%a+;base64,[%w+/=]+$') ~= nil)
+function S.validPhoto(p, max)
+    return p == nil or (type(p) == 'string' and #p <= max and p:match('^data:image/%a+;base64,[%w+/=]+$') ~= nil)
 end
 
 RPC.on('staff:apply', { near = 'reception' }, function(src, d)
@@ -66,7 +68,7 @@ RPC.on('staff:apply', { near = 'reception' }, function(src, d)
     if S.apps[id] then return nil, 'Your application is already with the owner.' end
     if not Logic.int(d.percent, C.minPercent, C.maxPercent) then return nil, ('Pick a share from %d%% to %d%%.'):format(C.minPercent, C.maxPercent) end
     if type(d.note) ~= 'string' or #d.note > C.noteLength then return nil, ('Keep the note under %d characters.'):format(C.noteLength) end
-    if not validPortrait(d.portrait) then return nil, 'That photo could not be used. Take it again.' end
+    if not S.validPhoto(d.portrait, C.portraitMaxBytes) then return nil, 'That photo could not be used. Take it again.' end
     S.apps[id] = { identifier = id, name = S.names[src], percent = d.percent, note = d.note, portrait = d.portrait }
     MySQL.insert.await('INSERT INTO nz_salon_applications (identifier, name, percent, note, portrait) VALUES (?, ?, ?, ?, NULLIF(?, \'\'))',
         { id, S.names[src], d.percent, d.note, d.portrait or '' })
@@ -92,8 +94,7 @@ RPC.on('staff:decide', { owner = true }, function(_, d)
     removeApp(a.identifier)
     local them = S.srcOf(a.identifier)
     if d.accept == true then
-        S.staff[a.identifier] = { identifier = a.identifier, name = a.name, percent = a.percent, portrait = a.portrait,
-            colouring = 0, cutting = 0, styling = 0, manicure = 0, served = 0 }
+        S.staff[a.identifier] = fresh({ identifier = a.identifier, name = a.name, percent = a.percent, portrait = a.portrait })
         MySQL.insert.await('INSERT INTO nz_salon_staff (identifier, name, percent, portrait) VALUES (?, ?, ?, NULLIF(?, \'\'))',
             { a.identifier, a.name, a.percent, a.portrait or '' })
         if them then S.toast(them, ('You are hired at %d%% per client. Clock in at reception.'):format(a.percent), 'good') end
@@ -122,7 +123,8 @@ RPC.on('desk:open', { near = 'reception' }, function(src)
         owner = owner, staff = S.isStaff(src), duty = S.duty[src] == true, hasOwner = S.owner ~= nil,
         ownerName = S.ownerName, open = S.shift ~= nil, onDuty = S.dutyCount(), bank = Bridge.bank(src),
         canOrder = owner or (S.owner == nil and S.isStaff(src)),
-        percent = S.percentFor(src), team = {}, apps = {}, bookings = {}, booking = nil, application = nil,
+        percent = S.percentFor(src), team = {}, apps = {}, bookings = {}, queue = {}, booking = nil, application = nil,
+        visits = S.visits(id), every = Config.Loyalty.every, loyaltyOff = Config.Loyalty.off,
     }
     for _, r in pairs(S.staff) do
         local them = S.srcOf(r.identifier)
@@ -130,19 +132,40 @@ RPC.on('desk:open', { near = 'reception' }, function(src)
             identifier = owner and r.identifier or nil, name = r.name, owner = r.identifier == S.owner,
             percent = (owner or r.identifier == id) and r.percent or nil, portrait = r.portrait, served = r.served,
             duty = them ~= nil and S.duty[them] == true, you = r.identifier == id,
-            skills = { colouring = Logic.level(r.colouring), cutting = Logic.level(r.cutting), styling = Logic.level(r.styling), manicure = Logic.level(r.manicure) },
+            skills = {},
         }
+        for _, k in ipairs(SKILLS) do out.team[#out.team].skills[k] = Logic.level(r[k]) end
     end
     if owner then for _, a in pairs(S.apps) do out.apps[#out.apps + 1] = a end end
     if S.duty[src] then
         for cust, b in pairs(S.bookings) do
             if b.status == 'waiting' and cust ~= src then
-                out.bookings[#out.bookings + 1] = { id = cust, name = b.name, kind = b.kind, req = b.req, price = b.price }
+                out.bookings[#out.bookings + 1] = { id = cust, name = b.name, items = b.items, price = b.held, bundle = b.bundle }
+            end
+        end
+        for _, c in pairs(S.clients) do
+            if c.status == 'waiting' then
+                out.queue[#out.queue + 1] = { id = c.id, name = c.name, items = c.items, patience = c.patience, seat = c.seat,
+                    waited = math.floor((GetGameTimer() - c.at) / 1000), price = S.itemsPrice(c.items) }
             end
         end
     end
     local mine = S.bookings[src]
-    if mine then out.booking = { kind = mine.kind, req = mine.req, price = mine.price, status = mine.status } end
+    if mine and mine.items then out.booking = { items = mine.items, price = mine.held, status = mine.status, bundle = mine.bundle } end
     out.application = S.apps[id]
     return out
+end)
+
+-- Owner's reports: money by day, pay by person, latest entries ----------------------
+RPC.on('owner:report', { owner = true }, function()
+    local days = MySQL.query.await([[SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, SUM(gross + tip) AS taken, SUM(owner_cut) AS owner, SUM(kind NOT IN ('retail', 'kiosk')) AS served
+        FROM nz_salon_log WHERE created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY day ORDER BY day]])
+    local kinds = MySQL.query.await('SELECT kind, SUM(gross + tip) AS taken, COUNT(*) AS n FROM nz_salon_log WHERE created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY kind ORDER BY taken DESC')
+    local pay = MySQL.query.await([[SELECT stylist, SUM(stylist_cut) AS cut, SUM(tip) AS tips, COUNT(*) AS n, AVG(NULLIF(score, 0)) AS score FROM nz_salon_log
+        WHERE stylist <> '' AND created_at >= CURDATE() - INTERVAL 13 DAY GROUP BY stylist ORDER BY cut DESC]])
+    local log = MySQL.query.await("SELECT stylist, kind, score, gross, tip, stylist_cut, owner_cut, DATE_FORMAT(created_at, '%d %b %H:%i') AS at FROM nz_salon_log ORDER BY id DESC LIMIT 40")
+    local function name(id) return S.staff[id] and S.staff[id].name or (id == '' and '') or 'Former staff' end
+    for _, r in ipairs(pay) do r.name, r.stylist = name(r.stylist), nil end
+    for _, r in ipairs(log) do r.name, r.stylist = name(r.stylist), nil end
+    return { today = os.date('%Y-%m-%d'), days = days, kinds = kinds, pay = pay, log = log }
 end)

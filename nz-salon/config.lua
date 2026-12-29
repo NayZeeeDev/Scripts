@@ -5,54 +5,128 @@ Config.Framework = 'auto'          -- 'auto' | 'qbx' | 'qb' | 'esx' | 'standalon
 Config.AutoInstallSQL = true       -- creates the tables from sql/install.sql on start
 Config.AdminAce = 'nzsalon.admin'  -- add_ace group.admin nzsalon.admin allow
 
-Config.Brand = {
-    name = 'NZ Salon',
-    tagline = 'Hair, colour, nails',
-    kiosk = 'Nail Art Studio',
-}
+Config.Name = 'Salon'              -- map blip and key-binding names only; the interface shows no name
 
 Config.Blip = { enabled = true, sprite = 71, colour = 30, scale = 0.8 }
 
 -- Default keys. Players can rebind them in GTA settings > Key Bindings > FiveM.
 Config.Keys = { use = 'E', alt = 'G', back = 'F' }
 
---[[ THE SALON BUILDING ------------------------------------------------------
-    x, y, z is the middle of the entrance at floor level, w is the building's
-    heading: 0 puts the street side to the south.
+--[[ THE INTERIOR ------------------------------------------------------------
+    The attached nail studio, redesigned and extended inside the same building.
+    x, y, z is the middle of the shop door at floor level, w the heading of the
+    room's own Y axis. The shopfront is cut into the map here, so these stay put.
 
-    These numbers are also baked into stream/mlo/nz_salon_mlo.ymap, so changing
-    them here alone moves the stations but not the building. Run
-    art/compile.py after a change to move both.
-
-    To use another MLO: set enabled = false, delete the stream/mlo folder and
-    run /salonsetup inside your interior.
+    To use another MLO: set enabled = false, delete stream/mlo and
+    stream/attached, then run /salonsetup inside your interior.
 --------------------------------------------------------------------------- ]]
 Config.MLO = {
     enabled = true,
-    x = -1336.0, y = -3044.0, z = 12.99, w = 0.0,   -- open tarmac at LSIA
-    rooms = { main = 'nz_salon_main', stock = 'nz_salon_stock', wall = 13.07 },  -- wall: metres from the entrance to the stock room
+    x = 225.0167, y = -1539.9755, z = 28.2885, w = 127.98322631,
 }
 
 --[[ LAYOUT ------------------------------------------------------------------
-    Every station as { x, y, z, w = heading }; z is floor height. They come from
-    plan.lua, the floor plan the building was made from. Anything saved with
-    /salonsetup replaces them; /salonreset goes back to these.
+    World position and heading of every station, shelf slot and camera. z is
+    floor height. Anything saved with /salonsetup replaces these; /salonreset
+    goes back to them.
 --------------------------------------------------------------------------- ]]
-do
-    local M = Config.MLO
-    local a = math.rad(M.w)
-    local s, c = math.sin(a), math.cos(a)
-    local function place(p)
-        return { x = M.x + p.x * c - p.y * s, y = M.y + p.x * s + p.y * c, z = M.z + p.z, w = (p.w + M.w) % 360.0 }
-    end
-    Config.Layout = {}
-    for key, v in pairs(Plan) do
-        if v.x then Config.Layout[key] = place(v) else
-            Config.Layout[key] = {}
-            for i, p in ipairs(v) do Config.Layout[key][i] = place(p) end
-        end
-    end
-end
+-- >>> written by art/compile.py
+Config.Layout = {
+    entrance = { x = 224.977, y = -1540.006, z = 28.288, w = 307.98 },
+    door = { x = 223.501, y = -1538.685, z = 29.909, w = 307.98 },
+    hall = { x = 217.180, y = -1542.288, z = 28.288, w = 127.98 },
+    reception = { x = 220.869, y = -1542.707, z = 28.288, w = 127.98 },
+    retail = { x = 226.592, y = -1545.812, z = 28.288, w = 37.98 },
+    chairs = {
+        { x = 222.043, y = -1546.485, z = 28.288, w = 217.98 },
+        { x = 220.309, y = -1547.838, z = 28.288, w = 217.98 },
+        { x = 218.575, y = -1549.192, z = 28.288, w = 217.98 },
+    },
+    basins = {
+        { x = 217.196, y = -1550.840, z = 28.288, w = 307.98 },
+        { x = 215.965, y = -1549.263, z = 28.288, w = 307.98 },
+    },
+    desks = {
+        { x = 212.743, y = -1540.424, z = 28.288, w = 217.98 },
+        { x = 210.930, y = -1541.840, z = 28.288, w = 217.98 },
+    },
+    beds = {
+        { x = 213.226, y = -1552.417, z = 28.288, w = 307.98 },
+        { x = 210.580, y = -1549.028, z = 28.288, w = 307.98 },
+    },
+    suiteDoor = { x = 213.368, y = -1548.894, z = 28.288, w = 127.98 },
+    colourShelf = { x = 212.225, y = -1547.299, z = 28.288, w = 307.98 },
+    polishWall = { x = 210.489, y = -1539.406, z = 28.288, w = 217.98 },
+    kiosk = { x = 224.046, y = -1546.126, z = 28.288, w = 307.98 },
+    booth = { x = 214.614, y = -1537.377, z = 28.288, w = 217.98 },
+    rack = { x = 206.153, y = -1546.331, z = 28.288, w = 307.98 },
+    bin = { x = 205.525, y = -1545.235, z = 28.288, w = 307.98 },
+    dock = { x = 207.218, y = -1548.037, z = 28.288, w = 307.98 },
+    waiting = {
+        { x = 220.970, y = -1536.385, z = 28.288, w = 217.98 },
+        { x = 220.182, y = -1537.001, z = 28.288, w = 217.98 },
+        { x = 219.394, y = -1537.616, z = 28.288, w = 217.98 },
+        { x = 218.606, y = -1538.232, z = 28.288, w = 217.98 },
+    },
+    dropBox = { x = 224.230, y = -1536.530, z = 28.328, w = 127.98 },
+    clientSpawn = { x = 240.775, y = -1538.709, z = 28.288, w = 92.98 },
+    clientExit = { x = 244.866, y = -1536.149, z = 28.238, w = 272.98 },
+    truckSpawn = { x = 249.135, y = -1502.620, z = 28.139, w = 127.98 },
+    truckStop = { x = 225.957, y = -1522.494, z = 28.159, w = 127.98 },
+    truckExit = { x = 250.712, y = -1501.389, z = 28.139, w = 307.98 },
+    -- where each bottle stands, in the order of Config.Dyes, Config.Polishes and Config.Retail
+    slots = {
+        dye = {
+            { x = 212.536, y = -1547.551, z = 29.709, w = 307.98 },
+            { x = 212.456, y = -1547.449, z = 29.709, w = 307.98 },
+            { x = 212.376, y = -1547.347, z = 29.709, w = 307.98 },
+            { x = 212.296, y = -1547.244, z = 29.709, w = 307.98 },
+            { x = 212.216, y = -1547.142, z = 29.709, w = 307.98 },
+            { x = 212.136, y = -1547.039, z = 29.709, w = 307.98 },
+            { x = 212.056, y = -1546.937, z = 29.709, w = 307.98 },
+            { x = 212.496, y = -1547.500, z = 29.389, w = 307.98 },
+            { x = 212.416, y = -1547.398, z = 29.389, w = 307.98 },
+            { x = 212.336, y = -1547.295, z = 29.389, w = 307.98 },
+            { x = 212.256, y = -1547.193, z = 29.389, w = 307.98 },
+            { x = 212.176, y = -1547.090, z = 29.389, w = 307.98 },
+            { x = 212.096, y = -1546.988, z = 29.389, w = 307.98 },
+        },
+        polish = {
+            { x = 210.288, y = -1539.677, z = 29.709, w = 217.98 },
+            { x = 210.391, y = -1539.597, z = 29.709, w = 217.98 },
+            { x = 210.493, y = -1539.517, z = 29.709, w = 217.98 },
+            { x = 210.596, y = -1539.437, z = 29.709, w = 217.98 },
+            { x = 210.698, y = -1539.357, z = 29.709, w = 217.98 },
+            { x = 210.800, y = -1539.277, z = 29.709, w = 217.98 },
+            { x = 210.288, y = -1539.677, z = 29.389, w = 217.98 },
+            { x = 210.391, y = -1539.597, z = 29.389, w = 217.98 },
+            { x = 210.493, y = -1539.517, z = 29.389, w = 217.98 },
+            { x = 210.596, y = -1539.437, z = 29.389, w = 217.98 },
+            { x = 210.698, y = -1539.357, z = 29.389, w = 217.98 },
+            { x = 210.800, y = -1539.277, z = 29.389, w = 217.98 },
+        },
+        retail = {
+            { x = 226.825, y = -1545.427, z = 29.773, w = 37.98 },
+            { x = 226.494, y = -1545.686, z = 29.773, w = 37.98 },
+            { x = 226.163, y = -1545.944, z = 29.773, w = 37.98 },
+            { x = 226.825, y = -1545.427, z = 29.354, w = 37.98 },
+            { x = 226.494, y = -1545.686, z = 29.354, w = 37.98 },
+            { x = 226.163, y = -1545.944, z = 29.354, w = 37.98 },
+        },
+    },
+    cameras = {
+        colour = { pos = { x = 213.214, y = -1546.210, z = 29.838 }, look = { x = 212.225, y = -1547.299, z = 29.468 } },
+        booth = { pos = { x = 215.611, y = -1538.654, z = 29.808 }, look = { x = 214.614, y = -1537.377, z = 29.738 } },
+        kiosk = { pos = { x = 225.015, y = -1546.067, z = 29.889 }, look = { x = 224.243, y = -1545.972, z = 29.288 } },
+    },
+}
+-- Rooms of the interior, measured from the door
+Config.MLO.rooms = {
+    { name = 'salon_stock', x0 = 3.15, y0 = 14.675, x1 = 9.4, y1 = 19 },
+    { name = 'salon_suite', x0 = -4.2, y0 = 14.675, x1 = 3.15, y1 = 19 },
+    { name = 'salon_floor', x0 = -5.58, y0 = 0, x1 = 9.4, y1 = 14.675 },
+}
+-- <<< end of generated layout
 
 -- With another MLO the script places the furniture itself. Set a piece to false if
 -- that MLO already has it built in, e.g. styling_chair = false.
@@ -77,6 +151,9 @@ Config.Props = {
     reception      = { model = 'nz_salon_reception',    fallback = { 'prop_table_04', 'prop_table_03' } },
     colour_shelf   = { model = 'nz_salon_shelf' },      -- fallback bottles hang at the same heights
     polish_shelf   = { model = 'nz_salon_shelf' },
+    retail_shelf   = { model = 'nz_salon_shelf' },
+    bed            = { model = 'nz_salon_bed',          fallback = { 'v_med_bed1', 'v_med_emptybed' } },
+    ring_light     = { model = 'nz_salon_ring_light',   fallback = { 'prop_kino_light_02', 'prop_worklight_03b' } },
     rack           = { model = 'nz_salon_rack',         fallback = { 'prop_shelves_02', 'prop_shelves_01', 'prop_toolchest_05' } },
     bin            = { model = 'nz_salon_bin',          fallback = { 'prop_cs_bin_02', 'prop_bin_10a' } },
     dock           = { model = 'nz_salon_vac_dock' },
@@ -98,6 +175,17 @@ Config.Props = {
     whisk          = { model = 'nz_salon_whisk',        fallback = { 'prop_whisk', 'prop_paint_brush01' } },
     tint_brush     = { model = 'nz_salon_tint_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
     scissors       = { model = 'nz_salon_scissors',     fallback = { 'p_cs_scissors_s', 'v_serv_bs_scissors' } },
+
+    blow_dryer     = { model = 'nz_salon_blow_dryer',   fallback = { 'prop_tool_drill' } },
+    round_brush    = { model = 'nz_salon_round_brush',  fallback = { 'prop_paint_brush01' } },
+    flat_iron      = { model = 'nz_salon_flat_iron',    fallback = { 'prop_tool_pliers' } },
+    curl_wand      = { model = 'nz_salon_curl_wand',    fallback = { 'prop_pencil_01' } },
+    foil           = { model = 'nz_salon_foil' },       -- drawn in code when missing
+    scale          = { model = 'nz_salon_scale' },
+    cuticle_oil    = { model = 'nz_salon_cuticle_oil',  fallback = { 'prop_cs_pills' } },
+    steamer        = { model = 'nz_salon_steamer',      fallback = { 'prop_cs_spray_can' } },
+    mask_brush     = { model = 'nz_salon_mask_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
+    retail_product = { model = 'nz_salon_retail_%02d',  colours = 6, fallback = { 'prop_toilet_shamp_01', 'prop_toilet_shamp_02' } },
 
     hair_floor     = { model = 'nz_salon_hair_floor_%02d', colours = 6 }, -- drawn as tinted decals when missing
     hair_seat      = { model = 'nz_salon_hair_seat_%02d', colours = 6 },
@@ -127,6 +215,15 @@ Config.Attach = {
     whisk         = { bone = 28422, custom = { 0.0, 0.0, 0.0,   180.0, 0.0, 0.0 },    native = { 0.0, 0.0, 0.0, 180.0, 0.0, 0.0 } },
     tint_brush    = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
     scissors      = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    blow_dryer    = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 } },
+    round_brush   = { bone = 60309, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    flat_iron     = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    curl_wand     = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    foil          = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 } },
+    cuticle_oil   = { bone = 28422, custom = { 0.0, 0.0, 0.0,   180.0, 0.0, 0.0 },    native = { 0.0, 0.0, -0.02, 0.0, 0.0, 0.0 } },
+    steamer       = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, -0.05, 0.0, 0.0, 0.0 } },
+    mask_brush    = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    retail_product = { bone = 28422, custom = { 0.0, 0.0, -0.07, 0.0, 0.0, 0.0 },     native = { 0.0, 0.0, -0.08, 0.0, 0.0, 0.0 } },
     vac_body      = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.06, 0.0, 0.0, 0.0, 0.0, -90.0 } },
     vac_extension = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, -0.05, 25.0, 0.0, 0.0 } },
     supply_box    = { bone = 24818, custom = { -0.12, 0.42, 0.0, 0.0, 90.0, 0.0 },    native = { -0.12, 0.42, 0.0, 0.0, 90.0, 0.0 } },
@@ -147,6 +244,7 @@ Config.Anims = {
     lie       = { 'anim@gangops@morgue@table@', 'ko_front', 1, -1 },
     print     = { 'amb@prop_human_atm@male@idle_a', 'idle_a', 49, -1 },
     show      = { 'random@mugging3', 'handsup_standing_base', 49, -1 },
+    pose      = { 'anim@amb@nightclub@lazlow@hi_podium@', 'danceidle_hi_11_buttwiggle_f_laz', 1, -1 },
     portrait  = { 'anim@heists@heist_corona@single_team', 'single_team_loop_boss', 49, -1 },
 }
 
@@ -156,6 +254,7 @@ Config.Pose = {
     hands = { 0.0, 0.0, 0.50, 0.0 },   -- client at the nail table
     work  = { 0.0, 0.0, 0.50, 0.0 },   -- stylist at the nail table
     lie   = { 0.0, 0.0, 0.62, 180.0 }, -- client at the wash basin, head over the bowl
+    bed   = { 0.0, 0.0, 0.66, 180.0 }, -- client on a treatment bed, head at the stylist's end
 }
 
 Config.SeatScenario = 'PROP_HUMAN_SEAT_CHAIR_MP_PLAYER'
@@ -169,7 +268,9 @@ Config.Shift = {
     patienceService = 0.10,         -- and in the chair
     walkOutRating = 1.0,            -- stars recorded when someone gives up waiting
     femaleChance = 0.85,
-    weights = { cut = 35, dye = 30, nails = 35 },
+    weights = { cut = 28, dye = 24, nails = 26, lash = 11, facial = 11 },
+    addonChance = 0.35,             -- a walk-in also asks for an add-on
+    bundleChance = 0.15,            -- or wants a whole bundle
 }
 
 Config.Moods = {                    -- first entry whose min is reached
@@ -187,6 +288,8 @@ Config.Pay = {
     tipMax = 0.35,                  -- of the price at score 100 with full patience
     levelTip = 0.03,                -- extra tip per skill level above 1
     customerTips = { 25, 50, 100 }, -- buttons a real player gets after a booking
+    finishTip = 0.15,               -- extra tip for a perfect blow-dry, silk press or waves
+    maskTip = 0.05,                 -- extra tip for a conditioning mask nobody asked for
 }
 Config.Grades = { { 'A', 90 }, { 'B', 75 }, { 'C', 60 }, { 'D', 45 }, { 'F', 0 } }
 
@@ -221,13 +324,25 @@ Config.Polishes = {
     { id = 'sky_blue',    name = 'Sky Blue',    rgb = { 118, 182, 224 } },
     { id = 'mint',        name = 'Mint',        rgb = { 150, 214, 190 } },
 }
+-- Take-home shelf by the door. Players get `item` in their inventory: add the
+-- items to ox_inventory, qb-core or ESX first (see the README). Walk-ins buy too.
+Config.Retail = {
+    { id = 'shampoo',     name = 'Gloss Shampoo',  rgb = { 36, 128, 122 }, cost = 14, price = 38, item = 'salon_shampoo' },
+    { id = 'conditioner', name = 'Repair Mask',    rgb = { 214, 160, 120 }, cost = 16, price = 42, item = 'salon_mask' },
+    { id = 'hair_oil',    name = 'Argan Hair Oil', rgb = { 226, 190, 96 }, cost = 20, price = 55, item = 'salon_hair_oil' },
+    { id = 'cuticle_oil', name = 'Cuticle Oil',    rgb = { 190, 92, 110 }, cost = 9,  price = 24, item = 'salon_cuticle_oil' },
+    { id = 'lash_serum',  name = 'Lash Serum',     rgb = { 88, 96, 150 }, cost = 24, price = 68, item = 'salon_lash_serum' },
+    { id = 'face_mist',   name = 'Calming Mist',   rgb = { 150, 186, 160 }, cost = 12, price = 32, item = 'salon_face_mist' },
+}
+Config.RetailSale = { stylistShare = 0.10, npcChance = 0.35, npcFrom = 75 }  -- a walk-in buys after a score of npcFrom or more
+
 Config.Stock = {
     dyePrice = 45, polishPrice = 25,
     emergencyMultiplier = 2.0,      -- mid-service bottle, straight onto the shelf
     startRack = 1,                  -- spare bottles of each on a new database
     maxOrder = 60,                  -- bottles per order
     truck = 'benson', courier = 's_m_m_postal_01',
-    plate = 'NZSALON', livery = 0,
+    plate = 'SALON', livery = 0,
     travelTimeout = 120,            -- box is on the kerb after this long, whatever the truck did
 }
 
@@ -325,6 +440,62 @@ Config.Designs = {
 }
 Config.Kiosk = { plain = 150, design = 250, ownerShare = 0.5, length = 16, secondsPerNail = 0.8 }
 
+--[[ LASH, BROW AND FACIAL ---------------------------------------------------
+    Brow points are millimetres from the bridge of the nose: { out, up } for the
+    head, arch and tail. The other side is always the mirror image.
+--------------------------------------------------------------------------- ]]
+Config.Brows = {
+    { id = 'soft',     name = 'Soft and natural', price = 160, points = { { 13, 24 }, { 35, 30 }, { 52, 24 } } },
+    { id = 'arched',   name = 'High arch',        price = 180, points = { { 13, 23 }, { 37, 34 }, { 53, 24 } } },
+    { id = 'straight', name = 'Straight',         price = 170, points = { { 12, 26 }, { 34, 28 }, { 53, 25 } } },
+}
+-- GTA eyebrow overlay each shape leaves on a real player
+Config.BrowOverlay = { soft = 1, arched = 6, straight = 12 }
+Config.Lash = {
+    tolerance = 1.2, pointsPerMm = 12,             -- each brow point
+    symmetryTolerance = 1.0, symmetryPerMm = 14,   -- left against right
+    liftTolerance = 4, liftPer = 3,                -- percent off the middle of the curl gauge
+    mmToMetre = 0.00105, forward = 0.095,          -- size of the face guide, and how far it sits off the head bone
+}
+Config.Facials = {
+    { id = 'glow', name = 'Express glow',  price = 170 },
+    { id = 'deep', name = 'Deep cleanse',  price = 210 },
+    { id = 'calm', name = 'Calm and cool', price = 190 },
+}
+Config.FacialSteps = {
+    { id = 'steam',      name = 'Open the pores',  hint = 'Hold left click and keep the steam moving. It gets too hot in one place', tool = 'steamer' },
+    { id = 'cleanse',    name = 'Cleanse',         hint = 'Hold left click and make small circles over each area', tool = 'mask_brush' },
+    { id = 'mask',       name = 'Brush on the mask', hint = 'Hold left click and cover the whole face', tool = 'mask_brush' },
+    { id = 'peel',       name = 'Peel it off',     hint = 'Hold left click at the chin and pull up at a steady pace' },
+    { id = 'moisturise', name = 'Moisturise',      hint = 'Hold left click and smooth it in', tool = false },
+}
+-- What a real player gets from a facial. nz-salon:boost is also triggered on
+-- their client with the minutes, for your own HUD or stress script.
+Config.FacialBoost = { minutes = 10, heal = 40, stress = 25, moodForWalkIns = 25 }
+
+--[[ ADD-ONS, BUNDLES, LOYALTY ----------------------------------------------- ]]
+Config.Addons = {
+    { id = 'mask',   kind = 'dye',   name = 'Conditioning mask', price = 35 },
+    { id = 'foils',  kind = 'dye',   name = 'Foil highlights',   price = 95 },
+    { id = 'finish', kind = 'cut',   name = 'Styled finish',     price = 40 },
+    { id = 'oil',    kind = 'nails', name = 'Cuticle oil',       price = 15 },
+}
+Config.Finishes = {
+    { id = 'blowdry', name = 'Blow-dry',    note = 'Round brush, soft volume', tool = 'blow_dryer' },
+    { id = 'silk',    name = 'Silk press',  note = 'Flat iron, mirror shine',  tool = 'flat_iron' },
+    { id = 'waves',   name = 'Loose waves', note = 'Curling wand, movement',   tool = 'curl_wand' },
+}
+Config.Foils = 8
+Config.Bundles = {
+    { id = 'new_look', name = 'New look',      kinds = { 'cut', 'dye' },                    off = 0.10 },
+    { id = 'glow_up',  name = 'Glow up',       kinds = { 'facial', 'lash' },                off = 0.10 },
+    { id = 'polished', name = 'Polished',      kinds = { 'nails', 'lash' },                 off = 0.10 },
+    { id = 'full_day', name = 'The full day',  kinds = { 'cut', 'dye', 'nails', 'facial' }, off = 0.15 },
+}
+Config.Loyalty = { every = 5, off = 0.20 }  -- every 5th visit costs 20% less
+
+Config.Gallery = { keep = 60, perPage = 6, revealMinutes = 10, maxBytes = 90000 }
+
 --[[ STAFF ------------------------------------------------------------------- ]]
 Config.Staff = {
     minPercent = 10, maxPercent = 90,
@@ -341,7 +512,8 @@ Config.Mess = { perPile = 2.5, maxPiles = 40, cleanGap = 350 }  -- % per pile, m
 Config.MinTime = {
     nails = { 4, 4, 5, 4, 3, 1, 5, 5 },
     cut = 4,
-    wash = 3, paint = 4,
+    wash = 3, paint = 4, mask = 2, finish = 4, oil = 2,
+    lash = { 5, 2, 3 }, facial = { 4, 4, 4, 2, 3 },
 }
 
 -- Outfits for walk-ins on freemode peds: { component, drawable, texture }

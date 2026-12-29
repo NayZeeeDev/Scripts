@@ -1,7 +1,7 @@
 -- Self-service nail art machine and /checknails.
 Interact.add(function()
     if Svc.active or LocalPlayer.state.nzCarry then return end
-    return { { p = C.layout.kiosk, r = 1.6, tag = Config.Brand.kiosk, title = 'Print your own nails', use = function()
+    return { { p = C.layout.kiosk, r = 1.6, tag = 'Nail Art Studio', title = 'Print your own nails', use = function()
         local d = Call('kiosk:open')
         if not d then return end
         C.busy = true; Interact.refresh()
@@ -38,8 +38,7 @@ UI.on('kiosk:print', function(d)
         SetEntityHeading(me, k.w + 180.0)
         Anim(me, 'print')
         Wait(500)
-        local side = V.of(Logic.offset(k, 0.55, 0.75, 1.55))
-        Stage.open(side, Stage.lookRot(side, V.of(Logic.offset(k, 0.0, 0.25, 1.0))), 48.0)
+        Stage.at('kiosk', k, { 0.55, 0.80, 1.60 }, { 0.0, 0.25, 1.0 }, 48.0)
         UI.send('printing', { time = r.time })
         local start, bar = GetGameTimer(), V.of(Logic.offset(k, 0.0, 0.28, 1.05))
         while GetGameTimer() - start < r.time do

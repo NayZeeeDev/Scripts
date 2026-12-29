@@ -1,7 +1,7 @@
 local sv = Sim.server()
 Sim.load(sv, Sim.files.shared)
 local L, C = sv.Logic, sv.Config
-eq(#L.productList, 25, '25 products'); eq(#C.Dyes, 13, '13 dyes'); eq(#C.Polishes, 12, '12 polishes')
+eq(#L.productList, 31, '13 dyes, 12 polishes, 6 retail'); eq(#C.Dyes, 13, '13 dyes'); eq(#C.Polishes, 12, '12 polishes')
 eq(#C.Cuts, 7, '7 cuts'); eq(#C.Shapes, 5, '5 shapes'); eq(#C.Designs, 13, '12 designs plus plain'); eq(#C.Shades, 13, '13 shades')
 for _, s in ipairs(C.Shades) do
     local mix, n = L.mix(s.recipe)
@@ -26,3 +26,12 @@ local a, b = L.split(101, 35); eq(a + b, 101, 'split never loses money')
 check(L.stars(100, 100, 100) == 5 and L.stars(0, 0, 0) == 1, 'stars run 1 to 5')
 check(not L.num(0 / 0) and not L.num(1 / 0) and not L.num('5'), 'NaN, infinity and strings are not numbers')
 check(L.cleanRequest('nails', { shape = 'round', polish = 'mint', length = 99 }) == nil, 'off-menu length rejected')
+
+local b = C.Brows[2]; local pts = { b.points[1], b.points[2], b.points[3], b.points[1], b.points[2], b.points[3] }
+eq(L.gradeLash('arched', pts, { 0, 0 }, { { 1, 0 }, { 1, 0 } }), 100, 'perfect lash and brow work scores 100')
+local off = { b.points[1], b.points[2], b.points[3], { 20, 30 }, { 44, 40 }, { 60, 30 } }
+check(L.gradeLash('arched', off, { 0, 0 }, { { 1, 0 }, { 1, 0 } }) < 75, 'lopsided brows cost marks')
+eq(L.gradeFacial({ 1, 1, 1, 1, 1 }), 100, 'perfect facial scores 100'); eq(L.gradeFacial({ 1, 1, 0, 1, 1 }), 80, 'a skipped mask costs a fifth')
+local r = L.cleanRequest('dye', { shade = 'copper', addons = { 'foils', 'foils', 'oil', 'free_money' } })
+eq(#r.addons, 1, 'add-ons: only ones for this service, once each'); eq(L.price('dye', r), 515, 'foils are added to the price'); eq(L.price('dye', r, {}), 420, 'and dropped if not done')
+for _, x in ipairs(C.Bundles) do for _, k in ipairs(x.kinds) do check(({ cut = 1, dye = 1, nails = 1, lash = 1, facial = 1 })[k], x.name .. ' includes ' .. k) end end

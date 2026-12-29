@@ -4,15 +4,14 @@ lua54 'yes'
 
 name 'nz-salon'
 author 'NayZeeeDev'
-description 'Single-location hair and nail salon: shifts, services, bookings, staff, stock and nail art'
-version '1.0.0'
+description 'Hair, nail and beauty salon in one location: shifts, services, bookings, staff, stock and nail art'
+version '2.0.0'
 
 this_is_a_map 'yes'
 
 ui_page 'web/index.html'
 
 shared_scripts {
-    'plan.lua',
     'config.lua',
     'shared/logic.lua',
 }
@@ -30,6 +29,9 @@ client_scripts {
     'client/manicure.lua',
     'client/haircut.lua',
     'client/dye.lua',
+    'client/beauty.lua',
+    'client/booth.lua',
+    'client/doors.lua',
     'client/vacuum.lua',
     'client/delivery.lua',
     'client/desk.lua',

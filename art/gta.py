@@ -60,8 +60,8 @@ F2 = 'VEHICLE_NOT_BVH, VEHICLE_BVH, PED, RAGDOLL, ANIMAL, ANIMAL_RAGDOLL, OBJECT
 def lights_xml(lights):
     """Downlights that only light interiors, on at all hours."""
     o = ''
-    for x, y, z, power, reach in lights:
-        o += (f'<Item><Position x="{x}" y="{y}" z="{z}"/><Colour r="255" g="234" b="210"/><Flashiness value="0"/><Intensity value="{power}"/><Flags value="1"/><BoneId value="0"/><Type>Point</Type><GroupId value="0"/><TimeFlags value="16777215"/>'
+    for x, y, z, power, reach, (r, g, b) in lights:
+        o += (f'<Item><Position x="{x}" y="{y}" z="{z}"/><Colour r="{r}" g="{g}" b="{b}"/><Flashiness value="0"/><Intensity value="{power}"/><Flags value="1"/><BoneId value="0"/><Type>Point</Type><GroupId value="0"/><TimeFlags value="16777215"/>'
               f'<Falloff value="{reach}"/><FalloffExponent value="16"/><CullingPlaneNormal x="0" y="0" z="-1"/><CullingPlaneOffset value="0"/><Unknown45 value="0"/><Unknown46 value="0"/><VolumeIntensity value="0"/><VolumeSizeScale value="1"/><VolumeOuterColour r="255" g="255" b="255"/><LightHash value="0"/><VolumeOuterIntensity value="0"/><CoronaSize value="0"/><VolumeOuterExponent value="1"/>'
               f'<LightFadeDistance value="0"/><ShadowBlur value="0"/><ShadowFadeDistance value="0"/><SpecularFadeDistance value="0"/><VolumetricFadeDistance value="0"/><ShadowNearClip value="0.01"/><CoronaIntensity value="0"/><CoronaZBias value="0.1"/><Direction x="0" y="0" z="-1"/><Tangent x="1" y="0" z="0"/><ConeInnerAngle value="0"/><ConeOuterAngle value="0"/><Extent x="1" y="1" z="1"/><ProjectedTextureHash/></Item>')
     return f'<Lights>{o}</Lights>' if o else ''
@@ -73,7 +73,8 @@ def drawable_xml(n, lods, mats, cell, boxes, far, lights=()):
         f'<ShaderGroup><Shaders>{"".join(map(shader_xml, mats))}</Shaders></ShaderGroup>' + ''.join(model_xml(t, l, mats, cell) for t, l in lods.items()) + bounds_xml(boxes) + lights_xml(lights) + '</Drawable>'), (lo, hi, ctr, rad)
 
 def bounds_xml(boxes):
-    if not boxes: return ''
+    if not len(boxes): return ''
+    if isinstance(boxes, tuple): return f'<Bounds type="Box">{common(*boxes, .0075, np.prod(boxes[1] - boxes[0]), 112)}</Bounds>'   # one swinging leaf
     kids = ''.join(f'<Item type="Box">{common(a, b, min(.04, (b - a).min() / 8), np.prod(b - a), 88)}<CompositeTransform>\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n</CompositeTransform><CompositeFlags1>{F1}</CompositeFlags1><CompositeFlags2>{F2}</CompositeFlags2></Item>' for a, b in boxes)
     lo, hi = np.min([b[0] for b in boxes], 0), np.max([b[1] for b in boxes], 0)
     return f'<Bounds type="Composite">{common(lo, hi, 0, sum(np.prod(b - a) for a, b in boxes), 0)}<Children>{kids}</Children></Bounds>'

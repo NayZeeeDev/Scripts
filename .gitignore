@@ -3,3 +3,6 @@ __pycache__/
 *.blend1
 bin/
 obj/
+# Files from the attached MLO: not ours to publish. art/compile.py copies them in.
+nz-salon/stream/attached/
+art/attached/

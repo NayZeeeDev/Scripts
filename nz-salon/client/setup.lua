@@ -7,6 +7,10 @@ local LABELS = {
     { 'chairs', 'Styling chairs: facing the way the client faces', many = true },
     { 'basins', 'Wash basins: head end, facing the way the client faces', many = true },
     { 'desks', 'Nail tables: middle of the table, facing the client side', many = true },
+    { 'beds', 'Treatment beds: middle of the bed, facing the foot end', many = true },
+    { 'suiteDoor', 'Doorway to the treatment room, facing into it' },
+    { 'booth', 'Reveal booth: where people stand, facing the camera' },
+    { 'retail', 'Take-home shelf: back against it' },
     { 'colourShelf', 'Colour shelf: back against the shelf, facing the room' },
     { 'polishWall', 'Polish wall: back against the wall, facing the room' },
     { 'rack', 'Stock room rack: back against it' },
@@ -66,7 +70,7 @@ local function export()
     local out = { 'Config.Layout = {' }
     for _, L in ipairs(LABELS) do
         local v = C.layout[L[1]]
-        if v.x then out[#out + 1] = ('    %s = %s,'):format(L[1], row(v)) else
+        if v and v.x then out[#out + 1] = ('    %s = %s,'):format(L[1], row(v)) else
             local rows = {}
             for _, p in ipairs(v) do rows[#rows + 1] = row(p) end
             out[#out + 1] = ('    %s = { %s },'):format(L[1], table.concat(rows, ', '))

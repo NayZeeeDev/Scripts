@@ -7,6 +7,7 @@ function S.saveLook(id, look)
         l.hair = l.hair or {}
         for k, v in pairs(look.hair) do l.hair[k] = v end
     end
+    if look.brow then l.hair = l.hair or {}; l.hair.brow = look.brow end
     if look.nails ~= nil then l.nails = look.nails or nil end   -- false clears them
     S.looks[id] = l
     MySQL.insert('INSERT INTO nz_salon_looks (identifier, hair, nails) VALUES (?, NULLIF(?, \'\'), NULLIF(?, \'\')) ON DUPLICATE KEY UPDATE hair = VALUES(hair), nails = VALUES(nails)',
@@ -33,6 +34,7 @@ RPC.on('kiosk:print', { near = 'kiosk' }, function(src, d)
         return nil, ('You need $%d in the bank.'):format(price)
     end
     S.credit(S.owner, math.floor(price * K.ownerShare), 'salon-kiosk')
+    MySQL.insert("INSERT INTO nz_salon_log (stylist, customer, kind, score, gross, tip, stylist_cut, owner_cut) VALUES ('', ?, 'kiosk', 0, ?, 0, 0, ?)", { S.ids[src], price, math.floor(price * K.ownerShare) })
     local nails, id = { s = d.shape, c = d.colour, d = d.design, l = K.length }, S.ids[src]
     S.saveLook(id, { nails = nails })
     local time = Logic.round(K.secondsPerNail * 10 * 1000)

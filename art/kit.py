@@ -8,7 +8,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 TEX = HERE / 'textures'; TEX.mkdir(exist_ok=True)
 pi = math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
-FIT = {'fascia'}   # pictures, not tiles
+FIT = set()   # pictures, not tiles
 
 # --- materials: name -> (shader, colour, kind, size, roughness, metallic, alpha, emission) ---
 MATS = {
@@ -21,23 +21,28 @@ MATS = {
     'stone':         ('normal_spec.sps', (.72, .71, .68), 'marble', 1024, .2, 0, 1, 0),
     'ceramic':       ('normal_spec.sps', (.05, .06, .065), 'smooth', 512, .1, 0, 1, 0),
     'rubber':        ('normal_spec.sps', (.02, .02, .022), 'grain', 512, .8, 0, 1, 0),
-    'cardboard':     ('normal_spec.sps', (.42, .27, .14), 'card', 1024, .9, 0, 1, 0),
+    'cardboard':     ('normal_spec.sps', (.42, .27, .14), 'card', 512, .9, 0, 1, 0),
     'emery':         ('normal_spec.sps', (.40, .36, .33), 'emery', 512, .95, 0, 1, 0),
     'tint':          ('normal_spec_tnt.sps', (.86, .86, .86), 'smooth', 512, .2, 0, 1, 0),
     'hair':          ('normal_spec_tnt.sps', (.78, .78, .78), 'hair', 512, .4, 0, 1, 0),
     'glass':         ('normal_spec_alpha.sps', (.80, .90, .90), 'smooth', 512, .05, 0, .25, 0),
     'uv_glow':       ('emissivestrong.sps', (.42, .22, 1.0), 'smooth', 512, .4, 0, 1, 6),
     'teal_glow':     ('emissivestrong.sps', (.03, .69, .63), 'smooth', 512, .4, 0, 1, 5),
-    'plaster':       ('normal_spec.sps', (.70, .68, .64), 'grain', 512, .85, 0, 1, 0),
+    'plaster':       ('normal_spec.sps', (.66, .645, .62), 'plaster', 1024, .85, 0, 1, 0),
+    'clay':          ('normal_spec.sps', (.40, .30, .245), 'plaster', 1024, .85, 0, 1, 0),
+    'oak':           ('normal_spec.sps', (.42, .26, .135), 'wood', 2048, .45, 0, 1, 0),
+    'tile':          ('normal_spec.sps', (.10, .30, .285), 'tile', 1024, .12, 0, 1, 0),
+    'velvet':        ('normal_spec.sps', (.30, .20, .16), 'velvet', 512, .95, 0, 1, 0),
     'charcoal':      ('normal_spec.sps', (.045, .048, .052), 'grain', 512, .7, 0, 1, 0),
-    'terrazzo':      ('normal_spec.sps', (.60, .58, .55), 'terrazzo', 1024, .18, 0, 1, 0),
+    'terrazzo':      ('normal_spec.sps', (.60, .58, .55), 'terrazzo', 2048, .18, 0, 1, 0),
     'mirror':        ('normal_spec.sps', (.42, .50, .53), 'smooth', 512, .02, 1, 1, 0),
     'rug':           ('normal_spec.sps', (.012, .16, .148), 'leather', 512, .98, 0, 1, 0),
     'leaf':          ('normal_spec.sps', (.035, .13, .045), 'grain', 512, .6, 0, 1, 0),
     'pane':          ('normal_spec_alpha.sps', (.75, .88, .88), 'smooth', 512, .02, 0, .10, 0),
+    'gold':          ('normal_spec.sps', (.72, .52, .28), 'brushed', 512, .22, 1, 1, 0),
+    'ring_glow':     ('emissivestrong.sps', (1.0, .97, .92), 'smooth', 512, .4, 0, 1, 4),
     'warm_glow':     ('emissivestrong.sps', (1.0, .90, .76), 'smooth', 512, .4, 0, 1, 3),
-    'fascia':        ('emissive.sps', (1, 1, 1), 'img:mlo_sign.png', 512, .4, 0, 1, 1.5),
-    'screen':        ('emissive.sps', (.75, .93, .91), 'screen', 1024, .2, 0, 1, 1.2),
+    'screen':        ('emissive.sps', (.75, .93, .91), 'screen', 512, .2, 0, 1, 1.2),
 }
 
 def noise(n, cells, seed):
@@ -63,6 +68,12 @@ def surface(kind, n):
         h = .6 * noise(n, 128, 7) + .4 * noise(n, 256, 13); return h * .35, .86 + .22 * h
     if kind == 'marble':
         v = np.abs(np.sin(2 * pi * (x + y) + 7 * noise(n, 4, 8) + 3 * noise(n, 8, 9))); vein = np.clip(1 - v * 4, 0, 1) ** 2 * noise(n, 8, 14); return fine * .02, 1 - .5 * vein
+    if kind == 'plaster': h = .5 * noise(n, 24, 30) + .3 * noise(n, 64, 31) + .2 * fine; return h * .22, .93 + .14 * noise(n, 12, 32)
+    if kind == 'velvet': h = noise(n, n // 2, 33); return h * .3, .82 + .3 * noise(n, 32, 34)
+    if kind == 'tile':   # slim vertical tiles with soft edges and small glaze differences
+        u, v = (x * 12) % 1, (y * 4 + (np.floor(x * 12) % 2) * .5) % 1; e = np.minimum(np.minimum(u, 1 - u) * .33, np.minimum(v, 1 - v)); g = e < .012
+        tone = np.random.default_rng(35).random((12, 5))[np.floor(x * 12).astype(int) % 12, np.floor(y * 4 + (np.floor(x * 12) % 2) * .5).astype(int) % 5]
+        return np.clip(e * 9, 0, 1) * .5, np.where(g, 1.9, .82 + .36 * tone)
     if kind == 'terrazzo':   # chips in several shades, and one grout line per metre
         a, b, c = noise(n, 64, 20), noise(n, 96, 21), noise(n, 48, 22); m = np.ones((n, n))
         m = np.where(a > .74, .62, m); m = np.where(b > .78, 1.25, m); m = np.where(c > .80, .42, m)
@@ -123,8 +134,9 @@ def material(name):
     nrm = np.stack([dx * 1.6, dy * 1.6, np.ones_like(h)], 2); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     gloss = np.clip((1 - rough) * (.85 + .3 * h), 0, 1) * 255; spec = np.clip(.25 + .6 * metal + .25 * (1 - rough), 0, 1) * 255 * np.ones_like(h)
     dds(TEX / f'nz_{name}.dds', alb, np.full_like(h, alpha * 255) if alpha < 1 else None)
-    dds(TEX / f'nz_{name}_n.dds', (nrm * .5 + .5) * 255)
-    dds(TEX / f'nz_{name}_s.dds', np.stack([spec, gloss, np.zeros_like(h)], 2))
+    half = (lambda t: t.reshape(size // 2, 2, size // 2, 2, 3).mean((1, 3))) if size == 2048 else (lambda t: t)   # detail maps at half size: the colour map carries the sharpness
+    dds(TEX / f'nz_{name}_n.dds', half((nrm * .5 + .5) * 255))
+    dds(TEX / f'nz_{name}_s.dds', half(np.stack([spec, gloss, np.zeros_like(h)], 2)))
     m = bpy.data.materials.new(f'nz_{name}'); m.use_nodes = True; m['shader'] = shader
     nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     img = nt.nodes.new('ShaderNodeTexImage'); img.image = bpy.data.images.load(str(TEX / f'nz_{name}.dds')); img.image.filepath = f'//textures/nz_{name}.dds'
@@ -232,7 +244,8 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
         tris[lod] = sum(len(p.vertices) - 2 for p in low.polygons)
     co = np.array([v.co for v in me.vertices]); lo, up = co.min(0), co.max(0)
     boxes = []
-    if spec['col'] == 'box': boxes = [(lo, up)]
+    if spec['col'] == 'door': boxes = [(np.array([.03, -.03, -1.25]), np.array([1.12, .03, 1.25]))]
+    elif spec['col'] == 'box': boxes = [(lo, up)]
     elif spec['col'] == 'multi':   # one box per third of the height, tight to what is there
         for z0, z1 in zip(np.linspace(lo[2], up[2], 4)[:-1], np.linspace(lo[2], up[2], 4)[1:]):
             s = co[(co[:, 2] >= z0 - .02) & (co[:, 2] <= z1 + .02)]

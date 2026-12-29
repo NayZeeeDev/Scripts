@@ -57,5 +57,5 @@ end
 for name, key in pairs({ use = Config.Keys.use, alt = Config.Keys.alt, back = Config.Keys.back }) do
     RegisterCommand('+nzsalon_' .. name, function() press(name) end, false)
     RegisterCommand('-nzsalon_' .. name, function() end, false)
-    RegisterKeyMapping('+nzsalon_' .. name, ('%s: %s'):format(Config.Brand.name, ({ use = 'use', alt = 'second action', back = 'put back' })[name]), 'keyboard', key)
+    RegisterKeyMapping('+nzsalon_' .. name, ('%s: %s'):format(Config.Name, ({ use = 'use', alt = 'second action', back = 'put back' })[name]), 'keyboard', key)
 end

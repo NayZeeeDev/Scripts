@@ -1,13 +1,13 @@
 Sim.custom = true
 local sv = boot(); local c = join(sv, 1, 'Ana', true)
 openSalon(sv, 1)
-local cl = walkIn(sv, 'nails', { shape = 'almond', polish = 'coral', length = 16 })
+local cl = walkIn(sv, 'nails', { shape = 'almond', polish = 'coral', length = 16, addons = { 'oil' } })
 local f = c.Nails.frames(cl.net)
 for i = 1, 10 do if i ~= 1 and i ~= 6 then check(f[i].nor.z > 0.9, 'nail ' .. i .. ' faces up when the palm is down') else check(f[i].nor.z > 0.4, 'thumb nail ' .. i .. ' faces up and out') end end
 local across = f[8].p - f[3].p; local function side(n) return n.x * across.x + n.y * across.y end
 check(side(f[1].nor) * side(f[6].nor) < 0, 'thumb nails mirror each other')
 tp(1, at(sv, 'waiting', cl.seat)); press(1, 'See what they want')
-assert(Sim.untilTrue(function() return c.last.consult end, 5000), 'no consult panel'); eq(c.last.consult.req.length, 16, 'consult shows the target length')
+assert(Sim.untilTrue(function() return c.last.consult end, 5000), 'no consult panel'); eq(c.last.consult.items[1].req.length, 16, 'consult shows the target length')
 local before = bankOf(1)
 assert(Sim.page(1, 'consult:accept', { id = cl.id }).ok, 'accept failed')
 refused(1, 'nails:step', { step = 3 }, 'skipping to step 3')
@@ -55,7 +55,7 @@ for i = 1, 10 do
 end
 refused(1, 'nails:cut', { i = 1, len = 9 }, 'cutting the same tip twice')
 assert(step(6), 'step 5 did not close'); print('ok  step 5')
-refused(1, 'nails:grab', { polish = 'coral' }, 'taking polish from across the room')
+tp(1, at(sv, 'waiting', 1)); refused(1, 'nails:grab', { polish = 'coral' }, 'taking polish from across the room')
 tp(1, at(sv, 'polishWall')); press(1, 'Pick a polish')
 Sim.untilTrue(function() return c.last.polishPick end, 3000)
 sv.S.stock.polish_coral.uses = 1
@@ -69,12 +69,14 @@ c.bot.wheel = 12   -- 36 degrees: almond
 for _ = 1, 30 do Sim.step(16) end
 mode = sweep()
 for i = 1, 10 do cur = i; Sim.untilTrue(function() return s.nails[i].angle end, 3000) end
+assert(Sim.untilTrue(function() return c.last.svc and c.last.svc.title == 'Cuticle oil' end, 20000), 'no oil step: ' .. (Sim.errors[1] or ''))
+for i = 1, 10 do cur = i; Sim.untilTrue(function() return c.last.results end, 800) end
 assert(Sim.untilTrue(function() return c.last.results end, 20000), 'no results: ' .. (Sim.errors[1] or '')); running = false
 local r = c.last.results
 check(r.score >= 95, 'careful work scores ' .. r.score); eq(#r.detail.nails, 10, 'ten nails graded'); check(r.tip > 0, 'tip of $' .. r.tip)
-eq(bankOf(1), before - 50 + r.gross + r.tip, 'owner keeps the full price and tip, in the bank')
-eq(r.gross, sv.Logic.gross(180, r.score), 'pay follows the grade')
-eq(sv.S.shift.served, 1, 'one served'); eq(Sim.sql('scalar', 'SELECT COUNT(*) FROM nz_salon_log'), 1, 'logged')
+eq(bankOf(1), before - 50 + r.gross + r.tip + (r.bought and r.bought.price or 0), 'owner keeps the full price and tip, in the bank')
+eq(r.gross, sv.Logic.gross(195, r.score), 'pay follows the grade')
+eq(sv.S.shift.served, 1, 'one served'); eq(Sim.sql('scalar', 'SELECT COUNT(*) FROM nz_salon_log WHERE kind = "nails"'), 1, 'logged')
 check(Sim.sql('scalar', 'SELECT manicure FROM nz_salon_staff') > 30, 'manicure skill rose')
 refused(1, 'svc:finish', nil, 'being paid twice')
 check(Sim.untilTrue(function() return Sim.ents[cl.net] == nil end, 90000, 50), 'client walks out and is removed')

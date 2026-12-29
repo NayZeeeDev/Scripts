@@ -10,6 +10,20 @@ if kind == 'auto' then
 end
 Bridge.kind = kind
 
+--- Put an item in a player's inventory. False if there is nowhere to put it or
+--- the item does not exist, so the caller can give the money back.
+function Bridge.giveItem(src, item)
+    if running('ox_inventory') then
+        return exports.ox_inventory:CanCarryItem(src, item, 1) and exports.ox_inventory:AddItem(src, item, 1) and true or false
+    elseif kind == 'qb' or kind == 'qbx' then
+        if running('qb-inventory') then return exports['qb-inventory']:AddItem(src, item, 1) == true end
+    elseif kind == 'esx' then
+        local p = exports.es_extended:getSharedObject().GetPlayerFromId(src)
+        if p and p.canCarryItem(item, 1) then p.addInventoryItem(item, 1); return true end
+    end
+    return false
+end
+
 if kind == 'qbx' or kind == 'qb' then
     local QB = kind == 'qb' and exports['qb-core']:GetCoreObject() or nil
     local function player(src)

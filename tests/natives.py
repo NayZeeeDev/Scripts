@@ -10,7 +10,7 @@ mods = pathlib.Path(sys.argv[1]) / '@citizenfx'
 LUA = set('''print type tostring tonumber pairs ipairs next select error pcall assert setmetatable getmetatable require
 CreateThread Wait SetTimeout RegisterNetEvent AddEventHandler TriggerEvent TriggerServerEvent TriggerClientEvent
 TriggerLatentServerEvent TriggerLatentClientEvent RegisterNUICallback RegisterCommand vector2 vector3 vector4 joaat Player Entity
-AddStateBagChangeHandler SendNUIMessage VALUES NULLIF'''.split())
+AddStateBagChangeHandler SendNUIMessage'''.split())
 
 def params(s):
     """Split a parameter or argument list at top-level commas."""
@@ -55,7 +55,7 @@ for side, paths in files.items():
     for p, t in texts.items():
         for m in re.finditer(r'(?<![\w.:])([A-Z]\w+)\(', t):
             n = m[1]
-            if n in LUA or n in own: continue
+            if n in LUA or n in own or n.isupper() or re.fullmatch(r'[A-Z_]+', n): continue   # SQL functions are all capitals
             seen.add(n)
             line = t[:m.start()].count('\n') + 1
             if n not in natives[side]:

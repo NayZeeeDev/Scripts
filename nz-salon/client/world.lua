@@ -16,6 +16,10 @@ local FURNITURE = {   -- layout key, prop, offset { right, forward, up, heading 
     { 'waiting', 'lounge_seat', { 0, 0, 0, 0 } },
     { 'colourShelf', 'colour_shelf', { 0, 0, 1.15, 0 } },
     { 'polishWall', 'polish_shelf', { 0, 0, 1.15, 0 } },
+    { 'retail', 'retail_shelf', { 0, 0, 1.15, 0 } },
+    { 'beds', 'bed', { 0, 0, 0, 0 } },
+    { 'beds', 'nail_chair', { 0, -1.38, 0, 0 } },
+    { 'booth', 'ring_light', { 0, 1.75, 0, 180 } },
 }
 
 local function add(name, p, off)
@@ -34,14 +38,19 @@ local function each(key, fn)
 end
 
 -- Shelves ----------------------------------------------------------------------------
-local ROWS = { dye = { 7, 6 }, polish = { 6, 6 } }
+local ROWS = { dye = { 7, 6 }, polish = { 6, 6 }, retail = { 3, 3 } }
+local SHELF = { dye = 'colourShelf', polish = 'polishWall', retail = 'retail' }
+local MODEL = { dye = 'dye_bottle', polish = 'polish_bottle', retail = 'retail_product' }
 
---- Where bottle number n of a kind stands: two rows, left to right.
+--- Where bottle number n of a kind stands: from the layout, or two rows worked
+--- out from the shelf in an interior of your own.
 function World.slot(kind, n)
+    local slots = Config.MLO.enabled and C.layout.slots
+    if slots then return slots[kind][n] end
     local rows = ROWS[kind]
     local row = n <= rows[1] and 1 or 2
     local col = row == 1 and n or n - rows[1]
-    local p = C.layout[kind == 'dye' and 'colourShelf' or 'polishWall']
+    local p = C.layout[SHELF[kind]]
     return Logic.offset(p, ((rows[row] + 1) / 2 - col) * 0.13, 0.09, row == 1 and 1.42 or 1.10)
 end
 
@@ -57,8 +66,7 @@ function World.syncBottles()
             if b and b.o then DeleteEntity(b.o) end
             local at, o = World.slot(p.kind, p.slot), nil
             if level >= 0 then
-                local dye = p.kind == 'dye'
-                o = Props.spawn(dye and 'dye_bottle' or 'polish_bottle', at, at.w, p.slot - 1, dye and level or nil)
+                o = Props.spawn(MODEL[p.kind], at, at.w, p.slot - 1, p.kind == 'dye' and level or nil)
                 if o then FreezeEntityPosition(o, true) end
             end
             World.bottles[p.id] = { o = o, level = level, at = at, p = p }
@@ -185,13 +193,14 @@ function World.update(dist)
         World.near = near
         if near then CreateThread(build) else clear() end
     end
-    World.drawNear = dist < Config.Radius.draw + 6.0
+    World.drawNear = dist < Config.Radius.draw + 8.0
     if World.drawNear and not drawing then
         drawing = true
         CreateThread(function()
             while World.drawNear do
                 drawSign(); drawPiles()
-                if #(GetFinalRenderedCamCoord() - V.of(C.layout.colourShelf)) < 6.0 or #(GetFinalRenderedCamCoord() - V.of(C.layout.polishWall)) < 6.0 then drawLevels() end
+                local cam = GetFinalRenderedCamCoord()
+                if #(cam - V.of(C.layout.colourShelf)) < 6.0 or #(cam - V.of(C.layout.polishWall)) < 6.0 or #(cam - V.of(C.layout.retail)) < 5.0 then drawLevels() end
                 Wait(0)
             end
             drawing = false
@@ -217,7 +226,7 @@ Interact.add(function()
                 if Call('box:store') then Toast('Stock room filled.', 'good') end
             end }
         else
-            local spot = p.kind == 'dye' and L.colourShelf or L.polishWall
+            local spot = L[SHELF[p.kind]]
             local back = function() Call('stock:return') end
             if carry.kind == 'empty' then
                 out[#out + 1] = { p = L.bin, r = 1.8, tag = 'Bottles', title = 'Throw the empty bottle away', sub = p.name, use = function()
@@ -274,8 +283,7 @@ AddStateBagChangeHandler('nzCarry', nil, function(bag, _, v)
             if mine then Anim(ped, 'carry') end
         else
             local p = Logic.products[v.product]
-            if p.kind == 'dye' then held[bag] = Props.hold(ped, 'dye_bottle', p.slot - 1, v.kind == 'empty' and 0 or 5)
-            else held[bag] = Props.hold(ped, 'polish_bottle', p.slot - 1) end
+            held[bag] = Props.hold(ped, MODEL[p.kind], p.slot - 1, p.kind == 'dye' and (v.kind == 'empty' and 0 or 5) or nil)
         end
     end)
 end)

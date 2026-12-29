@@ -8,8 +8,17 @@ local function installTables()
     end
 end
 
+--- Columns added after the first release, for databases that already exist.
+local function addColumn(tbl, column, definition)
+    local have = MySQL.scalar.await('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', { tbl, column })
+    if have == 0 then MySQL.query.await(('ALTER TABLE `%s` ADD COLUMN `%s` %s'):format(tbl, column, definition)) end
+end
+
 function S.start()
-    if Config.AutoInstallSQL then installTables() end
+    if Config.AutoInstallSQL then
+        installTables()
+        addColumn('nz_salon_staff', 'esthetics', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER `manicure`')
+    end
     MySQL.insert.await('INSERT IGNORE INTO nz_salon (id) VALUES (1)')
     local row = MySQL.single.await('SELECT * FROM nz_salon WHERE id = 1')
     S.owner, S.ownerName, S.ratingSum, S.ratingCount = row.owner, row.owner_name, row.rating_sum + 0.0, row.rating_count
@@ -72,7 +81,7 @@ function S.leave(src)
     elseif b then
         S.refundBooking(src)
     end
-    S.names[src], S.tippable[src], S.looks[id] = nil, nil, nil
+    S.names[src], S.tippable[src], S.reveal[src], S.looks[id] = nil, nil, nil, nil
     S.rehost(src)
 end
 AddEventHandler('playerDropped', function() S.leave(source) end)
@@ -80,7 +89,7 @@ AddEventHandler('playerDropped', function() S.leave(source) end)
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     for cust, b in pairs(S.bookings) do
-        if b.identifier and S.ids[cust] then Bridge.add(cust, b.price, 'salon-refund') end
+        if b.identifier and S.ids[cust] then Bridge.add(cust, b.held, 'salon-refund') end
     end
     for _, c in pairs(S.clients) do
         local e = c.net and NetworkGetEntityFromNetworkId(c.net)

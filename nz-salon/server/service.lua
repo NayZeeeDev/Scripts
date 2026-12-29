@@ -1,13 +1,17 @@
 -- A service in progress. The client reports single actions (this snip, that
 -- nail); lengths, colours, scores and money are all kept and worked out here.
 
-local function begin(src, kind, req, who)
+local STATION = { cut = 'chairs', dye = 'chairs', nails = 'desks', lash = 'beds', facial = 'beds' }
+
+--- item: { kind, req, price }. The price may already carry a discount.
+local function begin(src, item, who)
+    local kind, req = item.kind, item.req
     local s = {
-        src = src, kind = kind, req = req, price = Logic.price(kind, req), started = GetGameTimer(), stepAt = GetGameTimer(),
+        src = src, kind = kind, req = req, price = item.price, factor = item.price / Logic.price(kind, req), done = {}, started = GetGameTimer(), stepAt = GetGameTimer(),
         step = kind == 'dye' and 'wash' or 1, net = who.net, client = who.client, customer = who.customer,
         hair = who.hair, rgb = who.rgb, level = S.levelFor(src, kind),
     }
-    s.stationKind = kind == 'nails' and 'desks' or 'chairs'
+    s.stationKind = STATION[kind]
     s.station = S.takeStation(s.stationKind)
     if not s.station then return nil, 'Every station is taken. Wait for one to free up.' end
     if kind == 'dye' then
@@ -18,7 +22,11 @@ local function begin(src, kind, req, who)
         s.nails = {}
         for i = 1, 10 do s.nails[i] = { len = math.random(Config.Nails.tip[1], Config.Nails.tip[2]) } end
     elseif kind == 'dye' then
-        s.mix, s.strands = {}, 0
+        s.mix, s.strands, s.foils = {}, 0, {}
+    elseif kind == 'lash' then
+        s.brows, s.lift, s.tint = {}, {}, {}
+    elseif kind == 'facial' then
+        s.quality = {}
     end
     S.sessions[src] = s
     return s
@@ -36,16 +44,38 @@ function S.sessionView(s, name)
     }
 end
 
-RPC.on('client:accept', { staff = true, near = 'waiting' }, function(src, d)
+RPC.on('client:accept', { staff = true }, function(src, d)
     local c = S.clients[d.id]
+    if not S.near(src, 'waiting') and not S.near(src, 'reception') then return nil, 'You are too far away.' end
     if not c or c.status ~= 'waiting' then return nil, 'They have already left.' end
     if S.sessions[src] then return nil, 'You are already with a client.' end
     if S.carry[src] or S.vac.holder == src then return nil, 'Empty your hands first.' end
-    local s, err = begin(src, c.kind, c.req, { net = c.net, client = c.id, hair = { table.unpack(c.hair) }, rgb = c.look.rgb })
+    local s, err = begin(src, c.items[1], { net = c.net, client = c.id, hair = { table.unpack(c.hair) }, rgb = c.look.rgb })
     if not s then return nil, err end
-    c.status, c.seat, c.host = 'service', nil, src
+    c.status, c.seat, c.host, c.next = 'service', nil, src, 2
     S.pushClients()
     return S.sessionView(s, c.name)
+end)
+
+--- The next service of a bundle, with the same stylist.
+RPC.on('svc:next', { staff = true }, function(src)
+    if S.sessions[src] then return nil, 'You are already with a client.' end
+    for _, c in pairs(S.clients) do
+        if c.status == 'between' and c.host == src then
+            local s, err = begin(src, c.items[c.next], { net = c.net, client = c.id, hair = { table.unpack(c.hair) }, rgb = c.look.rgb })
+            if not s then return nil, err end
+            c.status, c.next = 'service', c.next + 1
+            return S.sessionView(s, c.name)
+        end
+    end
+    for cust, b in pairs(S.bookings) do
+        if b.status == 'between' and b.stylist == src then
+            local s, err = S.beginBooking(src, cust, b)
+            if not s then return nil, err end
+            return S.sessionView(s, b.name)
+        end
+    end
+    return nil, 'They have already left.'
 end)
 
 local function current(src, kind, step)
@@ -96,6 +126,15 @@ RPC.on('nails:step', {}, function(src, d)
     return { step = s.step }
 end)
 
+RPC.on('nails:oil', {}, function(src)
+    local s = current(src, 'nails', 8)
+    if not s then return nil end
+    for i = 1, 10 do if not s.nails[i].angle then return nil, 'File every nail first.' end end
+    if tooFast(s, Config.MinTime.nails[8] + Config.MinTime.oil) then return nil, 'That was too quick. Take your time.' end
+    s.done.oil = true
+    return true
+end)
+
 -- Haircut --------------------------------------------------------------------
 local function addPile(s)
     if #S.piles >= Config.Mess.maxPiles then return end
@@ -126,6 +165,16 @@ RPC.on('hair:snip', {}, function(src, d)
     return { hair = s.hair }
 end)
 
+--- Styled finish: quality is how well the heat was kept moving, 0 to 1.
+RPC.on('hair:finish', {}, function(src, d)
+    local s = current(src, 'cut')
+    if not s or not Logic.find(Config.Finishes, d.style) or not Logic.num(d.quality) then return nil end
+    if tooFast(s, Config.MinTime.cut + Config.MinTime.finish) then return nil, 'That was too quick. Take your time.' end
+    s.finish = { style = d.style, quality = Logic.clamp(d.quality, 0, 1) }
+    s.done.finish = true
+    return true
+end)
+
 -- Colour ---------------------------------------------------------------------
 RPC.on('dye:washed', { near = 'basins', dist = 6.0 }, function(src)
     local s = current(src, 'dye', 'wash')
@@ -133,6 +182,24 @@ RPC.on('dye:washed', { near = 'basins', dist = 6.0 }, function(src)
     if tooFast(s, Config.MinTime.wash) then return nil, 'Rinse it properly first.' end
     advance(s, 'mix')
     return true
+end)
+
+RPC.on('dye:mask', { near = 'basins', dist = 6.0 }, function(src)
+    local s = current(src, 'dye', 'mix')
+    if not s or s.done.mask then return nil end
+    if elapsed(s) < Config.MinTime.mask then return nil, 'Work it through first.' end
+    s.done.mask = true
+    return true
+end)
+
+RPC.on('dye:foil', {}, function(src, d)
+    local s = current(src, 'dye', 'paint')
+    if not s or not Logic.wants(s.req, 'foils') or not Logic.int(d.i, 1, Config.Foils) then return nil end
+    s.foils[d.i] = true
+    local n = 0
+    for i = 1, Config.Foils do if s.foils[i] then n = n + 1 end end
+    if n == Config.Foils then s.done.foils = true end
+    return { placed = n }
 end)
 
 local function measures(mix) local n = 0; for _, c in pairs(mix) do n = n + c end; return n end
@@ -176,6 +243,43 @@ RPC.on('dye:lock', {}, function(src)
     return { rgb = s.whisked }
 end)
 
+-- Lash and brow ----------------------------------------------------------------
+RPC.on('lash:step', {}, function(src, d)
+    local s = current(src, 'lash', d.step)
+    if not s then return nil end
+    if tooFast(s, Config.MinTime.lash[s.step]) then return nil, 'That was too quick. Take your time.' end
+    if s.step == 1 then
+        if type(d.brows) ~= 'table' then return nil end
+        for i = 1, 6 do
+            local p = d.brows[i]
+            if type(p) ~= 'table' or not Logic.num(p[1]) or not Logic.num(p[2]) then return nil, 'Set all six points.' end
+            s.brows[i] = { Logic.clamp(p[1], 0, 80), Logic.clamp(p[2], 0, 80) }
+        end
+    elseif s.step == 2 then
+        if type(d.lift) ~= 'table' or not Logic.num(d.lift[1]) or not Logic.num(d.lift[2]) then return nil end
+        s.lift = { Logic.clamp(d.lift[1], -50, 50), Logic.clamp(d.lift[2], -50, 50) }
+    else
+        if type(d.tint) ~= 'table' then return nil end
+        for i = 1, 2 do
+            local t = d.tint[i]
+            if type(t) ~= 'table' or not Logic.num(t[1]) or not Logic.num(t[2]) then return nil end
+            s.tint[i] = { Logic.clamp(t[1], 0, 1), Logic.clamp(t[2], 0, 1) }
+        end
+    end
+    advance(s, s.step + 1)
+    return { step = s.step }
+end)
+
+-- Facial -------------------------------------------------------------------------
+RPC.on('facial:step', {}, function(src, d)
+    local s = current(src, 'facial', d.step)
+    if not s or not Logic.num(d.quality) then return nil end
+    if tooFast(s, Config.MinTime.facial[s.step]) then return nil, 'That was too quick. Take your time.' end
+    s.quality[s.step] = Logic.clamp(d.quality, 0, 1)
+    advance(s, s.step + 1)
+    return { step = s.step }
+end)
+
 -- Finishing ------------------------------------------------------------------
 local function release(s)
     S.freeStation(s.stationKind, s.station)
@@ -185,7 +289,9 @@ end
 --- What the finished service leaves behind on the person in the chair.
 local function resultLook(s)
     if s.kind == 'cut' then return { hair = { cut = s.req.cut } } end
-    if s.kind == 'dye' then return { hair = { rgb = s.whisked } } end
+    if s.kind == 'dye' then return { hair = { rgb = s.whisked, foils = s.done.foils or false } } end
+    if s.kind == 'lash' then return { brow = s.req.brow } end
+    if s.kind == 'facial' then return { boost = Config.FacialBoost.minutes } end
     -- One persistent set of nails: the average file angle decides the shape kept.
     local sum, len = 0, 0
     for i = 1, 10 do sum = sum + (s.nails[i].angle or 0); len = len + s.nails[i].len end
@@ -201,34 +307,45 @@ local function complete(s, score, detail)
     S.sessions[src] = nil
     local c = s.client and S.clients[s.client]
     local patience, clean = c and c.patience or 100, S.cleanliness()
-    local gross = Logic.gross(s.price, score)
-    local tip = c and Logic.tip(s.price, score, patience, s.level, clean) or 0
+    -- Add-ons that were asked for but not done are not charged.
+    local price = Logic.round(Logic.price(s.kind, s.req, s.done) * s.factor)
+    local gross = Logic.gross(price, score)
+    local tip = c and Logic.tip(price, score, patience, s.level, clean) or 0
+    if s.finish then tip = Logic.round(tip * (1 + Config.Pay.finishTip * s.finish.quality)) end
+    if s.done.mask and not Logic.wants(s.req, 'mask') then tip = Logic.round(tip * (1 + Config.Pay.maskTip)) end
     local percent = S.percentFor(src)
     local mine, owners = Logic.split(gross, percent)
     S.credit(id, mine + tip, 'salon-service')
     S.credit(S.owner, owners, 'salon-owner-cut')
-    if s.customer then S.finishBooking(s, gross, score, detail, resultLook(s)) end
+    local look, more = resultLook(s), false
+    if s.customer then more = S.finishBooking(s, gross, score, detail, look) end
     S.rate(Logic.stars(score, patience, clean))
     if S.shift then S.shift.revenue = S.shift.revenue + gross + tip; S.shift.served = S.shift.served + 1 end
     S.pushShift()
     S.addSkill(src, s.kind, score)
     MySQL.insert('INSERT INTO nz_salon_log (stylist, customer, kind, score, gross, tip, stylist_cut, owner_cut) VALUES (?, NULLIF(?, \'\'), ?, ?, ?, ?, ?, ?)',
         { id, s.customer and S.ids[s.customer] or '', s.kind, score, gross, tip, mine, owners })
+    local bought
     if c then
-        local look = resultLook(s)
         if look.hair then
             c.look.cut, c.look.rgb = look.hair.cut or c.look.cut, look.hair.rgb or c.look.rgb
+            c.look.foils = look.hair.foils or c.look.foils
+            if look.hair.cut then local L = Logic.find(Config.Cuts, look.hair.cut).len; c.hair = { L[1], L[2], L[3] } end
             S.setPedState(c.net, 'nzHair', nil)
             S.setPedState(c.net, 'nzLook', c.look)
-        else
+        elseif look.nails then
             S.setPedState(c.net, 'nzNails', look.nails)
+        elseif look.boost then
+            c.patience = math.min(100, c.patience + Config.FacialBoost.moodForWalkIns)
         end
-        SetTimeout(9000, function() S.sendAway(c); release(s) end)
-    else
-        SetTimeout(9000, function() release(s) end)
+        more = c.items[c.next] ~= nil
+        if more then c.status, c.since = 'between', GetGameTimer() else bought = S.walkInBuys(src, score) end
+    end
+    if more then release(s) else
+        SetTimeout(9000, function() if c then S.sendAway(c) end; release(s) end)
     end
     return { kind = s.kind, req = s.req, score = score, letter = Logic.letter(score), detail = detail, gross = gross, earned = mine, tip = tip,
-        total = mine + tip, percent = percent, level = S.levelFor(src, s.kind) }
+        total = mine + tip, percent = percent, level = S.levelFor(src, s.kind), finish = s.finish and s.finish.style, bought = bought, more = more }
 end
 
 RPC.on('svc:finish', {}, function(src, d)
@@ -240,6 +357,12 @@ RPC.on('svc:finish', {}, function(src, d)
         for i = 1, 10 do if not s.nails[i].angle then return nil, 'File every nail first.' end end
         if tooFast(s, Config.MinTime.nails[8]) then return nil, 'That was too quick. Take your time.' end
         return complete(s, Logic.gradeNails(s.req, s.nails, s.polish))
+    elseif s.kind == 'lash' then
+        if s.step ~= 4 then return nil, 'The treatment is not finished.' end
+        return complete(s, Logic.gradeLash(s.req.brow, s.brows, s.lift, s.tint))
+    elseif s.kind == 'facial' then
+        if s.step ~= #Config.FacialSteps + 1 then return nil, 'The treatment is not finished.' end
+        return complete(s, Logic.gradeFacial(s.quality))
     elseif s.kind == 'cut' then
         if tooFast(s, Config.MinTime.cut) then return nil, 'You have only just started.' end
         return complete(s, Logic.gradeCut(s.req.cut, s.hair))
@@ -274,7 +397,7 @@ end)
 -- a customer can only ever be moved to a station of this salon.
 RegisterNetEvent('nz_salon:pose', function(key, basin, seat)
     local s = S.sessions[source]
-    if not s or not s.customer or (key ~= 'hands' and key ~= 'lie' and key ~= 'seat') then return end
+    if not s or not s.customer or (key ~= 'hands' and key ~= 'lie' and key ~= 'seat' and key ~= 'bed') then return end
     local p
     if basin == 'basin' and s.basin then p = S.layout.basins[s.basin]
     else p = S.layout[s.stationKind][s.station] end

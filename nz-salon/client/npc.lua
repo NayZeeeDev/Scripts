@@ -43,7 +43,7 @@ RegisterNetEvent('nz_salon:npc:leave', function(net)
     ClearPedTasks(ped)
     Wait(1200)
     local a, b = doorway(false)
-    if #(GetEntityCoords(ped) - V.of(C.layout.entrance)) > 6.0 then WalkIn(ped, a, 15000) else WalkTo(ped, a, 15000) end
+    if #(GetEntityCoords(ped) - V.of(C.layout.entrance)) > 6.0 then WalkIn(ped, { a }) else WalkTo(ped, a, 15000) end
     WalkTo(ped, b, 6000)
     WalkTo(ped, C.layout.clientExit, 18000)
     if DoesEntityExist(ped) and Control(ped) then DeleteEntity(ped) end

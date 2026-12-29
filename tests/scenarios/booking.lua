@@ -16,7 +16,7 @@ tp(1, sv.Logic.offset(at(sv, 'chairs', 1), 0, -0.85)); assert(Sim.untilTrue(func
 for i, l in ipairs({ 42, 46, 30 }) do assert(call(1, 'hair:snip', { s = i, len = l })) end
 Sim.untilTrue(function() return false end, 5000); a.bot.press[191] = true; a.Haircut = a.Haircut
 aim(a, a.Hair.frame(Sim.players[2].ped).top - Sim.vec(0, 0, 0.1)); a.bot.click = true
-local f = a.Hair.frame(Sim.players[2].ped); aim(a, f.top + f.back * 0.04 - Sim.vec(0, 0, 0.28)); a.bot.click = true; Sim.untilTrue(function() return false end, 400); a.bot.press[191] = true
+local f = a.Hair.frame(Sim.players[2].ped); aim(a, f.top + f.back * 0.04 - Sim.vec(0, 0, 0.28)); a.bot.click = true; Sim.untilTrue(function() return false end, 400); a.bot.press[191] = true; finishPass(1, nil)
 assert(Sim.untilTrue(function() return a.last.results and b.last.results end, 20000), 'no results: ' .. (Sim.errors[1] or ''))
 local s, c = a.last.results, b.last.results
 check(s.score < 80 and s.score > 50, 'a short right side scores ' .. s.score); eq(c.paid, sv.Logic.gross(260, s.score), 'customer pays by grade'); eq(bankOf(2), 1000 - c.paid, 'the rest is returned')

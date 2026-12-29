@@ -237,7 +237,7 @@ function Manicure.run(s)
     client.w = st.desk.w + 180.0
     CreateThread(function()   -- your client walks over while you do
         local ped = Svc.ped()
-        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Logic.offset(client, 0.0, -0.73), 14000) end
+        if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Route.desks(st.desk)) end
         s.arrived = true
     end)
     Svc.goTo(Logic.offset(st.desk, 0.0, -0.9), ('Meet %s at nail table %d'):format(s.name, s.station), 'Backspace twice cancels the service')
@@ -268,6 +268,16 @@ function Manicure.run(s)
     tableView()
     step(s, 7); fill(s, 'paint', 'polish_brush', Config.Nails.holdPaint); done(7)
     step(s, 8); file(s)
+    if Logic.wants(s.req, 'oil') then
+        Svc.hud({ step = 8, steps = 8, title = 'Cuticle oil', hint = 'Hold left click on each cuticle', strip = false })
+        for i = 1, 10 do st.nails[i].oil = 0.0 end
+        fill(s, 'oil', 'cuticle_oil', 0.4)
+        for _ = 1, 12 do
+            local ok, err = Call('nails:oil', nil, true)
+            if ok or not err then break end
+            Svc.check(); Wait(700)
+        end
+    end
 end
 
 function Manicure.cleanup()

@@ -74,9 +74,8 @@ end
 function Svc.start(s)
     Svc.active = s
     last = {}
-    local names = { cut = 'Haircut', dye = 'Hair colour', nails = 'Manicure' }
-    UI.send('svcOpen', { kind = s.kind, req = s.req, name = s.name, label = names[s.kind], patience = s.patience, decay = s.decay })
-    local run = ({ cut = Haircut, dye = Dye, nails = Manicure })[s.kind]
+    UI.send('svcOpen', { kind = s.kind, req = s.req, name = s.name, patience = s.patience, decay = s.decay })
+    local run = ({ cut = Haircut, dye = Dye, nails = Manicure, lash = Lash, facial = Facial })[s.kind]
     local ok, result = pcall(function()
         local r = run.run(s)
         while not r do   -- "too quick" and distance errors can be retried
@@ -94,6 +93,7 @@ function Svc.start(s)
     local me = PlayerPedId()
     FreezeEntityPosition(me, false)
     ClearPedTasks(me)
+    UI.send('finishPick', nil)
     Svc.active, C.busy = nil, false
     UI.send('svcClose')
     if ok and result then
@@ -107,7 +107,12 @@ function Svc.start(s)
     end
 end
 
-UI.on('results:close', function() C.busy = false; UI.focus(false) end)
+--- "Next service" on the results of one part of a bundle, or just closing them.
+UI.on('results:close', function(d)
+    C.busy = false
+    UI.focus(false)
+    if d.next then CreateThread(function() local s = Call('svc:next'); if s then Svc.start(s) end end) end
+end)
 RegisterNetEvent('nz_salon:svc:stop', function(why)
     if Svc.active then Svc.active.stopped = true end
     UI.focus(false)
@@ -124,9 +129,9 @@ RegisterNetEvent('nz_salon:book:start', function(b)
     C.busy = true
     Interact.refresh()
     UI.send('chair', { stylist = b.stylist, kind = b.kind })
-    local point = b.kind == 'nails' and C.layout.desks[b.station] or C.layout.chairs[b.station]
-    local side = b.kind == 'nails' and Logic.offset(point, 0.0, 1.45) or Logic.offset(point, 0.85, 0.0)
-    WalkIn(PlayerPedId(), side, 15000, function() return customer == b end)
+    if b.first then CreateThread(function() Booth.before() end) end
+    local kind = ({ cut = 'chairs', dye = 'basins', nails = 'desks', lash = 'beds', facial = 'beds' })[b.kind]
+    WalkIn(ped, Route[kind](C.layout[kind][b.kind == 'dye' and b.basin or b.station]), function() return customer == b end)
 end)
 
 RegisterNetEvent('nz_salon:pose', function(key, point, seat)
@@ -148,6 +153,8 @@ end)
 RegisterNetEvent('nz_salon:book:done', function(r)
     standUp()
     if r.look.hair then Looks.applyHair(PlayerPedId(), r.look.hair, true) end
+    if r.look.brow then Looks.applyHair(PlayerPedId(), { brow = r.look.brow }, true) end
+    if r.look.boost then Facial.boost(r.look.boost) end
     C.busy = true
     r.customer = true
     UI.send('results', r)

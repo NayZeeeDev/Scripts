@@ -6,9 +6,9 @@ which = sys.argv[-1]
 bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_props.blend'))
 sc = bpy.context.scene
 roots = [o for o in sc.objects if o.type == 'EMPTY']
-FIX = ('shelf', 'vac_', 'sign', 'box', 'uv_lamp', 'bowl', 'hair', 'tip_tray')
+FIX = ('shelf', 'vac_', 'sign', 'box', 'uv_lamp', 'bowl', 'hair_', 'tip_tray', 'door', 'dryer', 'scale')
 def kind(o):
-    if o['flags'] == 'furniture': return 'furniture'
+    if o['flags'] in ('furniture', 'door'): return 'furniture'
     return 'fixtures' if any(k in o.name for k in FIX) else 'tools'
 def size(o):
     m = next(c for c in o.children if c.name.endswith('_high')).data

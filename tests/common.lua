@@ -7,13 +7,15 @@ function bankOf(src) return Sim.sql('scalar', 'SELECT bank FROM nz_salon_wallet 
 function boot()
     local sv = Sim.server()
     Sim.load(sv, Sim.files.shared); Sim.load(sv, Sim.files.server)
+    Sim.floor = sv.Config.MLO.z
+    sv.Config.RetailSale.npcChance = 0   -- scenarios that check exact money switch this on themselves
     sv.CreateThread(sv.S.start)
     assert(Sim.untilTrue(function() return sv.S.ready end, 20000), 'server did not start: ' .. (Sim.errors[1] or ''))
     return sv
 end
 
 function at(sv, key, i) local p = sv.S.layout[key]; p = i and p[i] or p; return p end
-function tp(src, p) Sim.ents[Sim.players[src].ped].p = Sim.vec(p.x, p.y, p.z + (p.z > 14 and 0 or 1.0)) end
+function tp(src, p) Sim.ents[Sim.players[src].ped].p = Sim.vec(p.x, p.y, p.z + (p.z > Sim.floor + 1.0 and 0 or 1.0)) end
 
 function join(sv, src, name, admin)
     local r = at(sv, 'reception')
@@ -53,7 +55,8 @@ function walkIn(sv, kind, req)
     local c
     Sim.spawn(function() c = sv.S.spawnClient() end)
     assert(Sim.untilTrue(function() return c end, 5000), 'nobody came in')
-    c.kind, c.req = kind, req
+    req.addons = req.addons or {}
+    c.items = { { kind = kind, req = req, price = sv.Logic.price(kind, req) } }
     assert(Sim.untilTrue(function() return c.status == 'waiting' end, 90000), 'client never sat down: ' .. (Sim.errors[1] or c.status))
     return c
 end
@@ -70,5 +73,29 @@ end
 function aim(c, p)
     local ok, x, y = c.GetScreenCoordFromWorldCoord(p.x, p.y, p.z)
     c.bot.x, c.bot.y = x, y
+    return ok
+end
+
+function idle(ms) Sim.untilTrue(function() return false end, ms) end
+
+--- Leave the styling pass alone, or pick one.
+function finishPass(src, id)
+    local c = Sim.clients[src]
+    assert(Sim.untilTrue(function() return c.last.finishPick end, 5000), 'no finishing choice: ' .. (Sim.errors[1] or ''))
+    Sim.page(src, 'finish:pick', { id = id })
+end
+
+--- Sweep the held cursor over world points until fn() is true.
+function sweep(c, points, fn, limit, dwell)
+    local n, i = 0, 1
+    c.bot.held = true
+    local ok = Sim.untilTrue(function()
+        n = n + 1; if n % (dwell or 30) == 0 then i = i % #points() + 1 end
+        local a, b = points()[i], points()[i % #points() + 1]
+        local w = Sim.vec(math.cos(n / 6) * 0.004, math.sin(n / 6) * 0.004, 0)
+        aim(c, a + w)
+        return fn()
+    end, limit or 60000)
+    c.bot.held = false
     return ok
 end

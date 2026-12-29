@@ -1,6 +1,6 @@
 -- Opening and closing, walk-in clients, patience and moods.
 
-local busy = { chairs = {}, basins = {}, desks = {} }
+local busy = { chairs = {}, basins = {}, desks = {}, beds = {} }
 
 function S.takeStation(kind)
     for i in ipairs(S.layout[kind]) do
@@ -28,14 +28,35 @@ end
 
 local function pick(list) return list[math.random(#list)] end
 
-local function rollRequest()
-    local W = Config.Shift.weights
-    local n = math.random(W.cut + W.dye + W.nails)
-    if n <= W.cut then return 'cut', { cut = pick(Config.Cuts).id } end
-    if n <= W.cut + W.dye then return 'dye', { shade = pick(Config.Shades).id } end
-    return 'nails', { shape = pick(Config.Shapes).id, polish = pick(Config.Polishes).id,
-        length = math.random(Config.Nails.length[1], Config.Nails.length[2]) }
+local function rollItem(kind)
+    local req
+    if kind == 'cut' then req = { cut = pick(Config.Cuts).id }
+    elseif kind == 'dye' then req = { shade = pick(Config.Shades).id }
+    elseif kind == 'lash' then req = { brow = pick(Config.Brows).id }
+    elseif kind == 'facial' then req = { facial = pick(Config.Facials).id }
+    else req = { shape = pick(Config.Shapes).id, polish = pick(Config.Polishes).id, length = math.random(Config.Nails.length[1], Config.Nails.length[2]) } end
+    req.addons = {}
+    for _, a in ipairs(Config.Addons) do
+        if a.kind == kind and math.random() < Config.Shift.addonChance then req.addons[#req.addons + 1] = a.id end
+    end
+    return { kind = kind, req = req, price = Logic.price(kind, req) }
 end
+
+--- One service, or now and then a bundle.
+local function rollItems()
+    if math.random() < Config.Shift.bundleChance then
+        local b, items = pick(Config.Bundles), {}
+        for i, kind in ipairs(b.kinds) do items[i] = rollItem(kind); items[i].price = Logic.round(items[i].price * (1 - b.off)) end
+        return items
+    end
+    local total = 0
+    for _, w in pairs(Config.Shift.weights) do total = total + w end
+    local n = math.random() * total
+    for kind, w in pairs(Config.Shift.weights) do n = n - w; if n <= 0 then return { rollItem(kind) } end end
+    return { rollItem('cut') }
+end
+
+function S.itemsPrice(items) local t = 0; for _, i in ipairs(items) do t = t + i.price end; return t end
 
 function S.spawnClient()
     local seats, taken, free, count = S.layout.waiting, {}, {}, 0
@@ -44,11 +65,10 @@ function S.spawnClient()
     if #free == 0 or count >= Config.Shift.maxClients then return end
     local h = host()
     if not h then return end
-    local kind, req = rollRequest()
     local g = math.random() < Config.Shift.femaleChance and 'f' or 'm'
     local start = math.random(Config.Hair.startLength[1], Config.Hair.startLength[2])
     local c = {
-        id = S.nextId(), seat = pick(free), kind = kind, req = req, patience = 100, status = 'arriving', host = h, at = GetGameTimer(),
+        id = S.nextId(), seat = pick(free), items = rollItems(), patience = 100, status = 'arriving', host = h, at = GetGameTimer(),
         name = pick(Config.Names[g]), quote = pick(Config.Quotes), hair = { start, start, start },
         look = { g = g, face = math.random(0, 20), skin = math.random(0, 20), outfit = math.random(#Config.Outfits[g]), rgb = pick(Config.Hair.natural) },
     }
@@ -82,8 +102,12 @@ local function tick()
                 S.rate(cfg.walkOutRating); S.pushShift()
                 S.sendAway(c)
             end
-        elseif c.status == 'service' then
+        elseif c.status == 'service' or c.status == 'between' then
             c.patience = math.max(0, c.patience - cfg.patienceService)
+        end
+        -- Between two services of a bundle they will not sit there for ever.
+        if c.status == 'between' and GetGameTimer() - c.since > 120000 then
+            S.sendAway(c)
         elseif c.status == 'arriving' and GetGameTimer() - c.at > 90000 then
             S.sendAway(c)
         end
@@ -122,7 +146,7 @@ function S.closeShift()
     S.shift = nil
     S.pushShift()
     local leaving = {}
-    for _, c in pairs(S.clients) do if c.status ~= 'service' then leaving[#leaving + 1] = c end end
+    for _, c in pairs(S.clients) do if c.status ~= 'service' and c.status ~= 'between' then leaving[#leaving + 1] = c end end
     for _, c in ipairs(leaving) do S.sendAway(c) end
     S.refundWaitingBookings('The salon has closed. Your booking was refunded.')
     for src in pairs(S.duty) do
@@ -158,8 +182,8 @@ end)
 RPC.on('client:view', { staff = true }, function(_, d)
     local c = S.clients[d.id]
     if not c or c.status ~= 'waiting' then return nil, 'They have already left.' end
-    return { id = c.id, name = c.name, quote = c.quote, kind = c.kind, req = c.req, patience = c.patience,
-        price = Logic.price(c.kind, c.req), rate = Config.Shift.patienceWaiting }
+    return { id = c.id, name = c.name, quote = c.quote, items = c.items, patience = c.patience,
+        price = S.itemsPrice(c.items), rate = Config.Shift.patienceWaiting }
 end)
 
 function S.rehost(gone)
@@ -170,5 +194,5 @@ function S.rehost(gone)
             if c.status == 'arriving' or not entityOf(c.net) then lost[#lost + 1] = c end
         end
     end
-    for _, c in ipairs(lost) do if c.status ~= 'service' then S.sendAway(c) end end
+    for _, c in ipairs(lost) do if c.status ~= 'service' and c.status ~= 'between' then S.sendAway(c) end end
 end

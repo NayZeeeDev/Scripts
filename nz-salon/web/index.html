@@ -4,19 +4,23 @@
 <meta charset="utf-8">
 <title>Salon</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/panels.css">
 <link rel="stylesheet" href="css/kiosk.css">
 </head>
 <body>
 <div id="hud">
-  <div id="shift" hidden></div>
-  <div id="pill" hidden></div>
-  <div id="card" hidden></div>
-  <div id="strip" hidden></div>
-  <div id="prompt" hidden></div>
-  <div id="note" hidden></div>
+  <div id="shift" class="float" hidden></div>
+  <div id="pill" class="float" hidden></div>
+  <div id="card" class="float" hidden></div>
+  <div id="strip" class="float" hidden></div>
+  <div id="sweep" class="float" hidden></div>
+  <div id="prompt" class="float" hidden></div>
+  <div id="note" class="float" hidden></div>
 </div>
 <div id="stage"></div>
-<div id="mix" hidden></div>
+<div id="mix" class="float" hidden></div>
+<div id="choose" class="float" hidden></div>
+<div id="count" hidden></div>
 <div id="toasts" role="status"></div>
 <script src="js/art.js"></script>
 <script src="js/core.js"></script>

@@ -149,7 +149,7 @@ end
 -- client -------------------------------------------------------------------------
 local BONES = {}   -- offsets in ped space: right, forward, up
 do
-    BONES[31086] = { 0, 0.02, 0.62 }
+    BONES[31086], BONES[39317] = { 0, 0.02, 0.62 }, { 0, 0.0, 0.52 }
     local function hand(sx, wrist, idx, little, joints)
         local x0 = 0.13 * sx
         BONES[wrist] = { x0, 0.30, 0.10 }
@@ -181,12 +181,15 @@ function Sim.client(src)
     env.TriggerServerEvent = function(n, ...) Sim.toServer(src, n, ...) end
     env.TriggerLatentServerEvent = function(n, _, ...) Sim.toServer(src, n, ...) end
     env.NetworkIsSessionStarted = function() return true end
-    env.SendNUIMessage = function(m) env.ui[#env.ui + 1] = copy(m); env.last = env.last or {}; env.last[m.action] = copy(m.data) or false end
+    env.SendNUIMessage = function(m) env.ui[#env.ui + 1] = copy(m); env.last = env.last or {}
+        if m.action == 'svcOpen' then env.last.svc = {} end
+        if m.action == 'svc' and env.last.svc then for k, v in pairs(m.data) do env.last.svc[k] = copy(v) end else env.last[m.action] = copy(m.data) or false end
+    end
     env.RegisterNUICallback = function(n, fn) env.nui[n] = fn end
     env.SetNuiFocus = function(on) env.focus = on end
     env.IsNuiFocused = function() return env.focus end
     env.GetInteriorAtCoords = function() return 7 end
-    env.GetInteriorFromEntity = function() return 7 end
+    env.GetInteriorFromEntity = function() return Sim.outside and Sim.outside[src] and 0 or 7 end
     env.IsInteriorReady = function() return true end
     env.ForceRoomForEntity = function(e, _, key) Sim.ents[e].room = key end
     env.IsPauseMenuActive = function() return false end
@@ -228,6 +231,8 @@ function Sim.client(src)
     env.GetPedHairColor = function(e) return Sim.ents[e].tint or 0 end
     env.GetNumHairColors = function() return 4 end
     env.GetPedHairRgbColor = function(i) return ({ [0] = 28, 90, 190, 230 })[i], ({ [0] = 22, 60, 92, 210 })[i], ({ [0] = 20, 44, 40, 170 })[i] end
+    env.GetEntityHealth, env.GetEntityMaxHealth = function() return 150 end, function() return 200 end
+    env.DoorSystemSetDoorState = function(id, st) env.doors = env.doors or {}; env.doors[id] = st end
     env.GetPedheadshotTxdString = function() return 'pedmugshot_01' end
     env.CreateRuntimeTxd = function() return 1 end
     env.AddBlipForCoord = function() return 1 end

@@ -8,7 +8,7 @@ for name, p in pairs(sv.Config.Props) do
 end
 print('ok  every prop, level and colour has a compiled model')
 openSalon(sv, 1)
-local cl = walkIn(sv, 'cut', { cut = 'sienna' })
+local cl = walkIn(sv, 'cut', { cut = 'sienna', addons = { 'finish' } })
 tp(1, at(sv, 'waiting', cl.seat))
 assert(Sim.page(1, 'consult:accept', { id = cl.id }).ok, 'accept failed')
 local chair = at(sv, 'chairs', 1); tp(1, sv.Logic.offset(chair, 0, -0.85))
@@ -30,9 +30,14 @@ snip(1, 50); check(math.abs(s.hair[1] - 34) < 0.3, 'a cut cannot be undone')
 check(#sv.S.piles >= 3, #sv.S.piles .. ' piles of hair fell'); check(sv.S.cleanliness() < 100, 'cleanliness dropped to ' .. sv.S.cleanliness())
 local tint = sv.S.piles[1].c; eq(tint[1], cl.look.rgb[1], 'piles match the hair colour')
 Sim.untilTrue(function() return false end, 4000); c.bot.press[191] = true
+finishPass(1, 'silk')
+local L, m2 = sv.Logic.find(sv.Config.Cuts, 'sienna').len, sv.Config.Hair.metresPerCm
+local function grid() local f, o = c.Hair.frame(cl.net), {}; for col = 1, 3 do for row = 0, 4 do o[#o + 1] = f.top + f.back * 0.04 + f.right * mid[col] - Sim.vec(0, 0, (row + 0.5) * 34 * m2 / 5) end end return o end
+Sim.untilTrue(function() return c.last.svc.title == 'Silk press' end, 5000)
+sweep(c, grid, function() return c.last.results end, 60000, 40)
 assert(Sim.untilTrue(function() return c.last.results end, 20000), 'no results: ' .. (Sim.errors[1] or ''))
-check(c.last.results.score >= 98, 'score ' .. c.last.results.score); eq(#c.last.results.detail.sections, 3, 'three sections graded')
-Sim.untilTrue(function() return false end, 300); eq(Sim.ents[cl.net].comp[2], 2, 'finished style is on the client')
+check(c.last.results.score >= 98, 'score ' .. c.last.results.score); eq(c.last.results.gross, sv.Logic.gross(285, c.last.results.score), 'the asked-for finish is paid'); eq(#c.last.results.detail.sections, 3, 'three sections graded'); eq(c.last.results.finish, 'silk', 'silk press recorded')
+Sim.untilTrue(function() return false end, 300); eq(Sim.ents[cl.net].comp[2], sv.Logic.find(sv.Config.Cuts, 'sienna')[cl.look.g], 'finished style is on the client')
 Sim.page(1, 'results:close')
 
 -- vacuum

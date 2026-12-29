@@ -25,8 +25,8 @@ shutil.copytree(HERE / 'textures', TEX, ignore=shutil.ignore_patterns('nz_pal_*'
 pal = json.loads((HERE / 'palettes.json').read_text())
 
 # --- palette: 16 px flat cells, 8 x 8, few enough mips that cells never blend ---
-cells = [[246, 243, 238]] + pal['dye'] + pal['polish'] + pal['hair']
-START = {'dye': 1, 'polish': 1 + len(pal['dye']), 'hair': 1 + len(pal['dye']) + len(pal['polish'])}
+cells, START = [[246, 243, 238]], {}
+for k in ('dye', 'polish', 'hair', 'retail'): START[k] = len(cells); cells += pal[k]
 img = np.full((128, 128, 3), 255, np.uint8)
 for i, c in enumerate(cells): img[i // 8 * 16:i // 8 * 16 + 16, i % 8 * 16:i % 8 * 16 + 16] = c
 def raw_dds(path, im, mips):
@@ -45,13 +45,18 @@ ytyp = (HERE / 'nz_salon_props.ytyp.xml').read_text()
 items = dict(re.findall(r'(?s)(?=    <Item type="CBaseArchetypeDef">.*?<name>(\w+)</name>)(    <Item.*?</Item>\n)', ytyp))
 items = {k: v for v, k in ((m, re.search(r'<name>(\w+)</name>', m)[1]) for m in re.findall(r'(?s)    <Item type="CBaseArchetypeDef">.*?</Item>\n', ytyp))}
 arch = ''; made = 0
+DICTS = {}   # texture dictionary -> textures its drawables need
+def use(mats, d):
+    for m in mats:
+        s, tex = gta.shader_of(m); DICTS.setdefault(d, set()).update(tex + k for _, k in gta.SHADERS[s][1] if isinstance(k, str))
 for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
     name = root.name; kids = {c.name[len(name) + 1:]: c for c in root.children}
     lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low'))}
     mats = list(lods['High']); lods = {t: {m: d for m, d in l.items() if m in mats} for t, l in lods.items()}
     boxes = [(co.min(0), co.max(0)) for co in (np.array([v.co for v in kids[k].data.vertices]) for k in sorted(kids) if k.startswith('col'))]
-    kind = 'dye' if '_dye_' in name else 'polish' if name.endswith('_polish') else 'hair' if '_hair_' in name else None
-    far = root['lod']
+    kind = 'dye' if '_dye_' in name else 'polish' if name.endswith('_polish') else 'hair' if '_hair_' in name else 'retail' if name.endswith('_retail') else None
+    far = root['lod']; use(mats, 'nz_salon_props')
+    if root['flags'] == 'door': boxes = boxes[0]
     for i in range(len(pal[kind]) if kind else 1):
         n = f'{name}_{i:02d}' if kind else name; cell = START[kind] + i if kind else 0
         (tmp / f'{n}.ydr.xml').write_text(drawable_xml(n, lods, mats, cell, boxes, far)[0])
@@ -70,16 +75,18 @@ def entity(kind, n, pos, w, extra='', flags=1572864):
     z = math.sin(math.radians(w) / 2) * (1 if kind == 'CMloInstanceDef' else -1)
     return (f'<Item type="{kind}"><archetypeName>{n}</archetypeName><flags value="{flags}"/><guid value="0"/><position {v3(pos)}/><rotation x="0" y="0" z="{f6(z)}" w="{f6(math.cos(math.radians(w) / 2))}"/><scaleXY value="1"/><scaleZ value="1"/><parentIndex value="-1"/>'
             f'<lodDist value="200"/><childLodDist value="0"/><lodLevel>LODTYPES_DEPTH_ORPHANHD</lodLevel><numChildren value="0"/><priorityLevel>PRI_REQUIRED</priorityLevel><extensions/><ambientOcclusionMultiplier value="255"/><artificialAmbientOcclusion value="255"/><tintValue value="0"/>{extra}</Item>')
-shells = {}
-for part, boxes in (('int_main', []), ('int_stock', []), ('ext', [(A(a), A(b)) for a, b in M['ext']])):
-    n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high'])
-    xml, box = drawable_xml(n, {'High': high}, list(high), 0, boxes, 200, M['lights'].get(part, ())); (tmp / f'{n}.ydr.xml').write_text(xml); shells[n] = box
-    arch += '<Item type="CBaseArchetypeDef">' + archetype(n, *box, n if boxes else '') % 'ASSET_TYPE_DRAWABLE' + '</Item>'; made += 1
-things = [dict(name='nz_salon_int_main', room=1, x=0, y=0, z=0, w=0), dict(name='nz_salon_int_stock', room=2, x=0, y=0, z=0, w=0)] + M['furniture']
-ents = ''.join(entity('CEntityDef', f['name'], (f['x'], f['y'], f['z']), f['w']) for f in things)
+TXD = {'int_floor': 'nz_salon_tex_a', 'int_shell': 'nz_salon_tex_a', 'int_joinery': 'nz_salon_tex_b'}   # the rest share c
+for part, room in M['parts']:
+    txd = TXD.get(part, 'nz_salon_tex_c')
+    n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high']); use(high, txd)
+    xml, box = drawable_xml(n, {'High': high}, list(high), 0, [], 120, M['lights'].get(part, ())); (tmp / f'{n}.ydr.xml').write_text(xml)
+    arch += '<Item type="CBaseArchetypeDef">' + archetype(n, *box, '', txd) % 'ASSET_TYPE_DRAWABLE' + '</Item>'; made += 1
+things = [dict(name=f'nz_salon_{p}', room=r, x=0, y=0, z=0, w=0) for p, r in M['parts']] + M['furniture']
+isdoor = lambda f: f['name'].endswith('_door')
+ents = ''.join(entity('CEntityDef', f['name'], (f['x'], f['y'], f['z']), f['w'], flags=1572872 if isdoor(f) else 1572864) for f in things)
 rooms = ''.join(f'<Item><name>{r["name"]}</name><bbMin {v3(r["lo"])}/><bbMax {v3(r["hi"])}/><blend value="1"/><timecycleName>{r["tc"]}</timecycleName><secondaryTimecycleName/><flags value="{r["flags"]}"/>'
-    f'<portalCount value="{sum(i in (p["a"], p["b"]) for p in M["portals"])}"/><floorId value="0"/><exteriorVisibiltyDepth value="-1"/><attachedObjects>{" ".join(str(k) for k, f in enumerate(things) if f["room"] == i)}</attachedObjects></Item>' for i, r in enumerate(M['rooms']))
-ports = ''.join(f'<Item><roomFrom value="{p["a"]}"/><roomTo value="{p["b"]}"/><flags value="0"/><mirrorPriority value="0"/><opacity value="0"/><audioOcclusion value="0"/><corners>' + '\n'.join(', '.join(f6(k) for k in c) for c in p['c']) + '</corners><attachedObjects/></Item>' for p in M['portals'])
+    f'<portalCount value="{sum(i in (p["a"], p["b"]) for p in M["portals"])}"/><floorId value="0"/><exteriorVisibiltyDepth value="-1"/><attachedObjects>{" ".join(str(k) for k, f in enumerate(things) if f["room"] == i and not isdoor(f))}</attachedObjects></Item>' for i, r in enumerate(M['rooms']))
+ports = ''.join(f'<Item><roomFrom value="{p["a"]}"/><roomTo value="{p["b"]}"/><flags value="0"/><mirrorPriority value="0"/><opacity value="0"/><audioOcclusion value="0"/><corners>' + '\n'.join(', '.join(f6(k) for k in c) for c in p['c']) + '</corners><attachedObjects>' + (' '.join(str(k) for k, f in enumerate(things) if isdoor(f)) if p['attach'] else '') + '</attachedObjects></Item>' for p in M['portals'])
 lo, hi = A(M['rooms'][0]['lo']), A(M['rooms'][0]['hi'])
 arch += ('<Item type="CMloArchetypeDef">' + archetype(NAME, lo, hi, (lo + hi) / 2, np.linalg.norm(hi - lo) / 2, NAME, '') % 'ASSET_TYPE_ASSETLESS'
     + f'<mloFlags value="0"/><entities>{ents}</entities><rooms itemType="CMloRoomDef">{rooms}</rooms><portals itemType="CMloPortalDef">{ports}</portals><entitySets itemType="CMloEntitySet"/><timeCycleModifiers itemType="CMloTimeCycleModifier"/></Item>')
@@ -102,27 +109,47 @@ rel = '\n'.join(', '.join(f6(k) for k in v - ctr) for v in V)
 
 # Map placement
 def world(x, y, z): a = math.radians(place['w']); return (place['x'] + x * math.cos(a) - y * math.sin(a), place['y'] + x * math.sin(a) + y * math.cos(a), place['z'] + z)
-el, eh = np.minimum(M['rooms'][0]['lo'], shells['nz_salon_ext'][0]), np.maximum(M['rooms'][0]['hi'], shells['nz_salon_ext'][1])
+el, eh = A(M['rooms'][0]['lo']), A(M['rooms'][0]['hi'])
 cs = np.array([world(x, y, z) for x in (el[0], eh[0]) for y in (el[1], eh[1]) for z in (el[2], eh[2])]); lo, hi = cs.min(0), cs.max(0)
 mlo = f'<groupId value="0"/><floorId value="0"/><defaultEntitySets/><numExitPortals value="{sum(p["b"] == 0 for p in M["portals"])}"/><MLOInstflags value="0"/>'
-(tmp / 'nz_salon_mlo.ymap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<CMapData><name>nz_salon_mlo</name><parent/><flags value="0"/><contentFlags value="9"/><streamingExtentsMin {v3(lo - 200)}/><streamingExtentsMax {v3(hi + 200)}/><entitiesExtentsMin {v3(lo)}/><entitiesExtentsMax {v3(hi)}/>'
-    f'<entities>{entity("CMloInstanceDef", NAME, world(0, 0, 0), place["w"], mlo, 1572872)}{entity("CEntityDef", "nz_salon_ext", world(0, 0, 0), place["w"])}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries/>'
+(tmp / 'nz_salon_mlo.ymap.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<CMapData><name>nz_salon_mlo</name><parent/><flags value="0"/><contentFlags value="73"/><streamingExtentsMin {v3(lo - 200)}/><streamingExtentsMax {v3(hi + 200)}/><entitiesExtentsMin {v3(lo)}/><entitiesExtentsMax {v3(hi)}/>'
+    f'<entities>{entity("CMloInstanceDef", NAME, world(0, 0, 0), place["w"], mlo, 1572872)}</entities><containerLods itemType="rage__fwContainerLodDef"/><boxOccluders itemType="BoxOccluder"/><occludeModels itemType="OccludeModel"/><physicsDictionaries><Item>{NAME}</Item></physicsDictionaries>'
     '<timeCycleModifiers itemType="CTimeCycleModifier"/><carGenerators itemType="CCarGen"/><block><version value="0"/><flags value="0"/><name>nz_salon_mlo</name><exportedBy/><owner/><time/></block></CMapData>')
 # What cwbuild must find when it loads the map: name, world position and heading of every piece
 (tmp / 'expect.txt').write_text('\n'.join(' '.join([f['name'], *map(f6, world(f['x'], f['y'], f['z'])), f6((f['w'] + place['w']) % 360)]) for f in things))
-# The same plan for the script, in the building's own coordinates
+# The interior manifest: tells the game which collision belongs to the interior
+(tmp / '_manifest.ymf.xml').write_text(f'''<?xml version="1.0" encoding="UTF-8"?>
+<CPackFileMetaData><MapDataGroups itemType="CMapDataGroup"/><HDTxdBindingArray itemType="CHDTxdAssetBinding"/><imapDependencies itemType="CImapDependency"/>
+<imapDependencies_2 itemType="CImapDependencies"><Item><imapName>nz_salon_mlo</imapName><manifestFlags>INTERIOR_DATA</manifestFlags><itypDepArray><Item>nz_salon_props</Item></itypDepArray></Item></imapDependencies_2>
+<itypDependencies_2 itemType="CItypDependencies"/><Interiors itemType="CInteriorBoundsFiles"><Item><Name>{NAME}</Name><Bounds><Item>{NAME}</Item></Bounds></Item></Interiors></CPackFileMetaData>''')
+
+# Every station, shelf slot and camera in world coordinates, straight into config.lua
+def wp(p): x, y, z = world(p['x'], p['y'], p['z']); return dict(x=x, y=y, z=z, w=(p['w'] + place['w']) % 360)
 def lua(v):
     if isinstance(v, list): return '{ ' + ', '.join(map(lua, v)) + ' }'
-    return f"{{ x = {v['x']:g}, y = {v['y']:g}, z = {v['z']:g}, w = {v['w']:g} }}"
-(HERE.parent / 'nz-salon/plan.lua').write_text('-- Written by art/compile.py. Stations of the built-in salon, measured from its entrance.\n-- config.lua turns them into world positions with Config.MLO.\nPlan = {\n' + ''.join(f'    {k} = {lua(v)},\n' for k, v in M['layout'].items()) + '}\n')
-ytd = ''
-for f in sorted(TEX.glob('*.dds')):
-    h = f.read_bytes()[:128]; w, m, cc = struct.unpack('<I', h[16:20])[0], struct.unpack('<I', h[28:32])[0], h[84:88]
-    fmt = {b'DXT1': 'D3DFMT_DXT1', b'DXT5': 'D3DFMT_DXT5'}.get(cc, 'D3DFMT_A8R8G8B8'); use = 'NORMAL' if f.stem.endswith('_n') else 'SPECULAR' if f.stem.endswith('_s') else 'DIFFUSE'
-    ytd += f'<Item><Name>{f.stem}</Name><Unk32 value="0"/><Usage>{use}</Usage><UsageFlags>UNK24</UsageFlags><ExtraFlags value="0"/><Width value="{w}"/><Height value="{w}"/><MipLevels value="{m}"/><Format>{fmt}</Format><FileName>{f.name}</FileName></Item>\n'
-(tmp / 'nz_salon_props.ytd.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>\n{ytd}</TextureDictionary>')
+    return '{{ x = {x:.3f}, y = {y:.3f}, z = {z:.3f}, w = {w:.2f} }}'.format(**wp(v))
+vec = lambda v: '{{ x = {:.3f}, y = {:.3f}, z = {:.3f} }}'.format(*world(*v))
+L = M['layout']; out = 'Config.Layout = {\n' + ''.join(f'    {k} = ' + (lua(v) if not isinstance(v, list) else '{\n' + ''.join(f'        {lua(p)},\n' for p in v) + '    }') + ',\n' for k, v in L.items() if k not in ('slots', 'cameras'))
+out += '    -- where each bottle stands, in the order of Config.Dyes, Config.Polishes and Config.Retail\n    slots = {\n' + ''.join(f'        {k} = {{\n' + ''.join(f'            {lua(p)},\n' for p in v) + '        },\n' for k, v in L['slots'].items()) + '    },\n'
+out += '    cameras = {\n' + ''.join(f"        {k} = {{ pos = {vec(v['pos'])}, look = {vec(v['look'])} }},\n" for k, v in L['cameras'].items()) + '    },\n}\n'
+rl = lambda r: f"{{ name = '{r['name']}', x0 = {r['lo'][0]:g}, y0 = {r['lo'][1]:g}, x1 = {r['hi'][0]:g}, y1 = {r['hi'][1]:g} }}"
+out += '-- Rooms of the interior, measured from the door\nConfig.MLO.rooms = {\n' + ''.join(f'    {rl(r)},\n' for r in M['rooms'][1:][::-1]) + '}\n'
+cf = HERE.parent / 'nz-salon/config.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
+assert a in t and b in t; cf.write_text(t[:t.index(a) + len(a)] + out + t[t.index(b):])
+for d, names in DICTS.items():
+    ytd, total = '', 0
+    for n in sorted(names):
+        f = TEX / f'{n}.dds'; h = f.read_bytes()[:128]; w, m, cc = struct.unpack('<I', h[16:20])[0], struct.unpack('<I', h[28:32])[0], h[84:88]; total += f.stat().st_size
+        fmt = {b'DXT1': 'D3DFMT_DXT1', b'DXT5': 'D3DFMT_DXT5'}.get(cc, 'D3DFMT_A8R8G8B8'); kind = 'NORMAL' if n.endswith('_n') else 'SPECULAR' if n.endswith('_s') else 'DIFFUSE'
+        ytd += f'<Item><Name>{n}</Name><Unk32 value="0"/><Usage>{kind}</Usage><UsageFlags>UNK24</UsageFlags><ExtraFlags value="0"/><Width value="{w}"/><Height value="{w}"/><MipLevels value="{m}"/><Format>{fmt}</Format><FileName>{f.name}</FileName></Item>\n'
+    print(f'{d}: {len(names)} textures, {total / 2 ** 20:.1f} MB in memory'); assert total < 16 * 2 ** 20, f'{d} is over 16 MB, which FiveM may refuse to stream'
+    (tmp / f'{d}.ytd.xml').write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<TextureDictionary>\n{ytd}</TextureDictionary>')
 print('wrote', made, 'models')
 for f in OUT.rglob('nz_salon_*'):
     if f.is_file(): f.unlink()
+# The attached MLO's own map files (shopfront opening, collision and occlusion around it)
+own = HERE / 'attached'; dst = OUT / 'attached'
+if own.is_dir(): shutil.copytree(own, dst, dirs_exist_ok=True); print('copied', len(list(own.iterdir())), 'files from the attached MLO')
+else: print('NOTE: art/attached is missing, so the shopfront will not be open in the map')
 r = subprocess.run(['dotnet', 'run', '-c', 'Release', '--project', str(HERE / 'cwbuild'), '--', str(tmp), str(TEX), str(OUT)])
 shutil.rmtree(tmp); sys.exit(r.returncode)

@@ -19,8 +19,18 @@ UI.on('desk:refresh', function()
 end)
 
 UI.on('book:create', function(d)
-    local r, err = Call('book:create', { kind = d.kind, req = d.req, rgb = Looks.currentRgb(PlayerPedId()) }, true)
+    local r, err = Call('book:create', { kind = d.kind, req = d.req, bundle = d.bundle, items = d.items, rgb = Looks.currentRgb(PlayerPedId()) }, true)
     return { res = r, err = err }
+end)
+
+--- Take a waiting walk-in from the desk.
+UI.on('queue:accept', function(d)
+    local s, err = Call('client:accept', { id = d.id }, true)
+    if not s then return { err = err } end
+    C.busy = false
+    UI.focus(false)
+    CreateThread(function() Svc.start(s) end)
+    return { ok = true }
 end)
 
 UI.on('book:accept', function(d)
@@ -34,12 +44,6 @@ end)
 
 --- Studio portrait: a transparent headshot the page composes onto a backdrop.
 UI.on('portrait', function()
-    local shot = RegisterPedheadshotTransparent(PlayerPedId())
-    local till = GetGameTimer() + 8000
-    while not IsPedheadshotReady(shot) or not IsPedheadshotValid(shot) do
-        if GetGameTimer() > till then UnregisterPedheadshot(shot); return { err = 'The photo did not come out. Try again.' } end
-        Wait(50)
-    end
-    SetTimeout(5000, function() UnregisterPedheadshot(shot) end)
-    return { txd = GetPedheadshotTxdString(shot) }
+    local txd = Booth.headshot()
+    return txd and { txd = txd } or { err = 'The photo did not come out. Try again.' }
 end)

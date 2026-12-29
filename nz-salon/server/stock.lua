@@ -12,14 +12,15 @@ local function save(id)
     MySQL.update('UPDATE nz_salon_stock SET uses = ?, present = ?, rack = ? WHERE product = ?', { s.uses, s.present and 1 or 0, s.rack, id })
 end
 
-local function shelfOf(p) return p.kind == 'dye' and 'colourShelf' or 'polishWall' end
+local SHELF = { dye = 'colourShelf', polish = 'polishWall', retail = 'retail' }
+local function shelfOf(p) return SHELF[p.kind] end
 
 --- Take one use out of the bottle on the shelf. False when it is empty.
 function S.useProduct(id)
     local s = S.stock[id]
     if not s or not s.present or s.uses < 1 then return false end
     s.uses = s.uses - 1
-    if s.uses == 0 and Logic.products[id].kind == 'polish' then s.present = false end  -- empty polishes leave the wall
+    if s.uses == 0 and Logic.products[id].kind ~= 'dye' then s.present = false end  -- empty polishes leave the wall
     save(id); S.pushStock()
     return true
 end
@@ -83,10 +84,50 @@ RPC.on('stock:place', { staff = true }, function(src)
     return true
 end)
 
+--- The retail shelf holds up to five of each; a box from the rack fills it.
+local function sold(p, buyer, stylist)
+    local owners = p.sell
+    if stylist and not (S.owner == nil or S.ids[stylist] == S.owner) then
+        local mine = Logic.round(p.sell * Config.RetailSale.stylistShare)
+        S.credit(S.ids[stylist], mine, 'salon-retail'); owners = owners - mine
+    end
+    S.credit(S.owner, owners, 'salon-retail')
+    if S.shift then S.shift.revenue = S.shift.revenue + p.sell; S.pushShift() end
+    MySQL.insert("INSERT INTO nz_salon_log (stylist, customer, kind, score, gross, tip, stylist_cut, owner_cut) VALUES (?, NULLIF(?, ''), 'retail', 0, ?, 0, ?, ?)",
+        { stylist and S.ids[stylist] or '', buyer or '', p.sell, p.sell - owners, owners })
+end
+
+RPC.on('retail:buy', { near = 'retail' }, function(src, d)
+    local p, s = Logic.products[d.product], S.stock[d.product]
+    if not p or p.kind ~= 'retail' then return nil, 'Unknown product.' end
+    if not s.present or s.uses < 1 then return nil, 'Sold out.' end
+    if not Bridge.remove(src, p.sell, 'salon-retail') then return nil, ('You need $%d in the bank.'):format(p.sell) end
+    if not S.useProduct(d.product) then Bridge.add(src, p.sell, 'salon-retail-refund'); return nil, 'Sold out.' end
+    if not Bridge.giveItem(src, p.item) then
+        s.present, s.uses = true, s.uses + 1
+        save(d.product); S.pushStock()
+        Bridge.add(src, p.sell, 'salon-retail-refund')
+        return nil, 'That would not go into your inventory. You were not charged.'
+    end
+    sold(p, S.ids[src])
+    return { name = p.name, price = p.sell }
+end)
+
+--- A happy walk-in may take something home. Returns what they bought.
+function S.walkInBuys(stylist, score)
+    if score < Config.RetailSale.npcFrom or math.random() > Config.RetailSale.npcChance then return end
+    local have = {}
+    for _, p in ipairs(Logic.productList) do if p.kind == 'retail' and S.stock[p.id].present and S.stock[p.id].uses > 0 then have[#have + 1] = p end end
+    if #have == 0 then return end
+    local p = have[math.random(#have)]
+    S.useProduct(p.id); sold(p, nil, stylist)
+    return { name = p.name, price = p.sell }
+end
+
 --- Mid-service rescue: a full bottle straight onto the shelf at a premium.
 RPC.on('stock:emergency', { staff = true }, function(src, d)
     local p, s = Logic.products[d.product], S.stock[d.product]
-    if not p then return nil, 'Unknown bottle.' end
+    if not p or p.kind == 'retail' then return nil, 'Unknown bottle.' end
     if not S.sessions[src] then return nil, 'Only available while you are with a client.' end
     if s.present and s.uses > 0 then return nil, 'There is still some left.' end
     local price = Logic.round(p.price * Config.Stock.emergencyMultiplier)

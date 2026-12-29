@@ -1,6 +1,6 @@
 # nz-salon
 
-A FiveM hair and nail salon: shifts, walk-in clients, an eight-step manicure, dye mixing, freehand haircuts, real player bookings, staff, stock deliveries and a self-service nail art machine.
+A FiveM hair, nail and beauty salon: shifts and walk-in clients, manicures, colour mixing, freehand haircuts, lash and brow, facials, a before-and-after photo booth, player bookings, staff, stock deliveries, a take-home shelf and a self-service nail art machine.
 
 | Folder | Contents |
 |---|---|
@@ -11,23 +11,41 @@ A FiveM hair and nail salon: shifts, walk-in clients, an eight-step manicure, dy
 ## Install
 
 1. Copy `nz-salon` into `resources`.
-2. In `server.cfg`, after your framework and oxmysql:
+2. **Remove the original nail studio resource** (`ccnailstu`). This one replaces it, and running both puts two buildings in the same place.
+3. Check that `stream/attached/` holds these five files from the original studio: `hi@sc1_13_3.ybn`, `sc1_13_0.ybn`, `lr_sc1_occl_03.ymap`, `sc1_13_sc1_13c.ydr`, `sc1_13_stripsgn.ydr`. They open the shopfront in the map. They belong to the studio's author, so they are not in this repository.
+4. In `server.cfg`, after your framework and oxmysql:
    ```
    ensure nz-salon
    add_ace group.admin nzsalon.admin allow
    ```
-3. Start the server. OneSync is required. Tables are created on first start (or import `nz-salon/sql/install.sql`).
-4. In game, run `/salonowner <player id>`.
+5. Add the take-home items to your inventory (below).
+6. Start the server. OneSync is required. Tables are created on first start (or import `nz-salon/sql/install.sql`).
+7. In game, run `/salonowner <player id>`. If you ran an earlier version, run `/salonreset` once so the stations move to the new building.
 
-QBCore, Qbox and ESX are detected automatically. With none of them it runs standalone, with its own bank balances.
+QBCore, Qbox and ESX are detected automatically. With none of them it runs standalone, with its own bank balances and without take-home purchases.
+
+### Take-home items
+
+Icons are in `art/items/`. For ox_inventory, add to `data/items.lua` and copy the icons to `web/images/`:
+
+```lua
+['salon_shampoo']     = { label = 'Gloss Shampoo',  weight = 300 },
+['salon_mask']        = { label = 'Repair Mask',    weight = 250 },
+['salon_hair_oil']    = { label = 'Argan Hair Oil', weight = 100 },
+['salon_cuticle_oil'] = { label = 'Cuticle Oil',    weight = 50 },
+['salon_lash_serum']  = { label = 'Lash Serum',     weight = 50 },
+['salon_face_mist']   = { label = 'Calming Mist',   weight = 150 },
+```
+
+For qb-inventory, add the same six names to `qb-core/shared/items.lua`. For ESX without ox_inventory, add them to the `items` table. If an item is missing, the purchase is refused and the player is not charged.
 
 ## The building
 
-The salon comes with its own interior: styling floor, wash corner, nail tables, lounge, kiosk and a stock room. It stands on open tarmac at LSIA until you choose a spot.
+The salon is the attached nail studio near Strawberry (about 220, -1540), redesigned and extended inside the same building: reception with a take-home wall, lounge, three styling chairs, basins, colour bar, two manicure tables, polish wall, nail machine, photo booth, a treatment suite for lashes and facials, and a stock room.
 
-To move it, change `x, y, z, w` in `Config.MLO` and run `art/compile.py`, which bakes the position into the map file. It needs flat ground of about 12 x 18 m, plus pavement in front. `z` is the ground height plus 0.05.
+Every station, shelf slot and camera is in `config.lua` in world coordinates. `art/compile.py` writes that block from the floor plan.
 
-To use a different MLO, set `Config.MLO.enabled = false`, delete `stream/mlo`, then stand in your interior and run `/salonsetup`. It walks you through 20 stations. **E** saves the spot, **G** adds another of the same kind, **F** skips.
+To use a different MLO, set `Config.MLO.enabled = false`, delete `stream/mlo` and `stream/attached`, then stand in your interior and run `/salonsetup`. **E** saves the spot, **G** adds another of the same kind, **F** skips.
 
 ## Running a shift
 
@@ -45,10 +63,11 @@ Clock in at the reception desk, then flip the door sign. The salon closes by its
 
 ## Check these in your own game
 
-- **Hair styles.** `Config.Cuts` maps the seven cuts to base-game hair numbers (`f` and `m`). Point them at your own hair pack for a closer match.
-- **Poses.** If a client floats or sinks at a nail table or basin, adjust `Config.Pose` and `Config.SeatHeight`.
+- **The interior.** Check that you can't fall through the floor, that rooms don't vanish from any angle, and that the lighting suits you. Mirrors are lit glass and do not reflect.
+- **Poses.** If a client floats or sinks at a table, basin or treatment bed, adjust `Config.Pose` and `Config.SeatHeight`.
 - **Grips.** If a tool sits wrong in the hand, use `/salonattach`.
-- **The interior.** Check that you can't fall through the floor, that rooms don't vanish from any angle, and that the lighting suits you.
+- **Hair styles.** `Config.Cuts` maps the seven cuts to base-game hair numbers (`f` and `m`). Point them at your own hair pack for a closer match.
+- **Brows.** `Config.BrowOverlay` picks the eyebrow overlay a player leaves with.
 
 Look-book pictures are illustrations. To use screenshots, put them in `web/img/looks/` and add `photo = 'file.webp'` to the cut.
 

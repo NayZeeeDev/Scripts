@@ -36,6 +36,11 @@ for i, d in ipairs(Config.Polishes) do
     Logic.products[p.id] = p; Logic.productList[#Logic.productList + 1] = p
 end
 
+for i, d in ipairs(Config.Retail) do
+    local p = { id = 'retail_' .. d.id, ref = d.id, kind = 'retail', name = d.name, rgb = d.rgb, slot = i, price = d.cost, sell = d.price, item = d.item }
+    Logic.products[p.id] = p; Logic.productList[#Logic.productList + 1] = p
+end
+
 -- Colour -------------------------------------------------------------------
 
 --- Blend pigments like dye rather than like light: a weighted geometric mean,
@@ -125,6 +130,39 @@ function Logic.gradeDye(shadeId, mix, coverage)
     return Logic.round(match * w + cover * (1 - w)), { match = match, coverage = cover, target = shade.rgb, mix = mix, shade = shade.name }
 end
 
+--- brows: six { x, y } in mm, 1-3 left head to tail, 4-6 right. lift: percent
+--- off centre per eye. tint: { cover, spill } per eye, 0 to 1.
+function Logic.gradeLash(shapeId, brows, lift, tint)
+    local shape, L = Logic.find(Config.Brows, shapeId), Config.Lash
+    local points, even = 0, 0
+    for i = 1, 6 do
+        local want, got = shape.points[(i - 1) % 3 + 1], brows[i]
+        points = points + falloff(math.sqrt((got[1] - want[1]) ^ 2 + (got[2] - want[2]) ^ 2), L.tolerance, L.pointsPerMm)
+    end
+    for i = 1, 3 do
+        local a, b = brows[i], brows[i + 3]
+        even = even + falloff(math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2), L.symmetryTolerance, L.symmetryPerMm)
+    end
+    local out = {
+        { name = 'Shape', score = Logic.round(points / 6) }, { name = 'Symmetry', score = Logic.round(even / 3) },
+        { name = 'Lift', score = Logic.round((falloff(math.abs(lift[1]), L.liftTolerance, L.liftPer) + falloff(math.abs(lift[2]), L.liftTolerance, L.liftPer)) / 2) },
+        { name = 'Tint', score = Logic.round((Logic.clamp(tint[1][1] - tint[1][2] * 0.6, 0, 1) + Logic.clamp(tint[2][1] - tint[2][2] * 0.6, 0, 1)) * 50) },
+    }
+    for _, p in ipairs(out) do p.letter = Logic.letter(p.score) end
+    return Logic.round(out[1].score * 0.3 + out[2].score * 0.25 + out[3].score * 0.225 + out[4].score * 0.225), { parts = out }
+end
+
+--- quality: 0 to 1 for each of the five steps.
+function Logic.gradeFacial(quality)
+    local sum, out = 0, {}
+    for i, step in ipairs(Config.FacialSteps) do
+        local s = Logic.round(Logic.clamp(quality[i], 0, 1) * 100)
+        out[i] = { name = step.name, score = s, letter = Logic.letter(s) }
+        sum = sum + s
+    end
+    return Logic.round(sum / #out), { parts = out }
+end
+
 -- Money, rating, skill -----------------------------------------------------
 function Logic.gross(price, score)
     local m = Config.Pay.minShare
@@ -159,22 +197,49 @@ function Logic.mood(patience)
     return 'Angry'
 end
 
--- Service price for a request, always worked out here and never sent by a client.
-function Logic.price(kind, req)
+-- Prices and requests. Always worked out here, never sent by a client.
+function Logic.basePrice(kind, req)
     if kind == 'cut' then return Logic.find(Config.Cuts, req.cut).price end
     if kind == 'dye' then return Logic.find(Config.Shades, req.shade).price end
+    if kind == 'lash' then return Logic.find(Config.Brows, req.brow).price end
+    if kind == 'facial' then return Logic.find(Config.Facials, req.facial).price end
     return Logic.find(Config.Shapes, req.shape).price
+end
+
+--- Price with add-ons. With done given, only the add-ons in it are counted.
+function Logic.price(kind, req, done)
+    local total = Logic.basePrice(kind, req)
+    for _, id in ipairs(req.addons or {}) do
+        if not done or done[id] then total = total + Logic.find(Config.Addons, id).price end
+    end
+    return total
+end
+
+function Logic.wants(req, addon)
+    for _, id in ipairs(req.addons or {}) do if id == addon then return true end end
+    return false
 end
 
 --- Returns a clean request, or nil if any part of it is not on the menu.
 function Logic.cleanRequest(kind, req)
     if type(req) ~= 'table' then return end
-    if kind == 'cut' and Logic.find(Config.Cuts, req.cut) then return { cut = req.cut } end
-    if kind == 'dye' and Logic.find(Config.Shades, req.shade) then return { shade = req.shade } end
-    if kind == 'nails' and Logic.find(Config.Shapes, req.shape) and Logic.find(Config.Polishes, req.polish)
+    local out
+    if kind == 'cut' and Logic.find(Config.Cuts, req.cut) then out = { cut = req.cut }
+    elseif kind == 'dye' and Logic.find(Config.Shades, req.shade) then out = { shade = req.shade }
+    elseif kind == 'lash' and Logic.find(Config.Brows, req.brow) then out = { brow = req.brow }
+    elseif kind == 'facial' and Logic.find(Config.Facials, req.facial) then out = { facial = req.facial }
+    elseif kind == 'nails' and Logic.find(Config.Shapes, req.shape) and Logic.find(Config.Polishes, req.polish)
         and Logic.int(req.length, Config.Nails.length[1], Config.Nails.length[2]) then
-        return { shape = req.shape, polish = req.polish, length = req.length }
+        out = { shape = req.shape, polish = req.polish, length = req.length }
     end
+    if not out then return end
+    out.addons = {}
+    if type(req.addons) == 'table' then
+        for _, a in ipairs(Config.Addons) do   -- in menu order, each at most once
+            if a.kind == kind and Logic.wants(req, a.id) then out.addons[#out.addons + 1] = a.id end
+        end
+    end
+    return out
 end
 
 -- Nail outline -------------------------------------------------------------
