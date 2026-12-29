@@ -43,6 +43,7 @@
     if (!Array.isArray(W.panes) || !W.panes.length || !W.panes.every((p) => S.by[p.sym])) W.panes = [newPane(S.focus)];
     W.layout = W.layout || 1; W.listIndex = Math.min(W.listIndex || 0, S.watchlists.length - 1);
     if (W.syncCross === undefined) W.syncCross = true;
+    W.panes.forEach((p) => { p.inds = T.rows(p.inds).filter((x) => T.ind.DEF[x.id]); });
     W.panes[0].sym = S.focus;
 
     root.innerHTML = `<div class="term">

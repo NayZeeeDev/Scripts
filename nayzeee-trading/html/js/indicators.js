@@ -103,5 +103,6 @@
 
   T.ind = { DEF, sma, ema, wma, rsi, atr, macd, stoch, vwap, heikin, stdev,
     create: (id) => ({ id, p: Object.fromEntries(DEF[id].params.map((x) => [x.k, x.v])), c: DEF[id].colors.slice() }),
-    label: (x) => DEF[x.id].name + (DEF[x.id].params.length ? ` ${Object.values(x.p).join(' ')}` : '') };
+    // saved settings come back from Lua in any key order, so read them in the defined one
+    label: (x) => [DEF[x.id].name, ...DEF[x.id].params.map((q) => x.p[q.k])].join(' ') };
 })();
