@@ -34,6 +34,7 @@ end
 
 RegisterNUICallback('prefs', function(data, cb)
     if data and (data.mode == 'light' or data.mode == 'dark') then SetResourceKvp('nz_bank:mode', data.mode) end
+    if data and data.rail ~= nil then SetResourceKvp('nz_bank:rail', data.rail and '1' or '0') end
     if data and data.lang and Bankers[data.lang] then SetResourceKvp('nz_bank:lang', data.lang) end
     cb(1)
 end)
@@ -47,6 +48,32 @@ local function imageUrl(file)
     if file:find('^%a[%w+.-]*://') then return file end
     return ('https://cfx-nui-%s/web/images/%s'):format(GetCurrentResourceName(), file)
 end
+
+--- A bank's logo, best first: the one named in Config.Sites, a file dropped in
+--- web/images/banks/<id>.png, then the game's own picture of it (gameLogo). That
+--- one is read from the player's game, never shipped with this resource.
+--- Returns nil when there is none: the page draws its mark instead.
+--- The second value is true for a real logo file, false for a square game picture.
+local dropped = {}
+local function siteLogo(id)
+    local s = Config.Sites[id]
+    if s.logo and s.logo ~= '' then return imageUrl(s.logo), true end
+    if dropped[id] == nil then
+        dropped[id] = LoadResourceFile(GetCurrentResourceName(), ('web/images/banks/%s.png'):format(id)) ~= nil
+    end
+    if dropped[id] then return imageUrl(('banks/%s.png'):format(id)), true end
+    local g = s.gameLogo
+    if g and HasStreamedTextureDictLoaded(g[1]) then
+        return ('https://nui-img/%s/%s'):format(g[1], g[2] or g[1]), false
+    end
+end
+
+-- the game's bank pictures are small: load them once and keep them
+CreateThread(function()
+    for _, s in pairs(Config.Sites or {}) do
+        if s.gameLogo then RequestStreamedTextureDict(s.gameLogo[1], false) end
+    end
+end)
 
 --- tagline / points may be one text for everyone or one per language.
 local function spoken(v, lang)
@@ -63,7 +90,7 @@ function Bank.sitePayload(id)
     return {
         id = id, style = s.style or id, name = s.name or id, domain = s.domain or 'www.bank.ls',
         accent = s.accent, accentLight = s.accentLight, accentDark = s.accentDark,
-        logo = imageUrl(s.logo), tagline = spoken(s.tagline, lang), points = spoken(s.points, lang),
+        logo = (siteLogo(id)), rail = pref('rail') == '1', tagline = spoken(s.tagline, lang), points = spoken(s.points, lang),
         mode = siteMode(), signin = (Config.SignIn and Config.SignIn.enabled) and {
             seconds = tonumber(Config.SignIn.seconds) or 2.4, text = (Bankers[lang] or Bankers.en).signin
         } or nil
@@ -84,7 +111,9 @@ function Bank.siteUI(ui, id)
     for k, v in pairs(ui or {}) do out[k] = v end
     out.accent, out.accentLight, out.accentDark = s.accent or out.accent, s.accentLight or s.accent, s.accentDark or s.accent
     out.name = s.name or out.name
-    out.logo, out.mark = imageUrl(s.logo) or '', imageUrl(s.logo) or ''
+    -- a real logo goes in the wide spots too; a square game picture is only the badge
+    local logo, wide = siteLogo(NZSites.valid(id) or NZSites.default())
+    out.logo, out.mark = wide and logo or '', logo or ''
     out.badge = s.style or id
     return out
 end

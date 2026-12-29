@@ -10,7 +10,7 @@ const SITE = { now: null, mode: 'dark', hist: [], at: -1, moving: false, signing
 const $id = (id) => document.getElementById(id);
 
 const SLUG = { dashboard: 'overview', transactions: 'ledger', savings: 'vault', pending: 'pending', tiers: 'membership',
-  shared: 'shared-accounts', cards: 'cards', society: 'business', loans: 'loans', bills: 'bills', scheduled: 'scheduled',
+  shared: 'shared-accounts', cards: 'cards', society: 'business', loans: 'loans', bills: 'bills', scheduled: 'transfers',
   invest: 'investments', statements: 'statements', settings: 'settings' };
 
 function savePrefs(p) {
@@ -44,15 +44,47 @@ function applySite(site) {
   SITE.danger = document.documentElement.style.getPropertyValue('--d') || '229 72 77';   // Config.UI.danger
   SITE.mode = site.mode === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.site = site.style;
-  document.querySelectorAll('[data-sitemark]').forEach(n => {
-    n.innerHTML = site.logo ? `<img src="${esc(site.logo)}" alt="">` : bankMark(site.style);
-    const img = n.querySelector('img');
-    if (img) img.onerror = () => { n.innerHTML = bankMark(site.style); };
-  });
+  document.querySelectorAll('[data-sitemark]').forEach(n => siteLogo(n));
+  setRail(!!site.rail);
   document.querySelectorAll('[data-sitename]').forEach(n => { n.textContent = site.name; });
   $id('urlHost').textContent = site.domain;
   paintSite();
 }
+
+/** The bank's logo into this element: its picture, or the drawn mark while there
+    is none and whenever the picture will not load. A wide logo already says the
+    name, so the one written beside it steps aside. */
+function siteLogo(node) {
+  const s = SITE.now, by = node.parentElement;
+  node.innerHTML = bankMark(s ? s.style : 'fleeca');
+  if (by) by.classList.remove('wide-logo');
+  if (!s || !s.logo) return;
+  const img = new Image();
+  img.alt = s.name;
+  img.onload = () => {
+    if (SITE.now !== s || !node.isConnected) return;
+    node.replaceChildren(img);
+    if (by) by.classList.toggle('wide-logo', img.naturalWidth > img.naturalHeight * 1.7);
+  };
+  img.src = s.logo;
+}
+
+/* ── the sidebar: names, or icons only ────────────────────── */
+/** Icons only, floating beside the page; the arrow turns to bring the names back. */
+function setRail(on) {
+  SITE.rail = on;
+  $id('bank').classList.toggle('rail', on);
+  const btn = $id('railBtn');
+  btn.innerHTML = `<i class="fa-solid fa-arrow-${on ? 'right' : 'left'}"></i>`;
+  btn.title = on ? 'Show the names' : 'Icons only';
+  btn.setAttribute('aria-expanded', String(!on));
+}
+$id('railBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setRail(!SITE.rail);
+  if (S.data && S.data.config.site) S.data.config.site.rail = SITE.rail;
+  savePrefs({ rail: SITE.rail });
+});
 
 /** The site's colours for the mode it is in. */
 function paintSite() {
@@ -143,13 +175,14 @@ function signIn() {
       <ul>${(s.points || []).map(p => `<li><i class="fa-solid fa-check"></i>${esc(p)}</li>`).join('')}</ul>
     </div>
     <div class="si-card">
-      <div class="si-logo">${s.logo ? `<img src="${esc(s.logo)}" alt="">` : bankMark(s.style)}<b>${esc(s.name)}</b></div>
+      <div class="si-logo"><span class="si-mark"></span><b>${esc(s.name)}</b></div>
       <h3>${esc(t.title || 'Sign in to your account')}</h3><p>${esc(t.sub || 'Online banking')}</p>
       <div class="si-f on" id="siId"><label>${esc(t.id || 'Customer ID')}</label><div><i class="fa-solid fa-user"></i><span></span></div></div>
       <div class="si-f" id="siPw"><label>${esc(t.password || 'Password')}</label><div><i class="fa-solid fa-lock"></i><span></span></div></div>
       <div class="si-go" id="siGo"><span>${esc(t.button || 'Sign in')}</span><i class="fa-solid fa-arrow-right"></i></div>
     </div>
     <span class="si-skip">${esc(t.skip || 'Click or press any key to skip')}</span>`;
+  siteLogo(box.querySelector('.si-mark'));
   document.body.classList.add('signing');
   box.classList.remove('out');
   siteAddress('sign-in');

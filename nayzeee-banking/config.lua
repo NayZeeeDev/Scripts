@@ -160,7 +160,12 @@ Config.WorkingHours = { enabled = false, openHour = 6, closeHour = 22 }
 --
 --   style    the logo mark, lettering and artwork: fleeca / pacific / blaine /
 --            maze / union. A bank you add can use any of them.
---   logo     your own logo instead of the drawn one: a PNG in web/images/, or a URL
+--   gameLogo the bank's logo out of the player's own game files: { texture dict, texture }.
+--            GTA has one ready for Fleeca and Maze Bank. If you find another in
+--            OpenIV, name it here
+--   logo     your own instead: a PNG in web/images/, or a URL. A file at
+--            web/images/banks/<id>.png (pacific.png, blaine.png...) is picked up by itself
+--            With none of these the mark drawn for this script is used
 --   accent   its colour on the dark site; accentDark is used on the light one
 --   blip     its colour on the map (https://docs.fivem.net/docs/game-references/blips/)
 --   voice    who greets you: marcus / george / walt / claire
@@ -168,6 +173,7 @@ Config.WorkingHours = { enabled = false, openHour = 6, closeHour = 22 }
 Config.Sites = {
     fleeca = {
         name = 'Fleeca', style = 'fleeca', domain = 'www.fleeca-online.ls', voice = 'marcus', blip = 2, match = { 'fleeca' },
+        gameLogo = { 'CHAR_BANK_FLEECA', 'CHAR_BANK_FLEECA' },
         accent = '#2fbf71', accentLight = '#4fdc8f', accentDark = '#10733f',
         tagline = { en = 'Banking that keeps up with you', fr = 'La banque qui suit votre rythme' },
         points  = { en = { 'Personal and shared accounts', 'Instant transfers', 'Cards ready the same day' },
@@ -190,6 +196,7 @@ Config.Sites = {
     },
     maze = {
         name = 'Maze Bank', style = 'maze', domain = 'www.mazebank-direct.ls', voice = 'marcus', blip = 1, match = { 'maze' },
+        gameLogo = { 'CHAR_BANK_MAZE', 'CHAR_BANK_MAZE' },
         accent = '#e8414f', accentLight = '#ff6b76', accentDark = '#b81f30',
         tagline = { en = 'A machine on every corner', fr = 'Un distributeur à chaque coin de rue' },
         points  = { en = { 'Cash day and night', 'Statements on the spot', 'Every card welcome' },

@@ -98,11 +98,12 @@ function drawTalk() {
       <kbd>${id === 'leave' ? 'ESC' : i + 1}</kbd></button>`;
   box.innerHTML = `
     <div class="tk-head">
-      <span class="tk-mark">${SITE.now && SITE.now.logo ? `<img src="${esc(SITE.now.logo)}" alt="">` : bankMark(SITE.now ? SITE.now.style : 'fleeca')}</span>
+      <span class="tk-mark"></span>
       <div><b>${esc(b.name)}</b><small>${esc(m.role || 'Banker')}${SITE.now ? ' · ' + esc(SITE.now.name) : ''}</small></div>
       <div class="tk-lang">${b.langs.length > 1 ? b.langs.map(l => `<button class="${l.id === b.lang ? 'on' : ''}" data-lang="${esc(l.id)}" title="${esc(l.name)}">${esc(l.id)}</button>`).join('') : ''}</div>
     </div>
     <div class="tk-list">${[...TALK.options, 'leave'].map(item).join('')}</div>`;
+  siteLogo(box.querySelector('.tk-mark'));
 }
 
 function openTalk(m) {

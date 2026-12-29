@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nayzeee-banking'
 author 'NayZeee Development'
 description 'Immersive banking — a site for every bank, bankers who talk, personal, shared, society and savings accounts, cards, loans, bills, scheduled transfers'
-version '1.3.0'
+version '1.4.0'
 
 shared_scripts {
     'lock.lua',
@@ -86,6 +86,7 @@ files {
     'web/assets/fa/webfonts/*.woff2',
 
     'web/images/*.png',
+    'web/images/banks/*.png',     -- bank logos you drop in: fleeca.png, pacific.png...
     'web/images/cards/*.png',     -- the rendered cards the bank, phone and ATM show
 
     'web/sounds/voice/**/*.ogg',  -- the bankers' lines, by language and voice
@@ -112,6 +113,6 @@ escrow_ignore {
     'server/sv_multijob.lua',   -- multi-job adapters
     'server/sv_phone.lua',      -- phone contacts lookup
     'client/cl_phone.lua',      -- phone app registration
-    'web/images/*',             -- so server owners can drop their own logo in
+    'web/images/**/*',          -- so server owners can drop their own logo in
     'web/sounds/**/*'           -- and record their own lines and sounds
 }

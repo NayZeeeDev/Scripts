@@ -354,7 +354,9 @@ The bank opens as a browser window on the site of the bank you are standing in:
 | **Maze Bank** | Every street ATM | Marcus |
 | **Union Depository** | Not placed: give a branch `site = 'union'` | Claire |
 
-Each one has its own colours, lettering, logo, artwork, address and corners. Players choose **dark or light** with the button beside the address bar and their choice is remembered. Back, forward, reload and home work. The logos and artwork are drawn for this script.
+Each one has its own colours, lettering, logo, artwork, address and corners. Players choose **dark or light** with the button beside the address bar and their choice is remembered. Back, forward, reload and home work.
+
+The pages are on the left. The **arrow** beside the logo folds them into a floating strip of icons, with each name on hover; press it again to bring the names back. That is remembered too.
 
 The account behind every site is the same one. Money, cards and loans do not differ from bank to bank.
 
@@ -364,9 +366,19 @@ Config.Sites.fleeca = {
     accent = '#2fbf71', accentLight = '#4fdc8f', accentDark = '#10733f',
     tagline = { en = 'Banking that keeps up with you', fr = 'La banque qui suit votre rythme' },
     points  = { en = { 'Personal and shared accounts', ... }, fr = { ... } },
-    -- logo = 'fleeca.png',      -- your own, in web/images/ or a URL
+    gameLogo = { 'CHAR_BANK_FLEECA', 'CHAR_BANK_FLEECA' },   -- the game's own picture
+    -- logo = 'https://...',     -- or your own, a file in web/images/ or a URL
 }
 ```
+
+**Logos.** Each bank uses the first of these it finds:
+
+1. `logo` in its `Config.Sites` block: a file in `web/images/`, or a URL.
+2. A file named after the bank in `web/images/banks/`: `fleeca.png`, `pacific.png`, `blaine.png`, `maze.png`, `union.png`. Restart the resource after adding one.
+3. `gameLogo`: the game's own picture, read from the player's GTA install. Set for Fleeca and Maze Bank, the two GTA has one for by name. If you find another in OpenIV, put its texture dictionary and texture name here.
+4. The mark drawn for this script.
+
+A wide logo replaces the bank's name beside it; a square one sits next to it. Pictures from the game do not show in the browser preview.
 
 **Add a bank:** copy a block in `Config.Sites`, change the name and colours, pick a `style` (`fleeca`, `pacific`, `blaine`, `maze`, `union`) and put its id in a branch's `site`. The same can be picked per branch in `/bankingmanager` → Branches.
 
@@ -409,7 +421,8 @@ The voices are computer generated with Kokoro-82M (Apache 2.0). Credits are in `
 ## 🎨 The interface
 
 - **Overview:** the balance and how it moved this week, a chart of the balance or of money in and out by day, week or month, the player's card, recent activity, and how full checking, the Vault and the next tier are.
-- **Sidebar:** the bank, cash, tier, credit and Pending money, then the pages in groups.
+- **Sidebar:** the pages, as names or as icons only. Cash and balance are always at the top right.
+- **Transfers:** send money now, scheduled transfers and saved payees on one page.
 - **Colour:** the bank's own colour marks the main action and the selected thing, green is money in, amber is a warning, and red is Close and destructive actions.
 - **The Banking Manager, the phone app and papers** keep the house colours from `Config.UI`.
 
@@ -418,7 +431,7 @@ The window is built on a 1920×1080 grid and scales as one piece. The everyday p
 | File | What it is |
 |---|---|
 | `web/css/sites.css`, `web/js/sites.js` | The bank sites: window, colours, dark and light, sign-in |
-| `web/js/marks.js` | The logos and artwork |
+| `web/js/marks.js` | The drawn marks and artwork |
 | `web/js/banker.js`, `client/cl_banker.lua` | The conversation |
 | `web/css/theme.css` | The house look, under the sites and in the Banking Manager |
 | `web/assets/` | Fonts (OFL) and Font Awesome 6 Free, with their licences |
@@ -433,6 +446,7 @@ Open `web/index.html` straight from disk in Chrome or Edge. Outside FiveM, `mock
 | `?talk` | The banker at the counter |
 | `?site=pacific` | Another bank: `fleeca`, `pacific`, `blaine`, `maze`, `union` |
 | `?light` | The light site |
+| `?rail` | The sidebar as icons only |
 | `?lang=fr` | The banker in French |
 | `?nosignin` | Straight past the sign-in page |
 | `?manager` | The Banking Manager |

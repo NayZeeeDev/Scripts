@@ -756,12 +756,7 @@ function chrome() {
   document.getElementById('walletCash').textContent = money(d.player.cash);
   const top = account(d.primary);
   document.getElementById('topBalance').textContent = money(top ? top.balance : 0);
-  document.getElementById('creditBand').textContent = d.credit.band;
   document.getElementById('version').textContent = 'v' + (d.config.version || '1.0.0');
-  document.getElementById('statusLine').innerHTML = isATM()
-    ? 'Card verified · <b>ATM</b>'
-    : '<b>Signed in</b>';
-
   document.getElementById('tallyShared').textContent = accountsOfType('shared').length;
   const tallyCards = document.getElementById('tallyCards');
   if (tallyCards) {
@@ -776,15 +771,7 @@ function chrome() {
 
   // tiers: the bar's tier and pending pills, the Vault's name, the tier pages
   const t = (typeof tierOn === 'function' && tierOn()) ? d.tier : null;
-  const tierName = document.getElementById('tierName');
-  if (tierName) tierName.textContent = t ? t.label : (d.credit && d.credit.band) || '—';
-  const barTier = document.getElementById('barTier');
-  if (barTier) barTier.querySelector('span').textContent = t ? 'Tier' : 'Credit';
   const pend = t ? (t.pendingTotal || 0) : 0;
-  const barPending = document.getElementById('barPending');
-  if (barPending) barPending.classList.toggle('hidden', !(pend > 0));
-  const pendingAmt = document.getElementById('pendingAmt');
-  if (pendingAmt) pendingAmt.textContent = money(pend);
   const tallyPending = document.getElementById('tallyPending');
   if (tallyPending) {
     tallyPending.textContent = t ? (t.pending || []).length : 0;
@@ -794,10 +781,6 @@ function chrome() {
   if (navVault) navVault.textContent = t ? 'Vault' : 'Savings';
   const sideAtm = document.querySelector('.side-atm');
   if (sideAtm) sideAtm.classList.toggle('hidden', isATM());
-
-  const now = new Date();
-  document.getElementById('clock').textContent =
-    `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   // ATM runs a reduced menu
   const atmPages = ['dashboard', 'transactions', 'savings', 'pending', 'bills'];
@@ -818,17 +801,9 @@ function chrome() {
     n.classList.toggle('hidden', !allowed);
     n.classList.toggle('on', n.dataset.page === S.page);
   });
-  document.querySelectorAll('.frame:not(.mgr-frame) .grp').forEach(g => g.classList.toggle('hidden', isATM()));
-
   const societyNav = document.querySelector('[data-page="society"]');
   if (societyNav) societyNav.classList.toggle('hidden', isATM() || accountsOfType('society').length === 0);
 
-  // the Credit cell repeats the tier slot when tiers are off (it then shows the credit band)
-  const credCell = document.getElementById('creditBand');
-  if (credCell) credCell.parentNode.classList.toggle('hidden', !t);
-
-  // each sidebar group heading counts the pages showing under it
-  countGroups('.frame:not(.mgr-frame) .grp', isATM());
 }
 
 /** Fill a sidebar group's count badge with the visible pages under it; hide empty groups. */
@@ -1725,21 +1700,24 @@ function pageScheduled() {
         <span>From ${esc(s.from_label)} → ${esc(s.to_number)} · next in ${s.nextIn} min</span></div>
       <span class="tag ${s.enabled ? 'live' : 'off'}">${s.enabled ? 'Running' : 'Paused'}</span>
       <div class="amount out">${money(s.amount)}</div>
-      <button class="icobtn" data-act="sched-toggle" data-id="${s.id}">${s.enabled ? ICON.x : ICON.check}</button>
-      <button class="icobtn danger" data-act="sched-delete" data-id="${s.id}">${ICON.x}</button>
+      <button class="icobtn" data-act="sched-toggle" data-id="${s.id}" title="${s.enabled ? 'Pause' : 'Start again'}"><i class="fa-solid fa-${s.enabled ? 'pause' : 'play'}"></i></button>
+      <button class="icobtn danger" data-act="sched-delete" data-id="${s.id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('') || `<div class="empty">${ICON.clock}<b>No standing transfers</b>
       <span>Set one up for rent, wages or a share of your takings.</span></div>`;
 
   return `
     <div class="head">
-      <div><h1>Scheduled transfers</h1><p>Money that moves on its own, on a rhythm you set.</p></div>
-      <div class="head-act"><button class="btn-teal" data-act="sched-create">New transfer</button></div>
+      <div><h1>Transfers</h1><p>Send money now, or let it move on a rhythm you set.</p></div>
+      <div class="head-act"><button class="btn-line" data-act="sched-create">Schedule one</button><button class="btn-teal" data-act="transfer">Send money</button></div>
     </div>
 
-    <section class="panel">
-      <div class="p-head"><div><h2>Standing orders</h2><p>Paused automatically after repeated failures</p></div></div>
-      <div class="p-body">${rows}</div>
-    </section>`;
+    <div class="cols${payeeList() ? '' : ' one'}">
+      <section class="panel">
+        <div class="p-head"><div><h2>Scheduled</h2><p>Paused automatically after repeated failures</p></div></div>
+        <div class="p-body">${rows}</div>
+      </section>
+      ${payeesPanel()}
+    </div>`;
 }
 
 /* ── investments ── */
@@ -2349,7 +2327,7 @@ async function loadMembers() {
 
 /* ═══════════════ EVENTS ═══════════════ */
 document.getElementById('btnClose').addEventListener('click', closeUI);
-document.getElementById('barPending').addEventListener('click', () => { S.page = 'pending'; chrome(); render(); });
+
 
 document.querySelector('.side').addEventListener('click', (e) => {
   if (e.target.closest('[data-act="find-atm"]')) return findAtm();
@@ -3397,11 +3375,3 @@ function paperHtml(d) {
   }
   return '<p class="pf">Unreadable</p>';
 }
-
-/* keep the clock ticking */
-setInterval(() => {
-  if (!document.body.classList.contains('up') || !S.data) return;
-  const now = new Date();
-  const el = document.getElementById('clock');
-  if (el) el.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-}, 15000);

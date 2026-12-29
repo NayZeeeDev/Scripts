@@ -50,56 +50,42 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
 
   <div class="body">
     <nav class="side">
-      <button class="brand" id="siteBrand"><span class="brand-m" data-sitemark></span><b data-sitename>Bank</b></button>
-
-      <div class="side-stats">
-        <div class="ss-line"><span class="ss-dot" id="statusDot"></span><p id="statusLine">Signed in</p><b class="ss-clock" id="clock">00:00</b></div>
-        <div class="ss-grid">
-          <div><small>Cash</small><b id="walletCash">$0</b></div>
-          <div class="bs-tier" id="barTier"><small><span>Tier</span></small><b id="tierName">-</b></div>
-          <div><small>Credit</small><b id="creditBand">-</b></div>
-        </div>
-        <button class="ss-pend hidden" id="barPending"><i class="fa-solid fa-hourglass-half"></i><span>Pending</span><b id="pendingAmt">$0</b></button>
+      <div class="brand">
+        <button class="brand-b" id="siteBrand"><span class="brand-m" data-sitemark></span><b data-sitename>Bank</b></button>
+        <button class="rail-t" id="railBtn"><i class="fa-solid fa-arrow-left"></i></button>
       </div>
 
-      <button class="nav on" data-page="dashboard"><i class="fa-solid fa-gauge-high"></i><span class="nav-t">Overview</span></button>
-      <button class="nav" data-page="transactions"><i class="fa-solid fa-receipt"></i><span class="nav-t">Ledger</span></button>
+      <div class="navs">
+        <button class="nav on" data-page="dashboard"><i class="fa-solid fa-table-cells-large"></i><span class="nav-t">Overview</span></button>
+        <button class="nav" data-page="transactions"><i class="fa-solid fa-receipt"></i><span class="nav-t">Transactions</span></button>
+        <button class="nav" data-page="scheduled"><i class="fa-solid fa-right-left"></i><span class="nav-t">Transfers</span></button>
+        <button class="nav" data-page="savings"><i class="fa-solid fa-vault"></i><span class="nav-t"><span id="navVault">Savings</span></span></button>
+        <button class="nav" data-page="pending"><i class="fa-solid fa-hourglass-half"></i><span class="nav-t">Pending</span><span class="tally" id="tallyPending">0</span></button>
+        <button class="nav" data-page="bills"><i class="fa-solid fa-file-invoice-dollar"></i><span class="nav-t">Bills</span><span class="tally" id="tallyBills">0</span></button>
+        <button class="nav" data-page="loans"><i class="fa-solid fa-hand-holding-dollar"></i><span class="nav-t">Loans</span></button>
+        <button class="nav" data-page="cards"><i class="fa-solid fa-credit-card"></i><span class="nav-t">Cards</span><span class="tally" id="tallyCards">0</span></button>
+        <button class="nav" data-page="tiers"><i class="fa-solid fa-crown"></i><span class="nav-t">Membership</span></button>
+        <button class="nav" data-page="shared"><i class="fa-solid fa-user-group"></i><span class="nav-t">Shared</span><span class="tally" id="tallyShared">0</span></button>
+        <button class="nav" data-page="society"><i class="fa-solid fa-building-columns"></i><span class="nav-t">Society</span></button>
+        <button class="nav" data-page="invest"><i class="fa-solid fa-chart-line"></i><span class="nav-t">Investments</span></button>
+        <button class="nav" data-page="statements"><i class="fa-solid fa-file-lines"></i><span class="nav-t">Statements</span></button>
+        <button class="nav" data-page="settings"><i class="fa-solid fa-gear"></i><span class="nav-t">Settings</span></button>
+      </div>
 
-      <div class="grp" data-group="accounts"><span>Accounts</span><em class="grp-n"></em></div>
-      <button class="nav" data-page="savings"><i class="fa-solid fa-vault"></i><span class="nav-t"><span id="navVault">Savings</span></span></button>
-      <button class="nav" data-page="pending"><i class="fa-solid fa-hourglass-half"></i><span class="nav-t">Pending</span><span class="tally" id="tallyPending">0</span></button>
-      <button class="nav" data-page="tiers"><i class="fa-solid fa-crown"></i><span class="nav-t">Membership</span></button>
-      <button class="nav" data-page="shared"><i class="fa-solid fa-user-group"></i><span class="nav-t">Shared</span><span class="tally" id="tallyShared">0</span></button>
-      <button class="nav" data-page="cards"><i class="fa-solid fa-credit-card"></i><span class="nav-t">Cards</span><span class="tally" id="tallyCards">0</span></button>
-      <button class="nav" data-page="society"><i class="fa-solid fa-building-columns"></i><span class="nav-t">Society</span></button>
-
-      <div class="grp" data-group="credit"><span>Credit</span><em class="grp-n"></em></div>
-      <button class="nav" data-page="loans"><i class="fa-solid fa-hand-holding-dollar"></i><span class="nav-t">Loans</span></button>
-      <button class="nav" data-page="bills"><i class="fa-solid fa-file-invoice-dollar"></i><span class="nav-t">Bills</span><span class="tally" id="tallyBills">0</span></button>
-      <button class="nav" data-page="scheduled"><i class="fa-solid fa-calendar-days"></i><span class="nav-t">Scheduled</span></button>
-
-      <div class="grp" data-group="markets"><span>Markets</span><em class="grp-n"></em></div>
-      <button class="nav" data-page="invest"><i class="fa-solid fa-chart-line"></i><span class="nav-t">Investments</span></button>
-
-      <div class="grp" data-group="you"><span>You</span><em class="grp-n"></em></div>
-      <button class="nav" data-page="statements"><i class="fa-solid fa-file-lines"></i><span class="nav-t">Statements</span></button>
-      <button class="nav" data-page="settings"><i class="fa-solid fa-gear"></i><span class="nav-t">Settings</span></button>
-
-      <button class="side-atm" data-act="find-atm"><i class="fa-solid fa-location-dot"></i><span><b>Nearest ATM</b><small>Set a GPS waypoint</small></span><i class="fa-solid fa-chevron-right"></i></button>
-
+      <button class="side-atm" data-act="find-atm"><i class="fa-solid fa-location-dot"></i><span class="nav-t">Nearest ATM</span></button>
       <div class="who">
-        <div class="who-av"><i class="fa-solid fa-user"></i></div>
         <div class="av hidden" id="avatar">-</div>
-        <div class="who-txt">
-          <b id="playerName">-</b>
-          <span id="playerJob">-</span>
-        </div>
-        <button class="who-out" id="btnLogout" title="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+        <div class="who-av"><i class="fa-solid fa-user"></i></div>
+        <div class="who-txt"><b id="playerName">-</b><span id="playerJob">-</span></div>
+        <button class="who-out" id="btnLogout"><i class="fa-solid fa-door-open"></i><span class="nav-t">Log out</span></button>
       </div>
     </nav>
 
     <main class="main" id="view"></main>
-    <div class="site-top" id="siteTop"><small id="topLabel">Balance</small><b id="topBalance">$0</b></div>
+    <div class="site-top" id="siteTop">
+      <div><small id="cashLabel">Cash</small><b id="walletCash">$0</b></div>
+      <div><small>Balance</small><b id="topBalance">$0</b></div>
+    </div>
     <div class="signin" id="signin"></div>
   </div>
 </div>
