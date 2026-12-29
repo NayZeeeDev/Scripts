@@ -228,7 +228,7 @@ end
 local function getUiConfig()
     return {
         version = Config.version, currency = Config.currency, framework = Bridge.name, banking = Banking.name,
-        inventory = Inventory.name, imagePath = Inventory.imagePath, quickAmounts = Config.quickAmounts,
+        inventory = Inventory.name, quickAmounts = Config.quickAmounts,
         salaryMax = Config.salary.max, bonusMax = Config.bonus.maxPerEmployee, permissions = Permissions.LIST,
         accentPresets = Config.accentPresets, danger = Config.theme.dangerTriplet, defaultAccent = Config.theme.accentTriplet,
         paycheckEnabled = Config.paycheck.enabled, paycheckMinutes = Config.paycheck.intervalMinutes,

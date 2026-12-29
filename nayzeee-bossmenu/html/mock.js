@@ -20,7 +20,7 @@
   const allow = (count) => Object.fromEntries(PERMISSIONS.slice(0, count).map((entry) => [entry.key, true]));
 
   const config = {
-    version: '1.0.0', currency: '$', framework: 'qbx', banking: 'internal', inventory: 'ox', imagePath: '', quickAmounts: [1000, 5000, 10000, 25000, 50000],
+    version: '1.0.0', currency: '$', framework: 'qbx', banking: 'internal', inventory: 'ox', quickAmounts: [1000, 5000, 10000, 25000, 50000],
     salaryMax: 5000, bonusMax: 50000, permissions: PERMISSIONS, accentPresets: ['#08afa2', '#3b82f6', '#8b5cf6', '#f0b43c', '#3dd68c', '#94a3b8'],
     danger: '229 72 77', defaultAccent: '8 175 162', paycheckEnabled: true, paycheckMinutes: 30, maxGrade: 50, hireDistance: 10,
     points: { npcModel: 's_m_m_highsec_01', npcScenario: 'WORLD_HUMAN_CLIPBOARD', propModel: 'prop_laptop_01a', slots: 50, weight: 100000 },
@@ -362,7 +362,25 @@
       .concat([[0, 'Hat', 46, 0, 150, 2], [1, 'Glasses', -1, 0, 41, 0], [2, 'Earpiece', 2, 0, 22, 0], [6, 'Watch', -1, 0, 30, 0], [7, 'Bracelet', -1, 0, 8, 0]].map(([id, label, drawable, texture, maxDrawable, maxTexture]) => ({ id, label, isProp: true, drawable, texture, maxDrawable, maxTexture }))),
   };
 
+  // Simple drawings so the preview shows where item pictures go. In game they come from your inventory.
+  const DRAWINGS = {
+    bandage: '<rect x="8" y="24" width="48" height="17" rx="8" fill="#e8c9a0" transform="rotate(-35 32 32)"/><rect x="24" y="24" width="16" height="17" fill="#f7e6cd" transform="rotate(-35 32 32)"/>',
+    medkit: '<rect x="22" y="12" width="20" height="10" rx="3" fill="none" stroke="#9aa3ad" stroke-width="4"/><rect x="7" y="19" width="50" height="34" rx="5" fill="#f1f3f5"/><path d="M28 27h8v6h6v8h-6v6h-8v-6h-6v-8h6z" fill="#3aa76d"/>',
+    radio: '<rect x="38" y="4" width="5" height="20" rx="2" fill="#565e68"/><rect x="19" y="18" width="27" height="42" rx="4" fill="#343a42"/><rect x="24" y="24" width="17" height="10" rx="2" fill="#8fd0c8"/><path d="M25 41h15M25 46h15M25 51h15" stroke="#7a838e" stroke-width="2.5"/>',
+    armour: '<path d="M18 8l6 8h16l6-8 8 6-4 14v26a5 5 0 0 1-5 5H19a5 5 0 0 1-5-5V28l-4-14z" fill="#3c4653"/><path d="M20 30h24v10H20zM20 43h11v9H20zM33 43h11v9H33z" fill="#566373"/>',
+    handcuffs: '<circle cx="19" cy="38" r="12" fill="none" stroke="#b8c0c9" stroke-width="5"/><circle cx="45" cy="38" r="12" fill="none" stroke="#b8c0c9" stroke-width="5"/><path d="M26 25q6-9 12 0" fill="none" stroke="#8d96a0" stroke-width="4"/>',
+    repairkit: '<path d="M24 20v-7h16v7" fill="none" stroke="#9aa3ad" stroke-width="4"/><rect x="7" y="19" width="50" height="33" rx="4" fill="#c9702c"/><rect x="7" y="32" width="50" height="5" fill="#8f4b19"/><rect x="28" y="29" width="8" height="11" rx="2" fill="#e8ebee"/>',
+    spikestrip: '<path d="M4 44h56v7H4z" fill="#4a525c"/><path d="M8 44l4-17 4 17zM20 44l4-17 4 17zM32 44l4-17 4 17zM44 44l4-17 4 17z" fill="#b8c0c9"/>',
+    'ammo-9': '<rect x="10" y="30" width="44" height="25" rx="3" fill="#8a6a3a"/><path d="M16 30V18q3-8 6 0v12zM29 30V18q3-8 6 0v12zM42 30V18q3-8 6 0v12z" fill="#d9b25f"/>',
+    weapon_stungun: '<path d="M8 20h42v12H34l-3 8h-7l-3 16H10l5-24H8z" fill="#e0b92f"/><rect x="46" y="22" width="10" height="8" fill="#343a42"/>',
+    weapon_carbinerifle: '<path d="M3 29h11l4-4h26v4h17v4H44v3h-6l3 15h-7l-3-15h-5l-3 9h-6l2-9h-6L3 43z" fill="#4a525c"/><rect x="24" y="20" width="14" height="4" fill="#6b7580"/>',
+    water: '<rect x="27" y="5" width="10" height="7" rx="2" fill="#4d8fd6"/><path d="M26 13h12l5 10v32a4 4 0 0 1-4 4H25a4 4 0 0 1-4-4V23z" fill="#a9d6f5"/><rect x="21" y="30" width="22" height="14" fill="#4d8fd6"/>',
+    sandwich: '<path d="M8 25q24-22 48 0z" fill="#d9a35c"/><path d="M6 28q6 7 13 0 6 7 13 0 6 7 13 0 6 7 13 0v4H6z" fill="#6bb35a"/><rect x="8" y="34" width="48" height="6" fill="#d9695a"/><path d="M8 41h48v7a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" fill="#c78f48"/>',
+  };
+  const drawing = (name) => (DRAWINGS[name] ? [`data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${DRAWINGS[name]}</svg>`)}`] : []);
+
   const CLIENT = {
+    itemImages: ({ names }) => Object.fromEntries(names.map((name) => [name, drawing(name)])),
     request: ({ name, data }) => (SERVER[name] || (() => fail(`No sample data for ${name}`)))(data || {}),
     close: () => { setTimeout(() => open(mode, asAdmin), 700); return {}; },
     studioStart: () => look,

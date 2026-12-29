@@ -62,6 +62,7 @@ Pages.store = {
   template(button) { return this.data.templates.find((entry) => entry.id === Number(button.dataset.id)); },
   async load(auto) {
     const data = await api('store:get', { auto });
+    if (data) await ItemImages.prepare([...data.items, ...data.orders.flatMap((order) => order.items)].map((item) => item.item));
     if (!data || !App.isShowing(this)) return;
     data.offset = data.now - Date.now() / 1000;
     const isFirst = !this.data;
@@ -123,7 +124,7 @@ Pages.store = {
     const chosen = $('[data-select=stash]')?.dataset.value || this.data.defaultStash || this.data.stashes[0]?.id;
     const isShort = total > this.data.balance;
     $('#sCart').innerHTML = `<div class="card-head"><div class="head">Your cart</div><span class="count">${lines.length}</span><span class="grow"></span><button class="btn sm" data-do="clear" ${lines.length ? '' : 'disabled'}>Clear</button></div>
-      <div class="list scroll grow col">${lines.map((line) => `<div class="item"><span class="ic sm plain">${itemPicture(line.item)}</span><div class="grow"><div class="t clip">${esc(line.label)}</div><div class="m num">${fmt.money(line.price * line.qty)}</div></div>
+      <div class="list scroll grow col">${lines.map((line) => `<div class="item">${itemThumb(line.item)}<div class="grow"><div class="t clip">${esc(line.label)}</div><div class="m num">${fmt.money(line.price * line.qty)}</div></div>
         <div class="stepper"><button data-do="less" data-id="${line.id}">${icon('minus')}</button><input data-quantity="${line.id}" value="${line.qty}" maxlength="4"><button data-do="add" data-id="${line.id}" ${line.qty >= this.data.maxQuantity ? 'disabled' : ''}>${icon('plus')}</button></div>
         <button class="btn icon sm danger" data-do="remove" data-id="${line.id}">${icon('trash')}</button></div>`).join('') || empty('cart-shopping', 'Add items from the catalog.')}</div>
       <div class="card-body stack" style="border-top: 1px solid var(--line-soft)">
@@ -131,7 +132,6 @@ Pages.store = {
         <div class="sum"><span>Society balance</span><b class="${isShort ? 'neg' : ''}">${fmt.money(this.data.balance)}</b></div>
         ${field('Delivery stash', select('stash', this.data.stashes.map((stash) => ({ value: stash.id, label: stash.label })), chosen, { placeholder: 'No stash placed yet' }))}
         <button class="btn primary block" data-do="pay" ${lines.length && !isShort && this.data.stashes.length ? '' : 'disabled'}>${isShort ? 'Not enough in the safe' : 'Pay from society'}</button></div>`;
-    $$('#sCart .ic img').forEach((image) => { image.style.cssText = 'max-width:80%;max-height:80%'; });
   },
   pay(button) {
     return busy(button, async () => {
@@ -151,7 +151,7 @@ Pages.store = {
     const done = Math.min(100, Math.max(0, ((Date.now() / 1000 + this.data.offset - order.createdAt) / span) * 100));
     return `<div class="item" style="padding-block: calc(14 * var(--u))"><span class="ic ${order.status === 'delivered' ? 'success' : isOpen ? 'info' : 'plain'}">${icon(order.status === 'cancelled' ? 'ban' : 'truck')}</span>
       <div class="grow"><div class="row"><span class="t num">${esc(order.id)}</span><span class="chip ${tone}">${label}</span><span class="chip">${ORDER_SOURCE[order.source] || 'Order'}</span></div>
-        <div class="soft clip">${order.items.map((line) => `${line.qty}x ${esc(line.label)}`).join(', ')}</div><div class="m">${esc(order.orderedBy)} · ${fmt.stamp(order.createdAt)} · ${esc(stash)}</div>
+        ${itemStrip(order.items)}<div class="m">${esc(order.orderedBy)} · ${fmt.stamp(order.createdAt)} · ${esc(stash)}</div>
         ${isOpen ? `<div class="meter" style="max-width: calc(420 * var(--u))"><span style="width:${done}%"></span></div>` : ''}</div>
       <div class="col" style="text-align:right"><b class="num">${fmt.money(order.total)}</b>${isOpen ? `<span class="num soft" data-until="${order.deliverAt - this.data.offset}">${fmt.duration(order.deliverAt - this.data.offset - Date.now() / 1000)}</span>` : `<span class="muted num">${order.deliveredAt ? fmt.stamp(order.deliveredAt) : ''}</span>`}</div>
       ${isOpen && untouched ? `<button class="btn sm danger" data-do="cancel" data-id="${esc(order.id)}">Cancel</button>` : ''}</div>`;
@@ -165,10 +165,10 @@ Pages.store = {
   renderTemplates() {
     const about = (entry) => (entry.mode === 'schedule' ? `Every ${plural(entry.everyHours, 'hour')}, next ${fmt.stamp(entry.nextRun)}` : entry.mode === 'lowstock' ? 'Orders when stock drops below the minimum' : 'Runs when you press order');
     const cost = (entry) => entry.items.reduce((sum, line) => sum + (this.data.items.find((item) => item.id === line.id)?.price || 0) * line.qty, 0);
-    const names = (entry) => entry.items.map((line) => `${line.qty}x ${this.data.items.find((item) => item.id === line.id)?.label || 'removed item'}`).join(', ');
+    const lines = (entry) => entry.items.map((line) => ({ label: 'Removed item', ...this.data.items.find((item) => item.id === line.id), qty: line.qty }));
     $('#sMain').innerHTML = `<div class="bar-row"><span class="soft grow">Save standard supplies once, then reorder them by hand, on a schedule or when a stash runs low.</span><button class="btn primary" data-do="newTemplate" ${this.data.items.length && this.data.stashes.length ? '' : 'disabled'}>${icon('plus')}New template</button></div>
       <div class="card grow"><div class="list scroll grow col">${this.data.templates.map((entry) => `<div class="item" style="padding-block: calc(14 * var(--u))"><span class="ic info">${icon(entry.mode === 'schedule' ? 'clock-rotate-left' : entry.mode === 'lowstock' ? 'arrow-trend-down' : 'boxes-stacked')}</span>
-        <div class="grow"><div class="t">${esc(entry.name)}</div><div class="soft clip">${esc(names(entry))}</div><div class="m num">${about(entry)}</div></div><b class="num">${fmt.money(cost(entry))}</b>
+        <div class="grow"><div class="t">${esc(entry.name)}</div>${itemStrip(lines(entry))}<div class="m num">${about(entry)}</div></div><b class="num">${fmt.money(cost(entry))}</b>
         <button class="btn sm primary" data-do="runTemplate" data-id="${entry.id}">Order now</button><button class="btn icon sm" data-do="editTemplate" data-id="${entry.id}">${icon('pen')}</button><button class="btn icon sm danger" data-do="deleteTemplate" data-id="${entry.id}">${icon('trash')}</button></div>`).join('') || empty('boxes-stacked', 'No templates yet.')}</div></div>`;
   },
   runTemplate(entry) {
@@ -197,7 +197,7 @@ Pages.store = {
       title: entry ? 'Edit template' : 'New template', icon: 'boxes-stacked', size: 'wide',
       body: `<div class="form2">${field('Name', input('name', entry?.name, { max: 50, placeholder: 'Weekly medical supplies' }))}${field('Delivery stash', select('stash', this.data.stashes.map((stash) => ({ value: stash.id, label: stash.label })), entry?.stash || this.data.defaultStash || this.data.stashes[0]?.id))}
         ${field('Runs', select('mode', [{ value: 'manual', label: 'By hand' }, { value: 'schedule', label: 'On a schedule' }, { value: 'lowstock', label: 'When stock is low' }], entry?.mode || 'manual'))}<div data-hours>${field('Every (hours)', input('everyHours', entry?.everyHours || 24, { type: 'number', max: 3 }))}</div></div>
-        <div class="table scroll" style="max-height: calc(320 * var(--u))"><table><thead><tr><th>Item</th><th class="right">Order amount</th><th class="right" data-min>Reorder below</th></tr></thead><tbody>${usable.map((item) => `<tr data-line="${item.id}"><td>${esc(item.label)} <span class="muted num">${fmt.money(item.price)}</span></td>
+        <div class="table scroll" style="max-height: calc(320 * var(--u))"><table><thead><tr><th>Item</th><th class="right">Order amount</th><th class="right" data-min>Reorder below</th></tr></thead><tbody>${usable.map((item) => `<tr data-line="${item.id}"><td><div class="row">${itemThumb(item.item)}<span>${esc(item.label)}</span><span class="muted num">${fmt.money(item.price)}</span></div></td>
           <td class="right"><label class="input" style="width: calc(90 * var(--u)); height: calc(30 * var(--u)); margin-left:auto"><input data-qty value="${start[item.id]?.qty || ''}" placeholder="0" maxlength="4"></label></td><td class="right" data-min><label class="input" style="width: calc(90 * var(--u)); height: calc(30 * var(--u)); margin-left:auto"><input data-minimum value="${start[item.id]?.min || ''}" placeholder="0" maxlength="5"></label></td></tr>`).join('')}</tbody></table></div>`,
       onOpen: (modal) => { sync(modal); modal.body.addEventListener('change', () => sync(modal)); },
       submit: { label: 'Save template', run: async (values, modal) => {

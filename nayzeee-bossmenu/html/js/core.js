@@ -219,7 +219,7 @@ const Popup = {
     Popup.close();
     const box = document.createElement('div');
     box.className = 'options';
-    box.innerHTML = entries.map((entry, index) => `<button data-index="${index}" class="${entry.on ? 'on' : ''} ${entry.bad ? 'bad' : ''}" ${entry.disabled ? 'disabled' : ''}>${entry.icon ? icon(entry.icon) : ''}<span class="grow clip">${esc(entry.label)}</span>${entry.note ? `<span class="muted num">${esc(entry.note)}</span>` : ''}</button>`).join('');
+    box.innerHTML = entries.map((entry, index) => `<button data-index="${index}" class="${entry.on ? 'on' : ''} ${entry.bad ? 'bad' : ''}" ${entry.disabled ? 'disabled' : ''}>${entry.item ? itemThumb(entry.item) : entry.icon ? icon(entry.icon) : ''}<span class="grow clip">${esc(entry.label)}</span>${entry.note ? `<span class="muted num">${esc(entry.note)}</span>` : ''}</button>`).join('');
     document.body.append(box);
     const spot = anchor.getBoundingClientRect();
     box.style[fit ? 'width' : 'minWidth'] = `${fit ? spot.width : Math.max(spot.width, box.offsetWidth)}px`;
@@ -302,7 +302,33 @@ document.addEventListener('error', (event) => {
   const image = event.target;
   if (image.tagName === 'IMG' && image.dataset.fallback) image.outerHTML = icon(image.dataset.fallback);
 }, true);
-const itemPicture = (name) => picture(UI.config.imagePath ? UI.config.imagePath.replace('%s', encodeURIComponent(name)) : '', 'box');
+
+/** Item pictures from the server's inventory. The game sends a few possible links per item, best guess first. */
+const ItemImages = {
+  links: {},
+  /** Call before drawing items, so pictures are there on the first paint. Known items are not asked for again. */
+  async prepare(names) {
+    const missing = [...new Set(names)].filter((name) => name && !ItemImages.links[name]);
+    if (!missing.length) return;
+    const result = await post('itemImages', { names: missing });
+    missing.forEach((name) => { ItemImages.links[name] = [...(result.data?.[name] || [])]; });
+  },
+};
+const itemPicture = (name) => {
+  const link = ItemImages.links[name]?.[0];
+  return link ? `<img src="${esc(link)}" data-item="${esc(name)}" draggable="false">` : icon('box');
+};
+const itemThumb = (name) => `<span class="ic sm plain">${itemPicture(name)}</span>`;
+/** Small pictures with amounts, for orders and templates. lines: [{ item, label, qty }] */
+const itemStrip = (lines) => `<div class="strip">${lines.map((line) => `<span class="strip-item" title="${esc(line.label)}">${itemPicture(line.item)}<b class="num">${line.qty}x</b><span class="clip">${esc(line.label)}</span></span>`).join('')}</div>`;
+document.addEventListener('error', (event) => {
+  const image = event.target;
+  if (image.tagName !== 'IMG' || !image.dataset.item) return;
+  // forget the dead link, so the next draw goes straight to one that works
+  const name = image.dataset.item;
+  ItemImages.links[name] = ItemImages.links[name].filter((link) => link !== image.getAttribute('src'));
+  image.outerHTML = itemPicture(name);
+}, true);
 
 const gradeOptions = (grades) => grades.map((grade) => ({ value: grade.grade, label: `${grade.label} (${grade.grade})` }));
 

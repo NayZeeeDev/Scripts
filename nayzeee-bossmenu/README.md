@@ -39,6 +39,10 @@ Detected automatically, or forced in `shared/config.lua`.
 | Target | ox_target, qb-target, or a key prompt when neither runs |
 | Multijob | Qbox built in, ps-multijob |
 
+### Item pictures
+
+Pictures come straight from the running inventory: first the image an item's own definition names, then `<item>.png` in the inventory's image folder (`inventory:imagepath` is respected for ox_inventory). Items without a picture show an icon. For any other folder set `Config.itemImages = 'nui://my_inventory/html/images'`.
+
 A different resource only needs a new entry in the matching file under `adapters/`.
 
 ## Exports (server)

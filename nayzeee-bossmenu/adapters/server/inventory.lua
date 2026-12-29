@@ -6,7 +6,6 @@ local registered = {}
 local ADAPTERS = {}
 
 ADAPTERS.ox = {
-    imagePath = 'nui://ox_inventory/web/images/%s.png',
     register = function(id, stash)
         exports.ox_inventory:RegisterStash(id, stash.label, stash.slots, stash.weight, false, { [stash.job] = stash.minGrade }, stash.coords)
     end,
@@ -29,7 +28,6 @@ local function qbStyle(resource)
         return { label = stash.label, slots = stash.slots, maxweight = stash.weight }
     end
     return {
-        imagePath = 'nui://' .. resource .. '/html/images/%s.png',
         register = function(id, stash) call(resource, 'CreateInventory', id, definition(stash)) end,
         add = function(id, item, count)
             if call(resource, 'CanAddItem', id, item, count) == false then return false end
@@ -51,7 +49,6 @@ ADAPTERS.qb = qbStyle('qb-inventory')
 ADAPTERS.ps = qbStyle('ps-inventory')
 
 ADAPTERS.qs = {
-    imagePath = 'nui://qs-inventory/html/images/%s.png',
     register = function() end,
     add = function(id, item, count, stash)
         return call('qs-inventory', 'AddItemIntoStash', id, item, count, nil, nil, stash.slots, stash.weight) ~= false
@@ -81,7 +78,6 @@ local function addonInventory(id)
 end
 
 ADAPTERS.esx_addoninventory = {
-    imagePath = '',
     register = function(id, stash)
         DB.query('INSERT IGNORE INTO addon_inventory (name, label, shared) VALUES (?, ?, 1)', { id, stash.label })
     end,
@@ -103,7 +99,6 @@ function Inventory.init()
     local name = Config.detect('inventory')
     Inventory.adapter = ADAPTERS[name]
     Inventory.name = ADAPTERS[name] and name or 'none'
-    Inventory.imagePath = Inventory.adapter and Inventory.adapter.imagePath or ''
 end
 
 --- Stable id: it uses the point's own number, so renaming a stash never loses its contents.

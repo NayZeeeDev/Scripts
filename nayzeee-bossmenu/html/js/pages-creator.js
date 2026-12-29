@@ -103,6 +103,7 @@ Pages.catalog = {
   },
   async load(auto) {
     const data = await api('creator:catalog', { auto });
+    if (data) await ItemImages.prepare(data.items.map((item) => item.item));
     if (!data || !App.isShowing(this)) return;
     this.data = data;
     this.render();
@@ -111,9 +112,8 @@ Pages.catalog = {
     if (!this.data) return;
     const rows = this.data.items.filter((item) => matches(this.search, item.label, item.item, item.category));
     const rank = (number) => this.data.grades.find((grade) => grade.grade === number)?.label || `Grade ${number}`;
-    $('#kRows').innerHTML = rows.map((item) => `<tr><td><div class="row"><span class="ic sm plain">${itemPicture(item.item)}</span><div class="col"><span>${esc(item.label)}</span><span class="muted">${esc(item.item)}</span></div></div></td><td><span class="chip">${esc(item.category)}</span></td><td class="right num">${fmt.money(item.price)}</td>
+    $('#kRows').innerHTML = rows.map((item) => `<tr><td><div class="row">${itemThumb(item.item)}<div class="col"><span>${esc(item.label)}</span><span class="muted">${esc(item.item)}</span></div></div></td><td><span class="chip">${esc(item.category)}</span></td><td class="right num">${fmt.money(item.price)}</td>
       <td>${esc(rank(item.minGrade))}</td><td class="num soft">${fmt.eta(item.deliveryMinutes >= 0 ? item.deliveryMinutes : this.data.deliveryMinutes)}</td><td class="right"><div class="actions"><button class="btn icon sm" data-do="edit" data-id="${item.id}">${icon('pen')}</button><button class="btn icon sm danger" data-do="remove" data-id="${item.id}">${icon('trash')}</button></div></td></tr>`).join('');
-    $$('#kRows .ic img').forEach((image) => { image.style.cssText = 'max-width:80%;max-height:80%'; });
     $('#kEmpty').innerHTML = rows.length ? '' : empty('tags', this.data.items.length ? 'No items match.' : 'The catalog is empty.');
   },
   openItem(item) {
@@ -132,8 +132,9 @@ Pages.catalog = {
           if (name.value.trim().length < 2) return Popup.close();
           timer = setTimeout(async () => {
             const found = await api('creator:searchItems', { search: name.value });
+            if (found) await ItemImages.prepare(found.items.map((entry) => entry.name));
             if (!found?.items.length || document.activeElement !== name) return Popup.close();
-            Popup.open(name.closest('.input'), found.items.map((entry) => ({ label: entry.label, note: entry.name, name: entry.name })), (entry) => { name.value = entry.name; label.value = entry.label; }, { fit: true });
+            Popup.open(name.closest('.input'), found.items.map((entry) => ({ label: entry.label, note: entry.name, name: entry.name, item: entry.name })), (entry) => { name.value = entry.name; label.value = entry.label; }, { fit: true });
           }, 220);
         };
         name.onblur = () => Popup.close();

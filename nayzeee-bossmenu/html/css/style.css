@@ -257,6 +257,13 @@ td .actions { display: flex; gap: calc(6 * var(--u)); justify-content: flex-end;
 .ic.plain { --t: 255 255 255; color: var(--text-2); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line-soft); }
 .success { --t: var(--ok); } .warning { --t: var(--warn); } .error { --t: var(--d); } .info { --t: var(--a); }
 .ic.success { --t: var(--ok); } .ic.warning { --t: var(--warn); } .ic.info { --t: var(--a); }
+.ic img { max-width: 80%; max-height: 80%; object-fit: contain; }
+.options .ic i { width: auto; }
+.strip { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u)); margin: calc(5 * var(--u)) 0; }
+.strip-item { height: calc(28 * var(--u)); max-width: calc(220 * var(--u)); padding: 0 calc(9 * var(--u)) 0 calc(5 * var(--u)); display: inline-flex; align-items: center; gap: calc(6 * var(--u)); border-radius: calc(4 * var(--u)); background: rgba(255, 255, 255, .045); font-size: calc(12 * var(--u)); color: var(--text-2); }
+.strip-item img { width: calc(22 * var(--u)); height: calc(22 * var(--u)); object-fit: contain; }
+.strip-item i { width: calc(22 * var(--u)); text-align: center; color: var(--text-3); }
+.strip-item b { font-weight: 600; color: var(--text); }
 .empty { flex: 1; min-height: calc(120 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(12 * var(--u)); color: var(--text-3); font-size: calc(13 * var(--u)); text-align: center; padding: calc(24 * var(--u)); }
 .empty i { font-size: calc(26 * var(--u)); opacity: .7; }
 

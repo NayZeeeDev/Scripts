@@ -96,6 +96,10 @@ register('close', function()
     return true
 end)
 
+register('itemImages', function(data)
+    return true, Images.resolve(type(data.names) == 'table' and data.names or {})
+end)
+
 register('studioStart', function(data)
     if data.id then
         local ok, outfit = Nui.request('wardrobe:data', { id = data.id })

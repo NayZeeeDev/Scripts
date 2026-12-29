@@ -21,6 +21,7 @@ shared_scripts {
 client_scripts {
     'adapters/client/target.lua',
     'adapters/client/clothing.lua',
+    'adapters/client/images.lua',
     'client/nui.lua',
     'client/main.lua',
     'client/creator.lua',

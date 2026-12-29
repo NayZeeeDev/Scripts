@@ -106,6 +106,9 @@ Config.points = {
     propModel = 'prop_laptop_01a',
 }
 
+-- 'auto' reads item pictures from the running inventory. For another folder: 'nui://my_inventory/html/images'
+Config.itemImages = 'auto'
+
 Config.logoHosts = {}               -- e.g. { 'i.imgur.com', 'r2.fivemanage.com' }; empty allows any https image
 
 --[[ Detection --------------------------------------------------------------]]
