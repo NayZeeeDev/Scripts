@@ -116,9 +116,11 @@ local function held(p, item)
 end
 
 -- weapon_pistol or WEAPON_PISTOL: every inventory gets it the way it is written there
-local CASE = { ['ox_inventory'] = 'upper', ['qb-inventory'] = 'lower', ['ps-inventory'] = 'lower', ['lj-inventory'] = 'lower', ['framework'] = Core.ESX and 'upper' or 'lower' }
+local CASE = { ['ox_inventory'] = 'upper', ['qb-inventory'] = 'lower', ['ps-inventory'] = 'lower', ['lj-inventory'] = 'lower', ['framework'] = 'lower' }
 local function nameOf(item)
-    local case = type(item) == 'string' and isWeapon(item) and CASE[(Core.Pick('inventory'))]
+    if type(item) ~= 'string' or not isWeapon(item) then return item end
+    local inv = Core.Pick('inventory')
+    local case = inv == 'framework' and Core.ESX and 'upper' or CASE[inv]
     return case and item[case](item) or item
 end
 
@@ -304,10 +306,16 @@ Core.Expose('GetItemImage', function(item) local i = info(item) return i and i.i
 -- ═══════════════════════════════════════════════════════════
 local watched, lastUse = {}, {}
 
+local function watch(item)
+    local name, a = Core.Pick('inventory')
+    if a and a.usable and try(name .. ' usable item', a.usable, item, watched[item]) then return end
+    Core.FrameworkUsable(item, watched[item])
+end
+Core.OnFramework(function() for item in pairs(watched) do watch(item) end end)
+
 Core.Expose('WatchUsableItem', function(item)
     if type(item) ~= 'string' or watched[item] then return end
-    watched[item] = true
-    local function used(src, data)
+    watched[item] = function(src, data)
         src = Core.Src(src)
         if not src or not API.IsLoaded(src) then return end
         -- two inventories can report the same use
@@ -317,8 +325,6 @@ Core.Expose('WatchUsableItem', function(item)
         mine[item] = now
         TriggerEvent('nayzeee-bridge:useItem:' .. item, src, Core.Item(type(data) == 'table' and data or nil) or API.GetItem(src, item) or { name = item, count = 1, metadata = {} })
     end
-    local name, a = Core.Pick('inventory')
-    if a and a.usable and try(name .. ' usable item', a.usable, item, used) then return end
-    Core.FrameworkUsable(item, used)
+    watch(item)
 end)
 AddEventHandler('playerDropped', function() lastUse[source] = nil end)

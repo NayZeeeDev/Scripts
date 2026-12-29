@@ -1,6 +1,7 @@
 -- ESX, QBCore and Qbox: the player's own character (client)
-local ESX, QBX = Core.ESX, Core.QBX
-local core, data, loaded, lastJob = nil, {}, false, nil
+local ESX, QBX, core
+local data, loaded, lastJob, who = {}, false, nil, nil      -- who = the identifier that was reported as loaded
+Core.OnFramework(function() ESX, QBX, core = Core.ESX, Core.QBX, nil end)
 
 local function framework()
     if core or QBX or Core.Framework == 'none' then return core end
@@ -85,8 +86,10 @@ end
 
 local function onLoaded(d)
     data = type(d) == 'table' and d.identifier and d or fetch()
-    if loaded then return end
-    loaded, lastJob = true, jobKey()
+    local id = data.citizenid or data.identifier
+    if loaded and (id == nil or id == who) then return end
+    if loaded then TriggerEvent('nayzeee-bridge:playerUnloaded') end      -- another character without a logout in between
+    loaded, who, lastJob = true, id, jobKey()
     TriggerEvent('nayzeee-bridge:playerLoaded')
 end
 local function onUnloaded()
@@ -95,30 +98,32 @@ local function onUnloaded()
     TriggerEvent('nayzeee-bridge:playerUnloaded')
 end
 
-if ESX then
-    RegisterNetEvent('esx:playerLoaded', onLoaded)
-    RegisterNetEvent('esx:onPlayerLogout', onUnloaded)
-    RegisterNetEvent('esx:setJob', function(job) data.job = job jobChanged() end)
-else
-    RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
-        for _ = 1, 50 do      -- the player data can arrive a moment later
-            if fetch().citizenid then break end
-            Wait(100)
-        end
-        onLoaded()
-    end)
-    RegisterNetEvent('QBCore:Client:OnPlayerUnload', onUnloaded)
-    RegisterNetEvent('QBCore:Client:OnJobUpdate', function(job) data.job = job jobChanged() end)
-    RegisterNetEvent('QBCore:Client:OnGangUpdate', function(gang) data.gang = gang end)
-    RegisterNetEvent('QBCore:Client:SetDuty', function(on) if data.job then data.job.onduty = on == true jobChanged() end end)
-    RegisterNetEvent('QBCore:Player:SetPlayerData', function(d) if loaded and type(d) == 'table' then data = d jobChanged() end end)
-end
+RegisterNetEvent('esx:playerLoaded', onLoaded)
+RegisterNetEvent('esx:onPlayerLogout', onUnloaded)
+RegisterNetEvent('esx:setJob', function(job) data.job = job jobChanged() end)
+RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
+    for _ = 1, 50 do      -- the player data can arrive a moment later
+        if fetch().citizenid then break end
+        Wait(100)
+    end
+    onLoaded()
+end)
+RegisterNetEvent('QBCore:Client:OnPlayerUnload', onUnloaded)
+RegisterNetEvent('QBCore:Client:OnJobUpdate', function(job) data.job = job jobChanged() end)
+RegisterNetEvent('QBCore:Client:OnGangUpdate', function(gang) data.gang = gang end)
+RegisterNetEvent('QBCore:Client:SetDuty', function(on) if data.job then data.job.onduty = on == true jobChanged() end end)
+RegisterNetEvent('QBCore:Player:SetPlayerData', function(d) if loaded and type(d) == 'table' then data = d jobChanged() end end)
 
-CreateThread(function()      -- the bridge was restarted while playing
-    local ok, on = Core.Try('is loaded', function()
-        if Core.Framework == 'none' then return false end
-        if ESX then return framework().IsPlayerLoaded() end
-        return LocalPlayer.state.isLoggedIn
-    end)
-    if ok and on then onLoaded() end
+-- The bridge was restarted while playing, so no event comes. Asks until somebody is there: not every
+-- character selection sets the login flag. During character selection the events above end this.
+CreateThread(function()
+    while not loaded do
+        local ok, on = pcall(function()
+            if Core.Framework == 'none' then return false end
+            if ESX then return framework().IsPlayerLoaded() end
+            return LocalPlayer.state.isLoggedIn or (QBX and exports.qbx_core:GetPlayerData() or framework().Functions.GetPlayerData()).citizenid ~= nil
+        end)
+        if ok and on and not loaded then onLoaded() return end
+        Wait(1500)
+    end
 end)

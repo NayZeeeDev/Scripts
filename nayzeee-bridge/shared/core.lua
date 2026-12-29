@@ -127,9 +127,26 @@ local function framework()
     for _, name in ipairs(FRAMEWORKS) do if Core.Started(name) then return SHORT[name] end end
     return 'none'
 end
-Core.Framework = framework()
-Core.ESX = Core.Framework == 'esx'
-Core.QBX = Core.Framework == 'qbox'
+
+-- The framework can start after the bridge, or be restarted while players are on. fn runs now and every time
+-- one is found again: a copy of its functions made before that no longer works.
+local hooks = {}
+local function connect()
+    Core.Framework = framework()
+    Core.ESX = Core.Framework == 'esx'
+    Core.QBX = Core.Framework == 'qbox'
+    for _, fn in ipairs(hooks) do Core.Try('connect', fn) end
+end
+connect()
+function Core.OnFramework(fn)
+    hooks[#hooks + 1] = fn
+    fn()
+end
+AddEventHandler(Core.Server and 'onResourceStart' or 'onClientResourceStart', function(res)
+    if not SHORT[res] then return end
+    connect()
+    SetTimeout(1000, connect)      -- its exports can need a moment
+end)
 
 -- ═══════════════════════════════════════════════════════════
 --  SMALL HELPERS

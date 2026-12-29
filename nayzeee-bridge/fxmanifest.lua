@@ -6,7 +6,7 @@ name 'nayzeee-bridge'
 author 'NAYZEEE Development'
 description 'One bridge for every NAYZEEE script: framework, inventory, target, keys, fuel, dispatch, society, housing, phone and UI'
 version '1.0.0'
-nayzeee_build '4' -- goes up with every new zip, the version only with a release
+nayzeee_build '5' -- goes up with every new zip, the version only with a release
 
 shared_scripts {
     'config/config.lua',

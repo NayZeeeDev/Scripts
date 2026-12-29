@@ -1,12 +1,14 @@
 -- ESX, QBCore and Qbox: players, money, jobs, admins (server)
-local ESX, QBX = Core.ESX, Core.QBX
-local ANY = Core.Framework ~= 'none'
+local ESX, QBX, ANY, core
+Core.OnFramework(function()
+    ESX, QBX, ANY, core = Core.ESX, Core.QBX, Core.Framework ~= 'none', nil
+end)
 
-if not ANY then
-    Core.Print(1, 'No framework found. Start es_extended, qb-core or qbx_core before nayzeee-bridge.')
-end
+CreateThread(function()
+    Wait(15000)
+    if not ANY then Core.Print(1, 'No framework found. Start es_extended, qb-core or qbx_core before nayzeee-bridge.') end
+end)
 
-local core
 local function framework()
     if core or not ANY or QBX then return core end
     local ok, obj = Core.Try('framework object', function()
@@ -222,7 +224,8 @@ end)
 -- ═══════════════════════════════════════════════════════════
 --  MONEY   account = 'cash' | 'bank' | 'black' (ESX) | 'crypto' (QBCore)
 -- ═══════════════════════════════════════════════════════════
-local ACCOUNT = ESX and { cash = 'money', bank = 'bank', black = 'black_money' } or { cash = 'cash', bank = 'bank', crypto = 'crypto' }
+local ESX_ACCOUNT, QB_ACCOUNT = { cash = 'money', bank = 'bank', black = 'black_money' }, { cash = 'cash', bank = 'bank', crypto = 'crypto' }
+local function accountOf(name) return (ESX and ESX_ACCOUNT or QB_ACCOUNT)[name] end
 
 local function balance(p, account)
     if ESX then
@@ -234,12 +237,12 @@ local function balance(p, account)
 end
 
 Core.Expose('GetMoney', function(src, account)
-    local p, a = raw(src), ACCOUNT[account or 'cash']
+    local p, a = raw(src), accountOf(account or 'cash')
     return p and a and balance(p, a) or 0
 end)
 
 Core.Expose('AddMoney', function(src, account, amount, reason)
-    local p, a = raw(src), ACCOUNT[account]
+    local p, a = raw(src), accountOf(account)
     amount = Core.Amount(amount)
     if not p or not a or not amount or not balance(p, a) then return false end
     reason = reason or GetInvokingResource() or Core.Name
@@ -253,7 +256,7 @@ end)
 
 -- false when the player does not have enough. Never goes below zero.
 Core.Expose('RemoveMoney', function(src, account, amount, reason)
-    local p, a = raw(src), ACCOUNT[account]
+    local p, a = raw(src), accountOf(account)
     amount = Core.Amount(amount)
     if not p or not a or not amount or (balance(p, a) or 0) < amount then return false end
     reason = reason or GetInvokingResource() or Core.Name
@@ -324,7 +327,7 @@ end
 --  EVENTS   nayzeee-bridge:playerLoaded / playerUnloaded / jobChanged
 --  Plain server events. A player's game cannot send them.
 -- ═══════════════════════════════════════════════════════════
-local loaded, lastJob = {}, {}
+local loaded, lastJob = {}, {}      -- loaded: the identifier, false after a logout, nil when we never heard of them
 
 -- some scripts open these framework events to players: then one may only speak for themself
 local function own(src)
@@ -334,15 +337,17 @@ end
 
 local function onLoaded(src)
     src = Core.Src(src)
-    if not src or loaded[src] or not own(src) then return end
-    if not player(src) then return end
-    loaded[src] = true
+    if not src or not own(src) then return end
+    local p = player(src)
+    if not p or loaded[src] == p.identifier then return end
+    if loaded[src] then TriggerEvent('nayzeee-bridge:playerUnloaded', src) end      -- another character, and nobody said the first one left
+    loaded[src], lastJob[src] = p.identifier, nil
     TriggerEvent('nayzeee-bridge:playerLoaded', src)
 end
 local function onUnloaded(src)
     src = Core.Src(src)
-    if not src or not loaded[src] or not own(src) then return end
-    loaded[src], lastJob[src] = nil, nil
+    if not src or loaded[src] == false or not own(src) then return end
+    loaded[src], lastJob[src] = false, nil
     TriggerEvent('nayzeee-bridge:playerUnloaded', src)
 end
 local function onJob(src)
@@ -356,20 +361,22 @@ local function onJob(src)
     TriggerEvent('nayzeee-bridge:jobChanged', src, p.job)
 end
 
-if ESX then
-    AddEventHandler('esx:playerLoaded', onLoaded)
-    AddEventHandler('esx:playerLogout', onUnloaded)
-    AddEventHandler('esx:setJob', onJob)
-else
-    AddEventHandler('QBCore:Server:PlayerLoaded', function(p) onLoaded(p and p.PlayerData and p.PlayerData.source) end)
-    AddEventHandler('QBCore:Server:OnPlayerUnload', onUnloaded)
-    AddEventHandler('QBCore:Server:OnJobUpdate', onJob)
-    AddEventHandler('QBCore:Server:SetDuty', onJob)
-end
-AddEventHandler('playerDropped', function() onUnloaded(source) end)
+AddEventHandler('esx:playerLoaded', onLoaded)
+AddEventHandler('esx:playerLogout', onUnloaded)
+AddEventHandler('esx:setJob', onJob)
+AddEventHandler('QBCore:Server:PlayerLoaded', function(p) onLoaded(type(p) == 'table' and p.PlayerData and p.PlayerData.source) end)
+AddEventHandler('QBCore:Server:OnPlayerUnload', onUnloaded)
+AddEventHandler('QBCore:Server:OnJobUpdate', onJob)
+AddEventHandler('QBCore:Server:SetDuty', onJob)
+AddEventHandler('playerDropped', function()
+    local src = source
+    if loaded[Core.Src(src)] then onUnloaded(src) end
+    loaded[Core.Src(src)] = nil
+end)
 
 CreateThread(function()      -- the bridge was restarted with players online
     for _, id in ipairs(GetPlayers()) do
-        if player(id) then loaded[Core.Src(id)] = true end
+        local p = player(id)
+        if p then loaded[Core.Src(id)] = p.identifier end
     end
 end)

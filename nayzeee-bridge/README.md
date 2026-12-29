@@ -11,6 +11,8 @@ One bridge for every NAYZEEE script. ESX, QBCore and Qbox. It finds your framewo
    ```
 3. Type `nzbridge` in the server console, or `/nzbridge` in game as an admin, to see what was found.
 
+The framework may start later, or be restarted while players are on: the bridge connects to it again by itself.
+
 Settings are in `config/config.lua`, Discord webhooks in `config/server.lua`. A system that is not supported can be added in `custom/server.lua` or `custom/client.lua`. Restart the server after updating the bridge.
 
 ## Use it in a script

@@ -27,7 +27,7 @@ local function ox(id, options)
         out[i] = {
             name = names[i], label = o.label, icon = o.icon, distance = (o.distance or 2.5) + 0.0,
             canInteract = function(entity, distance) return allowed(o, entity, distance) end,
-            onSelect = function(d) select(o, d.entity, d.coords) end
+            onSelect = function(d) d = d or {} select(o, d.entity, d.coords) end
         }
     end
     return out, names
