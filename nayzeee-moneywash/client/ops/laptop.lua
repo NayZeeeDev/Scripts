@@ -77,6 +77,7 @@ function Laptop.Close(quiet)
     Site.open = nil
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'opsClose' })
+    if was == 'storage' then World.Doors(false) end
     if was == 'laptop' or was == 'ledger' then
         ResetEntityAlpha(PlayerPedId())
         StopAnimTask(PlayerPedId(), 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 2.0)

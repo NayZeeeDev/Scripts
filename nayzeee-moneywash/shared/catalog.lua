@@ -129,8 +129,26 @@ Catalog.Seats = {
     washer_mk2 = { drum = { 0.0, -0.13, 0.72, 0.295 }, cover = { 0.0, 0.422, 0.66, 0.72, 1.04 }, motor = { 0.0, 0.22, 0.265 }, button = { 0.26, 0.442, 1.00 } },
     washer_ind = { drum = { 0.0, -0.16, 1.02, 0.420 }, cover = { 0.0, 0.592, 0.90, 1.08, 1.34 }, motor = { 0.0, 0.36, 0.40 }, button = { 0.42, 0.612, 1.36 } },
 }
+-- Where cash may lie: x from, x to, y from, y to, height of the surface, free height above it
+Catalog.Shelves = {
+    storage_rack = { { -0.52, 0.52, -0.20, 0.20, 0.160, 0.40 }, { -0.52, 0.52, -0.20, 0.20, 0.620, 0.40 }, { -0.52, 0.52, -0.20, 0.20, 1.080, 0.40 }, { -0.52, 0.52, -0.20, 0.20, 1.540, 0.36 } },
+    storage_cage = { { -0.54, 0.54, -0.28, 0.30, 0.082, 0.56 }, { -0.54, 0.54, -0.28, 0.30, 0.707, 0.54 }, { -0.54, 0.54, -0.28, 0.30, 1.307, 0.52 } },
+    storage_safe = { { -0.34, 0.34, -0.20, 0.28, 0.120, 0.42 }, { -0.34, 0.34, -0.20, 0.28, 0.600, 0.42 }, { -0.34, 0.34, -0.20, 0.28, 1.080, 0.42 } },
+    table_pack   = { { -0.62, -0.18, -0.34, -0.02, 0.900, 0.30 } },
+}
+-- Door of the safe: hinge, and how far it opens
+Catalog.SafeDoor = { at = { -0.425, -0.405, 0.0 }, open = -105.0 }
+-- Cash counter: moving parts and keys, in the space of the counter. Speeds in notes per minute.
+Catalog.Counter = {
+    lid = { 0.0, 0.118, 0.236 }, rollers = { 0.0, 0.020, 0.188 }, guides = { 0.112, 0.045, 0.2045, 0.045 }, -- guides: x open, y, z, how far they slide in
+    feed = { 0.0, 0.045, 0.206 }, out = { 0.0, -0.140, 0.020 }, reject = { 0.0, -0.082, 0.109 },
+    keys = { mode = { 0.030, -0.083, 0.173 }, batch = { 0.065, -0.083, 0.173 }, start = { 0.100, -0.101, 0.149 } },
+    bands = { { 0.070, 0.020 }, { 0.078, 0.040 }, { 0.100, 0.060 }, { 0.132, 0.090 } }, -- depth and height of nzmw_band_1 .. 4
+    modes = { mix = { label = 'MIX', speed = 1000, finds = 0.6, text = 'Counts everything, catches most bad notes' }, cnt = { label = 'CNT', speed = 1200, finds = 0.0, text = 'Fastest, checks nothing' }, sort = { label = 'SORT', speed = 800, finds = 1.0, text = 'Slowest, rejects every bad note' } },
+    order = { 'mix', 'cnt', 'sort' }, batches = { 0, 25, 50, 100 },
+}
 -- Packing table: cash counter, where the loose bundles lie, the feed on top of the counter, its start key
-Catalog.Table = { top = 0.90, counter = { 0.18, 0.08, 0.90 }, bundles = { { -0.30, -0.14, 0.90 }, { -0.46, -0.10, 0.90 }, { -0.38, -0.22, 0.90 } }, feed = { 0.18, 0.13, 1.115 }, key = { 0.265, -0.025, 1.035 }, out = { 0.18, -0.10, 0.925 } }
+Catalog.Table = { top = 0.90, counter = { 0.18, 0.08, 0.90 }, bundles = { { -0.12, -0.12, 0.90 }, { -0.12, -0.27, 0.90 }, { -0.31, -0.20, 0.90 } }, strap = { 0.20, -0.26, 0.90 } }
 -- The two fans of the industrial cooler
 Catalog.Fans = { { -0.27, -0.368, 0.454 }, { 0.27, -0.368, 0.454 } }
 -- Laptop screen in the space of the model: centre, the way it looks, width, height

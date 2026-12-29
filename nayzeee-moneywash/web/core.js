@@ -126,6 +126,14 @@ function sound(name, volume) {
   a.volume = clamp(volume ?? 0.5, 0, 1);
   a.play().catch(() => {});
 }
+/* loops of the cash counter: rate follows the counting speed */
+const loops = {};
+function loopOn(name, volume, rate) {
+  const a = loops[name] = loops[name] || new Audio(`sound/${name}.wav`);
+  a.loop = true; a.volume = clamp(volume, 0, 1); a.preservesPitch = false; a.playbackRate = clamp(rate || 1, 0.5, 2);
+  if (a.paused) a.play().catch(() => {});
+}
+function loopOff(name) { if (loops[name]) loops[name].pause(); }
 let humClip;
 function hum(volume) {
   if (!volume && !humClip) return;

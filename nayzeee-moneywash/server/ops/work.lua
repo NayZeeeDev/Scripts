@@ -71,9 +71,21 @@ local jobs = {}
 
 local function trayTotal(f) local n = 0 for _, t in ipairs(f.tray) do n = n + t.clean end return n end
 
+--- The table in reach, or why it can not be used
+local function tableAt(ctx)
+    for _, e in pairs(ctx.f.equip) do
+        if C.Items[e.item].cat == 'packing' and Ops.near(ctx.src, e) then
+            if e.service then return nil, 'Somebody is working on it.' end
+            if not R.works(e) then return nil, 'The packing table needs a repair first.' end
+            return e
+        end
+    end
+    return nil, 'Stand at the packing table.'
+end
+
 --- Starts a job. The result is worked out again when it ends, so nothing can be used twice.
 local function start(ctx, kind, amount, ms, extra)
-    jobs[ctx.src] = { kind = kind, f = ctx.f.id, amount = amount, ms = ms, at = GetGameTimer() }
+    jobs[ctx.src] = { kind = kind, f = ctx.f.id, amount = amount, ms = ms, at = GetGameTimer(), mode = extra and extra.mode, batch = extra and extra.batch }
     local r = extra or {}
     r.kind, r.amount, r.ms = kind, amount, ms
     return r
@@ -89,35 +101,63 @@ end
 
 Ops.on('table:open', { where = 'inside', perm = 'storage' }, function(ctx)
     local f = ctx.f
-    if not Ops.nearCat(ctx.src, f, 'packing') then return false, 'Stand at the packing table.' end
-    return { label = f.label, tray = trayTotal(f), batches = #f.tray, dirty = f.dirty, clean = f.clean, room = R.room(f), used = R.used(f), limit = R.skill(f, 'packing'), bricks = O.bricks, contract = f.contract, now = now() }
+    local e, why = tableAt(ctx)
+    if not e then return false, why end
+    return { label = f.label, tray = trayTotal(f), batches = #f.tray, dirty = f.dirty, clean = f.clean, room = R.room(f), used = R.used(f), limit = R.skill(f, 'packing'), bricks = O.bricks, contract = f.contract, now = now(), cond = math.floor(e.cond) }
 end)
 
-Ops.on('count:start', { where = 'inside', perm = 'storage' }, function(ctx)
-    local f = ctx.f
-    if not Ops.nearCat(ctx.src, f, 'packing') then return false, 'Stand at the packing table.' end
+--- Takes `amount` off the tray, oldest first. Returns how much of it is bad. dry = only look
+local function take(f, amount, dry)
+    local left, bad, damp = amount, 0, false
+    for i = 1, #f.tray do
+        local t = f.tray[i]
+        if left <= 0 then break end
+        local n = math.min(left, t.clean)
+        local b = t.clean > 0 and math.floor((t.bad or 0) * n / t.clean) or 0
+        bad, left = bad + b, left - n
+        if now() - (t.at or 0) < O.counter.damp then damp = true end
+        if not dry then t.clean, t.bad = t.clean - n, (t.bad or 0) - b end
+    end
+    if not dry then for i = #f.tray, 1, -1 do if f.tray[i].clean <= 0 then table.remove(f.tray, i) end end end
+    return bad, damp
+end
+
+--- START on the keypad. a.mode = mix | cnt | sort, a.batch = notes per strap (0 = off)
+Ops.on('count:start', { where = 'inside', perm = 'storage' }, function(ctx, a)
+    local f, K = ctx.f, O.counter
+    local e, why = tableAt(ctx)
+    if not e then return false, why end
+    local mode, batch = C.Counter.modes[a.mode or 'mix'], 0
+    if not mode then return false, 'Pick a mode.' end
+    for _, n in ipairs(C.Counter.batches) do if n == tonumber(a.batch) then batch = n end end
     local amount = math.min(trayTotal(f), R.skill(f, 'packing'))
     if amount < 1 then return false, 'There is nothing to count.' end
     if R.used(f) + amount > R.room(f) then return false, 'Storage is full. Make room first.' end
-    return start(ctx, 'count', amount, 3500, { bundles = amount > 100000 and 3 or 2 })
+    local bad, damp = take(f, amount, true)
+    local pieces = math.ceil(amount / 100)
+    local ms = math.floor(math.max(K.minMs, math.min(K.maxMs, pieces / mode.speed * 60000)))
+    local jam = math.random() < K.jam.base + (damp and K.jam.damp or 0) + (100 - e.cond) / 100 * K.jam.worn
+    return start(ctx, 'count', amount, ms, { mode = a.mode or 'mix', batch = batch, bundles = amount > 100000 and 3 or 2, pieces = pieces, rejected = math.floor(bad * mode.finds), speed = mode.speed, jamAt = jam and NZ.round(0.25 + math.random() * 0.5, 2) or nil, damp = damp })
 end)
-Ops.on('count:finish', { where = 'inside', perm = 'storage' }, function(ctx)
-    local f = ctx.f
+--- a.reject = 'screen' (the rejected notes go back to the dirty cash) | 'discard'
+Ops.on('count:finish', { where = 'inside', perm = 'storage' }, function(ctx, a)
+    local f, K = ctx.f, O.counter
     local j, why = finish(ctx, 'count')
     if not j then return false, why end
     local amount = math.min(j.amount, trayTotal(f), R.room(f) - R.used(f))
     if amount < 1 then return false, 'Storage is full. Make room first.' end
-    local left = amount
-    while left > 0 do
-        local t = f.tray[1]
-        local n = math.min(left, t.clean)
-        t.clean, left = t.clean - n, left - n
-        if t.clean <= 0 then table.remove(f.tray, 1) end
-    end
-    f.clean = f.clean + amount
-    Ops.log(f, 'wash', 'Clean cash counted', NZ.money(amount), nil, ctx.name)
+    local bad = take(f, amount)
+    local rejected = math.floor(bad * C.Counter.modes[j.mode].finds)
+    local clean = amount - rejected
+    f.clean = f.clean + clean
+    if rejected > 0 and a.reject ~= 'discard' then f.dirty.dyed = f.dirty.dyed + rejected end
+    f.evidence = math.min(100, f.evidence + (bad - rejected) / 1000 * K.evidencePer1k)
+    if j.batch > 0 then f.rep = f.rep + 1 end
+    local e = Ops.nearCat(ctx.src, f, 'packing')
+    if e then e.cond = math.max(0, e.cond - K.wear) end
+    Ops.log(f, 'wash', 'Clean cash counted', rejected > 0 and ('%s, %s rejected'):format(NZ.money(clean), NZ.money(rejected)) or NZ.money(clean), nil, ctx.name)
     Ops.sync(f)
-    return { amount = amount, more = #f.tray > 0 }
+    return { amount = clean, rejected = rejected, kept = a.reject ~= 'discard', more = #f.tray > 0 }
 end)
 
 Ops.on('screen:start', { where = 'inside', perm = 'storage' }, function(ctx)

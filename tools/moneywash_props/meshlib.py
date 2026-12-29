@@ -38,6 +38,7 @@ class Builder:
         self.geo = {}
         self.stack = [(np.eye(3), np.zeros(3))]
         self.colour = (255, 255, 255, 255)
+        self.cap = 24
         self.sub = 0.0              # split large quads into cells of this size, so baked shading has points to sit on
 
     # ── transforms ────────────────────────────────────────────────────────
@@ -91,8 +92,8 @@ class Builder:
                 uvs = [(sg * q[1] * s, -q[2] * s) for q in loc]
         N = [unit(R @ np.asarray(q, float)) for q in normals] if normals is not None else [nf] * len(P)
         if self.sub and self.lod == 0 and len(P) == 4:
-            nu = int(min(24, np.ceil(max(np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[2] - P[3])) / self.sub)))
-            nv = int(min(24, np.ceil(max(np.linalg.norm(P[3] - P[0]), np.linalg.norm(P[2] - P[1])) / self.sub)))
+            nu = int(min(self.cap, np.ceil(max(np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[2] - P[3])) / self.sub)))
+            nv = int(min(self.cap, np.ceil(max(np.linalg.norm(P[3] - P[0]), np.linalg.norm(P[2] - P[1])) / self.sub)))
             if nu > 1 or nv > 1:
                 Q, UV = np.asarray(P), np.asarray(uvs, float)
                 NN = np.asarray(N)

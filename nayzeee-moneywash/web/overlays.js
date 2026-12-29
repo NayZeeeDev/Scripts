@@ -1,4 +1,4 @@
-/* On top of the game: step by step card, hands-on repair, cash counter */
+/* On top of the game: step by step card, hands-on repair */
 'use strict';
 
 /* ── step by step card ── */
@@ -92,60 +92,7 @@ async function repairNext() {
   repairDraw();
 }
 
-/* ═══ cash counter ═══ */
-let K = null;
-ON.counter = (m) => {
-  if (K) clearInterval(K.timer);
-  K = null;
-  $overlay.innerHTML = '';
-  $overlay.className = '';
-  if (!m.data) return;
-  K = Object.assign({ stage: 'hopper', loaded: 0, used: new Set(), shown: 0 }, m.data);
-  $overlay.className = 'on';
-  counterDraw();
-  setTimeout(() => { if (K && K.stage === 'hopper') { K.stage = 'load'; counterDraw(); } }, 700);
-};
-const COUNT = {
-  hopper: ['Loading the hopper', 'Opening the feed for the notes.'], load: ['Load the notes', 'Drag a bundle into the hopper.'],
-  start: ['Press Start', 'Press Start on the keypad of the machine.'], run: ['Counting notes', 'Watch the notes run through.'],
-};
-function counterDraw() {
-  const c = COUNT[K.stage], spot = (id, p, label, icon) => `<div class="spot small" id="${id}" style="left:${p.x}px;top:${p.y}px">${ic(icon)}<span>${label}</span></div>`;
-  let spots = '';
-  if (K.stage === 'load') { for (let i = 1; i <= K.bundles; i++) if (!K.used.has(i)) spots += spot('k-b' + i, px(K.points['b' + i]), 'Drag', 'money-bill-wave'); spots += `<div class="drop" id="k-feed" style="left:${px(K.points.feed).x}px;top:${px(K.points.feed).y}px"></div>`; }
-  if (K.stage === 'start') spots = spot('k-key', px(K.points.key), 'Start', 'play');
-  $overlay.innerHTML = `<div class="step-card"><div class="row-b"><small>Cash counter</small><button class="close" data-k="close">Close</button></div><h2>${c[0]}</h2><p>${c[1]}${K.stage === 'load' ? ` ${K.loaded} of ${K.bundles} loaded.` : ''}</p>
-      <div class="count" id="k-num">${money(K.shown)}</div><div class="bar"><i id="k-bar" style="width:${K.stage === 'run' ? (K.shown / K.amount) * 100 : (K.loaded / K.bundles) * 100}%"></i></div><div class="kv"><span>Batch value</span><b>${money(K.amount)}</b></div>
-      ${K.stage === 'load' ? '<button class="btn wide" data-k="auto">Load automatically</button>' : K.stage === 'start' ? '<button class="btn pri wide" data-k="start">Press Start</button>' : ''}</div>${spots}`;
-}
-async function counterLoad(i) {
-  const k = K;
-  if (k.used.has(i) || k.moving) return;
-  k.moving = true; k.used.add(i);
-  const el = $('k-b' + i); if (el) el.remove();
-  await local('count:load', { n: i });
-  if (K !== k) return;
-  k.moving = false; k.loaded += 1;
-  if (k.loaded >= k.bundles) k.stage = 'start';
-  counterDraw();
-}
-async function counterAuto() { const k = K; for (let i = 1; i <= k.bundles; i++) if (K === k) await counterLoad(i); }
-async function counterStart() {
-  const k = K;
-  if (k.stage !== 'start') return;
-  if (!(await local('count:start')) || K !== k) return;
-  k.stage = 'run'; counterDraw();
-  const t0 = performance.now(), ms = 3400;
-  k.timer = setInterval(() => {
-    const p = clamp((performance.now() - t0) / ms, 0, 1);
-    k.shown = p >= 1 ? k.amount : Math.floor(k.amount * p / 100) * 100;
-    $('k-num').textContent = money(k.shown); $('k-bar').style.width = p * 100 + '%';
-    if (p >= 1) { clearInterval(k.timer); setTimeout(() => { if (K === k) local('count:finish'); }, 450); }
-  }, 40);
-}
-
-/* ── mouse and keys for both ── */
-let drag = null;
+/* ── mouse and keys ── */
 $overlay.addEventListener('pointerdown', (e) => {
   const t = e.target;
   if (J) {
@@ -161,12 +108,6 @@ $overlay.addEventListener('pointerdown', (e) => {
       const c = px(J.points[J.steps[J.n].id]);
       J.held = { x: e.clientX, y: e.clientY, turned: 0, a: Math.atan2(e.clientY - c.y, e.clientX - c.x), c };
     }
-  } else if (K) {
-    const b = t.closest('[data-k]');
-    if (b) { if (b.dataset.k === 'close') post('ops:close'); if (b.dataset.k === 'auto') { b.disabled = true; counterAuto(); } if (b.dataset.k === 'start') counterStart(); return; }
-    if (t.closest('#k-key')) return void counterStart();
-    const s = t.closest('.spot');
-    if (s) { drag = { el: s, i: Number(s.id.slice(3)) }; s.classList.add('held'); }
   }
 });
 addEventListener('pointermove', (e) => {
@@ -175,14 +116,12 @@ addEventListener('pointermove', (e) => {
     if (s.kind === 'turn') { const a = Math.atan2(e.clientY - h.c.y, e.clientX - h.c.x); let d = a - h.a; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; h.turned += Math.abs(d); h.a = a; }
     if (s.kind === 'drag') { const dir = s.id === 'coverOff' || s.id === 'motorOut' ? 1 : -1; const el = $('r-spot'), dx = clamp((e.clientX - h.x) * dir, 0, 260 * unit()); if (el) el.style.transform = `translate(calc(-50% + ${dx * dir}px), -50%)`; repairSet(dx / (260 * unit())); }
   }
-  if (drag) { drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px'; }
 });
-addEventListener('pointerup', (e) => {
+addEventListener('pointerup', () => {
   if (J && J.held) { const d = J.steps[J.n] && J.steps[J.n].kind === 'drag' && !J.held.assist; J.held = null; if (d && J.p < 1) { const el = $('r-spot'); if (el) el.style.transform = ''; } }
-  if (drag && K) { const f = px(K.points.feed), d = drag; drag = null; if (Math.hypot(e.clientX - f.x, e.clientY - f.y) < 110 * unit()) counterLoad(d.i); else counterDraw(); }
 });
 document.addEventListener('keydown', (e) => {
-  if (!J && !K) return;
+  if (!J) return;
   if (e.key === 'Escape') { e.preventDefault(); return void post('ops:close'); }
-  if (J && !J.done && '123'.includes(e.key)) { J.tool = TOOLS[Number(e.key) - 1][0]; repairDraw(); }
+  if (!J.done && '123'.includes(e.key)) { J.tool = TOOLS[Number(e.key) - 1][0]; repairDraw(); }
 });

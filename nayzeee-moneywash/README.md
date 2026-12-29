@@ -1,4 +1,4 @@
-# `nayzeee-moneywash` 2.0
+# `nayzeee-moneywash` 2.1
 
 Money laundering for FiveM in two parts:
 
@@ -48,6 +48,19 @@ Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, 
 - **Noise:** above 66 dB somebody outside may call the police. Baffles and mufflers help. The purge clears heat and evidence and destroys 35% of the dirty cash.
 - **Police** can force the door and seize dirty cash. The door camera warns the crew.
 
+### The cash counter
+
+1. **Mode** on the keypad: `MIX` (1,000 notes a minute, catches most bad notes), `CNT` (1,200, checks nothing), `SORT` (800, rejects every bad note). A **batch stop** of 25, 50 or 100 is optional: the counter stops once for you to strap the first batch, the rest is strapped as it runs. A batched count gives one point of reputation.
+2. Slide the **guides** in, 3. **fan** the bundle, 4. **seat** the bundles in the hopper, 5. **Start**.
+6. Worn rollers (condition of the packing table) and cash that left the drum less than a minute ago can **jam**: lift the cover, pull the bill, shut it. The count goes on where it stopped.
+7. **Pull** the stack, **strap** it, then empty the **reject pocket**: screen the notes again (they return to the dirty cash) or throw them away. The money goes straight into the storage.
+
+Everything can be dragged by hand. `Space` does the current step for you. Bad notes that slip through leave evidence. All numbers are in `Config.Ops.counter`.
+
+### Cash models
+
+All cash is shown with props that are already in GTA V. The names are in `shared/config.lua` (`Config.MoneyProps`): `loose`, `note`, `bundle` and `bulk`. The script measures every model in game, sets it flush on its shelf and leaves out models that do not fit. A name that is not available is skipped. To use a money pack, set `useBzzStacks = true` and put its exact model names into the `bzz` lists.
+
 ## Commands
 
 | Command | Who | What |
@@ -61,6 +74,7 @@ Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, 
 ## Settings
 
 - `config/ops.lua`: prices of the starters, dock, delivery mode (`pickup` or `instant`), heat, noise, police, contracts.
+- `shared/config.lua`: cash models.
 - `shared/catalog.lua`: equipment, detergents, wash methods, skills, roles.
 - `config/config.lua`: colours (`Config.UI.accent`, `Config.UI.danger`), street pipeline, police jobs.
 - `Config.Facility.enabled` turns the older wash units back on. They are off because the facilities replace them.
@@ -83,6 +97,12 @@ Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, 
 **New server callback:** `nzmw:ops` (one entry point; the requests behind it are in `server/ops/`). **New client events:** `nzmw:ops:doors`, `nzmw:ops:world`, `nzmw:ops:view`, `nzmw:ops:out`, `nzmw:ops:use`, `nzmw:ops:dock`, `nzmw:ops:closed`. `nayzeee-moneywash:interior` fires on this client when somebody goes in (true) or out (false).
 
 **New tables:** `nzmw_ops`, `nzmw_crates`, `nzmw_bricks`.
+
+## What version 2.1 changed
+
+**Changed:** all models and textures in `stream/`, `client/ops/{world,table,laptop}.lua`, `server/ops/{wash,work}.lua`, `shared/catalog.lua`, `config/ops.lua`, `fxmanifest.lua`, `web/{index.html,core.js,overlays.js,style.css,mock.js}`, `web/img`, `install/images`, `tests/*`. **Added:** `shared/config.lua`, `shared/cash.lua`, `client/ops/{money,count}.lua`, `web/counting.js`, `web/lcd.html`, sounds `belt`, `flutter`, `riffle`, `reject`, `jam`, `lid`, `band`, `key`. **Removed:** the drawn cash models (`nzmw_bundle`, `nzmw_brick`, `*_cash_*`) and `count.wav`.
+
+**Kept:** collision boxes, footprints, stacking distance, cover and motor seats, laptop screen layout, room sizes and doors, all NUI callbacks and events. **New `ops:local` actions:** `count:keys`, `count:step`, `count:tick` (they replace `count:load`). `count:start` takes a mode and a batch, `count:finish` what happens to the rejects.
 
 ---
 

@@ -760,7 +760,7 @@ def build_atlas2():
         c.t(130, 30, 'POWER OUT', 30, W, 'mm')
     with Card('ac_lcd', LCD) as c:
         c.t(18, 28, 'COOLING', 24, DIM)
-        c.t(18, 104, '18\u00b0', 104, GLOW, 'lm', MONO)
+        c.t(18, 104, '18\u00b0C', 78, GLOW, 'lm', MONO)
         x, y = 302, 92
         for i in range(6):
             a = i * math.pi / 3
@@ -1235,6 +1235,12 @@ def build(out, use):
     return res
 
 
+# largest side in pixels. Fine grained materials repeat every few centimetres and need no more, both dictionaries stay below 16 MB
+LIMIT = {k: 256 for k in ('cable knurl hose rubber silicone foam soft glass_off teal pteal fins hex peg plastic abs absgrey black_alu dark_alu fanblade nickel copper brass steel steel2 blued '
+                          's_cable s_line s_hazard s_nose s_plastic s_dark').split()} | {'screen': 512, 's_walnut': 512, 's_wood': 512}
+NLIMIT = {'atlas2': 512, 'watlas': 512, 's_atlas': 64, 's_map': 64, 's_dirt': 64, 's_salt': 64, 's_puddle': 64, 's_notes': 256, 'grime': 64}
+
+
 def _one(job):
     out, txd, name, dif, spec, hgt, _ = job
     folder, png = os.path.join(out, 'xml', txd), os.path.join(out, 'png')
@@ -1242,13 +1248,15 @@ def _one(job):
     os.makedirs(png, exist_ok=True)
     items, base = [], P + name
     im = Image.fromarray(u8(dif))
+    if max(im.size) > LIMIT.get(name, 9999):
+        im.thumbnail((LIMIT[name],) * 2, Image.LANCZOS)
     im.save(os.path.join(png, base + '_d.png'))
     items.append((base + '_d', 'DIFFUSE') + write_dds(os.path.join(folder, base + '_d.dds'), im, 'DXT5' if im.mode == 'RGBA' else 'DXT1'))
     if spec is not None:
-        half = max(32, im.size[0] // 2)
+        half = min(max(32, im.size[0] // 2), NLIMIT.get(name, 9999))
         fine = half if name != 'panel' else im.size[0]      # the ribs need their full normal map
         nm = Image.fromarray(u8((normal_from(hgt, 1.0) * .5 + .5) * 255)).resize((fine, fine), Image.BOX)
-        half = min(half, 512) if txd.endswith('shells_txd') else half
+        half = min(half, 512 if txd.endswith('shells_txd') else 256 if name in ('beech', 'osb', 'sawn') else 512)
         nm.save(os.path.join(png, base + '_n.png'))
         items.append((base + '_n', 'NORMAL') + write_dds(os.path.join(folder, base + '_n.dds'), nm, 'DXT5'))
         sp = Image.fromarray(u8(spec * 255)).resize((half, half), Image.BOX).convert('RGB')

@@ -1,6 +1,6 @@
 -- Runs the facility client against the real server code. lua5.4 tests/client_test.lua [file for the page data]
 local T = dofile('tests/fake.lua')
-local SHARED = { 'config/config.lua', 'config/locations.lua', 'config/ops.lua', 'shared/utils.lua', 'shared/catalog.lua', 'shared/ops.lua', 'shared/fit.lua' }
+local SHARED = { 'config/config.lua', 'config/locations.lua', 'config/ops.lua', 'shared/config.lua', 'shared/utils.lua', 'shared/catalog.lua', 'shared/ops.lua', 'shared/fit.lua', 'shared/cash.lua' }
 for _, l in ipairs({ SHARED, { 'config/sv_config.lua', 'bridge/server.lua', 'server/db.lua', 'server/market.lua', 'server/batches.lua', 'server/stations.lua', 'server/pallet.lua', 'server/facility.lua', 'server/counter.lua', 'server/books.lua', 'server/police.lua', 'server/placement.lua', 'server/admin.lua',
     'server/ops/core.lua', 'server/ops/equip.lua', 'server/ops/wash.lua', 'server/ops/supply.lua', 'server/ops/team.lua', 'server/ops/work.lua', 'server/ops/security.lua', 'server/ops/admin.lua' } }) do for _, f in ipairs(l) do assert(loadfile(f))() end end
 local n, bad = 0, 0
@@ -19,6 +19,10 @@ local G = {
     CreateThread = spawn, Wait = function(ms) coroutine.yield(ms or 0) end, SetTimeout = function(ms, fn) threads[#threads + 1] = { co = coroutine.create(fn), at = T.ms + ms } end,
     PlayerPedId = function() return ME end, PlayerId = function() return 1 end, GetPlayerServerId = function() return 1 end, GetGameTimer = function() return T.ms end, GetNetworkTime = function() return T.ms end, GetCloudTimeAsInt = function() return T.time end, GetFrameTime = function() return 0.016 end,
     joaat = function(m) return m end, IsModelInCdimage = function(m) if type(m) == 'string' and m:find('^nzmw_') and not streamed[m] then missing[m] = true return false end return true end, HasModelLoaded = function() return true end, HasAnimDictLoaded = function() return true end, HasNamedPtfxAssetLoaded = function() return true end,
+    GetModelDimensions = function(m) -- made up sizes with the origin somewhere else than the middle
+        if m:find('note') then return V(-0.07, -0.03, 0.0), V(0.08, 0.035, 0.004) elseif m:find('anim_cash_pile') then return V(-0.08, -0.04, -0.01), V(0.08, 0.04, 0.03) elseif m:find('prop_cash_pile') then return V(-0.05, -0.09, -0.02), V(0.03, 0.08, 0.05) elseif m:find('bkr_prop_bkr_cashpile') then return V(-1.0, -1.0, 0.0), V(1.0, 1.0, 0.5) end
+        return V(-0.2, -0.14, -0.05), V(0.2, 0.14, 0.12)
+    end,
     CreateObjectNoOffset = function(m, x, y, z) nextEnt = nextEnt + 1 ents[nextEnt] = { model = m, x = x, y = y, z = z, h = 0, visible = true } return nextEnt end,
     DoesEntityExist = function(e) return ents[e] ~= nil end, DeleteEntity = function(e) ents[e] = nil end,
     SetEntityHeading = function(e, h) if ents[e] then ents[e].h = h end end, GetEntityHeading = function(e) return ents[e] and ents[e].h or 0.0 end, SetEntityVisible = function(e, v) if ents[e] then ents[e].visible = v end end,
@@ -43,7 +47,7 @@ setmetatable(E, { __index = function(_, k) if G[k] ~= nil then return G[k] end l
 G.QBCorePlayer = nil
 exports['qb-core'].GetCoreObject().Functions.GetPlayerData = function() return { citizenid = 'A1', job = { name = 'none', grade = { level = 0 } }, items = {} } end
 for _, f in ipairs(SHARED) do assert(loadfile(f, 't', E))() end
-for _, f in ipairs({ 'bridge/client.lua', 'client/nui.lua', 'client/util.lua', 'client/ops/core.lua', 'client/ops/world.lua', 'client/ops/ghost.lua', 'client/ops/laptop.lua', 'client/ops/table.lua', 'client/ops/repair.lua', 'client/ops/street.lua' }) do assert(loadfile(f, 't', E))() end
+for _, f in ipairs({ 'bridge/client.lua', 'client/nui.lua', 'client/util.lua', 'client/ops/core.lua', 'client/ops/money.lua', 'client/ops/world.lua', 'client/ops/ghost.lua', 'client/ops/laptop.lua', 'client/ops/table.lua', 'client/ops/count.lua', 'client/ops/repair.lua', 'client/ops/street.lua' }) do assert(loadfile(f, 't', E))() end
 
 -- server events reach the client the way the network would deliver them
 local old = TriggerClientEvent
@@ -81,7 +85,17 @@ check('door zone', next(zones) ~= nil and next(E.Site.doors) ~= nil)
 async(function() E.Street.Enter(f.id) end, 6000)
 check('inside', E.Site.inside and E.Site.inside.id == f.id and not E.Site.moving)
 check('room and every machine drawn', count('nzmw_shell_small') == 1 and count('nzmw_washer_mk1') == 2 and count('nzmw_washer_ind') == 1 and count('nzmw_cooler_industrial_on') == 1 and count('nzmw_fan_rotor') == 2 and count('nzmw_laptop') == 1)
-check('storage shows cash', count('nzmw_storage_rack_cash_1') == 1, json.encode(Ops.world(f).fill))
+local function cashCount() local k = 0 for _, e in pairs(ents) do if tostring(e.model):find('cash') or tostring(e.model):find('money') then k = k + 1 end end return k end
+check('storage shows native cash', count('bkr_prop_moneypack_01') > 0 and count('bkr_prop_bkr_cashpile_01') == 0, cashCount())
+check('safe has a door and a lamp', count('nzmw_storage_safe_door') == 1 and count('nzmw_storage_safe_lamps_1') == 1)
+check('counter has its moving parts', count('nzmw_counter_lid') == 1 and count('nzmw_counter_rollers') == 1 and count('nzmw_counter_guide') == 2)
+for _, e in pairs(ents) do -- every stack rests on a shelf of something
+    if e.model == 'bkr_prop_moneypack_01' then
+        local held = false
+        for _, sh in pairs({ Catalog.Shelves.storage_rack, Catalog.Shelves.storage_cage, Catalog.Shelves.storage_safe }) do for _, a in ipairs(sh) do for layer = 0, 4 do if math.abs(e.z - 0.05 - (E.Config.Ops.origin.z + a[5] + layer * 0.172)) < 0.001 then held = true end end end end
+        check('stack stands on a shelf', held, e.z)
+    end
+end
 
 local function stand(x, y) T.players[1].pos = E.Site.World(x, y, 1.0) end
 -- washer ------------------------------------------------------------------------------------------------------------
@@ -89,12 +103,14 @@ stand(-4, 1.3)
 async(function() E.Work.Washer(w1) end) check('washer page', last('ops').kind == 'washer' and E.Site.open == 'washer')
 local washerPage = last('ops').data
 check('start', Ops.call(1, 'washer:start', { id = w1, method = 'small', amount = 9000 }).ok) run(300)
-check('drum turns with cash', count('nzmw_washer_mk1_drum_cash') == 1 and count('nzmw_washer_mk1_led_run') == 1)
+check('drum turns with cash', count('nzmw_washer_mk1_drum') == 2 and count('prop_anim_cash_note') >= 4 and count('nzmw_washer_mk1_led_run') == 1, count('prop_anim_cash_note'))
+local axis = E.Site.World(-4, 2 - 0.10, 0.58)
+for _ = 1, 40 do run(90) for _, e in pairs(ents) do if e.model == 'prop_anim_cash_note' and ((e.x + 0.005 - axis.x) ^ 2 + (e.z - axis.z) ^ 2) ^ 0.5 > 0.225 then check('bill inside the drum', false, e.x - axis.x) end end end
 E.Laptop.Close() run(200) check('closed', E.Site.open == nil)
 f.equip[w1].batch.faultLeft = nil
 T.ms = T.ms + 181000 run(20) Ops.step(f, 5) Ops.sync(f) run(400)
 check('green light when done', count('nzmw_washer_mk1_led_done') == 1)
-async(function() E.Work.Empty(w1) end, 5000) check('emptied', #f.tray == 1 and count('nzmw_washer_mk1_drum_cash') == 0 and count('nzmw_bundle') >= 3)
+async(function() E.Work.Empty(w1) end, 5000) check('emptied', #f.tray == 1 and count('prop_anim_cash_note') == 0 and count('bkr_prop_money_wrapped_01') + count('prop_cash_pile_01') >= 1)
 
 -- repair ----------------------------------------------------------------------------------------------------------------
 for _, id in ipairs({ w1, 3, 4 }) do
@@ -124,16 +140,32 @@ stand(-4.5, -3.3) f.equip[5].cond = 40 async(function() E.Repair.Start(5) end, 2
 stand(1.4, -2.0)
 async(function() E.Work.Table(tab) end) check('table page', last('ops').kind == 'table')
 local tablePage = last('ops').data
+local before = 0 for _ in pairs(ents) do before = before + 1 end
+f.tray[1].bad = 700
 loc('count', { id = tab }) run(1500)
-check('counter opens', E.Work.active == 'count' and last('counter').data and last('counter').data.bundles == 2)
-check('start needs notes', loc('count:start') == false)
-loc('count:load', { n = 1 }) check('loaded', loc('count:load', { n = 2 }) == 2)
-check('runs', loc('count:start') == true) run(3500)
-local clean = f.clean
-check('counted', loc('count:finish') == true and f.clean > clean) run(900)
+local cd = last('counter').data
+check('counter opens', E.Work.active == 'count' and cd and cd.bundles == 2 and cd.points.lidUp and cd.points.b2 and cd.modes.sort)
+check('keys', loc('count:keys', { mode = 'sort', batch = 25 }) == true)
+check('start needs notes', loc('count:start', { mode = 'sort' }) == false)
+local function step(s, n) for _, p in ipairs({ 0.3, 0.7, 1.0 }) do check('step ' .. s, loc('count:step', { s = s, p = p, n = n }) == true) end end
+step('guides') step('fan') step('load', 1) step('load', 2)
+local guide for _, e in pairs(ents) do if e.model == 'nzmw_counter_guide' then guide = math.max(guide or -1e9, e.x) end end
+check('guides touch the bill', math.abs(guide - (E.Site.World(1.4, 0, 0).x + Catalog.Table.counter[1] + 0.085 + 0.006)) < 0.001, guide)
+local plan = loc('count:start', { mode = 'sort', batch = 25 })
+check('counting', type(plan) == 'table' and plan.rejected == 700 and plan.batch == 25 and plan.pieces == math.ceil(plan.amount / 100), json.encode(plan or 'nil'))
+loc('count:tick', { p = 0.3, pcs = 30, total = 3000, rej = 2, state = 'COUNT' }) run(300)
+loc('count:tick', { p = 0.3, pcs = 30, total = 3000, rej = 2, state = 'JAM' })
+step('lidOpen') step('jam') step('lidShut')
+loc('count:tick', { p = 0.6, pcs = 60, total = 6000, rej = 4, state = 'BATCH' }) step('pull') step('strap')
+loc('count:tick', { p = 0.8, pcs = 80, total = 8000, rej = 5, state = 'COUNT', pulled = true })
+run(plan.ms) loc('count:tick', { p = 1, pcs = 90, total = 9000, rej = 7, state = 'DONE', pulled = true }) step('reject')
+local clean, dyed = f.clean, f.dirty.dyed
+check('counted', loc('count:finish', { reject = 'screen' }) == true and f.clean > clean and f.dirty.dyed == dyed + 700) run(1500)
 check('straight to the storage', last('ops').kind == 'storage' and E.Site.open == 'storage' and E.Work.active == nil)
 local storePage = last('ops').data
 E.Laptop.Close() run(300)
+local after = 0 for _ in pairs(ents) do after = after + 1 end
+check('no notes left behind', after <= before and count('prop_anim_cash_note') == 0 and count('nzmw_band_1') + count('nzmw_band_2') + count('nzmw_band_3') + count('nzmw_band_4') == 0, before .. ' → ' .. after)
 
 -- laptop, camera, police -----------------------------------------------------------------------------------------------------
 stand(4.4, 3.2)

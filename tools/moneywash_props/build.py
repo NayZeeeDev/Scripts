@@ -95,7 +95,7 @@ def skeleton_xml(name, bones):
             f'<Bones>{"".join(out)}</Bones></Skeleton>')
 
 
-def bake(lods, ground, wall):
+def bake(lods, ground, wall, room=0):
     """Ambient occlusion per vertex, written into the vertex colour: red dims daylight, green dims lamps.
     Corners, gaps and undersides get darker, the way real objects look. Needs trimesh and embreex."""
     from trimesh import Trimesh
@@ -120,7 +120,7 @@ def bake(lods, ground, wall):
     k = np.arange(40) + .5
     z, a = np.sqrt(1 - k / 40), k * math.pi * (1 + 5 ** .5)
     H = np.stack([np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z], -1)      # cosine weighted
-    reach = min(.45, max(.02, size * .45))
+    reach = room or min(.45, max(.02, size * .45))
     for geo in lods:
         for m, g in geo.items():
             if 'em' in textures.MATS[m] or 'alpha' in textures.MATS[m] or not g.p:
@@ -140,7 +140,7 @@ def bake(lods, ground, wall):
             occ[idx] = np.clip(1 - np.linalg.norm(loc - O[idx], axis=1) / reach, 0, 1)
             open_ = 1 - occ.reshape(len(P), -1).mean(1)
             val = np.clip(.22 + .82 * open_ ** 1.25, .22, 1)[np.ravel(back)]
-            g.c = [(int(255 * q),) * 2 + (255, 255) if c == (255, 255, 255, 255) else c for q, c in zip(val, g.c)]
+            g.c = [(int(255 * q),) * 2 + (255, 255) if c == (255, 255, 255, 255) else (int(140 * q), int(255 * q), 255, 255) if room else c for q, c in zip(val, g.c)]
 
 
 textures.ATLAS.update(boardtex.UV3)
@@ -191,11 +191,13 @@ def make(job):
     lods = []
     for lod in range(3):
         b = Builder(lod, textures.MATS, textures.ATLAS)
-        b.sub = d['sub']
+        b.sub, b.cap = d['sub'], 48 if d['lod'] >= 300 else 24
         d['fn'](b)
         lods.append(b.geo)
-    if d['lod'] < 300:
-        bake(lods, d['ground'], d['wall'])
+    room = d['lod'] >= 300
+    if room:
+        lods = lods[:1]
+    bake(lods, d['ground'], d['wall'], 1.1 if room else 0)
     mats = []
     for g in lods:
         for m in g:
@@ -224,13 +226,13 @@ def make(job):
     with open(os.path.join(out, 'xml', name + '.ydr.xml'), 'w') as f:
         f.write(xml)
     # preview: high + a lod check
-    pv = {'name': name, 'min': mn.tolist(), 'max': mx.tolist(), 'lods': []}
-    for geo in lods:
-        pv['lods'].append([dict(mat=m, tex=textures.MATS[m]['tex'], nrm=textures.MATS[m].get('nrm', textures.MATS[m]['tex']), em=textures.MATS[m].get('em', 0), p=np.round(g.p, 5).ravel().tolist(), n=np.round(g.n, 4).ravel().tolist(),
+    pv = {'name': name, 'min': mn.tolist(), 'max': mx.tolist(), 'lights': d['lights'], 'lods': []}
+    for geo in (lods * 3)[:3]:
+        pv['lods'].append([dict(mat=m, tex=textures.MATS[m]['tex'], nrm=textures.MATS[m].get('nrm', textures.MATS[m]['tex']), em=textures.MATS[m].get('em', 0), al=int('alpha' in textures.MATS[m]), p=np.round(g.p, 5).ravel().tolist(), n=np.round(g.n, 4).ravel().tolist(),
                                 uv=np.round(g.uv, 5).ravel().tolist(), t=np.round(g.t, 4).ravel().tolist(), c=[q[0] for q in g.c], i=g.i) for m, g in geo.items()])
     with open(os.path.join(out, 'preview', name + '.json'), 'w') as f:
         json.dump(pv, f)
-    tris = [sum(len(g.i) for g in geo.values()) // 3 for geo in lods]
+    tris = [sum(len(g.i) for g in geo.values()) // 3 for geo in (lods * 3)[:3]]
     return name, mn.tolist(), mx.tolist(), c.tolist(), r, tris
 
 

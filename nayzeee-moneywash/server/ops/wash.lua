@@ -98,7 +98,7 @@ local function begin(f, e, method, amount, who)
     if why then return nil, why end
     draw(f, amount)
     local t = now()
-    e.batch = { amount = amount, method = method, yield = q.yield, expect = R.clean(amount, q.yield), time = q.time, heat = q.heat, wear = q.wear, start = t, endsAt = t + q.time, by = who,
+    e.batch = { amount = amount, method = method, yield = q.yield, expect = R.clean(amount, q.yield), time = q.time, heat = q.heat, wear = q.wear, start = t, endsAt = t + q.time, by = who, bad = math.floor(R.clean(amount, q.yield) * (bills.dyed + bills.torn) * O.counter.badShare),
         faultLeft = math.random() < R.fault(f, e, bills) and math.floor(q.time * (0.1 + math.random() * 0.6)) or nil }
     if e.drum then
         e.drum.left = e.drum.left - 1
@@ -135,7 +135,7 @@ end)
 local function empty(f, e)
     local b = e.batch
     e.batch = nil
-    f.tray[#f.tray + 1] = { clean = b.clean, amount = b.amount, from = e.name, at = now() }
+    f.tray[#f.tray + 1] = { clean = b.clean, amount = b.amount, bad = math.min(b.clean, b.bad or 0), from = e.name, at = now() }
     return b
 end
 

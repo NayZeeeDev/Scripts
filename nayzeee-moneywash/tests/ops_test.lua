@@ -1,6 +1,6 @@
 -- lua5.4 tests/ops_test.lua   (run from the resource folder)
 local T = dofile('tests/fake.lua')
-for _, f in ipairs({ 'config/config.lua', 'config/locations.lua', 'config/ops.lua', 'shared/utils.lua', 'shared/catalog.lua', 'shared/ops.lua', 'shared/fit.lua', 'config/sv_config.lua', 'bridge/server.lua', 'server/db.lua', 'server/market.lua', 'server/batches.lua',
+for _, f in ipairs({ 'config/config.lua', 'config/locations.lua', 'config/ops.lua', 'shared/config.lua', 'shared/utils.lua', 'shared/catalog.lua', 'shared/ops.lua', 'shared/fit.lua', 'shared/cash.lua', 'config/sv_config.lua', 'bridge/server.lua', 'server/db.lua', 'server/market.lua', 'server/batches.lua',
     'server/stations.lua', 'server/pallet.lua', 'server/facility.lua', 'server/counter.lua', 'server/books.lua', 'server/police.lua', 'server/placement.lua', 'server/admin.lua', 'server/ops/core.lua', 'server/ops/equip.lua', 'server/ops/wash.lua', 'server/ops/supply.lua',
     'server/ops/team.lua', 'server/ops/work.lua', 'server/ops/security.lua', 'server/ops/admin.lua' }) do assert(loadfile(f))() end
 
@@ -148,9 +148,19 @@ stand(me, -1, -1.3)
 no(1, 'count:finish', {}, 'never started')
 ok(1, 'count:start')
 no(1, 'count:finish', {}, 'too fast')
-ok(1, 'count:start') T.pass(4)
-local c = ok(1, 'count:finish')
-check('counted amount', c.amount == clean and small.clean == clean and #small.tray == 0)
+no(1, 'count:start', { mode = 'magic' }, 'unknown mode')
+check('bad notes on the tray', small.tray[1].bad > 0 and small.tray[1].bad < clean * 0.1, small.tray[1].bad)
+local bad0, ev = small.tray[1].bad, small.evidence
+check('CNT finds nothing', ok(1, 'count:start', { mode = 'cnt' }).rejected == 0)
+local plan = ok(1, 'count:start', { mode = 'sort', batch = 100 })
+check('SORT finds every bad note', plan.rejected == bad0 and plan.batch == 100 and plan.pieces == math.ceil(clean / 100))
+check('an odd batch size counts as off', ok(1, 'count:start', { mode = 'mix', batch = 37 }).batch == 0)
+plan = ok(1, 'count:start', { mode = 'sort', batch = 50 }) T.pass(math.ceil(plan.ms / 1000) + 1)
+local dirtyBefore, tableCond = R.dirty(small), small.equip[9].cond
+local c = ok(1, 'count:finish', { reject = 'screen' })
+check('counted amount', c.amount + c.rejected == clean and small.clean == c.amount and #small.tray == 0)
+check('rejected notes go back to the dirty cash', R.dirty(small) == dirtyBefore + bad0 and small.evidence == ev and small.equip[9].cond < tableCond, small.equip[9].item)
+clean = c.amount
 T.pass(4) no(1, 'count:finish', {}, 'twice')
 no(1, 'wrap:start', { size = 100000 }, 'too large for the line')
 no(1, 'wrap:start', { size = 25000 }, 'not enough')
@@ -334,6 +344,49 @@ before = me.money.bank
 local sold = ok(1, 'facility:sell') check('sold', me.money.bank == before + sold.paid and small.owner == nil and me.bucket == 0 and next(small.equip) == nil)
 no(1, 'facility:sell', {}, 'outside')
 source = 3 T.fire('playerDropped') source = nil
+
+-- cash props: inside their shelf, on the surface, never into each other ------------------------------------------------------------------
+local function box(m, p) -- footprint of a placed model
+    local lo, hi = m[2], m[3]
+    local a, b, c1, d1 = lo.x, hi.x, lo.y, hi.y
+    if p.h == 90 then a, b, c1, d1 = -hi.y, -lo.y, lo.x, hi.x end
+    return { p.x + a, p.x + b, p.y + c1, p.y + d1, p.z + lo.z, p.z + hi.z }
+end
+for key, shelves in pairs(Catalog.Shelves) do
+    for round = 1, 60 do
+        local models = {}
+        for i = 1, math.random(1, 6) do
+            local w, d, h, ox, oy, oz = 0.05 + math.random() * 0.5, 0.05 + math.random() * 0.5, 0.02 + math.random() * 0.4, math.random() * 0.2, math.random() * 0.2, math.random() * 0.3
+            models[i] = { 'm' .. i, vec3(-w / 2 + ox, -d / 2 + oy, -oz), vec3(w / 2 + ox, d / 2 + oy, h - oz) }
+        end
+        local byName = {} for _, m in ipairs(models) do byName[m[1]] = m end
+        local before = 0
+        for _, fill in ipairs({ 0, 0.01, 0.3, 0.7, 1 }) do
+            local list = Cash.Fill(shelves, models, fill, Config.MoneyProps.perShelf)
+            if #list < before then check('more cash never shows less', false, key) end
+            before = #list
+            for i, p in ipairs(list) do
+                local q, home = box(byName[p.name], p), nil
+                for _, a in ipairs(shelves) do if q[1] >= a[1] - 1e-6 and q[2] <= a[2] + 1e-6 and q[3] >= a[3] - 1e-6 and q[4] <= a[4] + 1e-6 and q[5] >= a[5] - 1e-6 and q[6] <= a[5] + a[6] + 1e-6 then home = a end end
+                if not home then check('stack inside its shelf ' .. key, false, json.encode(p)) end
+                local held = home and math.abs(q[5] - home[5]) < 1e-6
+                for k, o in ipairs(list) do
+                    if k ~= i then
+                        local r = box(byName[o.name], o)
+                        if q[1] < r[2] - 1e-6 and r[1] < q[2] - 1e-6 and q[3] < r[4] - 1e-6 and r[3] < q[4] - 1e-6 then
+                            if q[5] < r[6] - 1e-6 and r[5] < q[6] - 1e-6 then check('stacks touch ' .. key, false) end
+                            if q[5] - r[6] > -1e-6 and q[5] - r[6] < 0.003 then held = true end
+                        end
+                    end
+                end
+                if not held then check('nothing floats ' .. key, false, json.encode(p)) end
+            end
+        end
+    end
+end
+for i = 1, 12 do for t = 0, 20, 0.05 do local x, z = Cash.Tumble(t, i, 0.2) if (x * x + z * z) ^ 0.5 > 0.2 + 1e-6 then check('bill stays in the drum', false, x .. ' ' .. z) end end end
+check('models come from the config', Config.MoneyModels('bundle')[1] == 'prop_cash_pile_01')
+Config.MoneyProps.useBzzStacks = true check('optional pack goes first', Config.MoneyModels('bulk')[1] == 'bzzz_money_crate_c' and #Config.MoneyModels('bulk') == 7) Config.MoneyProps.useBzzStacks = false
 
 -- a flood is refused ---------------------------------------------------------------------------------------------------------------------
 local refused for _ = 1, 40 do if not Ops.call(1, 'doors').ok then refused = true end end

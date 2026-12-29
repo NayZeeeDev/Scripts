@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nayzeee-moneywash'
 author 'nayzeee'
-version '2.0.0'
+version '2.1.0'
 description 'Money laundering: private facilities with washers, power, heat and crew, plus the street pipeline'
 
 shared_scripts {
@@ -12,10 +12,12 @@ shared_scripts {
     'config/config.lua',
     'config/locations.lua',
     'config/ops.lua',
+    'shared/config.lua',
     'shared/utils.lua',
     'shared/catalog.lua',
     'shared/ops.lua',
     'shared/fit.lua',
+    'shared/cash.lua',
 }
 
 server_scripts {
@@ -60,10 +62,12 @@ client_scripts {
     'client/police.lua',
     'client/placement.lua',
     'client/ops/core.lua',
+    'client/ops/money.lua',
     'client/ops/world.lua',
     'client/ops/ghost.lua',
     'client/ops/laptop.lua',
     'client/ops/table.lua',
+    'client/ops/count.lua',
     'client/ops/repair.lua',
     'client/ops/street.lua',
     'client/main.lua',
@@ -76,6 +80,7 @@ files {
     'web/*.js',
     'web/*.css',
     'web/screen.html',
+    'web/lcd.html',
     'web/counter.html',
     'web/fonts/*.woff2',
     'web/img/*.png',

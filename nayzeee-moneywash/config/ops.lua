@@ -66,6 +66,8 @@ Config.Ops = {
     },
     dyePenalty = 0.14, clogPerTorn = 0.35, screenLoss = 0.02,
 
+    -- Cash counter. Bad notes that nobody sorts out leave a trail; worn rollers and damp cash jam.
+    counter   = { badShare = 0.25, evidencePer1k = 0.6, wear = 0.8, damp = 60, jam = { base = 0.05, damp = 0.15, worn = 0.55 }, minMs = 4000, maxMs = 14000 },
     bricks    = { 25000, 100000 },
     contracts = {
         refresh = 1800,             -- seconds a set of offers stays up

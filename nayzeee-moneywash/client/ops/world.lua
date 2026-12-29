@@ -43,37 +43,71 @@ local function drop(id)
     if not o then return end
     objs[id], spinning[id], fans[id] = nil, nil, nil
     for _, p in pairs(o.parts) do del(p.e) end
+    Money.Clear(o.bills)
     if o.fx then StopParticleFxLooped(o.fx, false) end
     del(o.e)
     Target.removeZone(o.zone)
 end
 
 function World.Entity(id) return objs[id] and objs[id].e end
+function World.Part(id, key) local o = objs[id] return o and o.parts[key] and o.parts[key].e end
+--- The bundles on the table step aside while the same cash is being counted
+function World.HideCash(id, hidden)
+    local o = objs[id]
+    if o then for key, p in pairs(o.parts) do if key:find('^cash') then SetEntityVisible(p.e, not hidden, false) end end end
+end
+--- Doors of the safes swing open while the storage page is open
+local doorsOpen, doorAt = false, 0.0
+function World.Doors(open)
+    if doorsOpen == open then return end
+    doorsOpen = open
+    CreateThread(function()
+        local last = GetGameTimer()
+        while Site.inside and doorsOpen == open and doorAt ~= (open and 1.0 or 0.0) do
+            local dt = (GetGameTimer() - last) / 700
+            last = GetGameTimer()
+            doorAt = math.max(0.0, math.min(1.0, doorAt + (open and dt or -dt)))
+            for id, o in pairs(objs) do
+                local e = World.list[id]
+                if o.parts.door and e and DoesEntityExist(o.parts.door.e) then SetEntityHeading(o.parts.door.e, (e.h + C.SafeDoor.open * doorAt * doorAt * (3 - 2 * doorAt)) % 360.0) end
+            end
+            Wait(0)
+        end
+    end)
+end
 function World.Hide(id, hidden)
     local o = objs[id]
     if not o then return end
     SetEntityVisible(o.e, not hidden, false)
     for _, p in pairs(o.parts) do SetEntityVisible(p.e, not hidden, false) end
+    if o.bills then for _, n in ipairs(o.bills.list) do SetEntityVisible(n.e, not hidden, false) end end
     if hidden then spinning[id] = nil elseif o.parts.drum and o.live then spinning[id] = o.parts.drum.e end
 end
 
---- What hangs on a machine: key -> { model, offset }
+--- What hangs on a machine: key -> { model, offset, heading }
 local function wanted(e, w)
     local out, d = {}, C.Items[e.item]
     local s = C.Seats[e.item]
     if s then
         out.cover = { d.model .. '_cover', s.cover }
         out.motor = { 'nzmw_motor', s.motor }
-        out.drum = { d.model .. (e.loaded and not e.done and '_drum_cash' or e.done and '_drum_cash' or '_drum'), s.drum }
+        out.drum = { d.model .. '_drum', s.drum }
         out.led = { d.model .. (e.broken and '_led_fault' or e.running and '_led_run' or e.done and '_led_done' or e.on and '_led_on' or '_led_off'), { 0, 0, 0 } }
     elseif e.item == 'cooler_ind' then
         for i, f in ipairs(C.Fans) do out['fan' .. i] = { 'nzmw_fan_rotor', f } end
     elseif d.cat == 'packing' then
-        out.counter = { 'nzmw_counter', C.Table.counter }
-        if w.tray > 0 then for i, b in ipairs(C.Table.bundles) do out['bundle' .. i] = { 'nzmw_bundle', b } end end
+        local t, k = C.Table.counter, C.Counter
+        local function on(v, x) return { t[1] + (x or v[1]), t[2] + v[2], t[3] + v[3] } end
+        out.counter, out.lid, out.rollers = { 'nzmw_counter', t }, { 'nzmw_counter_lid', on(k.lid) }, { 'nzmw_counter_rollers', on(k.rollers) }
+        out.guideL, out.guideR = { 'nzmw_counter_guide', on(k.guides, -k.guides[1]) }, { 'nzmw_counter_guide', on(k.guides) }
+        for key, p in pairs(Money.Shelves(e.item, math.min(1.0, w.tray / 5))) do out[key] = p end
     elseif d.cat == 'storage' then
-        local n = math.ceil(w.fill * 4 - 0.001)
-        if n > 0 then out.cash = { d.model .. '_cash_' .. math.min(4, n), { 0, 0, 0 } } end
+        for key, p in pairs(Money.Shelves(e.item, w.fill)) do out[key] = p end
+        if e.item == 'storage_safe' then
+            out.door = { 'nzmw_storage_safe_door', C.SafeDoor.at, doorAt * C.SafeDoor.open }
+            local n = math.ceil(w.fill * 4 - 0.001)
+            if n > 0 then out.lamps = { 'nzmw_storage_safe_lamps_' .. math.min(4, n), { 0, 0, 0 } } end
+        end
     end
     return out
 end
@@ -131,18 +165,27 @@ local function draw(e, w, mine)
         objs[e.id] = o
     end
     local want = wanted(e, w)
-    for key, p in pairs(o.parts) do if not want[key] or want[key][1] ~= p.model then del(p.e) o.parts[key] = nil end end
+    for key, p in pairs(o.parts) do if not want[key] or want[key][1] ~= p.model or want[key][2][1] ~= p.at[1] or want[key][2][3] ~= p.at[3] then del(p.e) o.parts[key] = nil end end
     for key, p in pairs(want) do
         if not o.parts[key] then
-            local ent = put(p[1], offset(o.e, p[2]), e.h, false)
+            local ent = put(p[1], offset(o.e, p[2]), e.h + (p[3] or 0.0), false)
             if version ~= mine then del(ent) return end
-            if ent then o.parts[key] = { e = ent, model = p[1] } end
+            if ent then o.parts[key] = { e = ent, model = p[1], at = p[2] } end
         end
+    end
+    if C.Seats[e.item] then
+        if e.loaded and not o.bills then
+            local set = Money.Drum(e.item, o.e)
+            if version ~= mine or objs[e.id] ~= o then Money.Clear(set) return end
+            o.bills = set
+        elseif not e.loaded and o.bills then Money.Clear(o.bills) o.bills = nil end
+        if o.bills and not e.running then Money.Tumble(o.bills, o.e, e.h) end
     end
     o.live = e.running
     spinning[e.id] = e.running and o.parts.drum and o.parts.drum.e or nil
     fans[e.id] = o.parts.fan1 and e.on and w.powered and not e.broken and { o.parts.fan1.e, o.parts.fan2 and o.parts.fan2.e } or nil
     if Repair.active == e.id then World.Hide(e.id, true) end
+    if Count.Table() == e.id then World.HideCash(e.id, true) end
     smoke(o, e)
 end
 
@@ -154,13 +197,13 @@ local function spin()
             local busy = next(spinning) ~= nil or next(fans) ~= nil
             if busy then
                 local t = GetNetworkTime()
+                local me = GetEntityCoords(PlayerPedId())
                 for id, ent in pairs(spinning) do
-                    local e = World.list[id]
-                    if e and DoesEntityExist(ent) then
-                        -- three turns one way, a short stop, three turns back
-                        local k = (t % 9000) / 9000
-                        local turn = k < 0.46 and k / 0.46 or k < 0.5 and 1.0 or k < 0.96 and 1.0 - (k - 0.5) / 0.46 or 0.0
-                        SetEntityRotation(ent, 0.0, turn * 1440.0 % 360.0, e.h + 0.0, 2, true)
+                    local e, o = World.list[id], objs[id]
+                    if e and o and DoesEntityExist(ent) then
+                        -- the drum lifts the bills on one side and drops them through the middle
+                        SetEntityRotation(ent, 0.0, (t % (Cash.Turn * 1000)) / (Cash.Turn * 1000) * 360.0, e.h + 0.0, 2, true)
+                        if o.bills and #(GetEntityCoords(o.e) - me) < Config.MoneyProps.drawNotes then Money.Tumble(o.bills, o.e, e.h, (t % 86400000) / 1000) end
                     end
                 end
                 for id, pair in pairs(fans) do
@@ -221,6 +264,7 @@ function World.Build(id)
     zones.exit = Target.addBox('nzmw_exit', Site.World(s.door.x, s.door.y - 0.55, 1.1), vec3(1.5, 0.8, 2.2), 0.0, {
         { name = 'leave', label = 'Leave', icon = 'fas fa-door-open', canInteract = function() return not Site.Busy() end, onSelect = function() Site.Leave() end },
     })
+    Money.Preload()
     spin()
     hum()
     return true
@@ -247,6 +291,7 @@ function World.Clear()
     version = version + 1
     for id in pairs(objs) do drop(id) end
     for _, z in pairs(zones) do Target.removeZone(z) end
+    doorsOpen, doorAt = false, 0.0
     screen(false)
     del(laptop) del(shell)
     zones, laptop, shell, World.list, World.state = {}, nil, nil, {}, nil
