@@ -7,10 +7,6 @@ local LABELS = {
     { 'chairs', 'Styling chairs: facing the way the client faces', many = true },
     { 'basins', 'Wash basins: head end, facing the way the client faces', many = true },
     { 'desks', 'Nail tables: middle of the table, facing the client side', many = true },
-    { 'beds', 'Treatment beds: middle of the bed, facing the foot end', many = true },
-    { 'suiteDoor', 'Doorway to the treatment room, facing into it' },
-    { 'booth', 'Reveal booth: where people stand, facing the camera' },
-    { 'retail', 'Take-home shelf: back against it' },
     { 'colourShelf', 'Colour shelf: back against the shelf, facing the room' },
     { 'polishWall', 'Polish wall: back against the wall, facing the room' },
     { 'rack', 'Stock room rack: back against it' },
@@ -35,25 +31,26 @@ end
 --- Walk through the stations. E saves this spot, G adds another of the same
 --- kind, F keeps what is there and moves on, Backspace stops.
 local setting = false
-local function setup()
+local function setup(salon)
     if setting then return end
     setting, C.busy = true, true
     Interact.refresh()
-    local i = 1
+    local i, missing = 1, nil
     while setting and i <= #LABELS do
         local L, list, nextOne = LABELS[i], {}, false
         while setting and not nextOne do
             Wait(0)
             DisableControlAction(0, 38, true); DisableControlAction(0, 47, true); DisableControlAction(0, 23, true)
-            UI.send('setup', { at = i, of = #LABELS, text = L[2], many = L.many, placed = #list })
+            Guide({ title = ('Station %d of %d'):format(i, #LABELS), hint = L[2], rows = L.many and { { 'E', 'Save' }, { 'G', ('Add another (%d placed)'):format(#list) }, { 'F', 'Skip' }, { 'Backspace', 'Stop' } } or { { 'E', 'Save here' }, { 'F', 'Skip' }, { 'Backspace', 'Stop' } } })
             local p = here(L.eye)
             local f = V.heading(p.w) * 0.6
-            DrawLine(p.x, p.y, p.z + 0.02, p.x + f.x, p.y + f.y, p.z + 0.02, 8, 175, 162, 255)
+            DrawLine(p.x, p.y, p.z + 0.02, p.x + f.x, p.y + f.y, p.z + 0.02, 216, 169, 103, 255)
             local add, save = IsDisabledControlJustPressed(0, 47), IsDisabledControlJustPressed(0, 38)
             if L.many and add then list[#list + 1] = p; Toast(('%d placed. G adds another, E saves.'):format(#list)) end
             if save then
                 if L.many and #list == 0 then list[1] = p end
-                if Call('setup:save', { key = L[1], value = L.many and list or p }) then nextOne = true end
+                missing = Call('setup:save', { salon = salon, key = L[1], value = L.many and list or p })
+                nextOne = missing ~= nil
             end
             if IsDisabledControlJustPressed(0, 23) then nextOne = true end
             if IsControlJustPressed(0, 194) then setting = false end
@@ -61,15 +58,17 @@ local function setup()
         i = i + 1
     end
     setting, C.busy = false, false
-    UI.send('setup', nil)
-    Toast('Setup closed. Everything you saved is live.', 'good')
+    Guide(nil)
+    Toast(missing and not missing.live and 'Saved. The salon opens once every station is placed.' or 'Setup closed. Everything you saved is live.')
 end
 
-local function export()
+local function export(salon)
+    local layout = C.layouts[salon]
+    if not layout then return Toast('That salon is not fully placed yet.') end
     local function row(p) return ('{ x = %.3f, y = %.3f, z = %.3f, w = %.2f }'):format(p.x, p.y, p.z, p.w) end
-    local out = { 'Config.Layout = {' }
+    local out = { ('Config.Salons.%s.layout = {'):format(salon) }
     for _, L in ipairs(LABELS) do
-        local v = C.layout[L[1]]
+        local v = layout[L[1]]
         if v and v.x then out[#out + 1] = ('    %s = %s,'):format(L[1], row(v)) else
             local rows = {}
             for _, p in ipairs(v) do rows[#rows + 1] = row(p) end
@@ -91,10 +90,10 @@ local function attach(name)
     end
     local ped = PlayerPedId()
     local o = Props.hold(ped, name)
-    if not o then return Toast('That prop has no model on this client.', 'bad') end
+    if not o then return Toast('That prop has no model on this client.') end
     local custom = Props.isCustom(name)
     local t = { table.unpack(custom and Config.Attach[name].custom or Config.Attach[name].native) }
-    UI.send('hint', 'Arrows and Page Up/Down move. Shift rotates. Enter prints, Backspace cancels')
+    Guide({ title = name, hint = 'Arrows and Page Up/Down move. Hold Shift to rotate. Enter prints, Backspace cancels' })
     local keys = { { 174, 1, -1 }, { 175, 1, 1 }, { 172, 2, 1 }, { 173, 2, -1 }, { 10, 3, 1 }, { 11, 3, -1 } }
     while true do
         Wait(0)
@@ -113,13 +112,13 @@ local function attach(name)
         end
         if IsControlJustPressed(0, 194) then break end
     end
-    UI.send('hint', nil)
+    Guide(nil)
     DeleteEntity(o)
 end
 
 RegisterNetEvent('nz_salon:admin', function(cmd, arg)
-    if cmd == 'salonsetup' then setup()
-    elseif cmd == 'salonexport' then export()
+    if cmd == 'salonsetup' then setup(arg)
+    elseif cmd == 'salonexport' then export(arg)
     elseif cmd == 'salonprops' then Props.report()
     elseif cmd == 'salonattach' then attach(arg) end
 end)

@@ -9,7 +9,7 @@ The compiled files are already in `nz-salon/stream/`. You only need this folder 
 | `build_mlo.py` | Reworks the studio: new materials and lighting, added rooms, furniture and the script's stations |
 | `MLO.md`, `COORDINATES.md` | Redesign notes, and every station in world coordinates |
 | `compile.py` | Converts everything to `.ydr`, `.ytd`, `.ytyp`, `.ybn` and `.ymap` with CodeWalker's library, then loads every file back and checks it |
-| `palettes.json` | Colours of the dyes, polishes and hair piles. Keep it in step with `config.lua` |
+| `palettes.json` | Colours of the dyes, polishes and hair piles. Keep it in step with `config/services.lua` |
 | `PROPS.md` | Triangle counts, LOD distances and shaders |
 
 ```
@@ -66,4 +66,3 @@ Hand-held props have their origin at the grip, with the tool pointing up Z. Furn
 
 ## Truck livery
 
-`truck_livery_template.png` is 2048 x 1024 for one side of the box, with the safe area marked. The native `benson` has no livery slot, so add the texture to a replacement or add-on truck, then set `Config.Stock.truck` and `Config.Stock.livery`.

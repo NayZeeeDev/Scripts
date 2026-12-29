@@ -1,83 +1,48 @@
 Sim.custom = true
-local sv = boot(); local c = join(sv, 1, 'Ana', true)
-openSalon(sv, 1)
-local cl = walkIn(sv, 'nails', { shape = 'almond', polish = 'coral', length = 16, addons = { 'oil' } })
+local sv, sal = boot(); local c = join(sal, 1, 'Ana', true); openSalon(sv, sal, 1)
+local cl = walkIn(sv, sal, 'nails', { shape = 'almond', polish = 'coral', length = 2 })
 local f = c.Nails.frames(cl.net)
-for i = 1, 10 do if i ~= 1 and i ~= 6 then check(f[i].nor.z > 0.9, 'nail ' .. i .. ' faces up when the palm is down') else check(f[i].nor.z > 0.4, 'thumb nail ' .. i .. ' faces up and out') end end
-local across = f[8].p - f[3].p; local function side(n) return n.x * across.x + n.y * across.y end
-check(side(f[1].nor) * side(f[6].nor) < 0, 'thumb nails mirror each other')
-tp(1, at(sv, 'waiting', cl.seat)); press(1, 'See what they want')
-assert(Sim.untilTrue(function() return c.last.consult end, 5000), 'no consult panel'); eq(c.last.consult.items[1].req.length, 16, 'consult shows the target length')
+for i = 1, 10 do assert(f[i].nor.z > ((i == 1 or i == 6) and 0.4 or 0.9), 'nail ' .. i .. ' faces the wrong way') end; print('ok  all ten nails face up')
 local before = bankOf(1)
-assert(Sim.page(1, 'consult:accept', { id = cl.id }).ok, 'accept failed')
-refused(1, 'nails:step', { step = 3 }, 'skipping to step 3')
-refused(1, 'nails:step', { step = 1 }, 'finishing step 1 instantly')
-refused(1, 'svc:finish', nil, 'finishing before filing')
-local desk = at(sv, 'desks', 1)
-tp(1, sv.Logic.offset(desk, 0, -0.9))
-local function step(n) return Sim.untilTrue(function() return sv.S.sessions[1] and sv.S.sessions[1].step == n end, 60000) end
+local seen = consult(1, sal, cl); eq(seen.request.shape, 2, 'consultation shows the shape'); eq(seen.request.shade, 5, 'the polish'); eq(seen.request.length, 1, 'the length'); eq(seen.request.mood, 0, 'and an Excited client'); eq(seen.price, 230, 'and the price')
 local s = sv.S.sessions[1]
+refused(1, 'nails:step', { step = 3 }, 'skipping to step 3'); refused(1, 'nails:step', { step = 1 }, 'finishing step 1 instantly'); refused(1, 'svc:finish', nil, 'finishing before filing'); refused(1, 'nails:file', { i = 1, shape = 'almond' }, 'filing before cutting')
+local desk = at(sal, 'desks', 1); tp(1, sv.Logic.offset(desk, 0, -0.9))
+untilTrue(function() return c.cam end, 30000, 'no table camera')
 local function frames() return c.Nails.frames(cl.net) end
-local running = true
-local mode
-Sim.spawn(function()   -- the bot
-    while running do
-        if c.cam and mode then mode(frames()) end
-        Sim.wait(0)
-    end
-end)
-local cur = 1
-local function sweep(field) return function(fr) c.bot.held = true; aim(c, fr[cur].p + fr[cur].dir * 0.007) end end
-local function holdAll(n)
-    mode = sweep(); 
-    for i = 1, 10 do cur = i; Sim.untilTrue(function() return sv.S.sessions[1].step ~= n end, 1300) end
-    c.bot.held = false
-    assert(step(n + 1), 'step ' .. n .. ' did not finish: ' .. (Sim.errors[1] or ''))
-    print('ok  step ' .. n)
-end
-Sim.untilTrue(function() return c.cam end, 20000); holdAll(1); holdAll(2)
-mode = nil
+local function step(n) untilTrue(function() return s.step == n end, 60000, 'step ' .. n); print('ok  step ' .. n - 1) end
+local function beds() local o = {}; for i, x in ipairs(frames()) do o[i] = x.p + x.dir * 0.007 end return o end
+local function strip() return c.page.data.mani end
+eq(strip().step, 0, 'the strip starts at Prep'); sweep(c, beds, function() return s.step == 2 end, 60000, 75); print('ok  step 1')
+sweep(c, beds, function() return c.page.guide and c.page.guide.title == 'Pick a tip' end, 60000, 60)
 for i = 1, 10 do
-    local fr = frames()
-    local mid = Sim.vec(0, 0, 0); for k = 1, 10 do mid = mid + fr[k].p end
-    local p = c.Logic.offset({ x = mid.x / 10, y = mid.y / 10, z = mid.z / 10, w = desk.w }, 0.30, -0.08, -0.02)
-    check(aim(c, Sim.vec(p.x, p.y, p.z)), 'tip tray is on screen'); c.bot.click = true; Sim.untilTrue(function() return not c.bot.click end, 500)
-    aim(c, fr[i].p + fr[i].dir * 0.007); c.bot.click = true; Sim.untilTrue(function() return not c.bot.click end, 500)
+    local fr = frames(); local m = Sim.vec(0, 0, 0); for k = 1, 10 do m = m + fr[k].p end
+    local p = c.Logic.offset({ x = m.x / 10, y = m.y / 10, z = m.z / 10, w = desk.w }, 0.30, -0.08, -0.02)
+    assert(aim(c, Sim.vec(p.x, p.y, p.z)), 'tip tray is off screen'); click(c); aim(c, beds()[i]); click(c)
 end
-assert(step(4), 'tips did not go on: ' .. (Sim.errors[1] or '')); print('ok  step 3')
-c.bot.x, c.bot.y, c.bot.held = 0.5, 0.1, true
+step(3); c.bot.x, c.bot.y, c.bot.held = 0.5, 0.1, true
 for i = 1, 40 do c.bot.y = 0.1 + i * 0.012; Sim.step(16) end
-assert(step(5), 'lamp did not cure'); print('ok  step 4'); c.bot.held = false
+step(4); c.bot.held = false; idle(100); eq(strip().step, 3, 'the strip follows')
 for i = 1, 10 do
-    local fr = frames(); aim(c, fr[i].p + fr[i].dir * 0.016); c.bot.click = true
-    assert(Sim.untilTrue(function() return s.nails[i].cut end, 3000), 'nail ' .. i .. ' not cut')
-    check(math.abs(s.nails[i].len - 16) < 0.6, ('nail %d cut where clicked: %.1f mm'):format(i, s.nails[i].len))
+    local fr = frames(); aim(c, fr[i].p + fr[i].dir * 0.017); c.bot.click = true
+    untilTrue(function() return s.nails[i].cut end, 3000, 'nail ' .. i .. ' not cut'); assert(math.abs(s.nails[i].len - 17) < 0.6, 'cut in the wrong place')
 end
-refused(1, 'nails:cut', { i = 1, len = 9 }, 'cutting the same tip twice')
-assert(step(6), 'step 5 did not close'); print('ok  step 5')
-tp(1, at(sv, 'waiting', 1)); refused(1, 'nails:grab', { polish = 'coral' }, 'taking polish from across the room')
-tp(1, at(sv, 'polishWall')); press(1, 'Pick a polish')
-Sim.untilTrue(function() return c.last.polishPick end, 3000)
-sv.S.stock.polish_coral.uses = 1
-assert(Sim.page(1, 'polish:take', { id = 'coral' }).ok, 'could not take the polish')
-check(sv.S.stock.polish_coral.uses == 0 and not sv.S.stock.polish_coral.present, 'empty polish leaves the wall')
-local e = Sim.page(1, 'stock:emergency', { product = 'polish_coral' }); eq(e.price, 50, 'emergency bottle costs double'); eq(sv.S.stock.polish_coral.uses, 5, 'and is full')
-tp(1, sv.Logic.offset(desk, 0, -0.9))
-assert(step(7), 'did not get back to the table: ' .. (Sim.errors[1] or '')); print('ok  step 6')
-c.cam = nil; Sim.untilTrue(function() return c.cam end, 3000); holdAll(7)
-c.bot.wheel = 12   -- 36 degrees: almond
-for _ = 1, 30 do Sim.step(16) end
-mode = sweep()
-for i = 1, 10 do cur = i; Sim.untilTrue(function() return s.nails[i].angle end, 3000) end
-assert(Sim.untilTrue(function() return c.last.svc and c.last.svc.title == 'Cuticle oil' end, 20000), 'no oil step: ' .. (Sim.errors[1] or ''))
-for i = 1, 10 do cur = i; Sim.untilTrue(function() return c.last.results end, 800) end
-assert(Sim.untilTrue(function() return c.last.results end, 20000), 'no results: ' .. (Sim.errors[1] or '')); running = false
-local r = c.last.results
-check(r.score >= 95, 'careful work scores ' .. r.score); eq(#r.detail.nails, 10, 'ten nails graded'); check(r.tip > 0, 'tip of $' .. r.tip)
-eq(bankOf(1), before - 50 + r.gross + r.tip + (r.bought and r.bought.price or 0), 'owner keeps the full price and tip, in the bank')
-eq(r.gross, sv.Logic.gross(195, r.score), 'pay follows the grade')
-eq(sv.S.shift.served, 1, 'one served'); eq(Sim.sql('scalar', 'SELECT COUNT(*) FROM nz_salon_log WHERE kind = "nails"'), 1, 'logged')
-check(Sim.sql('scalar', 'SELECT manicure FROM nz_salon_staff') > 30, 'manicure skill rose')
-refused(1, 'svc:finish', nil, 'being paid twice')
-check(Sim.untilTrue(function() return Sim.ents[cl.net] == nil end, 90000, 50), 'client walks out and is removed')
-check(c.drawn > 1000, 'nails were drawn')
+print('ok  every tip is cut where it was clicked'); refused(1, 'nails:cut', { i = 1, len = 9 }, 'cutting a tip twice'); step(5)
+-- at the wall: her bottle has run out, so buy one, then take it off the shelf
+tp(1, at(sal, 'waiting', 1)); refused(1, 'nails:grab', { polish = 'coral' }, 'taking a polish from across the room')
+sal.stock.polish_coral.uses, sal.stock.polish_coral.present = 0, false; sv.S.pushStock(sal)
+c.cam = nil; tp(1, sv.Logic.offset(at(sal, 'polishWall'), 0, 0.9)); untilTrue(function() return c.cam end, 10000, 'no shelf camera')
+untilTrue(function() return c.page.guide.title == 'Coral is out' end, 3000, 'an empty shade is not announced'); local had = bankOf(1)
+c.bot.press[47] = true; untilTrue(function() return sal.stock.polish_coral.present end, 5000, 'no emergency bottle'); eq(bankOf(1), had - 50, 'an emergency bottle costs double')
+idle(200); local b = c.World.slot('polish', 6); assert(aim(c, Sim.vec(b.x, b.y, b.z + 0.04)), 'bottle is off screen'); idle(100); eq(c.page.guide.rows[2][2], 'Coral', 'the bottle under the cursor is named')
+click(c); untilTrue(function() return s.polish == 'coral' end, 5000, 'bottle not taken'); eq(sal.stock.polish_coral.uses, 4, 'one use gone')
+c.cam = nil; tp(1, sv.Logic.offset(desk, 0, -0.9)); step(6); untilTrue(function() return c.cam end, 5000, 'no table camera')
+sweep(c, beds, function() return s.step == 7 end, 60000, 90); print('ok  step 6')
+c.bot.wheel = 2; idle(200); eq(c.page.guide.rows[1][2], 'Almond, 36°', 'two clicks of the wheel is almond')
+sweep(c, beds, function() return s.step == 8 end, 60000, 90); print('ok  step 7')
+click(c); local r = results(c)
+eq(strip(), nil, 'the strip is gone'); check(r.score >= 95, 'careful work scores ' .. r.score); eq(r.grade, 'A', 'an A'); eq(#r.nails, 10, 'ten nails graded'); check(r.tip > 0, 'tip of $' .. r.tip)
+eq(bankOf(1), before - 50 + sv.Logic.gross(230, r.score) + r.tip, 'the owner is paid in full, into the bank'); eq(sal.shift.served, 1, 'one served')
+eq(count("nzsalon_ledger WHERE kind = 'service' AND paid = 1 AND salon = 'davis'"), 1, 'in the ledger'); check(Sim.sql('scalar', 'SELECT manicure FROM nzsalon_staff') > 30, 'manicure skill rose')
+refused(1, 'svc:finish', nil, 'being paid twice'); page(1, 'close', { screen = 'results' }); eq(c.page.screen, 'shift', 'back to the shift bar')
+check(Sim.untilTrue(function() return Sim.ents[cl.net] == nil end, 90000, 50), 'client walks out and is removed'); check(c.drawn > 1000, 'nails were drawn')

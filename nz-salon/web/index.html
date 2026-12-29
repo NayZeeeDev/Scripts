@@ -1,45 +1,41 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Salon</title>
-<link rel="stylesheet" href="styles/tokens.css">
-<link rel="stylesheet" href="styles/components.css">
-<link rel="stylesheet" href="styles/kiosk.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Salon Studio</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="extras.css">
 </head>
 <body>
-<div id="app">
-  <!-- Floats over the live camera -->
-  <div id="shift-left" class="float" hidden></div>
-  <div id="shift-right" class="float" hidden></div>
-  <div id="pill" class="float" hidden></div>
-  <div id="spec" class="float" hidden></div>
-  <div id="strip" class="float" hidden></div>
-  <div id="sweep" class="float" hidden></div>
-  <div id="prompt" class="float" hidden></div>
-  <div id="note" class="float" hidden></div>
-  <div id="formula" class="float" hidden></div>
-  <div id="bowl" hidden></div>
-  <div id="dock" class="float" hidden></div>
-  <div id="choose" class="float" hidden></div>
-  <div id="count" hidden></div>
-  <!-- One panel at a time -->
-  <div id="stage"></div>
-  <div id="toasts" role="status"></div>
-</div>
-<script src="js/nui.js"></script>
-<script src="js/art.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/screens/hud.js"></script>
-<script src="js/screens/service.js"></script>
-<script src="js/screens/mix.js"></script>
-<script src="js/screens/consult.js"></script>
-<script src="js/screens/results.js"></script>
-<script src="js/screens/desk.js"></script>
-<script src="js/screens/owner.js"></script>
-<script src="js/screens/booth.js"></script>
-<script src="js/screens/kiosk.js"></script>
-<script src="js/mock.js"></script>
-<script src="js/app.js"></script>
+  <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="corner" viewBox="0 0 58 58">
+        <path d="M5 56V17Q5 5 17 5H56" fill="none" stroke="#d8a967"/>
+        <path d="M8 39Q8 12 29 10Q12 13 13 28ZM9 9Q20 8 22 21Q11 20 9 9" fill="#9e2a3b"/>
+        <path d="M11 11Q17 12 20 19L14 16ZM20 13Q28 7 41 9Q31 14 20 13" fill="#c2495a"/>
+        <circle cx="5" cy="46" r="2" fill="#c2495a"/>
+      </symbol>
+      <symbol id="sprig" viewBox="0 0 64 64">
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+          <path d="M10 56Q29 44 43 17M22 47Q3 41 8 20Q23 28 22 47M29 38Q22 21 33 11Q37 24 29 38M21 47Q40 36 54 43Q39 55 21 47M34 32Q47 18 59 24Q51 35 34 32M42 19Q41 7 54 4Q54 14 42 19"/>
+          <path d="M15 4Q15 13 7 13Q15 13 15 21Q15 13 23 13Q15 13 15 4"/>
+        </g>
+      </symbol>
+      <linearGradient id="gloss">
+        <stop stop-color="#360b0b" stop-opacity=".33"/><stop offset=".19" stop-color="white" stop-opacity=".05"/>
+        <stop offset=".33" stop-color="white" stop-opacity=".25"/><stop offset=".5" stop-color="white" stop-opacity=".04"/>
+        <stop offset=".8" stop-color="#340f16" stop-opacity=".06"/><stop offset="1" stop-color="#360b0b" stop-opacity=".36"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  <div id="stage">
+    <main id="view"></main>
+    <aside id="guide"></aside>
+    <aside id="prompt"></aside>
+    <aside id="toast" role="status"></aside>
+  </div>
+  <script src="app.js"></script>
+  <script src="extras.js"></script>
 </body>
 </html>

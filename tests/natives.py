@@ -46,7 +46,7 @@ natives = {
     'server': load(mods / 'server/natives_server.d.ts', mods / 'server/index.d.ts'),
 }
 files = {s: [root / f'bridge/{s}.lua', *sorted((root / s).glob('*.lua'))] for s in natives}
-shared = [root / 'config.lua', root / 'shared/logic.lua']
+shared = [*sorted((root / 'config').glob('*.lua')), root / 'shared/logic.lua']
 bad = 0
 for side, paths in files.items():
     texts = {p: re.sub(r'--[^\n]*', '', p.read_text()) for p in shared + paths}

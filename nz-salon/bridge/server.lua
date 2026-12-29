@@ -10,20 +10,6 @@ if kind == 'auto' then
 end
 Bridge.kind = kind
 
---- Put an item in a player's inventory. False if there is nowhere to put it or
---- the item does not exist, so the caller can give the money back.
-function Bridge.giveItem(src, item)
-    if running('ox_inventory') then
-        return exports.ox_inventory:CanCarryItem(src, item, 1) and exports.ox_inventory:AddItem(src, item, 1) and true or false
-    elseif kind == 'qb' or kind == 'qbx' then
-        if running('qb-inventory') then return exports['qb-inventory']:AddItem(src, item, 1) == true end
-    elseif kind == 'esx' then
-        local p = exports.es_extended:getSharedObject().GetPlayerFromId(src)
-        if p and p.canCarryItem(item, 1) then p.addInventoryItem(item, 1); return true end
-    end
-    return false
-end
-
 if kind == 'qbx' or kind == 'qb' then
     local QB = kind == 'qb' and exports['qb-core']:GetCoreObject() or nil
     local function player(src)
@@ -70,16 +56,16 @@ else
     function Bridge.identity(src) local id = license(src); if id then return id, GetPlayerName(src) end end
     function Bridge.bank(src)
         local id = license(src)
-        MySQL.insert.await('INSERT IGNORE INTO nz_salon_wallet (identifier) VALUES (?)', { id })
-        return MySQL.scalar.await('SELECT bank FROM nz_salon_wallet WHERE identifier = ?', { id }) or 0
+        MySQL.insert.await('INSERT IGNORE INTO nzsalon_wallet (identifier) VALUES (?)', { id })
+        return MySQL.scalar.await('SELECT bank FROM nzsalon_wallet WHERE identifier = ?', { id }) or 0
     end
     function Bridge.add(src, amount)
         local id = license(src)
-        MySQL.insert.await('INSERT IGNORE INTO nz_salon_wallet (identifier) VALUES (?)', { id })
-        return MySQL.update.await('UPDATE nz_salon_wallet SET bank = bank + ? WHERE identifier = ?', { amount, id }) > 0
+        MySQL.insert.await('INSERT IGNORE INTO nzsalon_wallet (identifier) VALUES (?)', { id })
+        return MySQL.update.await('UPDATE nzsalon_wallet SET bank = bank + ? WHERE identifier = ?', { amount, id }) > 0
     end
     function Bridge.remove(src, amount)
-        return MySQL.update.await('UPDATE nz_salon_wallet SET bank = bank - ? WHERE identifier = ? AND bank >= ?',
+        return MySQL.update.await('UPDATE nzsalon_wallet SET bank = bank - ? WHERE identifier = ? AND bank >= ?',
             { amount, license(src), amount }) > 0
     end
 end

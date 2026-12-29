@@ -1,5 +1,6 @@
 -- The shared cordless vacuum. Its state is global, so each client draws it in
 -- the holder's hand and stands the extension where it was left.
+Vacuum = {}
 local parts, shownFor = {}, nil
 
 local function clear() for _, o in pairs(parts) do DeleteEntity(o) end; parts = {} end
@@ -9,7 +10,7 @@ local function mine() return C.vac.holder == GetPlayerServerId(PlayerId()) end
 local function sync()
     clear()
     local v = C.vac
-    if not C.near then return end
+    if not C.near or not C.layout then return end
     if not v.holder then   -- resting on its charging dock
         local d = C.layout.dock
         parts.body = Props.spawn('vac_body', Logic.offset(d, 0, 0.10, 0.80), d.w)
@@ -77,21 +78,25 @@ CreateThread(function()
     end
 end)
 
+--- Walked out of the salon with it: it goes back on its dock.
+function Vacuum.left() if mine() then CreateThread(function() Call('vac:left', nil, true) end) end end
+
 Interact.add(function()
-    if not C.duty or Svc.active or LocalPlayer.state.nzCarry then return end
+    if not C.working() or Svc.active or LocalPlayer.state.nzCarry then return end
     local out, L = {}, C.layout
     if not C.vac.holder then
-        return { { p = L.dock, tag = 'Vacuum', title = 'Pick up the vacuum', use = function() Anim(PlayerPedId(), 'pickup', true); Call('vac:dock') end } }
+        return { { p = L.dock, title = 'Take the vacuum', sub = ('Salon is %d%% clean'):format(C.shift.clean or 100), use = function() Anim(PlayerPedId(), 'pickup', true); Call('vac:dock') end } }
     end
     if not mine() then return end
     local seat, floor = 0, 0
     for _, p in ipairs(C.piles) do if p.k == 's' then seat = seat + 1 else floor = floor + 1 end end
+    local function mode() Call('vac:mode') end
     if C.vac.mode == 'floor' then
-        out[1] = { p = L.dock, tag = 'Vacuum', title = 'Put the vacuum on charge', first = true, use = function() Call('vac:dock') end }
-        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', key = 'LMB', title = 'Hold to vacuum', sub = ('%d on the floor, %d on the chairs'):format(floor, seat), altText = 'Take off the extension', alt = function() Call('vac:mode') end }
+        out[1] = { p = L.dock, title = 'Put the vacuum on charge', first = true, use = function() Call('vac:dock') end }
+        out[2] = { p = L.door, r = Config.Radius.salon, last = true, key = 'LMB', title = 'Hold to vacuum the floor', sub = ('%d on the floor, %d on the chairs'):format(floor, seat), altText = 'Handheld mode', alt = mode }
     else
-        out[1] = { p = C.vac.ext, r = 2.2, first = true, tag = 'Vacuum', title = 'Attach the extension', sub = 'Hold left click at a chair to clean the seat', alt = function() Call('vac:mode') end }
-        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', key = 'LMB', title = 'Hold at a chair seat', sub = ('%d on the chairs'):format(seat), altText = 'Attach the extension', alt = function() Call('vac:mode') end }
+        out[1] = { p = C.vac.ext, r = 2.2, first = true, title = 'Attach the extension', sub = 'For the floor', alt = mode }
+        out[2] = { p = L.door, r = Config.Radius.salon, last = true, key = 'LMB', title = 'Hold at a chair seat', sub = ('%d on the chairs'):format(seat) }
     end
     return out
 end)

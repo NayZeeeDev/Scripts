@@ -2,8 +2,8 @@
 -- and only exist near the salon; the drawing loop only runs within a few metres.
 World = { objects = {}, bottles = {}, near = false }
 
--- Only for an interior of your own; the salon's interior brings its furniture with it.
--- The game's seats and beds face local -Y, so they stand turned round.
+-- Only for an interior of your own; ours brings its furniture with it.
+-- The game's seats face local -Y, so they stand turned round.
 local FURNITURE = {   -- layout key, prop, offset { right, forward, up, heading }
     { 'chairs', 'styling_chair', { 0, 0, 0, 180 } },
     { 'basins', 'basin', { 0, 0, 0, 0 } },
@@ -18,10 +18,6 @@ local FURNITURE = {   -- layout key, prop, offset { right, forward, up, heading 
     { 'waiting', 'lounge_seat', { 0, 0, 0, 180 } },
     { 'colourShelf', 'colour_shelf', { 0, 0, 1.15, 0 } },
     { 'polishWall', 'polish_shelf', { 0, 0, 1.15, 0 } },
-    { 'retail', 'retail_shelf', { 0, 0, 1.15, 0 } },
-    { 'beds', 'bed', { 0, 0, 0, 180 } },
-    { 'beds', 'stool', { 0.25, -1.48, 0, 0 } },
-    { 'booth', 'ring_light', { 0, 1.75, 0, 180 } },
 }
 
 local function add(name, p, off)
@@ -40,14 +36,14 @@ local function each(key, fn)
 end
 
 -- Shelves ----------------------------------------------------------------------------
-local ROWS = { dye = { 7, 6 }, polish = { 6, 6 }, retail = { 3, 3 } }
-local SHELF = { dye = 'colourShelf', polish = 'polishWall', retail = 'retail' }
-local MODEL = { dye = 'dye_bottle', polish = 'polish_bottle', retail = 'retail_product' }
+local ROWS = { dye = { 7, 6 }, polish = { 6, 6 } }
+local SHELF = { dye = 'colourShelf', polish = 'polishWall' }
+local MODEL = { dye = 'dye_bottle', polish = 'polish_bottle' }
 
 --- Where bottle number n of a kind stands: from the layout, or two rows worked
 --- out from the shelf in an interior of your own.
 function World.slot(kind, n)
-    local slots = Config.MLO.enabled and C.layout.slots
+    local slots = C.layout.slots
     if slots then return slots[kind][n] end
     local rows = ROWS[kind]
     local row = n <= rows[1] and 1 or 2
@@ -56,6 +52,7 @@ function World.slot(kind, n)
     return Logic.offset(p, ((rows[row] + 1) / 2 - col) * 0.13, 0.09, row == 1 and 1.42 or 1.10)
 end
 
+World.MODEL = MODEL
 local function clearBottles() for _, b in pairs(World.bottles) do if b.o then DeleteEntity(b.o) end end; World.bottles = {} end
 
 function World.syncBottles()
@@ -68,7 +65,7 @@ function World.syncBottles()
             if b and b.o then DeleteEntity(b.o) end
             local at, o = World.slot(p.kind, p.slot), nil
             if level >= 0 then
-                o = Props.spawn(p.prop or MODEL[p.kind], at, at.w, p.slot - 1, p.kind == 'dye' and level or nil)
+                o = Props.spawn(MODEL[p.kind], at, at.w, p.slot - 1, p.kind == 'dye' and level or nil)
                 if o then FreezeEntityPosition(o, true) end
             end
             World.bottles[p.id] = { o = o, level = level, at = at, p = p }
@@ -173,19 +170,24 @@ end
 
 local function build()
     -- Wait for the interior, or the objects would end up in no room.
-    local r = C.layout.reception
+    local id, r = C.id, C.layout.reception
     local int, till = GetInteriorAtCoords(r.x + 0.0, r.y + 0.0, r.z + 0.5), GetGameTimer() + 10000
     while int ~= 0 and not IsInteriorReady(int) and GetGameTimer() < till do Wait(100) end
-    if not World.near then return end
-    if not Config.MLO.enabled then   -- our own building already has its furniture
+    if not World.near or C.id ~= id then return end
+    if not C.cfg.mlo then   -- ours already has its furniture
         for _, f in ipairs(FURNITURE) do each(f[1], function(p) add(f[2], p, f[3]) end) end
+    end
+    for _, d in ipairs(C.layout.decor or {}) do
+        local o = Props.model(d.model, d.at, d.at.w)
+        if o then FreezeEntityPosition(o, true); World.objects[#World.objects + 1] = o end
     end
     World.syncBottles(); World.syncPiles(); World.syncBoxes()
 end
 
-function World.rebuild()
-    if C.blip then SetBlipCoords(C.blip, C.layout.door.x + 0.0, C.layout.door.y + 0.0, C.layout.door.z + 0.0) end
-    if World.near then clear(); CreateThread(build) end
+--- Clear this salon away before another one takes its place.
+function World.leave()
+    World.near, World.drawNear = false, false
+    clear()
 end
 
 local drawing = false
@@ -199,10 +201,10 @@ function World.update(dist)
     if World.drawNear and not drawing then
         drawing = true
         CreateThread(function()
-            while World.drawNear do
+            while World.drawNear and C.layout do
                 drawSign(); drawPiles()
                 local cam = GetFinalRenderedCamCoord()
-                if #(cam - V.of(C.layout.colourShelf)) < 6.0 or #(cam - V.of(C.layout.polishWall)) < 6.0 or #(cam - V.of(C.layout.retail)) < 5.0 then drawLevels() end
+                if #(cam - V.of(C.layout.colourShelf)) < 6.0 or #(cam - V.of(C.layout.polishWall)) < 6.0 then drawLevels() end
                 Wait(0)
             end
             drawing = false
@@ -212,61 +214,45 @@ end
 
 -- Prompts: door, shelves, bin, rack -----------------------------------------------------------------
 Interact.add(function()
-    if not C.duty then return end
+    if not C.working() then return end
     local out, L = {}, C.layout
-    local carry = LocalPlayer.state.nzCarry
-    out[1] = { p = L.door, r = 1.8, tag = 'Door sign', title = C.shift.open and 'Close Salon' or 'Open Salon', sub = 'Flip the sign',
-        use = function()
-            Anim(PlayerPedId(), 'flip', true)
-            Call('shift:toggle')
+    local carry, swapping = LocalPlayer.state.nzCarry, Svc.active and Svc.active.swap
+    if Svc.active and not swapping then return end
+    local function offer(p, title, sub, anim, name, data)
+        out[#out + 1] = { p = p, r = 1.9, title = title, sub = sub, use = function()
+            Anim(PlayerPedId(), anim, true)
+            return Call(name, data)
         end }
+    end
+    if not swapping then offer(L.door, C.shift.open and 'Turn the sign to CLOSED' or 'Turn the sign to OPEN', C.shift.open and 'Ends the shift' or 'Starts the shift', 'flip', 'shift:toggle') end
     if carry then
-        local p = carry.product and Logic.products[carry.product]
         if carry.kind == 'box' then
-            out[#out + 1] = { p = L.rack, r = 2.2, tag = 'Delivery', title = ('Put away the box (%d products)'):format(carry.count), use = function()
-                Anim(PlayerPedId(), 'putdown', true)
-                if Call('box:store') then Toast('Stock room filled.', 'good') end
-            end }
+            offer(L.rack, 'Unpack the crate', ('%d bottles for the stock room'):format(carry.count), 'putdown', 'box:store')
+            return out
+        end
+        local p = Logic.products[carry.product]
+        local spot = L[SHELF[p.kind]]
+        if carry.kind == 'empty' then
+            offer(L.bin, 'Throw away the empty bottle', p.name, 'throw', 'stock:trash')
+            offer(spot, 'Put the empty back', 'The bin is in the stock room', 'pour', 'stock:return')
         else
-            local spot = L[SHELF[p.kind]]
-            local back = function() Call('stock:return') end
-            if carry.kind == 'empty' then
-                out[#out + 1] = { p = L.bin, r = 1.8, tag = 'Bottles', title = 'Throw the empty bottle away', sub = p.name, use = function()
-                    Anim(PlayerPedId(), 'throw', true); Call('stock:trash')
-                end }
-                out[#out + 1] = { p = spot, r = 1.8, tag = 'Bottles', title = 'Put it back on the shelf', sub = ('Empty %s. The bin is in the stock room'):format(p.name), back = back }
-            else
-                out[#out + 1] = { p = spot, r = 1.8, tag = 'Bottles', title = ('Place the new %s'):format(p.name), use = function()
-                    Anim(PlayerPedId(), 'pour', true); Call('stock:place')
-                end }
-                out[#out + 1] = { p = L.rack, r = 1.8, tag = 'Bottles', title = 'Put it back in the stock room', sub = p.name, back = back }
-            end
+            offer(spot, ('Place the new %s'):format(p.name), 'Full bottle, 5 uses', 'pour', 'stock:place')
+            offer(L.rack, 'Put it back on the rack', p.name, 'pickup', 'stock:return')
         end
         return out
     end
-    if #C.boxes > 0 then
-        out[#out + 1] = { p = L.dropBox, r = 2.0, tag = 'Delivery', title = ('Pick up the order box, %d products'):format(C.boxes[1].count), use = function()
-            Anim(PlayerPedId(), 'pickup', true); Call('box:pick')
-        end }
-    end
-    for _, p in ipairs(Logic.productList) do
-        local s = C.stock[p.id]
-        if s and p.kind == 'dye' and s[2] == 1 and s[1] == 0 then
-            out[#out + 1] = { p = L.colourShelf, r = 1.8, tag = 'Bottles', title = ('Take the empty %s'):format(p.name), use = function()
-                Anim(PlayerPedId(), 'pour', true); Call('stock:take_empty', { product = p.id })
-            end }
-            break
+    if #C.boxes > 0 and not swapping then offer(L.dropBox, 'Pick up the supply crate', ('%d bottles'):format(C.boxes[1].count), 'pickup', 'box:pick') end
+    -- During a swap only the bottle being swapped is offered.
+    local function first(test)
+        for _, p in ipairs(Logic.productList) do
+            local s = C.stock[p.id]
+            if s and (not swapping or swapping == p.id) and test(p, s) then return p, s end
         end
     end
-    for _, p in ipairs(Logic.productList) do
-        local s = C.stock[p.id]
-        if s and s[2] == 0 and s[3] > 0 then
-            out[#out + 1] = { p = L.rack, r = 1.8, tag = 'Bottles', title = ('Take a new %s'):format(p.name), sub = ('%d in the stock room'):format(s[3]), use = function()
-                Anim(PlayerPedId(), 'pickup', true); Call('stock:take_new', { product = p.id })
-            end }
-            break
-        end
-    end
+    local empty = first(function(p, s) return p.kind == 'dye' and s[2] == 1 and s[1] == 0 end)
+    if empty then offer(L.colourShelf, ('Take the empty %s'):format(empty.name), 'Swap it for a fresh one', 'pour', 'stock:take_empty', { product = empty.id }) end
+    local gap, s = first(function(_, st) return st[2] == 0 and st[3] > 0 end)
+    if gap then offer(L.rack, ('Take a fresh %s'):format(gap.name), ('%d in the stock room'):format(s[3]), 'pickup', 'stock:take_new', { product = gap.id }) end
     return out
 end)
 
@@ -279,7 +265,7 @@ AddStateBagChangeHandler('nzCarry', nil, function(bag, _, v)
         if not ped then return end
         local mine = ped == PlayerPedId()
         if not v then if mine then StopAnim(ped, 'carry') end return end
-        if #(GetEntityCoords(ped) - V.of(C.layout.door)) > 80.0 then return end
+        if not C.layout or #(GetEntityCoords(ped) - V.of(C.layout.door)) > 80.0 then return end
         if v.kind == 'box' then
             held[bag] = Props.hold(ped, 'supply_box')
             if mine then Anim(ped, 'carry') end
@@ -292,7 +278,6 @@ end)
 
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
-    World.near = false
-    clear()
+    World.leave()
     for _, o in pairs(held) do DeleteEntity(o) end
 end)

@@ -12,6 +12,7 @@ local function doorway(entering)
 end
 
 RegisterNetEvent('nz_salon:npc:spawn', function(c)
+    if c.salon ~= C.id then return end   -- the server gives up on them after a while
     local hash = joaat(c.look.g == 'f' and 'mp_f_freemode_01' or 'mp_m_freemode_01')
     if not LoadModel(hash) then return end
     local s = C.layout.clientSpawn
@@ -35,8 +36,8 @@ RegisterNetEvent('nz_salon:npc:spawn', function(c)
     if DoesEntityExist(ped) and Call('npc:seated', { id = c.id }, true) then Sit(ped, seat, Config.SeatHeight.waiting) end
 end)
 
-RegisterNetEvent('nz_salon:npc:leave', function(net)
-    if not NetworkDoesNetworkIdExist(net) then return end
+RegisterNetEvent('nz_salon:npc:leave', function(net, salon)
+    if salon ~= C.id or not NetworkDoesNetworkIdExist(net) then return end
     local ped = NetworkGetEntityFromNetworkId(net)
     if ped == 0 or not Control(ped) then return end
     FreezeEntityPosition(ped, false)
@@ -49,36 +50,55 @@ RegisterNetEvent('nz_salon:npc:leave', function(net)
     if DoesEntityExist(ped) and Control(ped) then DeleteEntity(ped) end
 end)
 
-Watch('clients', 'nzClients')
+-- Consultation --------------------------------------------------------------------
+local asking
 
 Interact.add(function()
-    if not C.duty or Svc.active or LocalPlayer.state.nzCarry then return end
+    if not C.working() or Svc.active or LocalPlayer.state.nzCarry or C.vac.holder == GetPlayerServerId(PlayerId()) then return end
     local out = {}
     for _, c in ipairs(C.clients) do
         if c.status == 'waiting' and c.seat then
-            out[#out + 1] = { p = C.layout.waiting[c.seat], r = 1.9, tag = 'Client', title = 'See what they want', sub = c.mood, use = function()
+            out[#out + 1] = { p = C.layout.waiting[c.seat], r = 1.9, title = 'Start the consultation', sub = c.mood, use = function()
                 local v = Call('client:view', { id = c.id })
                 if not v then return end
+                asking = v.id
                 C.busy = true; Interact.refresh()
-                UI.send('consult', v)
-                UI.focus(true)
+                local r = UI.request(v.kind, v.req)
+                r.client, r.mood = v.name, UI.mood(v.mood)
+                UI.open('consult', { request = r, price = v.price }, true)
             end }
         end
     end
     return out
 end)
 
-UI.on('consult:close', function() C.busy = false; UI.focus(false) end)
-UI.on('consult:decline', function(d)
-    local ok, err = Call('client:decline', { id = d.id }, true)
-    if ok then C.busy = false; UI.focus(false) end
-    return { ok = ok, err = err }
+--- Their mood moves while you talk, and they can still walk out.
+Watch('clients', 'nzClients', function(list)
+    if not asking or UI.screen ~= 'consult' then return end
+    for _, c in ipairs(list) do
+        if c.id == asking and c.status == 'waiting' then return UI.update({ request = { mood = UI.mood(c.mood) } }) end
+    end
+    asking, C.busy = nil, false
+    UI.rest()
+    Toast('They got tired of waiting and left.')
 end)
-UI.on('consult:accept', function(d)
-    local s, err = Call('client:accept', { id = d.id }, true)
-    if not s then return { err = err } end
+
+UI.closers.consult = function() asking = nil; return true end
+UI.on('decline', function()
+    local id = asking
+    asking = nil
+    local ok, err = Call('client:decline', { id = id }, true)
     C.busy = false
-    UI.focus(false)
+    UI.rest()
+    if not ok then return nil, err end
+    return true, 'You turned this one down.'
+end)
+UI.on('accept', function()
+    local id = asking
+    asking = nil
+    local s, err = Call('client:accept', { id = id }, true)
+    if not s then asking = id; return nil, err end
+    C.busy = false
     CreateThread(function() Svc.start(s) end)
-    return { ok = true }
+    return true
 end)

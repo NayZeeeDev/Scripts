@@ -1,100 +1,108 @@
-// Opens the page the way Chrome does, shows every screen from js/mock.js and uses it.
-// Fails on page errors, overflow, a wrong request, a name on screen, injected markup,
-// a covered camera, or CSS that FiveM's browser does not know.
-//   node tests/ui.mjs <screenshot folder>
+// Opens the interface in Chrome, visits every screen and works its controls, then
+// runs it again as FiveM would: node tests/ui.mjs [folder for screenshots]
 import { createRequire } from 'module';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, mkdirSync } from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const out = process.argv[2] || '.', root = new URL('../nz-salon/web/', import.meta.url), url = `${root.href}index.html?bare`;
-const errors = [], must = (ok, what) => { if (!ok) errors.push(what); };
-
-// Files -------------------------------------------------------------------------------------------
-const read = (f) => readFileSync(new URL(f, root), 'utf8');
-for (const f of ['tokens', 'components', 'kiosk']) {
-  const m = read(`styles/${f}.css`).replace(/\/\*.*?\*\//gs, '').match(/[\s;{](translate|scale|rotate):|:has\(|@container|color-mix|@layer|@media \(width/);
-  must(!m, `${f}.css uses ${m && m[0].trim()}, too new for FiveM`);
-}
-const scripts = ['js/nui.js', 'js/ui.js', 'js/app.js', ...readdirSync(new URL('js/screens', root)).map((f) => `js/screens/${f}`)];
-for (const f of scripts) must(!/innerHTML|insertAdjacentHTML|document\.write|on\w+="/.test(read(f)), `${f} builds HTML from strings`);
-must(!/nayzee|vanity|lumi[eè]re|\bNZ\b/i.test(['index.html', ...scripts, 'js/art.js', 'js/mock.js'].map(read).join('').replace(/nz_salon|nz-salon/g, '')), 'a name is written in the page');
-
-// Screens -----------------------------------------------------------------------------------------
+const web = new URL('../nz-salon/web/', import.meta.url).pathname, out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const bad = [], must = (ok, text) => ok || bad.push(text);
 const b = await chromium.launch();
-const LIVE = ['Shift HUD', 'Manicure', 'Wash basin', 'Colour shelf', 'Hair painting', 'Haircut', 'Heat finish', 'Lash lift', 'Facial steam', 'Vacuum', 'Vacuum, handheld'];
-async function open(width, height) {
-  const p = await b.newPage({ viewport: { width, height } });
-  p.on('pageerror', (e) => errors.push(e.message));
-  p.on('dialog', (d) => { errors.push('injected script ran'); d.dismiss(); });
-  await p.goto(url); await p.waitForFunction(() => Nui.cfg.cuts);
-  const t = {
-    p, wait: (ms) => p.waitForTimeout(ms), calls: (n) => p.evaluate((n) => Mock.calls.filter((c) => c[0] === n).map((c) => c[1]), n), rpc: async (n) => (await t.calls('rpc')).filter((c) => c.name === n).map((c) => c.data),
-    async show(name) { await p.evaluate((n) => { Mock.calls.length = 0; Mock.show(n); }, name); await p.waitForTimeout(560); },
-    btn: (name, i = 0) => p.getByRole('button', { name, exact: true }).nth(i).click(),
-    async check(name, file) {
-      const bad = await p.evaluate(() => [...document.querySelectorAll('.panel, .kiosk, .screen, .float, aside, .card, .ware, .item, .nail, .slot, .pick, button, h1, h2, nav, .stats > div, .facts > div')].filter((e) => {
-        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-        if (!r.width || s.opacity === '0' || e.closest('#shift-left, #shift-right') && e.closest('.has-panel')) return false;
-        const clipped = e.closest('.scroll');
-        return r.left < -1 || r.right > innerWidth + 1 || (!clipped && (r.top < -1 || r.bottom > innerHeight + 1)) || (s.overflowX !== 'auto' && e.scrollWidth > e.clientWidth + 2 && s.textOverflow !== 'ellipsis') || (e.matches('.pane, .slot, .pick, button, .ware, .nail') && !e.matches('.card.photo') && e.scrollHeight > e.clientHeight + 3);
-      }).map((e) => `${e.tagName}.${e.className} "${e.textContent.slice(0, 24)}"`));
-      must(!bad.length, `${name}: ${bad.slice(0, 3).join(' | ')}`);
-      const hidden = await p.evaluate(() => [...document.querySelectorAll('.ware > .badge')].filter((e) => { const a = e.getBoundingClientRect(), n = document.createRange(); n.selectNodeContents(e.parentElement.querySelector('b')); const c = n.getBoundingClientRect(); return a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top; }).map((e) => e.parentElement.textContent.slice(0, 14)));
-      must(!hidden.length, `${name} at ${width}: a label covers "${hidden[0]}"`);
-      const text = await p.evaluate(() => document.body.innerText.match(/undefined|NaN|\[object|null|nayzee\S*|vanity|lumi\S*re/i));
-      must(!text, `${name} shows "${text && text[0]}"`);
-      await p.screenshot({ path: `${out}/${file || name.replace(/\W+/g, '-')}${width === 1920 ? '' : `-${width}`}.png` });
-    },
+const page = async (o) => { const p = await b.newPage(o); p.setDefaultTimeout(4000); return p; };
+const SHOW = {
+  shift: [], consult: ['service:1', 'service:2'], manicure: ['nextStep', 'count'], mix: ['add:2', 'swap:4', 'add:4', 'whisk', 'test'], cut: ['trim:0', 'nextCut'],
+  results: ['result:1', 'result:2'], kiosk: ['shape:4', 'shade:9', 'design:5'], colour: ['brush'],
+  desk: ['tab:6', 'tab:1', 'tab:2', 'tab:3', 'tab:4', 'hireTab:1', 'hireTab:2', 'tab:5', 'pick:4', 'low', 'cart'],
+};
+const overflow = () => {   // text or a control poking out of its card, or a card out of the window
+  const bad = [];
+  for (const card of document.querySelectorAll('.frame:not(#guide):not(#prompt), .frame.show, .kiosk')) {
+    const c = card.getBoundingClientRect();
+    if (c.left < -1 || c.top < -1 || c.right > innerWidth + 1 || c.bottom > innerHeight + 1) bad.push(`${card.className} leaves the window`);
+    for (const e of card.querySelectorAll('button, h1, h2, h3, p, b, small, strong, span, td')) {
+      if (e.closest('.corner, .preview, .diagram, .nailshot, .applicants, .log, .queue')) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width && (r.right > c.right + 1 || r.bottom > c.bottom + 1 || r.left < c.left - 1)) bad.push(`"${e.textContent.trim().slice(0, 24)}" leaves ${card.className}`);
+      if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2) bad.push(`"${e.textContent.trim().slice(0, 24)}" is cut off`);
+    }
+  }
+  return [...new Set(bad)];
+};
+const seen = {};
+await Promise.all([[1920, 1080], [1280, 720], [2560, 1080], [1440, 1080]].map(async ([width, height]) => {
+  const p = await page({ viewport: { width, height } });
+  p.on('pageerror', (e) => bad.push(`${width}: ${e.message}`));
+  await p.goto('file://' + web + 'index.html');
+  const look = async (name) => {
+    await p.waitForTimeout(230);   // cards have faded in or out
+    if (/results|desk|kiosk/.test(name)) must(await p.waitForFunction(() => getComputedStyle(document.querySelector('#guide')).visibility === 'hidden', null, { timeout: 3000 }).then(() => true, () => false), `${name}: the guide card covers it`);
+    for (const x of await p.evaluate(overflow)) bad.push(`${name} at ${width}x${height}: ${x}`);
+    must(!/undefined|NaN|\[object/.test(await p.evaluate(() => document.querySelector('#stage').textContent)), `${name}: shows a raw value`);
+    if (width === 1920) { seen[name] = 1; if (out) await p.screenshot({ path: `${out}/${name.replace(/\W+/g, '_')}.png` }); }
   };
-  return t;
-}
-const all = await (async () => { const t = await open(1920, 1080), v = await t.p.evaluate(() => Mock.views); await t.p.close(); return v; })();
-const tour = (n, k) => async () => { const t = await open(1920, 1080); for (let i = k; i < all.length; i += n) { await t.show(all[i]); await t.check(all[i], `${String(i).padStart(2, '0')}-${all[i].replace(/\W+/g, '-')}`); if (LIVE.includes(all[i])) { const seen = await t.p.evaluate(() => { document.body.classList.remove('mock'); const free = [getComputedStyle(document.documentElement), getComputedStyle(document.body), getComputedStyle(document.getElementById('app')), getComputedStyle(document.getElementById('stage'))].every((s) => s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none'); let covered = 0; for (let x = 0; x < 48; x++) for (let y = 0; y < 27; y++) { const e = document.elementFromPoint((x + 0.5) * 40, (y + 0.5) * 40); if (e && e.closest('.float, .panel')) covered++; } document.body.classList.add('mock'); return { free, covered: covered / (48 * 27) }; }); must(seen.free, `${all[i]}: something paints over the camera`); must(seen.covered < (all[i] === 'Colour shelf' ? 0.32 : all[i] === 'Heat finish' ? 0.14 : 0.12), `${all[i]} covers ${Math.round(seen.covered * 100)}% of the view`); } } await t.p.close(); };
+  const keys = Object.keys(SHOW), order = ['shift', 'consult', 'manicure', 'mix', 'cut', 'results', 'desk', 'kiosk', 'colour'];
+  for (const s of order) {
+    must(keys.includes(s), `no test for ${s}`);
+    await p.keyboard.press(String(order.indexOf(s) + 1));
+    await look(s);
+    for (const a of SHOW[s]) {
+      const [act, val] = a.split(':');
+      const at = (sel) => p.locator(sel).first();
+      if (!(await p.locator(`[data-action="${act}"]${val ? `[data-val="${val}"]` : ''}`).count())) await at('[data-action="menu"]').click();
+      await at(`[data-action="${act}"]${val ? `[data-val="${val}"]` : ''}`).click();
+      if (await p.locator('.devMenu').count()) await at('[data-action="menu"]').click();
+      await look(`${s} ${a}`);
+    }
+  }
+  await p.close();
+}));
 
-// Using them --------------------------------------------------------------------------------------
-const use = [
-  async (t) => {
-    await t.show('Consultation'); await t.btn('Accept client'); await t.wait(80); must((await t.calls('consult:accept'))[0]?.id === 3, 'accept names the client');
-    await t.show('Consultation, bundle'); await t.p.locator('.look .seg button').nth(1).click(); await t.wait(300); must((await t.p.locator('.wish h2').innerText()) === 'Burgundy', 'bundle parts can be read one by one'); await t.check('Consultation, second part'); await t.btn('Decline'); await t.wait(80); must((await t.calls('consult:decline')).length === 1, 'decline is sent');
-    await t.show('Consultation'); await t.p.keyboard.press('Escape'); await t.wait(80); must((await t.calls('consult:close')).length === 1, 'Esc closes the consultation');
-    await t.show('Polish wall'); await t.p.locator('.wall .card').nth(2).click(); await t.wait(150); must((await t.calls('stock:emergency'))[0]?.product === 'polish_coral', 'empty polish is ordered'); await t.p.locator('.wall .card').nth(2).click(); await t.wait(80); must((await t.calls('polish:take'))[0]?.id === 'coral', 'then taken');
-    await t.show('Heat finish'); await t.p.locator('.option').nth(1).click(); must((await t.calls('finish:pick'))[0]?.id === 'silk', 'heat finish choice');
-    await t.show('Haircut'); must((await t.p.locator('#spec .short').count()) === 1, 'a section cut too short is marked'); await t.p.evaluate(() => Mock.next()); await t.wait(300); must((await t.p.locator('#spec .hit').count()) === 3, 'sections on target are marked');
-    await t.show('Manicure'); for (let i = 0; i < 3; i++) await t.p.evaluate(() => Mock.next()); await t.wait(150); must((await t.p.locator('.dots i.on').count()) === 6, 'nail dots follow the work');
-  },
-  async (t) => {
-    await t.show('Colour shelf');
-    for (const p of ['Dark Natural', 'Dark Red', 'Gold']) { await t.p.locator('.slot', { hasText: p }).last().click(); await t.wait(90); }
-    must((await t.p.locator('#formula header > b').innerText()) === '45 g', 'grams add up'); await t.p.locator('.slot.out').first().click(); await t.wait(100); must((await t.calls('stock:emergency')).length === 1, 'an empty bottle is swapped, not poured');
-    await t.p.locator('.tools button', { hasText: 'Whisk' }).click(); await t.wait(250); await t.check('Whisking'); const r = await t.p.locator('.dish').boundingBox(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-    await t.p.mouse.move(cx, cy - 70); await t.p.mouse.down(); for (let i = 0; i < 160 && (await t.p.locator('.dish').count()); i++) await t.p.mouse.move(cx + Math.sin(i / 3) * 80, cy - Math.cos(i / 3) * 80); await t.p.mouse.up(); await t.wait(150);
-    must((await t.calls('mix:whisk')).length === 1, 'whisk is sent once'); await t.p.locator('.tools button', { hasText: 'Test strand' }).click(); await t.wait(150); must((await t.p.locator('.match .num').innerText()) === '91%', 'strand match is shown'); await t.check('Mixed'); await t.btn('Lock in'); must((await t.calls('mix:lock')).length === 1, 'lock is sent');
-    await t.show('Haircut result'); await t.p.locator('.tips button').nth(1).click(); await t.wait(80); must((await t.rpc('book:tip'))[0]?.amount === 50, 'tip amount'); await t.p.locator('.results footer button', { hasText: 'Reveal booth' }).click(); must((await t.calls('results:booth')).length === 1, 'booth button');
-    await t.show('Colour result'); await t.btn('Next service'); must((await t.calls('results:close'))[0]?.next === true, 'next service of a bundle');
-    await t.show('Nail machine'); await t.p.getByLabel('Checkerboard').click(); await t.p.getByLabel('Coffin').click(); await t.p.getByLabel('Sky Blue').click(); await t.p.mouse.move(420, 380); await t.wait(300); must((await t.p.locator('.display footer .num').innerText()) === '$250', 'design price'); await t.check('Nail machine, design'); await t.btn('Print nails'); const k = (await t.calls('kiosk:print'))[0]; must(k?.design === 'checkerboard' && k.shape === 'coffin' && k.colour === 'sky_blue', 'print request');
-    await t.show('Nail machine'); must((await t.p.locator('.pick.on').count()) === 2, 'the chosen set is kept'); await t.p.locator('.clear').click(); await t.wait(80); must((await t.p.locator('.display footer .num').innerText()) === '$150', 'design can be removed');
-  },
-  async (t) => {
-    await t.show('Look Book'); await t.btn('Long'); await t.wait(200); must((await t.p.locator('.card.photo').count()) === 2, 'long filter'); await t.p.locator('.card.photo').nth(1).click(); await t.p.locator('.toggle').click(); await t.wait(300); await t.p.locator('.pane .primary').click(); await t.wait(80); let q = (await t.calls('book:create'))[0]; must(q?.kind === 'cut' && q.req.cut === 'metsi' && q.req.addons[0] === 'finish', 'single booking');
-    await t.show('Nail Studio'); await t.p.getByLabel('Sky Blue').click(); await t.p.locator('.card.shape').nth(4).click(); await t.p.locator('.card.extra').nth(0).click(); await t.p.locator('.card.extra').nth(2).click(); await t.wait(350); await t.check('Nail Studio, visit'); const total = await t.p.locator('.pane .primary .num').innerText(); await t.p.locator('.pane .primary').click(); await t.wait(80); q = (await t.calls('book:create'))[0]; must(q?.items && Object.keys(q.items).sort().join() === 'cut,lash,nails' && q.items.nails.polish === 'sky_blue' && q.items.nails.shape === 'stiletto' && q.items.cut.addons.includes('finish'), 'three services in one visit'); must(/^\$\d/.test(total), 'visit has a price');
-    await t.show('Lash and Facial'); await t.btn('Express facial'); await t.wait(300); await t.check('Express facial');
-    await t.show('Gallery'); await t.wait(200); await t.p.locator('.shot .primary').nth(1).click(); await t.wait(250); must((await t.p.locator('.pane h2').innerText()) === 'Lilac', 'gallery books the same look');
-    await t.show('Retail Shelf'); await t.p.getByLabel('One more Gloss Shampoo').click(); await t.p.getByLabel('One more Gloss Shampoo').click(); await t.p.getByLabel('One more Argan Hair Oil').click(); await t.wait(150); await t.check('Retail Shelf, bag'); await t.btn('Pay from bank'); await t.wait(200); must((await t.calls('retail:buy')).map((c) => c.product).join() === 'retail_shampoo,retail_shampoo,retail_hair_oil', 'bag is bought item by item');
-    await t.show('Work Here'); await t.p.locator('textarea').fill('4 years experience'); await t.btn('Take photo'); await t.wait(200); await t.p.locator('.form input').fill('32'); await t.check('Work Here, filled'); await t.btn('Submit application'); await t.wait(80); const a = (await t.rpc('staff:apply'))[0]; must(a?.percent === 32 && a.note === '4 years experience' && a.portrait.startsWith('data:image/jpeg') && a.portrait.length < 120000, 'application');
-  },
-  async (t) => {
-    await t.show('Queue'); await t.p.locator('.item .primary').nth(1).click(); await t.wait(80); must((await t.calls('queue:accept'))[0]?.id === 4, 'queue accepts the least patient walk-in');
-    await t.show('Hire and Roster'); await t.p.locator('.applicant .primary').first().click(); await t.wait(80); must((await t.rpc('staff:decide'))[0]?.accept === true, 'approve'); await t.p.locator('.applicant .ghost').first().click(); must((await t.rpc('staff:decide')).length === 1, 'decline asks first'); await t.p.locator('.applicant .ghost').first().click(); await t.wait(80); must((await t.rpc('staff:decide'))[1]?.accept === false, 'then declines');
-    await t.show('Analytics'); await t.wait(200); const c = await t.p.locator('.chart svg').boundingBox(); await t.p.mouse.move(c.x + c.width * 0.35, c.y + 60); await t.wait(250); must((await t.p.locator('.tip.on').count()) === 1, 'chart readout'); await t.check('Analytics, readout');
-    await t.show('Inventory'); await t.p.getByLabel('One more Ash').click(); await t.p.getByLabel('One more Nail File Kit').click(); await t.wait(120); await t.check('Inventory, order'); await t.p.locator('.rush').first().click(); await t.wait(120); must((await t.calls('stock:emergency'))[0]?.product === 'dye_mahogany', 'emergency order'); await t.btn('Order delivery'); await t.wait(80); const o = (await t.rpc('stock:order'))[0]; must(o?.items.dye_ash === 1 && o.items.retail_file_kit === 1 && Object.keys(o.items).length === 2, 'delivery order');
-    await t.show('Reveal booth'); await t.wait(250); await t.btn('Add to the gallery'); await t.wait(80); const s = (await t.rpc('booth:save'))[0]; must(s?.before && s.after && s.after.length < 90000, 'both photos are saved'); await t.p.keyboard.press('Escape');
-    await t.show('Inventory'); await t.p.keyboard.press('Escape'); await t.wait(250); must((await t.calls('desk:close')).length === 1 && (await t.p.locator('#stage > *').count()) === 0, 'Esc closes the desk');
-  },
-].map((fn) => async () => { const t = await open(1920, 1080); await fn(t); await t.p.close(); });
-const small = [[1280, 720], [1440, 1080], [3440, 1440]].map(([w, h]) => async () => { const t = await open(w, h); for (const v of ['Colour shelf', 'Nail Studio', 'Inventory', 'Nail machine', 'Colour result', 'Consultation']) { await t.show(v); await t.check(v); } await t.p.close(); });
-const bar = async () => { const p = await b.newPage({ viewport: { width: 1600, height: 900 } }); await p.goto(url.replace('?bare', '')); await p.waitForTimeout(500); await p.locator('#bar button', { hasText: 'Inventory' }).click(); await p.waitForTimeout(600); must((await p.locator('.desk .ware').count()) === 31, 'the toolbar switches screens'); const r = await p.locator('.desk').boundingBox(); must(r.y > 44 && r.y + r.height < 900, 'the toolbar does not cover the page'); await p.screenshot({ path: `${out}/toolbar.png` }); await p.close(); };
-
-const jobs = [tour(4, 0), tour(4, 1), tour(4, 2), tour(4, 3), ...use, ...small, bar];
-await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { try { await jobs.shift()(); } catch (e) { errors.push(e.message.split('\n')[0]); } } }));
+// As the game sees it ----------------------------------------------------------------
+const p = await page({ viewport: { width: 1920, height: 1080 } }), calls = [];
+p.on('pageerror', (e) => bad.push(`live: ${e.message}`));
+await p.addInitScript(() => { window.GetParentResourceName = () => 'nz-salon'; window.invokeNative = 1; });
+let answer = { ok: true };
+await p.route('https://nz-salon/**', async (r) => {
+  const name = new URL(r.request().url()).pathname.slice(1);
+  if (name !== 'ready') calls.push([name, r.request().postDataJSON()]);
+  await r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(name === 'ready' ? { ok: true, data: { catalog: JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url))) } } : answer) });
+});
+await p.route('https://nui-img/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') }));
+await p.goto('file://' + web + 'index.html');
+await p.waitForTimeout(300);
+const send = (m) => p.evaluate((x) => new Promise((r) => { window.postMessage(x, '*'); setTimeout(r, 40); }), m);
+const last = async (n) => { await p.waitForTimeout(80); must(calls.at(-1)?.[0] === n, `expected the page to call ${n}, got ${calls.at(-1)?.[0]}`); return calls.at(-1)?.[1]; };
+const clickOn = (a, v) => p.locator(`#view [data-action="${a}"]${v == null ? '' : `[data-val="${v}"]`}`).first().click();
+const text = () => p.evaluate(() => document.querySelector('#stage').innerText);
+must((await p.evaluate(() => document.querySelector('#view').children.length)) === 0, 'live page starts empty');
+must((await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgba(0, 0, 0, 0)', 'live page is transparent');
+must((await p.locator('.dev').count()) === 0, 'no preview button in game');
+await send({ action: 'open', screen: 'consult', data: { request: { client: '<img src=x>', service: 1, style: 3, mood: 4 }, price: 245, shiftOn: true, shift: { clean: 80, served: 2, rating: 4.4, revenue: 510, seconds: 61, running: true } } });
+must((await text()).includes('<img src=x>'), 'names are shown as text'); must(/01:0\d/.test(await text()), 'the shift timer runs'); must((await text()).includes('$245'), 'the consultation shows the price');
+await clickOn('accept'); await last('accept');
+await send({ action: 'open', screen: 'mix', data: { request: { dye: 8 }, stock: Array(25).fill(0).map((_, i) => (i === 4 ? 0 : 5)) } });
+await clickOn('swap', 4); must((await last('swapBottle')).id === 4, 'swap names the bottle'); await clickOn('add', 8); must((await last('addPigment')).id === 8, 'pour names the bottle');
+answer = { ok: false, error: 'The bowl holds 6 doses.' }; await clickOn('add', 8); await p.waitForTimeout(80); must((await text()).includes('The bowl holds 6 doses.'), 'a refusal is shown'); answer = { ok: true };
+await clickOn('restock'); await last('restock');
+await send({ action: 'open', screen: 'results', data: { request: { shape: 1 }, result: { service: 0, score: 82, grade: 'B', base: 215, percent: 92.8, tip: 40, share: 35, earned: 70, nails: Array(10).fill(82) } } });
+must((await text()).includes('$110'), 'a stylist on commission sees their own payout');
+await send({ action: 'open', screen: 'results', data: { result: { service: 1, score: 90, base: 245, percent: 96, paid: 235, refund: 10, tips: [25, 50, 100], sections: [90, 90, 90] } } });
+if (out) await p.screenshot({ path: `${out}/live_customer.png` });
+await clickOn('tip', 50); must((await last('tip')).amount === 50, 'tip amount'); must((await text()).includes('You paid'), 'a customer sees what they paid');
+const front = { staff: false, duty: false, open: true, hasOwner: true, onDuty: 1, bank: 900, percent: 100, canOrder: false, team: [], bookings: [], booking: false, deliveries: false };
+await send({ action: 'open', screen: 'desk', data: { owner: false, submitted: false, portrait: false, front, tab: 0 } });
+must(!/Hire|Inventory|Front Desk/.test(await text()), 'customers do not see staff tabs');
+await clickOn('tab', 1); await clickOn('dye', 9); await clickOn('request'); const q = await last('requestService'); must(q.service === 2 && q.dye === 9, 'a colour booking says which colour');
+await clickOn('tab', 3); await last('takePortrait'); await send({ action: 'portrait', txd: 'mug1' }); must(/^data:image\/jpeg;base64,/.test((await last('portraitReady')).image), 'the portrait is developed');
+await send({ action: 'update', data: { portrait: 'data:image/jpeg;base64,AAAA' } }); await p.fill('#note', 'Five years'); await send({ action: 'update', data: { stock: Array(25).fill(3) } }); must((await p.inputValue('#note')) === 'Five years', 'typing survives an update');
+await clickOn('submit'); const a = await last('applyJob'); must(a.note === 'Five years' && a.commission === 35, 'application is sent');
+await send({ action: 'open', screen: 'desk', data: { owner: true, front: { ...front, staff: true, duty: true, canOrder: true, bookings: [{ id: 7, name: 'Jo', price: 220, request: { service: 1, style: 0 } }] }, applicants: [{ id: 51, name: 'Eve', commission: 35, note: '' }], tab: 6 } });
+await clickOn('acceptBooking'); must((await last('acceptBooking')).id === 7, 'taking a booking names it'); await clickOn('clock'); await last('clock');
+await clickOn('tab', 4); await clickOn('hire'); must((await last('hire')).id === 51, 'hiring names the applicant'); await clickOn('hireTab', 2); await last('report');
+await clickOn('tab', 5); await clickOn('pick', 0); await clickOn('pick', 0); await clickOn('pick', 24); await clickOn('cart'); must((await text()).includes('$115'), 'order total'); await clickOn('order'); const o = (await last('orderSupply')).quantities; must(o.length === 25 && o[0] === 2 && o[24] === 1, 'order lists quantities');
+await send({ action: 'open', screen: 'kiosk', data: { selection: { shape: 2, shade: 0, design: -1 } } }); await clickOn('design', 11); must((await text()).includes('$250'), 'design price'); await clickOn('print'); must((await last('printNails')).design === 11, 'print sends the design');
+await p.keyboard.press('Escape'); must((await last('close')).screen === 'kiosk', 'Escape closes');
+await send({ action: 'guide', data: { title: 'Cut', hint: 'Now', value: 0.5, rows: [['Blades', '12 cm']] } }); await send({ action: 'prompt', data: { key: 'E', title: 'Door', sub: 'Open' } });
+must((await p.locator('#guide.show, #prompt.show').count()) === 2, 'guide and prompt show'); await send({ action: 'guide' }); await send({ action: 'prompt' }); must((await p.locator('#guide.show, #prompt.show').count()) === 0, 'and hide');
 await b.close();
-console.log(errors.length ? [...new Set(errors)].join('\n') : `${all.length} screens passed.`);
-process.exit(errors.length ? 1 : 0);
+console.log(bad.length ? [...new Set(bad)].join('\n') : `${Object.keys(seen).length} views passed at 4 sizes, ${calls.length} calls checked.`);
+process.exit(bad.length ? 1 : 0);

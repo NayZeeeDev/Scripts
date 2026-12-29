@@ -1,6 +1,6 @@
 # Coordinate map
 
-Written by `compile.py`. The same values are in `Config.Layout`, which is what the script reads.
+Written by `compile.py`. The same values are in `config/salons.lua`, which is what the script reads.
 
 | Station | X | Y | Z (floor) | Heading |
 |---|---|---|---|---|
@@ -10,7 +10,6 @@ Written by `compile.py`. The same values are in `Config.Layout`, which is what t
 | Client route 2 | 217.633 | -1544.980 | 28.288 | 127.98 |
 | Client route 3 | 213.926 | -1546.732 | 28.288 | 127.98 |
 | Reception | 224.484 | -1546.037 | 28.288 | 217.98 |
-| Take-home shelf | 225.453 | -1545.978 | 28.288 | 37.98 |
 | Styling chair 1 | 216.492 | -1542.382 | 28.288 | 37.98 |
 | Styling chair 2 | 214.915 | -1543.612 | 28.288 | 37.98 |
 | Styling chair 3 | 213.339 | -1544.843 | 28.288 | 37.98 |
@@ -18,13 +17,9 @@ Written by `compile.py`. The same values are in `Config.Layout`, which is what t
 | Wash basin 2 | 209.389 | -1547.991 | 28.288 | 307.98 |
 | Manicure desk 1 | 219.801 | -1546.084 | 28.288 | 127.98 |
 | Manicure desk 2 | 216.960 | -1548.303 | 28.288 | 127.98 |
-| Treatment bed 1 | 213.349 | -1552.575 | 28.288 | 307.98 |
-| Treatment bed 2 | 212.026 | -1550.880 | 28.288 | 307.98 |
-| Treatment suite doorway | 214.439 | -1549.681 | 28.288 | 127.98 |
 | Colour bar | 213.570 | -1548.405 | 28.288 | 307.98 |
 | Polish wall | 219.023 | -1547.979 | 28.288 | 37.98 |
 | Nail machine | 221.649 | -1545.574 | 28.288 | 37.98 |
-| Reveal booth | 217.660 | -1540.709 | 28.288 | 217.98 |
 | Stock rack | 205.970 | -1545.967 | 28.288 | 307.98 |
 | Bin | 205.209 | -1544.911 | 28.288 | 307.98 |
 | Vacuum dock | 206.603 | -1547.249 | 28.288 | 307.98 |
@@ -68,22 +63,15 @@ Written by `compile.py`. The same values are in `Config.Layout`, which is what t
 | Polish 10 | 218.916 | -1547.949 | 29.389 | 37.98 |
 | Polish 11 | 218.814 | -1548.029 | 29.389 | 37.98 |
 | Polish 12 | 218.712 | -1548.109 | 29.389 | 37.98 |
-| Retail 1 | 226.000 | -1545.996 | 29.960 | 37.98 |
-| Retail 2 | 225.669 | -1546.254 | 29.960 | 37.98 |
-| Retail 3 | 225.338 | -1546.512 | 29.960 | 37.98 |
-| Retail 4 | 226.000 | -1545.996 | 29.421 | 37.98 |
-| Retail 5 | 225.669 | -1546.254 | 29.421 | 37.98 |
-| Retail 6 | 225.338 | -1546.512 | 29.421 | 37.98 |
 
 ## Cameras
 
 | Camera | Position | Looks at |
 |---|---|---|
 | Colour | 214.559, -1547.316, 29.838 | 213.570, -1548.405, 29.468 |
-| Booth | 218.657, -1541.985, 29.808 | 217.660, -1540.709, 29.738 |
 | Kiosk | 221.590, -1544.605, 29.889 | 221.495, -1545.377, 29.288 |
 
-The manicure, basin, haircut, lash and facial cameras follow the client's hands or head, so they have no fixed position.
+The manicure, basin, haircut and reveal cameras follow the client's hands or head, so they have no fixed position.
 
 ## Rooms and portals
 

@@ -1,29 +1,32 @@
 -- Shared by every scenario: start the resource, join players, small helpers.
 function check(cond, what) if not cond then error('CHECK FAILED: ' .. what, 2) end print('ok  ' .. what) end
 function eq(a, b, what) if a ~= b then error(('CHECK FAILED: %s (got %s, wanted %s)'):format(what, tostring(a), tostring(b)), 2) end print('ok  ' .. what) end
+function untilTrue(fn, limit, what) if not Sim.untilTrue(fn, limit) then error(('TIMED OUT: %s. %s'):format(what, Sim.errors[1] or ''), 2) end end
+function idle(ms) Sim.untilTrue(function() return false end, ms) end
 
-function bankOf(src) return Sim.sql('scalar', 'SELECT bank FROM nz_salon_wallet WHERE identifier = ?', { 'license:' .. src }) end
+function bankOf(src) return Sim.sql('scalar', 'SELECT bank FROM nzsalon_wallet WHERE identifier = ?', { 'license:' .. src }) end
+function count(sql) return Sim.sql('scalar', 'SELECT COUNT(*) FROM ' .. sql) end
 
-function boot()
+--- Starts the server. Returns its environment and the first salon.
+function boot(id)
     local sv = Sim.server()
     Sim.load(sv, Sim.files.shared); Sim.load(sv, Sim.files.server)
-    Sim.floor = sv.Config.MLO.z
-    sv.Config.RetailSale.npcChance = 0   -- scenarios that check exact money switch this on themselves
     sv.CreateThread(sv.S.start)
-    assert(Sim.untilTrue(function() return sv.S.ready end, 20000), 'server did not start: ' .. (Sim.errors[1] or ''))
-    return sv
+    untilTrue(function() return sv.S.ready end, 20000, 'server start')
+    return sv, sv.S.salons[id or 'davis']
 end
 
-function at(sv, key, i) local p = sv.S.layout[key]; p = i and p[i] or p; return p end
-function tp(src, p) Sim.ents[Sim.players[src].ped].p = Sim.vec(p.x, p.y, p.z + (p.z > Sim.floor + 1.0 and 0 or 1.0)) end
+function at(sal, key, i) local p = sal.layout[key]; return i and p[i] or p end
+local function feet(p) local floor = Sim.floor or 28.3; return p.z > floor + 1.0 and p.z < floor + 3 and p.z or p.z + 1.0 end
+function tp(src, p) Sim.ents[Sim.players[src].ped].p = Sim.vec(p.x, p.y, feet(p)) end
 
-function join(sv, src, name, admin)
-    local r = at(sv, 'reception')
+function join(sal, src, name, admin)
+    local r = at(sal, 'reception')
     Sim.join(src, name, r.x, r.y, r.z + 1.0, admin)
     local c = Sim.client(src)
     Sim.load(c, Sim.files.shared); Sim.load(c, Sim.files.client)
     Sim.page(src, 'ready')
-    assert(Sim.untilTrue(function() return c.C.ready end, 30000), name .. ' did not sync: ' .. (Sim.errors[1] or ''))
+    untilTrue(function() return c.C.ready and c.C.id end, 30000, name .. ' did not sync')
     return c
 end
 
@@ -31,33 +34,35 @@ end
 function call(src, name, data)
     local out
     Sim.spawn(function() out = table.pack(Sim.clients[src].Call(name, data, true)) end)
-    assert(Sim.untilTrue(function() return out end, 20000), 'no answer to ' .. name)
+    untilTrue(function() return out end, 20000, 'no answer to ' .. name)
     return out[1], out[2]
 end
-
 --- Refused: no result, with a message.
 function refused(src, name, data, what)
     local r, err = call(src, name, data)
     if r ~= nil then error('CHECK FAILED: should be refused: ' .. what, 2) end
     print(('ok  refused: %s (%s)'):format(what, tostring(err)))
 end
+--- Press something on the page; it must work.
+function page(src, name, data) local r = Sim.page(src, name, data); if not r.ok then error(('page action %s failed: %s'):format(name, tostring(r.error)), 2) end return r.data or {} end
+function pageRefuses(src, name, data, what) local r = Sim.page(src, name, data); if r.ok then error('CHECK FAILED: page should be refused: ' .. what, 2) end print(('ok  refused: %s (%s)'):format(what, r.error)) end
 
 --- Owner clocked in with the salon open.
-function openSalon(sv, src)
-    sv.commands.salonowner(0, { tostring(src) })
-    tp(src, at(sv, 'reception')); assert(call(src, 'staff:clock'))
-    tp(src, at(sv, 'door')); local r, e = call(src, 'shift:toggle'); assert(r, e)
+function openSalon(sv, sal, src)
+    sv.commands.salonowner(0, { tostring(src), sal.id })
+    tp(src, at(sal, 'reception')); assert(call(src, 'staff:clock'))
+    tp(src, at(sal, 'door')); assert(call(src, 'shift:toggle'))
+    sal.shift.nextAt = math.huge
 end
 
---- Walk-in with a fixed request, waiting in the lounge.
-function walkIn(sv, kind, req)
-    sv.S.shift.nextAt = math.huge
+--- Walk-in with a fixed request, waiting in a seat.
+function walkIn(sv, sal, kind, req)
+    sal.shift.nextAt = math.huge
     local c
-    Sim.spawn(function() c = sv.S.spawnClient() end)
-    assert(Sim.untilTrue(function() return c end, 5000), 'nobody came in')
-    req.addons = req.addons or {}
-    c.items = { { kind = kind, req = req, price = sv.Logic.price(kind, req) } }
-    assert(Sim.untilTrue(function() return c.status == 'waiting' end, 90000), 'client never sat down: ' .. (Sim.errors[1] or c.status))
+    Sim.spawn(function() c = sv.S.spawnClient(sal) end)
+    untilTrue(function() return c end, 5000, 'nobody came in')
+    c.kind, c.req = kind, req
+    untilTrue(function() return c.status == 'waiting' end, 90000, 'client never sat down')
     return c
 end
 
@@ -65,8 +70,18 @@ end
 function press(src, text, which)
     local c = Sim.clients[src]
     local ok = Sim.untilTrue(function() local p = c.Interact.current; return p and p.title:find(text, 1, true) end, 6000)
-    if not ok then error(('prompt "%s" never showed (now: %s)'):format(text, c.Interact.current and c.Interact.current.title or 'none'), 2) end
+    if not ok then error(('prompt "%s" never showed (now: %s). %s'):format(text, c.Interact.current and c.Interact.current.title or 'none', Sim.errors[1] or ''), 2) end
     c.commands['+nzsalon_' .. (which or 'use')]()
+end
+
+--- Talk to a walk-in and take them on, through the prompt and the page.
+function consult(src, sal, cl)
+    local c = Sim.clients[src]
+    tp(src, at(sal, 'waiting', cl.seat)); press(src, 'Start the consultation')
+    untilTrue(function() return c.page.screen == 'consult' end, 5000, 'no consultation')
+    local seen = c.page.data
+    page(src, 'accept')
+    return seen
 end
 
 --- Point the bot's cursor at a world position.
@@ -75,27 +90,20 @@ function aim(c, p)
     c.bot.x, c.bot.y = x, y
     return ok
 end
-
-function idle(ms) Sim.untilTrue(function() return false end, ms) end
-
---- Leave the styling pass alone, or pick one.
-function finishPass(src, id)
-    local c = Sim.clients[src]
-    assert(Sim.untilTrue(function() return c.last.finishPick end, 5000), 'no finishing choice: ' .. (Sim.errors[1] or ''))
-    Sim.page(src, 'finish:pick', { id = id })
-end
+function click(c) c.bot.click = true; Sim.untilTrue(function() return not c.bot.click end, 500) end
 
 --- Sweep the held cursor over world points until fn() is true.
 function sweep(c, points, fn, limit, dwell)
     local n, i = 0, 1
     c.bot.held = true
     local ok = Sim.untilTrue(function()
-        n = n + 1; if n % (dwell or 30) == 0 then i = i % #points() + 1 end
-        local a, b = points()[i], points()[i % #points() + 1]
-        local w = Sim.vec(math.cos(n / 6) * 0.004, math.sin(n / 6) * 0.004, 0)
-        aim(c, a + w)
+        n = n + 1
+        local list = points()
+        if n % (dwell or 30) == 0 then i = i % #list + 1 end
+        if c.cam then aim(c, list[math.min(i, #list)] + Sim.vec(math.cos(n / 6) * 0.004, math.sin(n / 6) * 0.004, 0)) end
         return fn()
     end, limit or 60000)
     c.bot.held = false
-    return ok
+    if not ok then error('TIMED OUT sweeping. ' .. (Sim.errors[1] or ''), 2) end
 end
+function results(c) untilTrue(function() return c.page.screen == 'results' end, 30000, 'no results'); return c.page.data.result end

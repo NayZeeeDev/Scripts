@@ -54,13 +54,13 @@ def child(name, sock):
     Sim.compiled = L.table_from({f.stem: True for f in (RES / 'stream').glob('*.ydr')})
     Sim.json = L.table_from({'encode': lambda v: json.dumps(to_py(v)), 'decode': lambda s: to_lua(json.loads(s))})
     def bank(src, amount):
-        sql('query', "INSERT INTO nz_salon_wallet (identifier, bank) VALUES (?, ?) ON DUPLICATE KEY UPDATE bank = VALUES(bank)", {1: f'license:{src}', 2: amount})
+        sql('query', "INSERT INTO nzsalon_wallet (identifier, bank) VALUES (?, ?) ON DUPLICATE KEY UPDATE bank = VALUES(bank)", {1: f'license:{src}', 2: amount})
     Sim.bank = bank
     man = (RES / 'fxmanifest.lua').read_text()
     lst = lambda key: L.table_from([f for f in re.findall(r"'([^']+)'", re.search(key + r'\s*\{(.*?)\}', man, re.S)[1]) if f[0] != '@'])
     Sim.files = L.table_from({k: lst(k + '_scripts') for k in ('shared', 'client', 'server')})
     # The wallet table has to exist before players join.
-    for st in re.sub(r'--[^\n]*', '', (RES / 'sql/install.sql').read_text()).split(';'):
+    for st in re.sub(r'--[^\n]*', '', (RES / 'sql/salon.sql').read_text()).split(';'):
         if st.strip(): db.cursor().execute(st)
     L.execute((HERE / 'common.lua').read_text())
     errs = []

@@ -29,8 +29,8 @@ function Props.isCustom(name) local _, custom = Props.resolve(name); return cust
 local function setRoom(o, pos)
     local int = GetInteriorAtCoords(pos.x + 0.0, pos.y + 0.0, pos.z + 0.5)
     if int == 0 or not IsInteriorReady(int) then return end
-    local M, key = Config.MLO, 0
-    if M.enabled then
+    local M, key = C.cfg and C.cfg.mlo, 0
+    if M then
         local a = math.rad(M.w)
         local dx, dy = pos.x - M.x, pos.y - M.y
         local x, y = dx * math.cos(a) + dy * math.sin(a), dy * math.cos(a) - dx * math.sin(a)
@@ -43,15 +43,21 @@ local function setRoom(o, pos)
     if key ~= 0 then ForceRoomForEntity(o, int, key) end
 end
 
---- A local, uncollidable-by-default object. Callers delete it.
-function Props.spawn(name, pos, heading, colour, level)
-    local hash = Props.resolve(name, level, colour)
-    if not hash or not LoadModel(hash) then return end
+--- A local object from a model hash. Callers delete it.
+function Props.model(model, pos, heading)
+    local hash = type(model) == 'string' and joaat(model) or model
+    if not LoadModel(hash) then return end
     local o = CreateObjectNoOffset(hash, pos.x + 0.0, pos.y + 0.0, pos.z + 0.0, false, false, false)
     if heading then SetEntityHeading(o, heading + 0.0) end
     setRoom(o, pos)
     SetModelAsNoLongerNeeded(hash)
     return o
+end
+
+--- The same by its name in Config.Props.
+function Props.spawn(name, pos, heading, colour, level)
+    local hash = Props.resolve(name, level, colour)
+    return hash and Props.model(hash, pos, heading) or nil
 end
 
 --- Same, fixed to a ped's hand using Config.Attach.

@@ -8,7 +8,7 @@ Writes CodeWalker XML to a temporary folder and converts it with cwbuild, which
 uses CodeWalker's library. Coloured props get one model per colour: the coloured
 faces point at a flat cell of nz_palette.
 
-The building stands where Config.MLO in config.lua says. To move it, change those
+The building stands where the `mlo` line in config/salons.lua says. To move it, change those
 numbers and run this again: they are baked into nz_salon_mlo.ymap.
 """
 import bpy, json, math, pathlib, re, shutil, struct, subprocess, sys, tempfile
@@ -64,7 +64,7 @@ for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
 
 # --- the building -------------------------------------------------------------------
 M = json.loads((HERE / 'mlo.json').read_text()); NAME = 'nz_salon_int'
-place = {k: float(re.search(r'Config\.MLO = \{[^}]*?\b%s = (-?[\d.]+)' % k, (HERE.parent / 'nz-salon/config.lua').read_text(), re.S)[1]) for k in 'xyzw'}
+place = {k: float(re.search(r'mlo = \{[^}]*?\b%s = (-?[\d.]+)' % k, (HERE.parent / 'nz-salon/config/salons.lua').read_text(), re.S)[1]) for k in 'xyzw'}
 bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_mlo.blend'))
 A = lambda v: np.array(v, float)
 def archetype(n, lo, hi, ctr, rad, phys, txd='nz_salon_props'):
@@ -125,27 +125,29 @@ mlo = f'<groupId value="0"/><floorId value="0"/><defaultEntitySets/><numExitPort
 <imapDependencies_2 itemType="CImapDependencies"><Item><imapName>nz_salon_mlo</imapName><manifestFlags>INTERIOR_DATA</manifestFlags><itypDepArray><Item>nz_salon_props</Item></itypDepArray></Item></imapDependencies_2>
 <itypDependencies_2 itemType="CItypDependencies"/><Interiors itemType="CInteriorBoundsFiles"><Item><Name>{NAME}</Name><Bounds><Item>{NAME}</Item></Bounds></Item></Interiors></CPackFileMetaData>''')
 
-# Every station, shelf slot and camera in world coordinates, straight into config.lua
+# Every station, shelf slot and camera in world coordinates, straight into config/salons.lua
 def wp(p): x, y, z = world(p['x'], p['y'], p['z']); return dict(x=x, y=y, z=z, w=(p['w'] + place['w']) % 360)
 def lua(v):
     if isinstance(v, list): return '{ ' + ', '.join(map(lua, v)) + ' }'
     return '{{ x = {x:.3f}, y = {y:.3f}, z = {z:.3f}, w = {w:.2f} }}'.format(**wp(v))
 vec = lambda v: '{{ x = {:.3f}, y = {:.3f}, z = {:.3f} }}'.format(*world(*v))
-L = M['layout']; out = 'Config.Layout = {\n' + ''.join(f'    {k} = ' + (lua(v) if not isinstance(v, list) else '{\n' + ''.join(f'        {lua(p)},\n' for p in v) + '    }') + ',\n' for k, v in L.items() if k not in ('slots', 'cameras'))
-out += '    -- where each bottle stands, in the order of Config.Dyes, Config.Polishes and Config.Retail\n    slots = {\n' + ''.join(f'        {k} = {{\n' + ''.join(f'            {lua(p)},\n' for p in v) + '        },\n' for k, v in L['slots'].items()) + '    },\n'
-out += '    cameras = {\n' + ''.join(f"        {k} = {{ pos = {vec(v['pos'])}, look = {vec(v['look'])} }},\n" for k, v in L['cameras'].items()) + '    },\n}\n'
+KEY = 'davis'; GONE = ('retail', 'beds', 'suiteDoor', 'booth')   # built into the room, but not stations
+L = {k: v for k, v in M['layout'].items() if k not in GONE}; out = f'Config.Salons.{KEY}.layout = {{\n' + ''.join(f'    {k} = ' + (lua(v) if not isinstance(v, list) else '{\n' + ''.join(f'        {lua(p)},\n' for p in v) + '    }') + ',\n' for k, v in L.items() if k not in ('slots', 'cameras'))
+out += '    -- where each bottle stands, in the order of Config.Dyes and Config.Polishes\n    slots = {\n' + ''.join(f'        {k} = {{\n' + ''.join(f'            {lua(p)},\n' for p in L['slots'][k]) + '        },\n' for k in ('dye', 'polish')) + '    },\n'
+out += '    cameras = {\n' + ''.join(f"        {k} = {{ pos = {vec(v['pos'])}, look = {vec(v['look'])} }},\n" for k, v in L['cameras'].items() if k not in GONE) + '    },\n'
+out += '    -- display pieces that are never used up\n    decor = {\n' + ''.join(f"        {{ model = 'nz_salon_retail_{i:02d}', at = {lua(p)} }},\n" for i, p in enumerate(L['slots']['retail'])) + '    },\n}\n'
 rl = lambda r: f"{{ name = '{r['name']}', x0 = {r['lo'][0]:g}, y0 = {r['lo'][1]:g}, x1 = {r['hi'][0]:g}, y1 = {r['hi'][1]:g} }}"
-out += '-- Rooms of the interior, measured from the door\nConfig.MLO.rooms = {\n' + ''.join(f'    {rl(r)},\n' for r in M['rooms'][1:][::-1]) + '}\n'
-cf = HERE.parent / 'nz-salon/config.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
+out += f'-- Rooms of the interior, measured from the door\nConfig.Salons.{KEY}.mlo.rooms = {{\n' + ''.join(f'    {rl(r)},\n' for r in M['rooms'][1:][::-1]) + '}\n'
+cf = HERE.parent / 'nz-salon/config/salons.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
 assert a in t and b in t; cf.write_text(t[:t.index(a) + len(a)] + out + t[t.index(b):])
 # The same numbers as a readable map
 row = lambda n, p: '| {} | {:.3f} | {:.3f} | {:.3f} | {:.2f} |\n'.format(n, *(wp(p)[k] for k in 'xyzw'))
-NAMES = dict(entrance='Shop door', door='Door sign', hall='Client route', reception='Reception', retail='Take-home shelf', chairs='Styling chair', basins='Wash basin', desks='Manicure desk', beds='Treatment bed', suiteDoor='Treatment suite doorway', colourShelf='Colour bar', polishWall='Polish wall', kiosk='Nail machine', booth='Reveal booth', rack='Stock rack', bin='Bin', dock='Vacuum dock', waiting='Waiting seat', dropBox='Delivery drop point', clientSpawn='Walk-ins appear', clientExit='Walk-ins leave', truckSpawn='Truck appears', truckStop='Truck parks', truckExit='Truck leaves')
-md = '# Coordinate map\n\nWritten by `compile.py`. The same values are in `Config.Layout`, which is what the script reads.\n\n| Station | X | Y | Z (floor) | Heading |\n|---|---|---|---|---|\n'
+NAMES = dict(entrance='Shop door', door='Door sign', hall='Client route', reception='Reception', chairs='Styling chair', basins='Wash basin', desks='Manicure desk', colourShelf='Colour bar', polishWall='Polish wall', kiosk='Nail machine', rack='Stock rack', bin='Bin', dock='Vacuum dock', waiting='Waiting seat', dropBox='Delivery drop point', clientSpawn='Walk-ins appear', clientExit='Walk-ins leave', truckSpawn='Truck appears', truckStop='Truck parks', truckExit='Truck leaves')
+md = '# Coordinate map\n\nWritten by `compile.py`. The same values are in `config/salons.lua`, which is what the script reads.\n\n| Station | X | Y | Z (floor) | Heading |\n|---|---|---|---|---|\n'
 for k, n in NAMES.items(): md += ''.join(row(f'{n} {i + 1}', p) for i, p in enumerate(L[k])) if isinstance(L[k], list) else row(n, L[k])
-md += '\n## Shelf slots\n\n| Slot | X | Y | Z | Heading |\n|---|---|---|---|---|\n' + ''.join(row(f'{k.capitalize()} {i + 1}', p) for k, v in L['slots'].items() for i, p in enumerate(v))
-md += '\n## Cameras\n\n| Camera | Position | Looks at |\n|---|---|---|\n' + ''.join('| {} | {:.3f}, {:.3f}, {:.3f} | {:.3f}, {:.3f}, {:.3f} |\n'.format(k.capitalize(), *world(*v['pos']), *world(*v['look'])) for k, v in L['cameras'].items())
-md += '\nThe manicure, basin, haircut, lash and facial cameras follow the client\'s hands or head, so they have no fixed position.\n\n## Rooms and portals\n\n| Room | Size (m) | Portals |\n|---|---|---|\n' + ''.join('| `{}` | {:.1f} x {:.1f} x {:.1f} | {} |\n'.format(r['name'], *(r['hi'][k] - r['lo'][k] for k in range(3)), sum(i in (p['a'], p['b']) for p in M['portals'])) for i, r in enumerate(M['rooms']))
+md += '\n## Shelf slots\n\n| Slot | X | Y | Z | Heading |\n|---|---|---|---|---|\n' + ''.join(row(f'{k.capitalize()} {i + 1}', p) for k, v in L['slots'].items() if k != 'retail' for i, p in enumerate(v))
+md += '\n## Cameras\n\n| Camera | Position | Looks at |\n|---|---|---|\n' + ''.join('| {} | {:.3f}, {:.3f}, {:.3f} | {:.3f}, {:.3f}, {:.3f} |\n'.format(k.capitalize(), *world(*v['pos']), *world(*v['look'])) for k, v in L['cameras'].items() if k not in GONE)
+md += '\nThe manicure, basin, haircut and reveal cameras follow the client\'s hands or head, so they have no fixed position.\n\n## Rooms and portals\n\n| Room | Size (m) | Portals |\n|---|---|---|\n' + ''.join('| `{}` | {:.1f} x {:.1f} x {:.1f} | {} |\n'.format(r['name'], *(r['hi'][k] - r['lo'][k] for k in range(3)), sum(i in (p['a'], p['b']) for p in M['portals'])) for i, r in enumerate(M['rooms']))
 (HERE / 'COORDINATES.md').write_text(md)
 for d, names in DICTS.items():
     ytd, total = '', 0

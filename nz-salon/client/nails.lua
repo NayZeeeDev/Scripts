@@ -13,9 +13,9 @@ local TXD = 'nz_salon_nails'
 CreateThread(function()
     local txd = CreateRuntimeTxd(TXD)
     for _, d in ipairs(Config.Designs) do
-        if d.id ~= 'none' then CreateRuntimeTextureFromImage(txd, d.id, ('web/img/nails/%s.png'):format(d.id)) end
+        CreateRuntimeTextureFromImage(txd, d.id, ('web/img/nails/%s.png'):format(d.id))
     end
-    for _, n in ipairs({ 'sign_open', 'sign_closed', 'hair1', 'hair2', 'hair3' }) do CreateRuntimeTextureFromImage(txd, n, ('web/img/%s.png'):format(n)) end
+    for _, n in ipairs({ 'sign_open', 'sign_closed', 'truck_sign', 'hair1', 'hair2', 'hair3' }) do CreateRuntimeTextureFromImage(txd, n, ('web/img/%s.png'):format(n)) end
 end)
 Nails.TXD = TXD
 
@@ -41,6 +41,18 @@ function Nails.frames(ped)
         end
     end
     return out
+end
+
+--- A camera that frames the backs of both hands, wherever the pose puts them:
+--- position, rotation and the point it looks at.
+function Nails.view(ped, dist)
+    local f = Nails.frames(ped)
+    local mid, nor = vector3(0.0, 0.0, 0.0), vector3(0.0, 0.0, 0.0)
+    for i = 1, 10 do mid = mid + f[i].p; if i ~= 1 and i ~= 6 then nor = nor + f[i].nor end end
+    mid, nor = mid / 10.0, V.norm(nor)
+    -- Leaning back a little stops a view from straight above having no up direction.
+    local pos = mid + V.norm(nor + GetEntityForwardVector(ped) * 0.25) * (dist + #(f[3].p - f[8].p) * 0.75)
+    return pos, Stage.lookRot(pos, mid), mid
 end
 
 --- One nail plate. o = { len = mm, profile, rgb, alpha, to = 0..1, design, lift }
@@ -81,7 +93,7 @@ function Nails.set(ped, n, count)
     for i, f in ipairs(Nails.frames(ped)) do
         if i <= order then
             Nails.plate(f, { len = n.l, profile = profile, rgb = colour.rgb })
-            if n.d and n.d ~= 'none' then Nails.plate(f, { len = n.l, profile = profile, rgb = colour.rgb, design = n.d, lift = 0.0004 }) end
+            if n.d then Nails.plate(f, { len = n.l, profile = profile, rgb = colour.rgb, design = n.d, lift = 0.0004 }) end
         end
     end
 end

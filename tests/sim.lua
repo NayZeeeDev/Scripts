@@ -104,7 +104,10 @@ local function base(env)
 end
 
 function Sim.load(env, files)
-    for _, f in ipairs(files) do assert(load(Sim.read(f), '@' .. f, 't', env))() end
+    for _, f in ipairs(files) do
+        assert(load(Sim.read(f), '@' .. f, 't', env))()
+        if f == 'config/salons.lua' and Sim.tweak then Sim.tweak(env) end
+    end
 end
 
 function Sim.server()
@@ -149,7 +152,7 @@ end
 -- client -------------------------------------------------------------------------
 local BONES = {}   -- offsets in ped space: right, forward, up
 do
-    BONES[31086], BONES[39317] = { 0, 0.02, 0.62 }, { 0, 0.0, 0.52 }
+    BONES[31086], BONES[39317], BONES[60309] = { 0, 0.02, 0.62 }, { 0, 0.0, 0.52 }, { -0.1, 0.35, 0.10 }
     local function hand(sx, wrist, idx, little, joints)
         local x0 = 0.13 * sx
         BONES[wrist] = { x0, 0.30, 0.10 }
@@ -181,9 +184,15 @@ function Sim.client(src)
     env.TriggerServerEvent = function(n, ...) Sim.toServer(src, n, ...) end
     env.TriggerLatentServerEvent = function(n, _, ...) Sim.toServer(src, n, ...) end
     env.NetworkIsSessionStarted = function() return true end
-    env.SendNUIMessage = function(m) env.ui[#env.ui + 1] = copy(m); env.last = env.last or {}
-        if m.action == 'svcOpen' then env.last.svc = {} end
-        if m.action == 'svc' and env.last.svc then for k, v in pairs(m.data) do env.last.svc[k] = copy(v) end else env.last[m.action] = copy(m.data) or false end
+    -- What the page would be showing: screen, everything sent to it since it opened, guide, prompt.
+    env.page = { screen = nil, data = {}, messages = {} }
+    env.SendNUIMessage = function(m)
+        m = copy(m); local pg = env.page
+        if m.action == 'open' then pg.screen, pg.data = m.screen, {} elseif m.action == 'close' then pg.screen, pg.data = nil, {}
+        elseif m.action == 'toast' then pg.toast = m.message elseif m.action == 'guide' then pg.guide = m.data elseif m.action == 'prompt' then pg.prompt = m.data
+        elseif m.action == 'portrait' then spawn(function() Sim.wait(100); env.nui.portraitReady({ image = 'data:image/jpeg;base64,QUJD' }, function() end) end) end
+        if (m.action == 'open' or m.action == 'update') and m.data then for k, v in pairs(m.data) do pg.data[k] = v end end
+        if m.action == 'open' then pg.opened = pg.opened or {}; pg.opened[m.screen] = copy(m.data) or {} end
     end
     env.RegisterNUICallback = function(n, fn) env.nui[n] = fn end
     env.SetNuiFocus = function(on) env.focus = on end
@@ -192,6 +201,7 @@ function Sim.client(src)
     env.GetInteriorFromEntity = function() return Sim.outside and Sim.outside[src] and 0 or 7 end
     env.IsInteriorReady = function() return true end
     env.ForceRoomForEntity = function(e, _, key) Sim.ents[e].room = key end
+    env.PlaySoundFrontend = function() end
     env.IsPauseMenuActive = function() return false end
     for _, n in ipairs({ 'IsModelInCdimage', 'HasModelLoaded', 'DoesAnimDictExist', 'HasAnimDictLoaded', 'NetworkHasControlOfEntity', 'NetworkGetEntityIsNetworked', 'IsPedheadshotReady', 'IsPedheadshotValid' }) do env[n] = function() return true end end
     -- Sim.custom = true: the compiled props in stream/ are installed. Otherwise only native models exist.

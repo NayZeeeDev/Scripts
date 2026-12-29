@@ -1,16 +1,12 @@
 -- World prompts. Key presses arrive through key mappings, so nothing here runs
--- every frame: a 200 ms scan inside the salon, one second outside it.
+-- every frame: a 200 ms scan inside a salon, one second outside.
 Interact = { sources = {}, current = nil }
 
---- fn() returns a list of { p = point, r = radius, tag, title, sub, use, alt, back, altText, backText }.
+--- fn() returns a list of { p = point, r = radius, title, sub, use, alt, altText, key, first }.
 function Interact.add(fn) Interact.sources[#Interact.sources + 1] = fn end
 
-local shownKey
 local function show(p)
-    local key = p and (p.title .. '|' .. (p.sub or '') .. '|' .. (p.altText or '') .. '|' .. (p.backText or '')) or nil
-    if key == shownKey then return end
-    shownKey = key
-    UI.send('prompt', p and { tag = p.tag, title = p.title, sub = p.sub, key = p.key or p.use and Config.Keys.use or p.alt and Config.Keys.alt or Config.Keys.back,
+    UI.prompt(p and { key = p.key or p.use and Config.Keys.use or Config.Keys.alt, title = p.title, sub = p.sub,
         also = p.altText and { key = Config.Keys.alt, text = p.altText } or nil } or nil)
 end
 
@@ -21,7 +17,8 @@ function Interact.refresh()
         for _, p in ipairs(source() or {}) do
             local dx, dy, dz = me.x - p.p.x, me.y - p.p.y, me.z - p.p.z
             local d = math.sqrt(dx * dx + dy * dy)
-            if d <= (p.r or Config.Radius.use) and math.abs(dz) < 2.5 and d - (p.first and 5 or 0) < best then best, at = d - (p.first and 5 or 0), p end
+            local rank = d - (p.first and 5 or 0) + (p.last and 50 or 0)
+            if d <= (p.r or Config.Radius.use) and math.abs(dz) < 2.5 and rank < best then best, at = rank, p end
         end
     end
     Interact.current = at
@@ -31,11 +28,18 @@ end
 CreateThread(function()
     while true do
         if C.ready then
-            local d = #(GetEntityCoords(PlayerPedId()) - V.of(C.layout.door))
-            local near = d < Config.Radius.salon
-            if near ~= C.near then C.near = near; PushHud(); if not near then show(nil) end end
-            World.update(d)
-            if near then Interact.refresh() end
+            local id, d = C.nearest()
+            if id ~= C.id then C.enter(id) end
+            if id then
+                local near = d < Config.Radius.salon
+                if near ~= C.near then
+                    C.near = near
+                    PushHud()
+                    if not near then show(nil); Vacuum.left() end
+                end
+                World.update(d)
+                if near then Interact.refresh() end
+            end
         end
         Wait(C.near and 200 or 1000)
     end
@@ -54,8 +58,8 @@ local function press(which)
     end)
 end
 
-for name, key in pairs({ use = Config.Keys.use, alt = Config.Keys.alt, back = Config.Keys.back }) do
+for name, key in pairs(Config.Keys) do
     RegisterCommand('+nzsalon_' .. name, function() press(name) end, false)
     RegisterCommand('-nzsalon_' .. name, function() end, false)
-    RegisterKeyMapping('+nzsalon_' .. name, ('%s: %s'):format(Config.Name, ({ use = 'use', alt = 'second action', back = 'put back' })[name]), 'keyboard', key)
+    RegisterKeyMapping('+nzsalon_' .. name, name == 'use' and 'Salon: use' or 'Salon: second action', 'keyboard', key)
 end

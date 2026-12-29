@@ -1,0 +1,317 @@
+/* Additions to styles.css: the guide card, key prompt, front desk, team, earnings
+   and customer results. Same variables, same frame. */
+.right {
+  right: 45px;
+  top: 152px;
+  width: 380px;
+}
+#guide,
+#prompt {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    visibility 0.18s;
+  pointer-events: none;
+}
+#guide.show,
+#prompt.show {
+  visibility: visible;
+  opacity: 1;
+}
+#guide h2 {
+  margin: 9px 0 10px;
+}
+#guide p {
+  font-size: 18px;
+}
+#guide .meter {
+  margin-top: 22px;
+}
+#guide .readouts:not(:empty) {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 6px;
+}
+#guide .readouts .row {
+  margin-top: 13px;
+  font-size: 18px;
+}
+#guide .readouts span {
+  color: var(--muted);
+}
+#guide .readouts b {
+  color: var(--shine);
+  text-align: right;
+}
+.key {
+  --rim: 5px;
+  --radius: 18px;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 16px 28px 16px 22px;
+  white-space: nowrap;
+}
+.key kbd {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 12px;
+  display: grid;
+  place-items: center;
+  background: var(--cream);
+  color: var(--ink);
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.key kbd.second {
+  margin-left: 14px;
+  background: none;
+  color: var(--cream);
+  border-color: var(--line);
+}
+.key p {
+  font-size: 16px;
+}
+.key p:empty {
+  display: none;
+}
+.key .corner {
+  width: 30px;
+  height: 30px;
+}
+/* Below the shift bar, so a message never hides it */
+#toast {
+  top: 142px;
+}
+.fee {
+  padding-top: 20px;
+  font-size: 18px;
+}
+.fee span {
+  color: var(--muted);
+}
+.wanted {
+  margin: 18px 0 4px;
+}
+
+/* Results */
+.did {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 46px;
+}
+.did small {
+  color: #ff949e;
+}
+.tipping {
+  margin: 20px 0 11px;
+}
+.grade .options {
+  justify-content: center;
+}
+
+/* Reception */
+.cost {
+  font-size: 30px;
+  font-weight: 700;
+}
+.chosen .cost + p {
+  margin-top: 6px;
+}
+.queue {
+  display: grid;
+  gap: 13px;
+  margin-top: 19px;
+  max-height: 580px;
+  overflow: auto;
+}
+.booking {
+  padding: 18px 20px 18px 26px;
+  gap: 26px;
+}
+.booking strong {
+  font-size: 24px;
+  color: var(--shine);
+}
+.product.booking b {
+  font-size: 21px;
+}
+.booking .primary {
+  white-space: nowrap;
+}
+.shiftCard {
+  justify-content: flex-start;
+  gap: 17px;
+  padding: 34px;
+}
+.shiftCard button {
+  margin-top: auto;
+}
+.skills {
+  display: grid;
+  gap: 13px;
+  width: 100%;
+  font-size: 17px;
+  text-align: left;
+}
+.skills > div {
+  display: grid;
+  grid-template-columns: 96px 1fr 44px;
+  gap: 12px;
+  align-items: center;
+}
+.skills b {
+  text-align: right;
+}
+.cream .meter {
+  background: #5d341628;
+}
+.shiftCard .skills {
+  margin: 14px 0;
+}
+.applicants.team .photo {
+  height: 235px;
+}
+.page > .row .options button {
+  white-space: nowrap;
+}
+
+/* Stock */
+button.product {
+  text-align: left;
+  font-weight: 400;
+  justify-content: flex-start;
+  color: inherit;
+}
+.product b {
+  text-align: right;
+  position: relative;
+}
+.product em {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--muted);
+}
+.product mark {
+  display: inline-block;
+  margin-top: 5px;
+  background: var(--gold);
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 1px 9px;
+  font-size: 14px;
+}
+.products {
+  gap: 11px;
+}
+
+/* Earnings */
+.wait {
+  margin-top: 40px;
+}
+.books {
+  display: grid;
+  grid-template-columns: 1fr 470px;
+  gap: 40px;
+  margin-top: 22px;
+  height: 575px;
+}
+.takings {
+  display: flex;
+  flex-direction: column;
+}
+.takings strong {
+  font-size: 40px;
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 12px;
+  flex: 1;
+  margin: 34px 0 22px;
+}
+.bars > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+.bars u {
+  flex: 1;
+  width: 100%;
+  max-width: 34px;
+  position: relative;
+  text-decoration: none;
+}
+.bars i {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 2px;
+  background: var(--gold);
+  border-radius: 5px 5px 0 0;
+}
+.bars > div:hover i {
+  background: var(--shine);
+}
+.bars b {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 15px;
+}
+.bars span {
+  font-size: 15px;
+  color: var(--muted);
+}
+.books table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 18px;
+}
+.books th {
+  text-align: right;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 16px;
+}
+.books td {
+  text-align: right;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.books :is(th, td):first-child {
+  text-align: left;
+}
+.log {
+  overflow: auto;
+  padding: 24px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--tile);
+}
+.log .row {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 18px;
+}
+.log .row:first-of-type {
+  margin-top: 14px;
+}
+.log p {
+  font-size: 15px;
+}
+.log .row > div:last-child {
+  text-align: right;
+}

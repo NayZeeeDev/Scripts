@@ -36,27 +36,45 @@ for i, d in ipairs(Config.Polishes) do
     Logic.products[p.id] = p; Logic.productList[#Logic.productList + 1] = p
 end
 
-for i, d in ipairs(Config.Retail) do
-    local p = { id = 'retail_' .. d.id, ref = d.id, kind = 'retail', name = d.name, rgb = d.rgb, slot = i, price = d.cost, sell = d.price, item = d.item, prop = d.prop }
-    Logic.products[p.id] = p; Logic.productList[#Logic.productList + 1] = p
-end
-
 -- Colour -------------------------------------------------------------------
 
---- Blend pigments like dye rather than like light: a weighted geometric mean,
---- so dark pigments dominate the way they do in a bowl.
-function Logic.mix(recipe)
-    local r, g, b, total, count = 0.0, 0.0, 0.0, 0.0, 0
+local LIGHTENER = 'lightener'
+local function pour(mix, only)
+    local r, g, b, n = 0.0, 0.0, 0.0, 0
     for _, d in ipairs(Config.Dyes) do
-        local n = recipe[d.id]
-        if n and n > 0 then
-            local w = n * d.strength
-            r = r + w * math.log(d.rgb[1]); g = g + w * math.log(d.rgb[2]); b = b + w * math.log(d.rgb[3])
-            total = total + w; count = count + n
+        local k = mix[d.id]
+        if k and k > 0 and (not only or d.id ~= LIGHTENER) then
+            r = r + k * math.log(d.rgb[1]); g = g + k * math.log(d.rgb[2]); b = b + k * math.log(d.rgb[3]); n = n + k
         end
     end
-    if total == 0 then return nil, 0 end
-    return { Logic.round(math.exp(r / total)), Logic.round(math.exp(g / total)), Logic.round(math.exp(b / total)) }, count
+    if n == 0 then return nil, 0 end
+    return { math.exp(r / n), math.exp(g / n), math.exp(b / n) }, n
+end
+local function whole(c) return { Logic.round(c[1]), Logic.round(c[2]), Logic.round(c[3]) } end
+
+--- What the whisked bowl looks like. A geometric mean, so dark pigments
+--- dominate the way they do in real dye rather than in light.
+function Logic.bowl(mix)
+    local c, n = pour(mix)
+    return c and whole(c), n
+end
+
+--- What that bowl does to hair of colour `base`. See HAIR COLOUR in the config.
+function Logic.develop(mix, base)
+    local D, pale = Config.Dye, Logic.find(Config.Dyes, LIGHTENER).rgb
+    local lift = math.min(1, (mix[LIGHTENER] or 0) * D.lift)
+    local pigment, n = pour(mix, true)
+    local cover, out = math.min(1, n / D.cover), {}
+    for i = 1, 3 do
+        local hair = Logic.lerp(base[i], pale[i], lift)
+        out[i] = hair
+        if pigment then
+            -- Hair darker than the pigment only takes a third of it.
+            local shown = hair >= pigment[i] and pigment[i] or Logic.lerp(hair, pigment[i], 0.35)
+            out[i] = Logic.lerp(hair, shown, cover)
+        end
+    end
+    return whole(out)
 end
 
 local function lab(c)
@@ -81,8 +99,6 @@ function Logic.colourScore(target, mix)
     return Logic.round(Logic.clamp(100 - over * Config.Dye.pointsPerDelta, 0, 100))
 end
 
-for _, s in ipairs(Config.Shades) do s.rgb = Logic.mix(s.recipe) end
-
 -- Grading ------------------------------------------------------------------
 function Logic.letter(score)
     for _, g in ipairs(Config.Grades) do if score >= g[2] then return g[1] end end
@@ -93,74 +109,47 @@ local function falloff(off, tolerance, perUnit)
     return Logic.round(Logic.clamp(100 - math.max(0, off - tolerance) * perUnit, 0, 100))
 end
 
---- nails: ten { len = mm, angle = degrees }, 1-5 left thumb to little, 6-10 right.
+--- nails: ten { len = mm, shape = id }, 1-5 left thumb to little, 6-10 right.
 function Logic.gradeNails(req, nails, polish)
-    local shape = Logic.find(Config.Shapes, req.shape)
-    local N, sum, out = Config.Nails, 0, {}
+    local want, N, sum, out = Logic.find(Config.Shapes, req.shape), Config.Nails, 0, {}
     for i = 1, 10 do
         local n = nails[i]
-        local l = falloff(math.abs(n.len - req.length), N.lengthTolerance, N.pointsPerMm)
-        local a = n.angle and falloff(math.abs(n.angle - shape.angle), N.angleTolerance, N.pointsPerDegree) or 0
-        local s = Logic.round((l + a) / 2)
-        out[i] = { score = s, letter = Logic.letter(s), length = l, shape = a, len = n.len }
-        sum = sum + s
+        local filed = n.shape and Logic.find(Config.Shapes, n.shape)
+        local l = falloff(math.abs(n.len - N.lengths[req.length]), N.lengthTolerance, N.pointsPerMm)
+        local a = filed and falloff(math.abs(filed.angle - want.angle), N.angleTolerance, N.pointsPerDegree) or 0
+        out[i] = Logic.round((l + a) / 2)
+        sum = sum + out[i]
     end
-    local total = sum / 10
     local right = polish == req.polish
-    if not right then total = total * N.wrongShade end
-    total = Logic.round(total)
-    return total, { nails = out, rightShade = right }
+    return Logic.round(sum / 10 * (right and 1 or N.wrongShade)), { nails = out, rightShade = right }
 end
 
+--- A section left long loses a little per centimetre. One cut too short fails.
 function Logic.gradeCut(cutId, len)
-    local cut, sum, out = Logic.find(Config.Cuts, cutId), 0, {}
+    local cut, H, sum, out = Logic.find(Config.Cuts, cutId), Config.Hair, 0, {}
     for i = 1, 3 do
-        local s = falloff(math.abs(len[i] - cut.len[i]), Config.Hair.tolerance, Config.Hair.pointsPerCm)
-        out[i] = { score = s, letter = Logic.letter(s), len = Logic.round(len[i]), target = cut.len[i] }
-        sum = sum + s
+        local off = len[i] - cut.len[i]
+        local s = falloff(math.abs(off), H.tolerance, H.pointsPerCm)
+        out[i] = off < -H.tolerance and math.min(H.tooShort, s) or s
+        sum = sum + out[i]
     end
     return Logic.round(sum / 3), { sections = out }
 end
 
-function Logic.gradeDye(shadeId, mix, coverage)
-    local shade = Logic.find(Config.Shades, shadeId)
-    local match = Logic.colourScore(shade.rgb, mix)
-    local cover = Logic.round(Logic.clamp(coverage, 0, 1) * 100)
-    local w = Config.Dye.colourWeight
-    return Logic.round(match * w + cover * (1 - w)), { match = match, coverage = cover, target = shade.rgb, mix = mix, shade = shade.name }
-end
-
---- brows: six { x, y } in mm, 1-3 left head to tail, 4-6 right. lift: percent
---- off centre per eye. tint: { cover, spill } per eye, 0 to 1.
-function Logic.gradeLash(shapeId, brows, lift, tint)
-    local shape, L = Logic.find(Config.Brows, shapeId), Config.Lash
-    local points, even = 0, 0
-    for i = 1, 6 do
-        local want, got = shape.points[(i - 1) % 3 + 1], brows[i]
-        points = points + falloff(math.sqrt((got[1] - want[1]) ^ 2 + (got[2] - want[2]) ^ 2), L.tolerance, L.pointsPerMm)
-    end
+--- Percent of the hair above the target that is still on, per section.
+function Logic.remaining(cutId, len, from)
+    local cut, out = Logic.find(Config.Cuts, cutId), {}
     for i = 1, 3 do
-        local a, b = brows[i], brows[i + 3]
-        even = even + falloff(math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2), L.symmetryTolerance, L.symmetryPerMm)
+        local left = len[i] - cut.len[i]
+        out[i] = left <= Config.Hair.tolerance and 0 or math.max(1, Logic.round(Logic.clamp(left / math.max(1, from[i] - cut.len[i]), 0, 1) * 100))
     end
-    local out = {
-        { name = 'Shape', score = Logic.round(points / 6) }, { name = 'Symmetry', score = Logic.round(even / 3) },
-        { name = 'Lift', score = Logic.round((falloff(math.abs(lift[1]), L.liftTolerance, L.liftPer) + falloff(math.abs(lift[2]), L.liftTolerance, L.liftPer)) / 2) },
-        { name = 'Tint', score = Logic.round((Logic.clamp(tint[1][1] - tint[1][2] * 0.6, 0, 1) + Logic.clamp(tint[2][1] - tint[2][2] * 0.6, 0, 1)) * 50) },
-    }
-    for _, p in ipairs(out) do p.letter = Logic.letter(p.score) end
-    return Logic.round(out[1].score * 0.3 + out[2].score * 0.25 + out[3].score * 0.225 + out[4].score * 0.225), { parts = out }
+    return out
 end
 
---- quality: 0 to 1 for each of the five steps.
-function Logic.gradeFacial(quality)
-    local sum, out = 0, {}
-    for i, step in ipairs(Config.FacialSteps) do
-        local s = Logic.round(Logic.clamp(quality[i], 0, 1) * 100)
-        out[i] = { name = step.name, score = s, letter = Logic.letter(s) }
-        sum = sum + s
-    end
-    return Logic.round(sum / #out), { parts = out }
+function Logic.gradeDye(dyeId, result, coverage)
+    local match = Logic.colourScore(Logic.find(Config.Dyes, dyeId).rgb, result)
+    local cover, w = Logic.round(Logic.clamp(coverage, 0, 1) * 100), Config.Dye.colourWeight
+    return Logic.round(match * w + cover * (1 - w)), { match = match, coverage = cover, mixed = result }
 end
 
 -- Money, rating, skill -----------------------------------------------------
@@ -198,53 +187,45 @@ function Logic.mood(patience)
 end
 
 -- Prices and requests. Always worked out here, never sent by a client.
-function Logic.basePrice(kind, req)
+function Logic.price(kind, req)
     if kind == 'cut' then return Logic.find(Config.Cuts, req.cut).price end
-    if kind == 'dye' then return Logic.find(Config.Shades, req.shade).price end
-    if kind == 'lash' then return Logic.find(Config.Brows, req.brow).price end
-    if kind == 'facial' then return Logic.find(Config.Facials, req.facial).price end
+    if kind == 'dye' then return Logic.find(Config.Dyes, req.dye).price end
     return Logic.find(Config.Shapes, req.shape).price
-end
-
---- Price with add-ons. With done given, only the add-ons in it are counted.
-function Logic.price(kind, req, done)
-    local total = Logic.basePrice(kind, req)
-    for _, id in ipairs(req.addons or {}) do
-        if not done or done[id] then total = total + Logic.find(Config.Addons, id).price end
-    end
-    return total
-end
-
-function Logic.wants(req, addon)
-    for _, id in ipairs(req.addons or {}) do if id == addon then return true end end
-    return false
 end
 
 --- Returns a clean request, or nil if any part of it is not on the menu.
 function Logic.cleanRequest(kind, req)
     if type(req) ~= 'table' then return end
-    local out
-    if kind == 'cut' and Logic.find(Config.Cuts, req.cut) then out = { cut = req.cut }
-    elseif kind == 'dye' and Logic.find(Config.Shades, req.shade) then out = { shade = req.shade }
-    elseif kind == 'lash' and Logic.find(Config.Brows, req.brow) then out = { brow = req.brow }
-    elseif kind == 'facial' and Logic.find(Config.Facials, req.facial) then out = { facial = req.facial }
-    elseif kind == 'nails' and Logic.find(Config.Shapes, req.shape) and Logic.find(Config.Polishes, req.polish)
-        and Logic.int(req.length, Config.Nails.length[1], Config.Nails.length[2]) then
-        out = { shape = req.shape, polish = req.polish, length = req.length }
+    if kind == 'cut' and Logic.find(Config.Cuts, req.cut) then return { cut = req.cut } end
+    if kind == 'dye' and Logic.find(Config.Dyes, req.dye) then return { dye = req.dye } end
+    if kind == 'nails' and Logic.find(Config.Shapes, req.shape) and Logic.find(Config.Polishes, req.polish) and Logic.int(req.length, 1, #Config.Nails.lengths) then
+        return { shape = req.shape, polish = req.polish, length = req.length }
     end
-    if not out then return end
-    out.addons = {}
-    if type(req.addons) == 'table' then
-        for _, a in ipairs(Config.Addons) do   -- in menu order, each at most once
-            if a.kind == kind and Logic.wants(req, a.id) then out.addons[#out.addons + 1] = a.id end
-        end
+end
+
+-- Salons -------------------------------------------------------------------
+Logic.salonIds = {}
+for id in pairs(Config.Salons) do Logic.salonIds[#Logic.salonIds + 1] = id end
+table.sort(Logic.salonIds)
+
+-- Every station a salon needs. `many` holds a list, the rest a single point.
+Logic.stations = {
+    { key = 'entrance' }, { key = 'door' }, { key = 'hall', many = true }, { key = 'reception' }, { key = 'chairs', many = true },
+    { key = 'basins', many = true }, { key = 'desks', many = true }, { key = 'colourShelf' }, { key = 'polishWall' }, { key = 'rack' },
+    { key = 'bin' }, { key = 'dock' }, { key = 'waiting', many = true }, { key = 'kiosk' }, { key = 'dropBox' }, { key = 'clientSpawn' },
+    { key = 'clientExit' }, { key = 'truckSpawn' }, { key = 'truckStop' }, { key = 'truckExit' },
+}
+--- Can this salon open? Returns false and the first station still missing.
+function Logic.placed(layout)
+    for _, s in ipairs(Logic.stations) do
+        local v = layout and layout[s.key]
+        if not v or (s.many and #v < 1) then return false, s.key end
     end
-    return out
+    return true
 end
 
 -- Nail outline -------------------------------------------------------------
 -- Half-width (1 = full) at each distance along the nail, one row per shape.
--- web/js/art.js keeps the same table so previews match what is drawn in game.
 Logic.nailV = { 0.0, 0.12, 0.40, 0.60, 0.78, 0.92, 1.0 }
 Logic.nailProfile = {
     square   = { 0.80, 1.0, 1.0, 1.0, 1.0, 0.99, 0.94 },
