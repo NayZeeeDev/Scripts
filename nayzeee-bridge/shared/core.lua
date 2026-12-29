@@ -177,22 +177,31 @@ function Core.Amount(n)
     return math.floor(n)
 end
 
+-- the same with two decimals, for scripts that charge cents and say so
+function Core.Money(n, cents)
+    if not cents then return Core.Amount(n) end
+    n = tonumber(n)
+    if not n or n ~= n or n < 0.01 or n > 2147483647 then return nil end
+    return math.floor(n * 100 + 0.5) / 100
+end
+
 function Core.Src(src)
     src = tonumber(src)
     if not src or src < 1 then return nil end
     return math.floor(src)
 end
 
--- every framework's job or gang as { name, label, grade, gradeLabel, onDuty, isBoss }
+-- every framework's job or gang as { name, label, grade, gradeLabel, gradeName, onDuty, isBoss, dutyKnown }
+-- dutyKnown = false: this framework has no duty for it, so onDuty is only assumed
 function Core.Job(j)
     if type(j) ~= 'table' or type(j.name) ~= 'string' then return nil end
     local g = j.grade
     if type(g) == 'table' then
-        return { name = j.name, label = j.label or j.name, grade = math.floor(tonumber(g.level) or 0), gradeLabel = g.name or '',
-            onDuty = j.onduty ~= false, isBoss = j.isboss == true or g.isboss == true }
+        return { name = j.name, label = j.label or j.name, grade = math.floor(tonumber(g.level) or 0), gradeLabel = g.name or '', gradeName = tostring(g.name or g.level or 0),
+            onDuty = j.onduty ~= false, dutyKnown = j.onduty ~= nil, isBoss = j.isboss == true or g.isboss == true }
     end
-    return { name = j.name, label = j.label or j.name, grade = math.floor(tonumber(g) or 0), gradeLabel = j.grade_label or j.grade_name or '',
-        onDuty = j.onDuty ~= false and j.onduty ~= false, isBoss = j.grade_name == 'boss' }
+    return { name = j.name, label = j.label or j.name, grade = math.floor(tonumber(g) or 0), gradeLabel = j.grade_label or j.grade_name or '', gradeName = tostring(j.grade_name or g or 0),
+        onDuty = j.onDuty ~= false and j.onduty ~= false, dutyKnown = j.onDuty ~= nil or j.onduty ~= nil, isBoss = j.grade_name == 'boss' }
 end
 
 -- jobs = 'police' | { 'police', 'sheriff' } | { police = 2, sheriff = 0 } (lowest grade)

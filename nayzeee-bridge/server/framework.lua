@@ -157,21 +157,23 @@ Core.Expose('SetJob', function(src, name, grade)
     return ok and done ~= false
 end)
 
-Core.Expose('SetDuty', function(src, on)     -- ESX itself has no duty
+Core.Expose('SetDuty', function(src, on)     -- only newer versions of ESX have duty
     local p = raw(src)
-    if not p or ESX then return false end
+    if not p or ESX and (not p.job or p.job.onDuty == nil) then return false end
     return (Core.Try('set duty', function()
+        if ESX then return p.setJob(p.job.name, p.job.grade, on == true) end
         if QBX then exports.qbx_core:SetJobDuty(src, on == true) else p.Functions.SetJobDuty(on == true) end
     end))
 end)
 
--- { [job name] = { label, grades = { [grade] = { label, isBoss } } } }
+-- { [job name] = { label, grades = { [grade] = { label, name, salary, isBoss } } } }
 local function groups(list)
     local out = {}
     for name, j in pairs(list or {}) do
         local grades = {}
         for g, d in pairs(j.grades or {}) do
-            grades[tonumber(d.grade) or tonumber(g) or 0] = { label = d.label or d.name or '', isBoss = d.isboss == true or d.name == 'boss' }
+            grades[tonumber(d.grade) or tonumber(g) or 0] = { label = d.label or d.name or '', name = tostring(d.name or g), salary = tonumber(d.salary) or tonumber(d.payment) or 0,
+                isBoss = d.isboss == true or d.name == 'boss' }
         end
         out[type(name) == 'string' and name or j.name] = { label = j.label or name, grades = grades }
     end
@@ -264,9 +266,10 @@ Core.Expose('GetMoney', function(src, account)
     return p and a and balance(p, a) or 0
 end)
 
-Core.ExposeFor('AddMoney', function(src, account, amount, reason)
-    amount = Core.Amount(amount)
+-- cents = true keeps two decimals. Without it amounts are whole. Money that is an item is always whole.
+Core.ExposeFor('AddMoney', function(src, account, amount, reason, cents)
     local item = moneyItem(account)
+    amount = Core.Money(amount, cents and not item)
     if item then return amount ~= nil and API.AddItem(src, item, amount) end
     local p, a = raw(src), accountOf(account)
     if not p or not a or not amount or not balance(p, a) then return false end
@@ -280,9 +283,9 @@ Core.ExposeFor('AddMoney', function(src, account, amount, reason)
 end)
 
 -- false when the player does not have enough. Never goes below zero.
-Core.ExposeFor('RemoveMoney', function(src, account, amount, reason)
-    amount = Core.Amount(amount)
+Core.ExposeFor('RemoveMoney', function(src, account, amount, reason, cents)
     local item = moneyItem(account)
+    amount = Core.Money(amount, cents and not item)
     if item then return amount ~= nil and API.RemoveItem(src, item, amount) end
     local p, a = raw(src), accountOf(account)
     if not p or not a or not amount or (balance(p, a) or 0) < amount then return false end

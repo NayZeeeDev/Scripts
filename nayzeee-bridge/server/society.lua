@@ -5,6 +5,7 @@ A['nayzeee-banking'] = {
     get = function(n) return exports['nayzeee-banking']:getSocietyBalance(n) end,
     add = function(n, amount, why) return exports['nayzeee-banking']:addSocietyMoney(n, amount, why) end,
     remove = function(n, amount, why) return exports['nayzeee-banking']:removeSocietyMoney(n, amount, why) end,
+    create = function(n, label) return exports['nayzeee-banking']:createSociety(n, label) end,
     -- it answers 0 for an account that does not exist
     exists = function(n) return MySQL.scalar.await("SELECT id FROM nz_bank_accounts WHERE owner = ? AND type = 'society' LIMIT 1", { n }) ~= nil end
 }
@@ -37,7 +38,8 @@ A['qs-banking'] = {
 A['Renewed-Banking'] = {
     get = function(n) return exports['Renewed-Banking']:getAccountMoney(n) end,
     add = function(n, amount) return exports['Renewed-Banking']:addAccountMoney(n, amount) end,
-    remove = function(n, amount) return exports['Renewed-Banking']:removeAccountMoney(n, amount) end
+    remove = function(n, amount) return exports['Renewed-Banking']:removeAccountMoney(n, amount) end,
+    create = function(n, label) exports['Renewed-Banking']:CreateJobAccount({ name = n, label = label }, 0) end
 }
 A['fd_banking'] = {
     get = function(n) return exports.fd_banking:GetAccount(n) end,
@@ -61,6 +63,7 @@ A['qb-banking'] = {
     get = function(n) return exports['qb-banking']:GetAccountBalance(n) end,
     add = function(n, amount, why) return ensure(n) and exports['qb-banking']:AddMoney(n, amount, why) end,
     remove = function(n, amount, why) return exports['qb-banking']:RemoveMoney(n, amount, why) end,
+    create = ensure,
     -- makes the account of a job with the first deposit, so a real job counts
     exists = function(n) return exports['qb-banking']:GetAccount(n) ~= nil or API.GetJobs()[n] ~= nil end
 }
@@ -72,14 +75,18 @@ A['qb-management'] = {      -- only old versions still hold money
 
 local function esxAccount(n)
     local p = promise.new()
-    TriggerEvent('esx_addonaccount:getSharedAccount', 'society_' .. n, function(acc) p:resolve(acc or false) end)
+    TriggerEvent('esx_addonaccount:getSharedAccount', 'society_' .. n, function(acc)
+        if acc then return p:resolve(acc) end
+        TriggerEvent('esx_addonaccount:getSharedAccount', n, function(own) p:resolve(own or false) end)      -- one with a name of its own
+    end)
     SetTimeout(3000, function() if p.state == 0 then p:resolve(false) end end)
     return Citizen.Await(p)
 end
 A['esx_addonaccount'] = {
     get = function(n) local acc = esxAccount(n) return acc and acc.money end,
     add = function(n, amount) local acc = esxAccount(n) if not acc then return false end acc.addMoney(amount) return true end,
-    remove = function(n, amount) local acc = esxAccount(n) if not acc then return false end acc.removeMoney(amount) return true end
+    remove = function(n, amount) local acc = esxAccount(n) if not acc then return false end acc.removeMoney(amount) return true end,
+    create = function(n, label) exports.esx_addonaccount:AddSharedAccount({ name = 'society_' .. n, label = label }, 0) end
 }
 
 -- ═══════════════════════════════════════════════════════════
@@ -102,16 +109,27 @@ local function exists(name, money)
 end
 Core.Expose('HasSociety', function(name) return exists(name, get(name)) end)
 
+-- For a job that was just made. true when the account is there afterwards. Not every banking script can do this.
+Core.Expose('CreateSociety', function(name, label)
+    local res, a = Core.Pick('society')
+    if not a or type(name) ~= 'string' or name == '' then return false end
+    if exists(name, get(name)) and not (a.exists and a.create) then return true end
+    if not a.create then return false end
+    name = name:gsub('^society_', '')
+    Core.Try(res .. ' create account', a.create, name, tostring(label or name))
+    return exists(name, get(name))
+end)
+
 -- The money, or 0 without an account. HasSociety tells an empty account from a missing one.
 Core.Expose('GetSocietyMoney', function(name) return get(name) or 0 end)
 
-local function change(action, name, amount, why)
+local function change(action, name, amount, why, cents)
     local res, a = Core.Pick('society')
-    amount = Core.Amount(amount)
+    amount = Core.Money(amount, cents)
     if not a or type(name) ~= 'string' or not amount then return false end
     if action == 'remove' and (get(name) or 0) < amount then return false end
     local ok, done = Core.Try(res .. ' ' .. action, a[action], (name:gsub('^society_', '')), amount, why or GetInvokingResource() or Core.Name)
     return ok and done ~= false and done ~= nil
 end
-Core.ExposeFor('AddSocietyMoney', function(name, amount, why) return change('add', name, amount, why) end)
-Core.ExposeFor('RemoveSocietyMoney', function(name, amount, why) return change('remove', name, amount, why) end)
+Core.ExposeFor('AddSocietyMoney', function(name, amount, why, cents) return change('add', name, amount, why, cents) end)
+Core.ExposeFor('RemoveSocietyMoney', function(name, amount, why, cents) return change('remove', name, amount, why, cents) end)

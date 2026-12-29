@@ -46,12 +46,12 @@ end)
 | `GetPlayer(src)` | `{ source, identifier, name, firstname, lastname, dob, gender, phone, job, gang }` or nil |
 | `GetPlayers()` | everyone with a character, same shape |
 | `GetIdentifier(src)` `GetName(src)` `GetSource(identifier)` `IsLoaded(src)` | |
-| `GetJob(src)` `GetGang(src)` | `{ name, label, grade, gradeLabel, onDuty, isBoss }` |
+| `GetJob(src)` `GetGang(src)` | `{ name, label, grade, gradeLabel, gradeName, onDuty, isBoss, dutyKnown }`. dutyKnown is false when the framework has no duty |
 | `HasJob(src, jobs, onDuty)` | jobs: `'police'`, `{ 'police', 'sheriff' }` or `{ police = 2 }` for the lowest grade |
 | `GetPlayersWithJob(jobs, anyDuty)` `GetJobCount(jobs, anyDuty)` | on duty only, unless `anyDuty` is true |
-| `SetJob(src, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | ESX has no duty |
+| `SetJob(src, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | only newer versions of ESX have duty. Grades: `{ label, name, salary, isBoss }` |
 | `CreateJob(name, { label, type, defaultDuty, offDutyPay, grades })` | grades: `{ [0] = { name, label, payment, isBoss } }`. Makes or updates a job. Call it at every start: QBCore and Qbox forget it when the server stops |
-| `GetMoney(src, account)` `AddMoney(src, account, amount, reason)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (on QBCore and Qbox the item `Config.BlackMoneyItem`), `crypto` (QBCore, Qbox). false when it did not work |
+| `GetMoney(src, account)` `AddMoney(src, account, amount, reason, cents)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (on QBCore and Qbox the item `Config.BlackMoneyItem`), `crypto` (QBCore, Qbox). false when it did not work |
 | `GetAccounts(src)` `SetMoney(src, account, amount, reason)` | every account under the framework's own name, and putting a balance back |
 | `GetMetadata(src, key)` `SetMetadata(src, key, value)` | |
 | `IsAdmin(src)` | `Config.AdminGroups` or the ACE `nayzeee.admin` |
@@ -68,7 +68,8 @@ end)
 | `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
 | `RegisterUsableItem(item, function(src, item) end)` | |
 | `HasSociety(job)` | true when there is an account money can go to, also when it is empty |
-| `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason)` `RemoveSocietyMoney(...)` | |
+| `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason, cents)` `RemoveSocietyMoney(...)` | |
+| `CreateSociety(job, label)` | an account for a job that was just made. nayzeee-banking, Renewed-Banking, qb-banking, esx_addonaccount |
 | `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: see below. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
 | `HasHouseKey(who, house)` | true for the owner, a tenant or a key holder. house: the `id` from `GetHouses`. Always checked live |
 | `SendDispatch(src, { title, message, code, jobs, priority, coords, blip })` | priority 1 is urgent. Without coords the player's position is used |
@@ -141,6 +142,10 @@ This counts messages from every script that uses `NZBridge.Notify`. It stays 0 w
 ## Target scripts
 
 `ox_target`, `qb-target` and `sleepless_interact` are called directly. Others that take the place of ox_target or qb-target work too, as long as their `fxmanifest.lua` has `provide 'ox_target'` or `provide 'qb-target'`. Run only one of them.
+
+## Cents
+
+Amounts are whole: 12.70 becomes 12. A script that charges cents passes `true` as the last argument of `AddMoney`, `RemoveMoney`, `AddSocietyMoney` or `RemoveSocietyMoney`. The balance then depends on the framework and the banking script keeping decimals.
 
 ## Without a framework
 
