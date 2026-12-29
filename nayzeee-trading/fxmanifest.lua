@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 description 'Day trading terminal on a placeable laptop or handheld tablet'
-version '5.1.0'
+version '5.2.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -27,6 +27,7 @@ server_scripts {
     'server/broker.lua',
     'server/security.lua',
     'server/alerts.lua',
+    'server/accounts.lua',
     'server/props.lua',
     'server/api.lua',
 }
@@ -40,6 +41,7 @@ files {
     'html/js/*.js',
     'html/fonts/*.woff2',
     'html/img/*.svg',
+    'html/sounds/*.ogg',
     'sql/migrations/*.sql',
 }
 

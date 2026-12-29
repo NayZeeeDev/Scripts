@@ -56,6 +56,8 @@ if Config.Notify == 'ox' then
     away('margin', function(d) return d.stage == 'call' and 'Margin call: add funds or reduce now' or (d.sym .. ' was liquidated'), 'error' end)
 end
 
+function Terminal.sound(name) SendNUIMessage({ action = 'sound', data = name }) end
+
 function Terminal.hint(keys) SendNUIMessage({ action = 'hint', data = keys or false }) end
 
 -- ── opening & closing ───────────────────────────────────────────
@@ -77,14 +79,15 @@ function Terminal.show(device, boot, frame, closed)
     CreateThread(flushLoop)
 end
 
-local function finish()
+-- `power` is set when the player chose to close the lid or shut down from the screen.
+local function finish(power)
     if not Terminal.isOpen then return end
     Terminal.isOpen = false
     SetNuiFocus(false, false)
     TriggerServerEvent('trading:closed')
     local handler = onClosed
     onClosed = nil
-    if handler then CreateThread(handler) end
+    if handler then CreateThread(function() handler(power) end) end
 end
 
 -- Lets the page play its exit animation first; it answers with 'close'.
@@ -92,9 +95,9 @@ function Terminal.requestClose()
     if Terminal.isOpen then SendNUIMessage({ action = 'shutdown' }) end
 end
 
-RegisterNUICallback('close', function(_, reply)
+RegisterNUICallback('close', function(data, reply)
     reply(true)
-    finish()
+    finish(type(data) == 'table' and data.power or nil)
 end)
 
 RegisterNUICallback('api', function(request, reply)

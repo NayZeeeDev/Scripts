@@ -135,7 +135,7 @@ T.saveSettings = () => T.later('settings', 500, () => T.api('saveSettings', { va
 T.saveWorkspace = () => T.later('workspace', 700, () => T.api('saveWorkspace', { value: S.workspace }));
 T.saveLists = () => T.later('lists', 400, () => T.api('saveWatchlists', { value: S.watchlists }));
 
-// ── sound (synthesised, no files) ───────────────────────────────
+// ── sound (synthesised, except the order-filled recording) ───────────────────────────────
 let audio, master, noise;
 function startAudio() {
   if (!audio) {
@@ -162,7 +162,16 @@ function clack(at, gain, freq) {
   g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
   s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.2); s.stop(t + 0.05);
 }
+// Replace html/sounds/order-filled.ogg to change this one. Several fills at once play it once.
+const recording = new Audio('sounds/order-filled.ogg');
+recording.preload = 'auto';
 const FX = {
+  filled() {
+    if (!recording.paused && recording.currentTime < 0.35) return;
+    recording.volume = Math.min(1, Math.max(0, S.settings.volume ?? DEFAULTS.volume));
+    recording.currentTime = 0;
+    recording.play().catch(() => FX.fill());
+  },
   fill() { tone(1318.5, 0, 0.3, 0.13); tone(1760, 0.08, 0.5, 0.12); },
   submit() { [0, 0.06, 0.11].forEach((t) => clack(t, 0.14, 2200 + Math.random() * 900)); clack(0.2, 0.22, 1500); },
   key() { clack(0, 0.06, 2300 + Math.random() * 1600); },
@@ -171,6 +180,10 @@ const FX = {
   reject() { tone(196, 0, 0.11, 0.04, 'square'); tone(165, 0.13, 0.16, 0.04, 'square'); },
   alert() { [0, 0.13, 0.26].forEach((t) => tone(1568, t, 0.1, 0.1, 'triangle')); },
   news() { tone(988, 0, 0.18, 0.06); tone(1318, 0.1, 0.26, 0.06); },
+  lid() { clack(0, 0.16, 900); clack(0.05, 0.1, 520); },
+  powerOn() { clack(0, 0.12, 1500); [392, 587.3, 784].forEach((f, i) => tone(f, 0.12 + i * 0.09, 0.55, 0.07)); },
+  powerOff() { clack(0, 0.12, 1500); [587.3, 392].forEach((f, i) => tone(f, 0.08 + i * 0.1, 0.4, 0.06)); },
+  unlock() { tone(880, 0, 0.14, 0.07); tone(1174.7, 0.07, 0.3, 0.07); },
   buzz() { [0, 0.16, 0.32, 0.48].forEach((t) => tone(150, t, 0.11, 0.06, 'sawtooth')); },
 };
 T.sound = (name) => {
@@ -185,7 +198,7 @@ T.load = (boot) => {
   Object.assign(S, { cfg: boot.cfg, player: boot.player, t: boot.t, session: boot.session, news: boot.news || [], calendar: boot.calendar || [], books: {}, prints: {}, drawings: {}, unread: 0 });
   S.list = boot.market.map((m) => { const q = {}; readRow(q, m.q); return { ...m, q: { ...q, dir: 0 }, dp: T.decimals(m.tick) }; });
   S.by = Object.fromEntries(S.list.map((m) => [m.s, m]));
-  S.profile = boot.profile || null;
+  S.profile = boot.profile || null; S.gate = boot.gate || {};
   S.settings = { ...DEFAULTS, sway: S.cfg.sway, ...(S.profile?.settings || {}) };
   S.workspace = S.profile?.workspace && !Array.isArray(S.profile.workspace) ? S.profile.workspace : {};
   S.watchlists = S.profile?.watchlists?.length ? S.profile.watchlists : [{ name: 'Main', symbols: [] }];

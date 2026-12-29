@@ -10,9 +10,17 @@ Config.Target    = 'auto'    -- 'auto' | 'ox' | 'qb' | 'none'
 Config.Notify    = 'ui'      -- 'ui' (built-in cards) | 'ox' (ox_lib)
 
 Config.Ui = {
-    version = '5.1.0',
+    version = '5.2.0',
     accent  = '#08afa2',
     danger  = '#e5484d',
+}
+
+-- Players sign up with a username and PIN before they can trade. They stay signed in
+-- until they sign out, shut the laptop down or leave the server.
+Config.Account = {
+    nameMin = 3, nameMax = 20,
+    pinMin = 4, pinMax = 6,
+    maxAttempts = 5, lockSeconds = 60,
 }
 
 Config.Command = 'trading'            -- opens the tablet; false to disable
@@ -37,6 +45,7 @@ Config.Laptop = {
     anyoneCanPickup = false,
     standOffset     = vec3(0.0, -0.62, 0.0),
     walkTimeout     = 1500,
+    lidTime         = 650,      -- ms to open or close the lid
     anim = { dict = 'anim@heists@prison_heiststation@cop_reactions', clip = 'cop_b_idle' },
 }
 
@@ -50,6 +59,9 @@ Config.LaptopModels = {
         screenHeight       = 0.215,
         hingeAngle         = 110.0,
         screenTexture      = { txd = 'prop_trading_laptop_01', txn = 'screen_display' },
+        -- separate lid model with its origin on the hinge, and the switched-off look of both parts
+        off = 'prop_trading_laptop_01_off',
+        lid = { model = 'prop_trading_laptop_01_lid', off = 'prop_trading_laptop_01_lid_off', hinge = vec3(0.0, 0.1175, 0.0201) },
     },
     prop_laptop_01a = {
         screenCenterOffset = vec3(0.0, 0.110, 0.125),

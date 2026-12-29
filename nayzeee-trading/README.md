@@ -15,14 +15,25 @@ Standalone servers have no bank, so they only offer paper trading.
 
 | | |
 |---|---|
-| **Laptop item** | Aim at a surface: `E` places, scroll rotates, `Shift` for fine rotation, `Backspace` cancels. It lies flat on sloped surfaces. Next to your own laptop, the item opens it instead |
+| **Laptop item** | Aim at a surface: `E` places, scroll rotates, `Shift` for fine rotation, `Backspace` cancels. It lies flat on sloped surfaces. Next to your own laptop, the item opens it, turns it on or starts it instead |
+| **Placed laptop** | Open the lid, turn it on, then use it. It can also be turned off, closed (sleep) and picked up. With no target resource the keys are `E`, `K` power, `H` lid and `G` pick up |
 | **Tablet item** or `/trading` | Opens the terminal anywhere |
 | **Terminal keys** | `B` buy, `S` sell, `Shift+B` / `Shift+S` join bid / ask, `R` reverse, `Q` / `W` close 25% / 50%, `C` cancel entries, `X` flatten everything, `F` fullscreen on the laptop, `Esc` close |
 | **Chart** | Wheel zooms, drag pans, drag the price axis to scale, double-click resets, right-click for orders and alerts. Drag stop, target and limit lines to change them. Right-click a drawing tool for its variants |
 
+## Trading accounts
+
+Nobody can trade until they create an account on the laptop, tablet or terminal: a username, a PIN and a starting account type. The server refuses every other request until then.
+
+- Players stay signed in until they sign out, shut the laptop down or leave the server. Closing the lid keeps them signed in.
+- Open positions, stops and alerts keep working while a player is signed out.
+- Five wrong PINs lock sign-in for a minute. Only a hash of the PIN is stored.
+- Forgotten PIN: `tradingadmin resetpin <player id>`. They choose a new one at the next sign-in.
+- Limits are in `Config.Account`. Players from earlier versions keep everything and choose a PIN once.
+
 ## The desktop
 
-- **Icon rail:** opens apps. Click the active app's icon to minimise it, the house for the desktop, and the red icon to leave the laptop.
+- **Icon rail:** opens apps. Click the active app's icon to minimise it, the house for the desktop, and the red power icon to leave it on, close the lid, shut down or sign out.
 - **Windows:** drag the title bar to move, drag to the left or right edge to fill half the screen, and drag to the top or double-click to maximise. Sizes and positions are remembered.
 - **Trading keys** only work while the terminal is the active window.
 - **Wallpaper and window reset** are in Settings.
@@ -37,10 +48,12 @@ Standalone servers have no bank, so they only offer paper trading.
 | `server/market_engine.lua` | Prices, order book, tape, candles, halts, news and calendar |
 | `server/broker.lua` | Accounts, matching, brackets, margin calls, settlement, risk limits, journal |
 | `server/security.lua` | Rate limits, device sessions, distance checks |
+| `server/accounts.lua` | Sign-up, sign-in and PINs |
 | `server/alerts.lua`, `props.lua`, `database.lua`, `api.lua` | Alerts, placed laptops, SQL, request routing |
 | `client/prop_cam.lua`, `dui.lua`, `nui.lua`, `tablet.lua` | Placement and camera, live screen preview, terminal page, tablet |
 | `html/js/desktop.js` | Laptop desktop: icon rail, windows, status bar, home widgets |
 | `stream/` | The laptop model |
+| `html/sounds/order-filled.ogg` | The order-filled sound. Replace the file to change it |
 
 ## Settings worth knowing
 
@@ -65,8 +78,9 @@ tradingadmin news <symbol|sector|class|all> <percent> [headline]
 tradingadmin halt <symbol> [seconds]
 tradingadmin regime <symbol> <TREND_UP|TREND_DOWN|RANGE_CHOP|VOLATILITY_EXPANSION|LIQUIDITY_SWEEP>
 tradingadmin margincall <player id>     (paper account only)
+tradingadmin resetpin <player id>
 ```
 
 ## Previewing the interface
 
-Open `html/index.html` in a browser. It runs on sample data. Add `?device=tablet`, `?device=terminal` or `?new=1`.
+Open `html/index.html` in a browser. It runs on sample data. Add `?device=tablet`, `?device=terminal` `?new=1` (sign-up) or `?lock=1` (sign-in, PIN 1234).

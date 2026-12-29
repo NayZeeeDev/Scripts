@@ -1,6 +1,6 @@
 /* Browser preview only. index.html loads this when the page is opened outside the game,
    so every screen can be designed without a server. It fakes the API with sample data;
-   the real rules live in server/.   ?device=laptop|tablet|terminal   ?new=1 (first visit) */
+   the real rules live in server/.   ?device=laptop|tablet|terminal   ?new=1 (sign-up)   ?lock=1 (sign-in, PIN 1234) */
 (() => {
   const q = new URLSearchParams(location.search), now = () => Math.floor(Date.now() / 1000), S = T.state;
   const g = () => Math.sqrt(-2 * Math.log(Math.random() || 1e-9)) * Math.cos(6.283 * Math.random()), clone = (v) => JSON.parse(JSON.stringify(v)), rows = (v) => Object.values(v || {});
@@ -9,7 +9,7 @@
   const hour = (n) => (new Date().getUTCHours() + 24 + n) % 24;   // the preview always opens mid-session
   const CLASS = (label, always, leverage, maintenance, spreadBps, unit, taker, maker) => ({ label, always, leverage, maintenance, spreadBps, fees: { unit, taker, maker, min: 0 } });
   const cfg = {
-    ui: { version: '5.1.0' }, funded: true, gameDay: 48, maxTargets: 3, maxAlerts: 20, minPayout: 250, fundingHours: 4, sway: true,
+    ui: { version: '5.2.0' }, account: { nameMin: 3, nameMax: 20, pinMin: 4, pinMax: 6 }, funded: true, gameDay: 48, maxTargets: 3, maxAlerts: 20, minPayout: 250, fundingHours: 4, sway: true,
     keys: { buyAsk: 'b', sellBid: 's', joinBid: 'shift+b', joinAsk: 'shift+s', reverse: 'r', scale25: 'q', scale50: 'w', cancelAll: 'c', panic: 'x', fullscreen: 'f' },
     sessions: { enabled: true, utcOffset: 0, dayStart: hour(-9), pre: hour(-7), open: hour(-4), close: hour(8), post: hour(10) }, margin: { warnRatio: 1.25, callSeconds: 45 },
     accounts: { paper: { label: 'Paper', startingBalance: 100000 }, cash: { label: 'Cash', classes: { equity: true, coin: true }, settlementGameDays: 1, maxViolations: 3 }, margin: { label: 'Margin', minEquity: 2000 } },
@@ -54,9 +54,11 @@
   const flat = (a, sym, f = 1) => { a.positions.filter((p) => !sym || p.sym === sym).forEach((p) => { const r = row(by[p.sym]); fill(a, { id: ++id, sym: p.sym, side: p.qty > 0 ? 'sell' : 'buy', type: 'market', role: f < 1 ? 'exit' : undefined, qty: T.qtyFloor(S.by[p.sym], Math.abs(p.qty) * f) || S.by[p.sym].step, filled: 0 }, p.qty > 0 ? r[1] : r[2]); }); };
   const fail = (err) => { throw new Error(err); };
 
+  let signed = !q.get('new') && !q.get('lock'), user = profile ? profile.name : null, pin = '1234';
   const API = {
-    boot: () => ({ player: 'Preview Trader', cfg, t: now(), session: { code: T.sessionOf(now()), enabled: true, next: now() + 5400 }, news, calendar, profile, alerts, accounts: profile ? rows(accounts) : [], market: mk.map((m) => ({ ...m, k: undefined, spark: m.k['5m'].slice(-48).map((c) => c[4]), q: row(m) })) }),
-    createProfile: (d) => { if ((d.name || '').trim().length < 3) fail('Use a display name of 3 to 24 characters'); accounts = { [paper.id]: paper }; if (d.kind !== 'paper') { const a = acct(d.kind, 0); accounts[a.id] = a; } profile = { name: d.name, activeAccount: +Object.keys(accounts).pop(), settings: {}, workspace: {}, watchlists: [{ name: 'Main', symbols: ['FRUT', 'GLB', 'BKC'] }] }; return API.boot(); },
+    boot: () => ({ player: 'Preview Trader', cfg, t: now(), session: { code: T.sessionOf(now()), enabled: true, next: now() + 5400 }, news, calendar, profile: signed ? profile : null, gate: signed ? undefined : { name: user }, alerts: signed ? alerts : [], accounts: signed ? rows(accounts) : [], market: mk.map((m) => ({ ...m, k: undefined, spark: m.k['5m'].slice(-48).map((c) => c[4]), q: row(m) })) }),
+    signUp: (d) => { if (d.name.toLowerCase() === 'taken') fail('That username is taken'); accounts = { [paper.id]: paper }; if (d.kind !== 'paper') { const a = acct(d.kind, 0); accounts[a.id] = a; } user = d.name; pin = d.pin; signed = true; profile = { name: d.name, activeAccount: +Object.keys(accounts).pop(), settings: {}, workspace: {}, watchlists: [{ name: 'Main', symbols: ['FRUT', 'GLB', 'BKC'] }] }; return API.boot(); },
+    signIn: (d) => { if (d.pin !== pin) fail('Wrong PIN. 4 attempts left'); signed = true; return API.boot(); }, signOut: () => { signed = false; return API.boot(); }, changePin: (d) => { if (d.old !== pin) fail('Wrong PIN. 4 attempts left'); pin = d.new; return true; },
     candles: (d) => by[d.symbol].k[d.tf], replay: (d) => by[d.symbol].k[d.tf], watch: () => true,
     order: (d, a) => { const r = row(by[d.symbol]), o = { id: ++id, sym: d.symbol, side: d.side, type: d.type, qty: d.qty, filled: 0, limit: d.join ? r[d.side === 'buy' ? 1 : 2] : d.limit, stop: d.stop, trail: d.trail, tif: d.tif, sl: d.sl, tps: d.tps, created: now() }; if (!(o.qty > 0)) fail('Enter a quantity'); if (d.type === 'market') { fill(a, o, r[d.side === 'buy' ? 2 : 1]); return { status: 'filled' }; } if (d.type === 'trail') o.stop = rnd(r[0] + (d.side === 'buy' ? 1 : -1) * (d.trail || (r[0] * d.trailPct) / 100), by[d.symbol].tick); a.orders.unshift(o); send('order', { account: a.id, kind: 'working', ...o }); push(a); return { status: 'working' }; },
     modify: (d, a) => { const o = a.orders.find((x) => x.id === d.id) || fail('Order is no longer working'); for (const k of ['limit', 'stop', 'sl', 'tps']) if (d[k]) o[k] = d[k]; push(a); return true; },
@@ -74,7 +76,7 @@
     drawings: (d) => drawings[d.symbol] || [], saveDrawings: (d) => { drawings[d.symbol] = d.list; return true; }, saveSettings: () => true, saveWorkspace: () => true, saveWatchlists: (d) => d.value,
     leaderboard: () => [['Lena Ortiz', 48210, 311], ['Preview Trader', 4210, 72], ['Marcus Bell', 3920, 95], ['Dee Walker', -880, 41]].map(([name, net, trades]) => ({ name, net, trades })),
   };
-  T.mock = async (name, d) => { if (name === 'close') { setTimeout(start, 1500); return true; } if (name !== 'api') return true; await new Promise((r) => setTimeout(r, 40)); try { return { ok: true, data: clone(API[d.action](d.data || {}, accounts[d.data?.account]) ?? true) }; } catch (e) { return { ok: false, err: e.message }; } };
+  T.mock = async (name, d) => { if (name === 'close') { if (d.power === 'off') signed = false; T.closedWith = d.power; setTimeout(start, 1500); return true; } if (name !== 'api') return true; await new Promise((r) => setTimeout(r, 40)); try { return { ok: true, data: clone(API[d.action](d.data || {}, accounts[d.data?.account]) ?? true) }; } catch (e) { return { ok: false, err: e.message }; } };
 
   // ── heartbeat ─────────────────────────────────────────────────
   setInterval(() => {

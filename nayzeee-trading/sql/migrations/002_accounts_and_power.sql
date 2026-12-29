@@ -1,0 +1,2 @@
+ALTER TABLE `trading_profiles` ADD COLUMN `pin_hash` VARCHAR(100) NULL AFTER `name`;
+ALTER TABLE `trading_props` ADD COLUMN `is_open` TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN `is_on` TINYINT(1) NOT NULL DEFAULT 0;

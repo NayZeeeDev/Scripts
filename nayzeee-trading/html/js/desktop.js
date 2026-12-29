@@ -4,9 +4,10 @@
   const S = T.state, { $, $$, el, esc, fa, text, html } = T;
   const app = $('#app');
   const RAIL = ['terminal', 'portfolio', 'scanner', 'news', 'alerts', 'calculator', 'replay', 'journal', 'leaderboard', 'accounts', 'settings'];
-  const SIZE = { welcome: [760, 560], portfolio: [1240, 720], scanner: [1240, 740], news: [1180, 720], alerts: [1080, 640], calculator: [1080, 700], replay: [1320, 780], journal: [1440, 820], leaderboard: [780, 620], accounts: [1240, 800], settings: [1180, 700] };
+  const SIZE = { signup: [700, 660], signin: [400, 430], portfolio: [1240, 720], scanner: [1240, 740], news: [1180, 720], alerts: [1080, 640], calculator: [1080, 700], replay: [1320, 780], journal: [1440, 820], leaderboard: [780, 620], accounts: [1240, 800], settings: [1180, 700] };
   const WALLS = { ridges: 'Ridges', diamonds: 'Diamonds', plain: 'Plain' };
   const SNAP = { left: { x: 0, y: 0, w: 0.5, h: 1 }, right: { x: 0.5, y: 0, w: 0.5, h: 1 } };
+  const GATE = ['signup', 'signin'];     // shown instead of the desktop until the player is signed in
   const MIN = 0.34, KEEP = 0.12;       // smallest window and the part that must stay on screen
   const wins = {};                     // id -> { id, el, page, box, max, min }
   let stack = [], hidden = [], ui = {}, frame = null, full = false, charge = null;
@@ -31,13 +32,17 @@
   // ── icon rail ─────────────────────────────────────────────────
   function drawDock() {
     const icon = (id, name, label, cls = '') => `<button class="${cls}" data-d="${id}" aria-label="${label}">${fa(name)}<em data-n="${id}"></em><span class="tip">${label}</span></button>`;
-    ui.dock.innerHTML = (S.profile ? icon('home', 'house', 'Desktop') + RAIL.map((id) => icon(id, T.pages[id].icon, T.pages[id].title)).join('') : '') + icon('exit', 'arrow-right-from-bracket', tablet() ? 'Put tablet away' : 'Leave laptop', 'close');
+    ui.dock.innerHTML = (S.profile ? icon('home', 'house', 'Desktop') + RAIL.map((id) => icon(id, T.pages[id].icon, T.pages[id].title)).join('') : '') + icon('exit', S.device === 'laptop' ? 'power-off' : 'arrow-right-from-bracket', S.device === 'laptop' ? 'Power' : tablet() ? 'Put tablet away' : 'Leave', 'close');
     ui.dock.onclick = (e) => {
       const id = e.target.closest('[data-d]')?.dataset.d; if (!id) return; T.sound('tick');
-      if (id === 'exit') return T.shutdown(); if (id === 'home') return showDesktop();
+      if (id === 'exit') return leaveMenu(e); if (id === 'home') return showDesktop();
       const w = wins[id]; if (w && !w.min && top() === w) minimise(w); else T.go(id);
     };
     markDock();
+  }
+  function leaveMenu(e) {
+    if (S.device !== 'laptop') return T.shutdown();
+    T.menu([{ icon: 'arrow-right-from-bracket', label: 'Leave it on', run: () => T.shutdown() }, { icon: 'laptop', label: 'Close the lid', run: () => T.shutdown('close') }, { icon: 'power-off', label: 'Shut down', run: () => T.shutdown('off') }, ...(S.profile ? [null, { icon: 'lock', label: 'Sign out', run: T.signOut }] : [])], e);
   }
   function markDock() {
     const on = top();
@@ -107,16 +112,16 @@
 
   // ── windows ───────────────────────────────────────────────────
   const saved = () => (S.workspace.wins && !Array.isArray(S.workspace.wins) ? S.workspace.wins : (S.workspace.wins = {}));
-  const remember = (w) => { if (w.id === 'welcome') return; saved()[w.id] = { ...round(w.box), max: w.max }; T.saveWorkspace(); };
+  const remember = (w) => { if (GATE.includes(w.id)) return; saved()[w.id] = { ...round(w.box), max: w.max }; T.saveWorkspace(); };
   function place(w) {
-    const full_ = w.max || (tablet() && w.id !== 'welcome'), b = full_ ? { x: 0, y: 0, w: 1, h: 1 } : w.box;
+    const full_ = w.max || (tablet() && !GATE.includes(w.id)), b = full_ ? { x: 0, y: 0, w: 1, h: 1 } : w.box;
     w.el.classList.toggle('max', full_); w.el.classList.toggle('min', w.min);
     Object.assign(w.el.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' });
     w.el.classList.toggle('narrow', (b.w * ui.desk.clientWidth) / unit() < (w.id === 'terminal' ? 1160 : 1000));
   }
   function startBox(id) {
     const old = saved()[id]; if (old && old.w >= MIN && old.h >= MIN) return { box: { x: clamp(old.x, 0, 1 - KEEP), y: clamp(old.y, 0, 1 - KEEP), w: old.w, h: old.h }, max: !!old.max };
-    const d = ui.desk.getBoundingClientRect(), u = unit(), [sw, sh] = SIZE[id] || [1300, 780], w = Math.min(0.96, (sw * u) / d.width), h = Math.min(0.96, (sh * u) / d.height), step = id === 'welcome' ? 0 : (stack.length % 5) * 0.018;
+    const d = ui.desk.getBoundingClientRect(), u = unit(), [sw, sh] = SIZE[id] || [1300, 780], w = Math.min(0.96, (sw * u) / d.width), h = Math.min(0.96, (sh * u) / d.height), step = GATE.includes(id) ? 0 : (stack.length % 5) * 0.018;
     return { box: { x: clamp((1 - w) / 2 + step, 0, 1 - w), y: clamp((1 - h) / 2 + step, 0, 1 - h), w, h }, max: id === 'terminal' };
   }
   function mount(w) {
@@ -130,9 +135,9 @@
     ui.kbar.innerHTML = T.hintBar([...(on?.page?.keys?.() || []), ['Esc', 'Close']]); markDock(); liveBar(); liveHome(true);
   }
   function openWindow(id) {
-    const p = T.pages[id], fixed = id === 'welcome';
+    const p = T.pages[id], fixed = GATE.includes(id);
     const w = (wins[id] = { id, min: false, ...startBox(id) });
-    w.el = el(`<section class="win" data-w="${id}"><header class="wbar"><i class="sq"></i><h1>${p.title}</h1>${fixed ? '' : `<button data-c="min" aria-label="Minimise">${fa('minus')}</button>${tablet() ? '' : `<button data-c="max" aria-label="Maximise">${fa('expand')}</button>`}<button data-c="close" aria-label="Close window">${fa('xmark')}</button>`}</header><div class="page"></div>${fixed ? '' : ['l', 'r', 'b', 'c'].map((k) => `<i class="rz ${k}" data-z="${k}"></i>`).join('')}</section>`);
+    w.el = el(`<section class="win ${fixed ? 'gate' : ''}" data-w="${id}"><header class="wbar"><i class="sq"></i><h1>${p.title}</h1>${fixed ? '' : `<button data-c="min" aria-label="Minimise">${fa('minus')}</button>${tablet() ? '' : `<button data-c="max" aria-label="Maximise">${fa('expand')}</button>`}<button data-c="close" aria-label="Close window">${fa('xmark')}</button>`}</header><div class="page"></div>${fixed ? '' : ['l', 'r', 'b', 'c'].map((k) => `<i class="rz ${k}" data-z="${k}"></i>`).join('')}</section>`);
     ui.desk.appendChild(w.el); stack.push(id); place(w); mount(w);
     w.el.addEventListener('pointerdown', () => { if (top() !== w) focus(w); }, true);
     w.el.addEventListener('click', (e) => { const c = e.target.closest('[data-c]')?.dataset.c; if (c === 'min') minimise(w); if (c === 'max') toggleMax(w); if (c === 'close') closeWindow(id); });
@@ -176,12 +181,12 @@
   // ── used by the rest of the page ──────────────────────────────
   T.go = (id, force) => {
     if (!ui.desk) return;
-    if (!S.profile) id = 'welcome'; else if (!T.pages[id]) id = 'terminal';
+    if (!S.profile) id = S.gate.name ? 'signin' : 'signup'; else if (!T.pages[id]) id = 'terminal';
     T.closeLayers(); const w = wins[id];
     if (!w) return focus(openWindow(id));
     const back = w.min; w.min = false; place(w); if (force) mount(w); else if (back) w.page.tick?.(); focus(w);
   };
-  T.refresh = () => { if (!ui.bar) return; if (S.profile && wins.welcome) closeWindow('welcome'); T.closeLayers(); drawBar(); drawDock(); drawHome(); stack.forEach((id) => mount(wins[id])); focus(); };
+  T.refresh = () => { if (!ui.bar) return; T.closeLayers(); drawBar(); drawDock(); drawHome(); stack.forEach((id) => mount(wins[id])); focus(); };
   T.desk = {
     WALLS, build, wallpaper,
     // game messages can still arrive while the screen is closing

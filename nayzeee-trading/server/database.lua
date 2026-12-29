@@ -3,7 +3,7 @@
 
 Database = {}
 
-local MIGRATIONS = { '001_init' }
+local MIGRATIONS = { '001_init', '002_accounts_and_power' }
 local writeQueue, writing = {}, false
 
 -- ── migrations ──────────────────────────────────────────────────
@@ -131,14 +131,20 @@ function Database.getProfile(owner)
     local row = MySQL.single.await('SELECT * FROM trading_profiles WHERE owner = ?', { owner })
     if not row then return nil end
     return {
-        owner = owner, name = row.name, activeAccount = row.active_account,
+        owner = owner, name = row.name, pinHash = row.pin_hash, activeAccount = row.active_account,
         settings = decode(row.settings, {}), watchlists = decode(row.watchlists, {}), workspace = decode(row.workspace, {}),
     }
 end
 
-function Database.createProfile(owner, name, watchlists)
-    MySQL.insert.await('INSERT INTO trading_profiles (owner, name, watchlists) VALUES (?, ?, ?)', { owner, name, json.encode(watchlists) })
+function Database.createProfile(owner, name, pinHash, watchlists)
+    MySQL.insert.await('INSERT INTO trading_profiles (owner, name, pin_hash, watchlists) VALUES (?, ?, ?, ?)', { owner, name, pinHash, json.encode(watchlists) })
 end
+
+function Database.nameTaken(name) return MySQL.scalar.await('SELECT owner FROM trading_profiles WHERE LOWER(name) = LOWER(?) LIMIT 1', { name }) ~= nil end
+
+function Database.savePin(owner, pinHash) MySQL.update.await('UPDATE trading_profiles SET pin_hash = ? WHERE owner = ?', { pinHash, owner }) end
+
+function Database.clearPin(owner) MySQL.update.await('UPDATE trading_profiles SET pin_hash = NULL WHERE owner = ?', { owner }) end
 
 local PROFILE_COLUMNS = { settings = 'settings', watchlists = 'watchlists', workspace = 'workspace', activeAccount = 'active_account' }
 
@@ -349,5 +355,7 @@ function Database.props() return MySQL.query.await('SELECT * FROM trading_props'
 function Database.addProp(owner, p)
     return MySQL.insert.await('INSERT INTO trading_props (owner, x, y, z, rx, ry, rz) VALUES (?, ?, ?, ?, ?, ?, ?)', { owner, p.x, p.y, p.z, p.rx, p.ry, p.rz })
 end
+
+function Database.savePropState(p) MySQL.update('UPDATE trading_props SET is_open = ?, is_on = ? WHERE id = ?', { p.open and 1 or 0, p.on and 1 or 0, p.id }) end
 
 function Database.deleteProp(id) MySQL.query('DELETE FROM trading_props WHERE id = ?', { id }) end

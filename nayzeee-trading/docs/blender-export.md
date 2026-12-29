@@ -1,6 +1,12 @@
 # Laptop prop
 
-The script ships with its own laptop, `prop_trading_laptop_01`, in `stream/`:
+The script ships with its own laptop in `stream/`. It is four models that share one texture file:
+
+| Model | Part |
+|---|---|
+| `prop_trading_laptop_01` / `_off` | Base with the keyboard lit / unlit |
+| `prop_trading_laptop_01_lid` / `_lid_off` | Lid with the screen on / off. Its origin is on the hinge, and it is modelled open |
+
 
 | | |
 |---|---|
@@ -32,7 +38,8 @@ If the model is missing, the script falls back to `prop_laptop_01a`.
 **Export (Sollumz)**
 - [ ] `prop_trading_laptop_01.ydr`, with embedded collision and textures, or a separate `prop_trading_laptop_01.ytd`.
 - [ ] `prop_trading_laptop_01.ytyp` with one archetype: asset type drawable, flag 32 (static), LOD distance 80.
-- [ ] Replace the three files in `stream/`.
+- [ ] Replace the files in `stream/`.
+- [ ] For a moving lid, export the lid separately with its origin on the hinge axis and fill in `lid` and `off` in `Config.LaptopModels`. Without `lid`, the laptop only turns on and off.
 
 **Tell the script where the screen is** — `Config.LaptopModels.prop_trading_laptop_01`
 

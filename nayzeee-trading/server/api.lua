@@ -19,7 +19,7 @@ local function publicConfig()
         ui = Config.Ui, keys = Config.Keys, sessions = Config.Sessions, accounts = Config.Accounts, margin = Config.Margin,
         classes = Config.Classes, bank = Config.Bank, evaluations = Config.Evaluations, minPayout = Config.EvaluationMinPayout,
         gameDay = Config.GameDayMinutes, maxTargets = Config.Trading.maxTargets, maxAlerts = Config.MaxAlerts,
-        funded = Bridge.framework ~= 'standalone', fundingHours = Config.Market.fundingHours, sway = Config.Camera.sway,
+        funded = Bridge.framework ~= 'standalone', fundingHours = Config.Market.fundingHours, sway = Config.Camera.sway, account = Config.Account,
     }
 end
 
@@ -33,6 +33,7 @@ local function accountViews(owner)
 end
 
 local function forget(src)
+    Accounts.signOut(src)
     local owner = owners[src]
     owners[src] = nil
     if not owner or Broker.online[owner] ~= src then return end
@@ -41,7 +42,8 @@ local function forget(src)
     Alerts.unload(owner)
 end
 
-local function signIn(src, owner)
+-- Loads a character's profile so fills and alerts reach them, even before they sign in.
+local function loadProfile(src, owner)
     if owners[src] and owners[src] ~= owner then forget(src) end
     local profile = profiles[owner] or Database.getProfile(owner)
     if not profile then return nil end
@@ -60,23 +62,28 @@ end
 local handlers = {}
 
 function handlers.boot(src, owner)
-    local profile = signIn(src, owner)
+    local profile = loadProfile(src, owner)
+    local signedIn = profile ~= nil and Accounts.isSignedIn(src)
     local data = {
         player = Bridge.getName(src), cfg = publicConfig(), market = MarketEngine.meta(), session = MarketEngine.sessionInfo(),
-        news = MarketEngine.news, calendar = MarketEngine.calendar, t = os.time(), profile = profile,
+        news = MarketEngine.news, calendar = MarketEngine.calendar, t = os.time(),
     }
-    if profile then data.accounts, data.alerts = accountViews(owner), Alerts.view(owner) end
+    if signedIn then
+        data.profile = { name = profile.name, activeAccount = profile.activeAccount, settings = profile.settings, watchlists = profile.watchlists, workspace = profile.workspace }
+        data.accounts, data.alerts = accountViews(owner), Alerts.view(owner)
+    else
+        data.gate = profile and { name = profile.name, newPin = profile.pinHash == nil } or {}
+    end
     return ok(data)
 end
 
-function handlers.createProfile(src, owner, d)
-    if profiles[owner] or Database.getProfile(owner) then return fail('You already have a profile') end
-    local name = Security.cleanText(d.name, 24)
-    if not name or #name < 3 then return fail('Use a display name of 3 to 24 characters') end
+function handlers.signUp(src, owner, d)
+    if profiles[owner] or Database.getProfile(owner) then return fail('You already have an account. Sign in instead') end
     local kind = d.kind == 'cash' and 'cash' or d.kind == 'margin' and 'margin' or 'paper'
     if kind ~= 'paper' and Bridge.framework == 'standalone' then kind = 'paper' end
-    Database.createProfile(owner, name, DEFAULT_LISTS)
-    signIn(src, owner)
+    local problem = Accounts.register(src, owner, d, DEFAULT_LISTS)
+    if problem then return fail(problem) end
+    loadProfile(src, owner)
     local paper = openAccountOf(owner, 'paper') or Broker.openAccount(owner, 'paper', Config.Accounts.paper.startingBalance)
     local chosen = kind ~= 'paper' and Broker.openAccount(owner, kind, 0) or paper
     if chosen then
@@ -84,6 +91,24 @@ function handlers.createProfile(src, owner, d)
         Database.saveProfile(owner, 'activeAccount', chosen.id)
     end
     return handlers.boot(src, owner)
+end
+
+function handlers.signIn(src, owner, d)
+    local profile = loadProfile(src, owner)
+    if not profile then return fail('Create an account first') end
+    local problem = Accounts.signIn(src, owner, profile, d.pin)
+    if problem then return fail(problem) end
+    return handlers.boot(src, owner)
+end
+
+function handlers.signOut(src, owner)
+    Accounts.signOut(src)
+    return handlers.boot(src, owner)
+end
+
+function handlers.changePin(_, owner, d)
+    local problem = Accounts.changePin(owner, profiles[owner], d.old, d.new)
+    return problem and fail(problem) or ok()
 end
 
 function handlers.candles(_, _, d)
@@ -265,9 +290,10 @@ end
 
 -- ── routing ─────────────────────────────────────────────────────
 
--- limit: rate-limit group. account: needs one of the caller's accounts. trade: also needs a live device session.
+-- limit: rate-limit group. open: works without signing in. account: needs one of the caller's accounts. trade: also needs a live device session.
 local RULES = {
-    boot = { 'read', open = true }, createProfile = { 'write', open = true },
+    boot = { 'read', open = true }, signUp = { 'write', open = true }, signIn = { 'write', open = true },
+    signOut = { 'write' }, changePin = { 'write' },
     candles = { 'read' }, replay = { 'read' }, watch = { 'read' }, history = { 'read', account = true },
     journal = { 'read', account = true }, snapshot = { 'read', account = true }, bank = { 'read' },
     drawings = { 'read' }, leaderboard = { 'read' },
@@ -294,7 +320,7 @@ lib.callback.register('trading:api', function(src, action, d)
 
     local owner = Bridge.getIdentifier(src)
     if not owner then return fail('Character not loaded') end
-    if not rule.open and owners[src] ~= owner then return fail('Session expired. Reopen the terminal') end
+    if not rule.open and (owners[src] ~= owner or not Accounts.isSignedIn(src)) then return fail('Sign in to your trading account first') end
 
     local account
     if rule.account then
@@ -345,7 +371,7 @@ end)
 local function characterReady(src)
     if not MarketEngine.ready then return end
     local owner = Bridge.getIdentifier(src)
-    if owner then signIn(src, owner) end
+    if owner then loadProfile(src, owner) end
 end
 AddEventHandler('esx:playerLoaded', function(src) characterReady(src) end)
 AddEventHandler('QBCore:Server:PlayerLoaded', function(p) characterReady(p.PlayerData.source) end)
@@ -390,11 +416,18 @@ local ADMIN = {
         end
         reply(src, hit > 0 and 'Margin call triggered on the paper account' or 'No open paper positions')
     end,
+    resetpin = function(src, args)
+        local player = tonumber(args[2]) or -1
+        local owner = owners[player]
+        if not owner then return reply(src, 'resetpin <player id> (they need a trading account)') end
+        Accounts.resetPin(player, owner, profiles[owner])
+        reply(src, 'PIN cleared. They choose a new one at the next sign-in')
+    end,
 }
 
 RegisterCommand('tradingadmin', function(src, args)
     local action = ADMIN[args[1]]
-    if not action then return reply(src, 'Usage: tradingadmin news | halt | regime | margincall') end
+    if not action then return reply(src, 'Usage: tradingadmin news | halt | regime | margincall | resetpin') end
     action(src, args)
 end, true)
 

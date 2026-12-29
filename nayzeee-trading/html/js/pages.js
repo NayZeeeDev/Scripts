@@ -8,22 +8,58 @@
   const trade = (sym) => { S.focus = sym; T.go('terminal', true); };
   const setVal = (r, id, value, dir, sub) => { text(r[id], value); if (r[id]) r[id].className = dir === undefined ? '' : T.dir(dir); if (sub !== undefined) text(r[id + '_s'], sub); };
 
-  // ── first visit ───────────────────────────────────────────────
-  T.pages.welcome = { title: 'Open an account', icon: 'user', mount(root) {
-    let kind = 'paper', agree = false; const cfg = S.cfg;
-    root.innerHTML = `<div class="onb"><div class="box"><p class="hint">Pick how you want to start. You always get a paper account to practise on, and you can open the others later.</p>
-      <div class="pick3">${[['paper', 'Paper', `${T.usd(cfg.accounts.paper.startingBalance, 0)} of simulated money with full market rules.`], ['cash', 'Cash', 'Trade your own money without leverage. Sales settle the next in-game day.'], ['margin', 'Margin', `Trade your own money with up to ${Math.max(...Object.values(cfg.classes).map((c) => c.leverage))}× leverage, shorting, futures and FX.`]].map(([k, l, d]) => `<button class="card ${k === kind ? 'on' : ''}" data-k="${k}" ${k !== 'paper' && !cfg.funded ? 'disabled style="opacity:.35"' : ''}><b>${l}</b><span>${d}</span></button>`).join('')}</div>
-      <label class="f"><span class="lab">Display name</span><input class="in" data-r="n" maxlength="24" value="${esc(S.player)}"></label>
-      <div class="opt" style="border:0"><span class="hint">I understand that leverage can lose money faster than it makes it.</span><button class="sw" data-r="ag"><i></i></button></div>
-      <button class="btn primary wide" data-r="go" disabled>Open account</button></div></div>`;
-    const r = T.refs(root);
-    root.onclick = async (e) => {
+  // ── sign-up & sign-in ─────────────────────────────────────────
+  const pinInput = (ref, label, hint = '') => `<label class="f"><span class="lab">${label}</span><input class="in pin" data-r="${ref}" type="password" inputmode="numeric" autocomplete="off" maxlength="${S.cfg.account.pinMax}" placeholder="${hint}"></label>`;
+  const digitsOnly = (root) => root.addEventListener('input', (e) => { if (e.target.classList.contains('pin')) e.target.value = e.target.value.replace(/\D/g, ''); });
+  const pinLengths = () => `${S.cfg.account.pinMin} to ${S.cfg.account.pinMax} digits`;
+
+  T.pages.signup = { title: 'Create your account', icon: 'user', mount(root) {
+    let kind = 'paper', agree = false; const cfg = S.cfg, lev = Math.max(...Object.values(cfg.classes).map((c) => c.leverage));
+    const kinds = [['paper', 'Paper', `${T.usd(cfg.accounts.paper.startingBalance, 0)} of simulated money to practise with.`], ['cash', 'Cash', 'Your own money, no leverage. Sales settle the next in-game day.'], ['margin', 'Margin', `Your own money with up to ${lev}× leverage, shorting, futures and FX.`]];
+    root.innerHTML = `<div class="gt"><span class="av">${fa('user-plus')}</span><h1>Create your trading account</h1><p class="hint">You need an account before you can trade.</p></div>
+      <label class="f"><span class="lab">Username</span><input class="in" data-r="n" maxlength="${cfg.account.nameMax}" placeholder="Letters, numbers, dots, dashes" autocomplete="off"></label>
+      <div class="two">${pinInput('p', 'PIN', pinLengths())}${pinInput('q', 'Repeat PIN')}</div>
+      <div class="f"><span class="lab">Start with</span><div class="pick3">${kinds.map(([k, l, d]) => `<button class="card ${k === kind ? 'on' : ''}" data-k="${k}" ${k !== 'paper' && !cfg.funded ? 'disabled style="opacity:.35"' : ''}><b>${l}</b><span>${d}</span></button>`).join('')}</div></div>
+      <div class="opt" style="border:0;padding:0"><span class="hint">I understand that trading can lose money, and faster with leverage.</span><button class="sw" data-r="ag" aria-label="Accept the risk notice"><i></i></button></div>
+      <p class="err" data-r="err"></p><button class="btn primary wide" data-r="go">Create account</button>`;
+    const r = T.refs(root); digitsOnly(root);
+    async function submit() {
+      const problem = r.n.value.trim().length < cfg.account.nameMin ? `Use at least ${cfg.account.nameMin} characters for your username` : r.p.value.length < cfg.account.pinMin ? `Use a PIN of ${pinLengths()}` : r.p.value !== r.q.value ? 'The two PINs are different' : !agree ? 'Accept the risk notice first' : '';
+      text(r.err, problem); if (problem) return T.sound('reject');
+      r.go.disabled = true; const res = await T.api('signUp', { name: r.n.value.trim(), pin: r.p.value, kind, terms: agree }); r.go.disabled = false;
+      if (!res.ok) { T.sound('reject'); return text(r.err, res.err); }
+      T.enter(res.data); T.sound('unlock'); T.toast({ kind: 'success', title: 'Account created', text: `Welcome, ${S.profile.name}. Your PIN signs you in next time.` });
+    }
+    root.onclick = (e) => {
       const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; $$('[data-k]', root).forEach((b) => b.classList.toggle('on', b === k)); }
-      if (e.target.closest('[data-r=ag]')) { agree = !agree; r.ag.classList.toggle('on', agree); r.go.disabled = !agree; }
-      if (e.target.closest('[data-r=go]')) { r.go.disabled = true; const res = await T.api('createProfile', { name: r.n.value, kind }); if (!res.ok) { r.go.disabled = false; return T.toast({ kind: 'error', title: 'Not opened', text: res.err }); } T.load(res.data); Object.values(S.accounts).forEach(T.fixAccount); T.sound('fill'); T.toast({ kind: 'success', title: 'Account opened', text: `Welcome, ${S.profile.name}.` }); T.refresh(); T.go('terminal'); }
+      if (e.target.closest('[data-r=ag]')) { agree = !agree; r.ag.classList.toggle('on', agree); T.sound('tick'); }
+      if (e.target.closest('[data-r=go]')) submit();
     };
-    return {};
+    root.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') submit(); };
+    setTimeout(() => r.n?.focus(), 50); return {};
   } };
+
+  T.pages.signin = { title: 'Sign in', icon: 'lock', mount(root) {
+    const fresh = S.gate.newPin, name = S.gate.name;
+    root.innerHTML = `<div class="gt"><span class="av">${esc(name.slice(0, 2).toUpperCase())}</span><h1>${esc(name)}</h1><p class="hint">${fresh ? `Choose a new PIN of ${pinLengths()}` : 'Enter your PIN to start trading'}</p></div>
+      ${pinInput('p', fresh ? 'New PIN' : 'PIN')}${fresh ? pinInput('q', 'Repeat PIN') : ''}<p class="err" data-r="err"></p><button class="btn primary wide" data-r="go">${fresh ? 'Save and sign in' : 'Sign in'}</button>`;
+    const r = T.refs(root); digitsOnly(root);
+    async function submit() {
+      if (r.go.disabled || !r.p.value) return; if (fresh && r.p.value !== r.q.value) { T.sound('reject'); return text(r.err, 'The two PINs are different'); }
+      r.go.disabled = true; const res = await T.api('signIn', { pin: r.p.value }); r.go.disabled = false;
+      if (res.ok) { T.enter(res.data); return T.sound('unlock'); }
+      T.sound('reject'); text(r.err, res.err); r.p.value = ''; if (r.q) r.q.value = ''; r.p.focus();
+    }
+    r.go.onclick = submit; root.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+    setTimeout(() => r.p?.focus(), 50); return {};
+  } };
+
+  const changePin = () => T.modal({ title: 'Change your PIN', ok: 'Save PIN', body: `${pinInput('old', 'Current PIN')}<div class="two">${pinInput('p', 'New PIN', pinLengths())}${pinInput('q', 'Repeat new PIN')}</div><p class="err" data-r="err"></p>`, setup: (r, m) => digitsOnly(m),
+    run: async (r) => {
+      if (r.p.value !== r.q.value) { text(r.err, 'The two PINs are different'); return false; }
+      const res = await T.api('changePin', { old: r.old.value, new: r.p.value }); if (!res.ok) { T.sound('reject'); text(r.err, res.err); return false; }
+      T.toast({ kind: 'success', text: 'PIN changed.' }); return true;
+    } });
 
   // ── portfolio ─────────────────────────────────────────────────
   T.pages.portfolio = { title: 'Portfolio', icon: 'briefcase', group: 'Trade', mount(root) {
@@ -231,11 +267,11 @@
   // ── settings ──────────────────────────────────────────────────
   T.pages.settings = { title: 'Settings', icon: 'gear', group: 'Setup', mount(root) {
     const o = (k, l, d) => `<div class="opt"><span><b>${l}</b>${d}</span><button class="sw ${S.settings[k] ? 'on' : ''}" data-k="${k}"><i></i></button></div>`, k = S.cfg.keys, name = (v) => v.replace('shift+', 'Shift ').toUpperCase();
-    root.innerHTML = `<div class="cols" style="grid-template-columns:1fr 1fr 1fr"><div class="stack">${panel('Trading', `<div class="pb">${o('confirm', 'Confirm orders', 'Ask before sending an order or flattening')}${o('hotkeys', 'Hotkeys', 'Trade from the keyboard on the terminal page')}${o('magnet', 'Drawing magnet', 'Snap drawings to candle prices')}<div class="opt"><span><b>Risk per trade</b>Used by the position tool</span><input class="in" style="width:90px" data-r="risk" value="${S.settings.riskCash}"></div></div>`)}${panel('Desktop', `<div class="pb"><div class="opt"><span><b>Wallpaper</b></span>${seg('wall', Object.entries(T.desk.WALLS), S.settings.wall)}</div><div class="opt"><span><b>Windows</b>Back to their default size and place</span><button class="btn sm" data-x="wins">Reset</button></div><div class="opt"><span><b>Version</b></span><span>${esc(S.cfg.ui.version)}</span></div></div>`)}</div>
+    root.innerHTML = `<div class="cols" style="grid-template-columns:1fr 1fr 1fr"><div class="stack">${panel('Trading', `<div class="pb">${o('confirm', 'Confirm orders', 'Ask before sending an order or flattening')}${o('hotkeys', 'Hotkeys', 'Trade from the keyboard on the terminal page')}${o('magnet', 'Drawing magnet', 'Snap drawings to candle prices')}<div class="opt"><span><b>Risk per trade</b>Used by the position tool</span><input class="in" style="width:90px" data-r="risk" value="${S.settings.riskCash}"></div></div>`)}${panel('Sign-in', `<div class="pb"><div class="opt"><span><b>${esc(S.profile.name)}</b>Signed in</span><div class="acts"><button class="btn sm" data-x="pin">Change PIN</button><button class="btn sm" data-x="out">Sign out</button></div></div></div>`)}${panel('Desktop', `<div class="pb"><div class="opt"><span><b>Wallpaper</b></span>${seg('wall', Object.entries(T.desk.WALLS), S.settings.wall)}</div><div class="opt"><span><b>Windows</b>Back to their default size and place</span><button class="btn sm" data-x="wins">Reset</button></div><div class="opt"><span><b>Version</b></span><span>${esc(S.cfg.ui.version)}</span></div></div>`)}</div>
       ${panel('Sound & camera', `<div class="pb">${o('sound', 'Sound effects', 'Fills, alerts and stop-outs')}${o('keys', 'Typing sounds', 'Keyboard clicks in text fields')}<div class="opt"><span><b>Volume</b><em data-r="vv" style="font-style:normal"></em></span><input type="range" min="0" max="1" step="0.05" value="${S.settings.volume}" data-r="vol"></div>${o('sway', 'Camera sway', 'Slight breathing motion at the laptop')}</div>`)}
       ${panel('Keyboard', `<div class="pb">${[['buyAsk', 'Buy at market'], ['sellBid', 'Sell at market'], ['joinBid', 'Join the bid'], ['joinAsk', 'Join the ask'], ['reverse', 'Reverse position'], ['scale25', 'Close a quarter'], ['scale50', 'Close half'], ['cancelAll', 'Cancel entries on this symbol'], ['panic', 'Flatten and cancel everything'], ['fullscreen', 'Fullscreen (laptop)']].map(([id, l]) => `<div class="kv"><span>${l}</span><b>${name(k[id])}</b></div>`).join('')}</div>`)}</div>`;
     const r = T.refs(root), vv = () => text(r.vv, Math.round(S.settings.volume * 100) + '%'); vv();
-    root.onclick = (e) => { const wall = e.target.closest('[data-wall]'); if (wall) { T.setSettings({ wall: wall.dataset.wall }); $$('[data-wall]', root).forEach((x) => x.classList.toggle('on', x === wall)); return T.sound('tick'); } if (e.target.closest('[data-x=wins]')) return T.desk.resetWindows(); const b = e.target.closest('[data-k]'); if (!b) return; T.setSettings({ [b.dataset.k]: !S.settings[b.dataset.k] }); b.classList.toggle('on', S.settings[b.dataset.k]); T.sound('tick'); };
-    r.vol.oninput = () => { T.setSettings({ volume: +r.vol.value }); vv(); }; r.vol.onchange = () => T.sound('fill'); r.risk.onchange = () => { const v = T.num(r.risk.value); if (v > 0) T.setSettings({ riskCash: v }); }; return {};
+    root.onclick = (e) => { const wall = e.target.closest('[data-wall]'); if (wall) { T.setSettings({ wall: wall.dataset.wall }); $$('[data-wall]', root).forEach((x) => x.classList.toggle('on', x === wall)); return T.sound('tick'); } const x = e.target.closest('[data-x]')?.dataset.x; if (x === 'wins') return T.desk.resetWindows(); if (x === 'pin') return changePin(); if (x === 'out') return T.signOut(); const b = e.target.closest('[data-k]'); if (!b) return; T.setSettings({ [b.dataset.k]: !S.settings[b.dataset.k] }); b.classList.toggle('on', S.settings[b.dataset.k]); T.sound('tick'); };
+    r.vol.oninput = () => { T.setSettings({ volume: +r.vol.value }); vv(); }; r.vol.onchange = () => T.sound('filled'); r.risk.onchange = () => { const v = T.num(r.risk.value); if (v > 0) T.setSettings({ riskCash: v }); }; return {};
   } };
 })();

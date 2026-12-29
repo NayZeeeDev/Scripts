@@ -49,16 +49,22 @@
   T.selectAccount = (id) => { if (!S.accounts[id]) return; S.active = +id; T.api('selectAccount', { account: S.active }); T.refresh(); };
 
   // ── opening & closing ─────────────────────────────────────────
-  function open(d) {
-    T.load(d.boot); Object.values(S.accounts).forEach(T.fixAccount); S.news = T.rows(S.news); S.calendar = T.rows(S.calendar); S.alerts = T.rows(S.alerts);
-    S.open = true; S.device = d.device; S.seen = Date.now(); T.desk.build(d.frame); T.go('terminal');
-    clearInterval(clock); clock = setInterval(() => { if (S.open) { T.desk.second(); T.desk.each('second'); } }, 1000);
+  // fresh data from the server: right after opening, signing in or signing out
+  T.enter = (boot, shape) => {
+    T.load(boot); Object.values(S.accounts).forEach(T.fixAccount); S.news = T.rows(S.news); S.calendar = T.rows(S.calendar); S.alerts = T.rows(S.alerts);
+    S.seen = Date.now(); T.closeLayers(); T.desk.build(shape); T.go('terminal');
     T.post('camera', { sway: S.settings.sway });
+  };
+  function open(d) {
+    S.open = true; S.device = d.device; T.enter(d.boot, d.frame);
+    clearInterval(clock); clock = setInterval(() => { if (S.open) { T.desk.second(); T.desk.each('second'); } }, 1000);
   }
-  async function shutdown() {
-    if (!S.open) return; S.open = false; clearInterval(clock); app.classList.add('closing'); T.closeLayers(); T.desk.destroy();
-    await new Promise((res) => setTimeout(res, 200)); app.className = ''; app.innerHTML = ''; T.post('close');
+  // power: undefined leaves the laptop on, 'close' shuts the lid, 'off' turns it off
+  async function shutdown(power) {
+    if (!S.open) return; S.open = false; clearInterval(clock); app.classList.add('closing', ...(power === 'off' ? ['poweroff'] : [])); T.closeLayers(); T.desk.destroy();
+    await new Promise((res) => setTimeout(res, power === 'off' ? 420 : 200)); app.className = ''; app.innerHTML = ''; T.post('close', { power });
   }
+  T.signOut = async () => { const res = await T.api('signOut'); if (res.ok) T.enter(res.data); };
   T.shutdown = shutdown;
 
   document.addEventListener('keydown', (e) => {
@@ -73,15 +79,15 @@
   // ── messages from the game client ─────────────────────────────
   const name = (id) => (S.accounts[id] ? T.kindName(S.accounts[id]) : 'Account'), px = (d) => (S.by[d.sym] ? T.px(S.by[d.sym], d.price) : d.price.toLocaleString('en-US', { maximumFractionDigits: 5 }));
   const ON = {
-    open, shutdown,
+    open, shutdown: () => shutdown(), sound: (name) => T.sound(name),
     batch: (l) => T.rows(l).forEach((x) => ON[x.a]?.(x.d)),
     hint(d) { html($('#hints'), d ? T.hintBar(T.rows(d).map((k) => T.rows(k))) : ''); },
     notice(d) { if (d.kind !== 'info') T.sound(d.kind === 'success' ? 'fill' : 'alert'); T.toast({ ...d, life: 7000 }); },
     tick(d) { T.onTick(d); T.desk.each('tick'); T.desk.live(); },
-    account(d) { const known = S.accounts[d.id], n = known?.positions.length; S.accounts[d.id] = T.fixAccount(d); if (!known || n !== d.positions.length) T.desk.bar(); if (d.id === S.active) T.desk.each('account'); T.emit('accounts'); },
+    account(d) { if (!S.profile) return; const known = S.accounts[d.id], n = known?.positions.length; S.accounts[d.id] = T.fixAccount(d); if (!known || n !== d.positions.length) T.desk.bar(); if (d.id === S.active) T.desk.each('account'); T.emit('accounts'); },
     fill(d) {
       if (d.done) {
-        const stop = d.role === 'sl'; T.sound(stop ? 'buzz' : 'fill');
+        const stop = d.role === 'sl'; T.sound(stop ? 'buzz' : 'filled');
         T.toast({ kind: stop ? 'warning' : 'success', title: stop ? 'Stopped out' : d.role === 'tp' ? 'Target hit' : 'Order filled', text: `${d.side === 'buy' ? 'Bought' : 'Sold'} ${T.qty(d.qty)} ${d.sym} at ${px(d)}${d.realized ? `. P&L ${T.pnl(d.realized)}` : ''}` });
       }
       if (d.account === S.active) T.desk.each('fill', d);
