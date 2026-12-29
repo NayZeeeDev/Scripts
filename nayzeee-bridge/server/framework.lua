@@ -1,12 +1,13 @@
 -- ESX, QBCore and Qbox: players, money, jobs, admins (server)
-local ESX, QBX, ANY, core
+local ESX, QBX, ANY, ALONE, core
 Core.OnFramework(function()
-    ESX, QBX, ANY, core = Core.ESX, Core.QBX, Core.Framework ~= 'none', nil
+    ESX, QBX, ALONE, core = Core.ESX, Core.QBX, Core.Alone, nil
+    ANY = Core.Framework ~= 'none' and not ALONE
 end)
 
 CreateThread(function()
     Wait(15000)
-    if not ANY then Core.Print(1, 'No framework found. Start es_extended, qb-core or qbx_core before nayzeee-bridge.') end
+    if not ANY and not ALONE then Core.Print(1, "No framework found. Start es_extended, qb-core or qbx_core before nayzeee-bridge, or set Config.Framework = 'standalone'.") end
 end)
 
 local function framework()
@@ -65,7 +66,17 @@ local function shape(p)
     }
 end
 
-local function player(src) return shape(raw(src)) end
+-- without a framework the game license is the character
+local function alone(src)
+    src = Core.Src(src)
+    local id = src and GetPlayerName(tostring(src)) and GetPlayerIdentifierByType(tostring(src), 'license')
+    return id and { source = src, identifier = id, name = GetPlayerName(tostring(src)) } or nil
+end
+
+local function player(src)
+    if ALONE then return alone(src) end
+    return shape(raw(src))
+end
 Core.Expose('GetPlayer', player)
 Core.Expose('IsLoaded', function(src) return player(src) ~= nil end)
 Core.Expose('GetIdentifier', function(src) local p = player(src) return p and p.identifier end)
@@ -82,7 +93,11 @@ Core.Expose('HasJob', function(src, jobs, onDuty)
 end)
 
 Core.Expose('GetSource', function(identifier)
-    if type(identifier) ~= 'string' or not ANY then return nil end
+    if type(identifier) ~= 'string' then return nil end
+    if ALONE then
+        for _, id in ipairs(GetPlayers()) do if GetPlayerIdentifierByType(id, 'license') == identifier then return Core.Src(id) end end
+    end
+    if not ANY then return nil end
     local ok, p = Core.Try('get player by id', function()
         if ESX then return framework().GetPlayerFromIdentifier(identifier) end
         if QBX then return exports.qbx_core:GetPlayerByCitizenId(identifier) end
@@ -227,6 +242,12 @@ end)
 local ESX_ACCOUNT, QB_ACCOUNT = { cash = 'money', bank = 'bank', black = 'black_money' }, { cash = 'cash', bank = 'bank', crypto = 'crypto' }
 local function accountOf(name) return (ESX and ESX_ACCOUNT or QB_ACCOUNT)[name] end
 
+-- Money that is an item: dirty money on QBCore and Qbox (Config.BlackMoneyItem), cash without a framework
+local function moneyItem(account)
+    if account == 'black' and not ESX then return Config.BlackMoneyItem or nil end
+    if account == 'cash' and ALONE then return 'money' end
+end
+
 local function balance(p, account)
     if ESX then
         local ok, a = Core.Try('get money', p.getAccount, account)
@@ -237,13 +258,17 @@ local function balance(p, account)
 end
 
 Core.Expose('GetMoney', function(src, account)
+    local item = moneyItem(account or 'cash')
+    if item then return API.GetItemCount(src, item) end
     local p, a = raw(src), accountOf(account or 'cash')
     return p and a and balance(p, a) or 0
 end)
 
-Core.Expose('AddMoney', function(src, account, amount, reason)
-    local p, a = raw(src), accountOf(account)
+Core.ExposeFor('AddMoney', function(src, account, amount, reason)
     amount = Core.Amount(amount)
+    local item = moneyItem(account)
+    if item then return amount ~= nil and API.AddItem(src, item, amount) end
+    local p, a = raw(src), accountOf(account)
     if not p or not a or not amount or not balance(p, a) then return false end
     reason = reason or GetInvokingResource() or Core.Name
     local ok, done = Core.Try('add money', function()
@@ -255,15 +280,43 @@ Core.Expose('AddMoney', function(src, account, amount, reason)
 end)
 
 -- false when the player does not have enough. Never goes below zero.
-Core.Expose('RemoveMoney', function(src, account, amount, reason)
-    local p, a = raw(src), accountOf(account)
+Core.ExposeFor('RemoveMoney', function(src, account, amount, reason)
     amount = Core.Amount(amount)
+    local item = moneyItem(account)
+    if item then return amount ~= nil and API.RemoveItem(src, item, amount) end
+    local p, a = raw(src), accountOf(account)
     if not p or not a or not amount or (balance(p, a) or 0) < amount then return false end
     reason = reason or GetInvokingResource() or Core.Name
     local ok, done = Core.Try('remove money', function()
         if ESX then p.removeAccountMoney(a, amount, reason) return true end
         if QBX then return exports.qbx_core:RemoveMoney(src, a, amount, reason) end
         return p.Functions.RemoveMoney(a, amount, reason)
+    end)
+    return ok and done ~= false
+end)
+
+-- Every account under the framework's own name: { money = 10, bank = 5, black_money = 0 } on ESX, { cash, bank, crypto } on the others
+Core.Expose('GetAccounts', function(src)
+    local p, out = raw(src), {}
+    if not p then return out end
+    if ESX then
+        for _, a in ipairs(p.getAccounts and p.getAccounts() or {}) do out[a.name] = a.money end
+    else
+        for name, amount in pairs(p.PlayerData.money or {}) do out[name] = amount end
+    end
+    return out
+end)
+
+-- For restoring a balance. To pay or charge somebody use AddMoney and RemoveMoney.
+Core.ExposeFor('SetMoney', function(src, account, amount, reason)
+    local p, a = raw(src), accountOf(account) or account
+    amount = tonumber(amount)
+    if not p or type(a) ~= 'string' or not amount or amount ~= amount or amount < 0 or amount > 1e15 or not balance(p, a) then return false end
+    reason = reason or GetInvokingResource() or Core.Name
+    local ok, done = Core.Try('set money', function()
+        if ESX then p.setAccountMoney(a, amount, reason) return true end
+        if QBX then return exports.qbx_core:SetMoney(src, a, amount, reason) end
+        return p.Functions.SetMoney(a, amount, reason)
     end)
     return ok and done ~= false
 end)
@@ -291,11 +344,43 @@ end)
 -- ═══════════════════════════════════════════════════════════
 --  ADMINS
 -- ═══════════════════════════════════════════════════════════
+-- some builds answer 1 instead of true
+local function ace(src, object)
+    local v = IsPlayerAceAllowed(tostring(src), object)
+    return v == true or v == 1
+end
+
+-- The staff groups of a player as { admin = true }. For scripts where not every admin may do everything.
+Core.Expose('GetGroups', function(src)
+    local out, p = {}, raw(src)
+    if not p then return out end
+    if ESX then
+        local ok, group = Core.Try('get group', p.getGroup)
+        if ok and group then out[group] = true end
+        return out
+    end
+    for _, g in ipairs({ 'god', 'owner', 'superadmin', 'admin', 'mod', 'support' }) do
+        if ace(src, g) or ace(src, 'group.' .. g) then out[g] = true
+        elseif Core.Framework == 'qbcore' then
+            local ok, has = Core.Try('has permission', function() return framework().Functions.HasPermission(src, g) end)
+            if ok and has == true then out[g] = true end
+        end
+    end
+    if Core.Framework == 'qbcore' then
+        local get = framework().Functions.GetPermission
+        local ok, list = pcall(function() return get(src) end)
+        if ok and type(list) == 'string' then out[list] = true end
+        for g, on in pairs(ok and type(list) == 'table' and list or {}) do if on then out[g] = true end end
+    end
+    return out
+end)
+
 Core.Expose('IsAdmin', function(src)
     if tonumber(src) == 0 then return true end      -- server console
     src = Core.Src(src)
     if not src then return false end
-    if IsPlayerAceAllowed(tostring(src), Config.AdminAce) then return true end
+    if ace(src, Config.AdminAce) then return true end
+    if ALONE then return false end
     if ESX then
         local p = raw(src)
         local ok, group = Core.Try('get group', p and p.getGroup)
@@ -303,7 +388,7 @@ Core.Expose('IsAdmin', function(src)
         return false
     end
     for _, g in ipairs(Config.AdminGroups) do
-        if IsPlayerAceAllowed(tostring(src), 'group.' .. g) then return true end
+        if ace(src, g) or ace(src, 'group.' .. g) then return true end
         if Core.Framework == 'qbcore' then
             local ok, has = Core.Try('has permission', function() return framework().Functions.HasPermission(src, g) end)
             if ok and has == true then return true end
@@ -368,6 +453,8 @@ AddEventHandler('QBCore:Server:PlayerLoaded', function(p) onLoaded(type(p) == 't
 AddEventHandler('QBCore:Server:OnPlayerUnload', onUnloaded)
 AddEventHandler('QBCore:Server:OnJobUpdate', onJob)
 AddEventHandler('QBCore:Server:SetDuty', onJob)
+-- without a framework somebody is "loaded" when their game says it is ready (client/framework.lua)
+RegisterNetEvent('nayzeee-bridge:ready', function() if ALONE then onLoaded(source) end end)
 AddEventHandler('playerDropped', function()
     local src = source
     if loaded[Core.Src(src)] then onUnloaded(src) end

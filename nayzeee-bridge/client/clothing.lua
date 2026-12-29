@@ -49,3 +49,38 @@ Core.Expose('SetOutfit', function(outfit)
     local ok, done = Core.Try(outfit.system .. ' set outfit', a.set, PlayerPedId(), outfit.data)
     return ok and done ~= false
 end)
+
+-- What the player wears now becomes what they log in with. Call it after a haircut or when something was taken off for good.
+-- part = 'hair', 'chain', 'mask' ... saves only that on esx_skin. The others always save the whole look.
+local KEYS = { [0] = { tshirt = 8, torso = 11, decals = 10, arms = 3, pants = 4, shoes = 6, mask = 1, bproof = 9, chain = 7, bags = 5, hair = 2 },
+    { helmet = 0, glasses = 1, ears = 2, watches = 6, bracelets = 7 } }
+local SAVE = {
+    ['illenium-appearance'] = function(ped) TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped)) end,
+    ['fivem-appearance'] = function(ped) TriggerServerEvent('fivem-appearance:save', exports['fivem-appearance']:getPedAppearance(ped)) end,
+    ['esx_skin'] = function(ped, part)        -- skinchanger keeps its own list, so tell it what is different
+        local skin = C['esx_skin'].get()
+        if not skin then return false end
+        local function put(key, value)
+            if (not part or key:find('^' .. part .. '_')) and skin[key] ~= nil and skin[key] ~= value then TriggerEvent('skinchanger:change', key, value) end
+        end
+        for name, i in pairs(KEYS[0]) do
+            local style = GetPedDrawableVariation(ped, i)
+            put(name == 'arms' and 'arms' or name .. '_1', style)
+            put(name .. '_2', GetPedTextureVariation(ped, i))
+        end
+        for name, i in pairs(KEYS[1]) do
+            local style = GetPedPropIndex(ped, i)
+            put(name .. '_1', style)
+            put(name .. '_2', math.max(0, GetPedPropTextureIndex(ped, i)))
+        end
+        put('hair_color_1', GetPedHairColor(ped))
+        put('hair_color_2', GetPedHairHighlightColor(ped))
+        TriggerEvent('skinchanger:getSkin', function(now) TriggerServerEvent('esx_skin:save', now) end)
+    end
+}
+Core.Expose('SaveOutfit', function(part)
+    local name = Core.Pick('clothing')
+    if not SAVE[name] then return false end
+    local ok, done = Core.Try(name .. ' save outfit', SAVE[name], PlayerPedId(), type(part) == 'string' and part or nil)
+    return ok and done ~= false
+end)

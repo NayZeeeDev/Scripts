@@ -5,7 +5,7 @@ Config = {}
 --  'auto' finds what is running. Or type the resource name.
 --  'none' turns a system off.
 -- ═══════════════════════════════════════════════════════════
-Config.Framework = 'auto'   -- 'qbx_core' | 'qb-core' | 'es_extended'
+Config.Framework = 'auto'   -- 'qbx_core' | 'qb-core' | 'es_extended' | 'standalone' (no framework at all)
 
 Config.Systems = {
     inventory = 'auto',     -- ox_inventory, jaksam, qs-inventory(-pro), codem, tgiann, origen, core, ps, lj, qb
@@ -40,8 +40,12 @@ Config.Command = 'nzbridge' -- status panel in game, status list in the server c
 Config.UI = {
     notifyPosition = 'top',     -- 'top' | 'top-right' | 'top-left'
     notifyDuration = 5000,      -- ms
-    cancelKey = 73              -- X, stops a progress bar that can be cancelled
+    cancelKey = 73,             -- X, stops a progress bar that can be cancelled
+    cancelLabel = 'X'           -- how that key is shown
 }
+
+-- QBCore and Qbox have no account for dirty money: there it is this item. false = none. ESX uses its own account.
+Config.BlackMoneyItem = 'black_money'
 
 -- Used by the bridge's own police alert ('internal')
 Config.Dispatch = {

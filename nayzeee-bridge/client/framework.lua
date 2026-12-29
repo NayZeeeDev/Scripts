@@ -4,7 +4,7 @@ local data, loaded, lastJob, who = {}, false, nil, nil      -- who = the identif
 Core.OnFramework(function() ESX, QBX, core = Core.ESX, Core.QBX, nil end)
 
 local function framework()
-    if core or QBX or Core.Framework == 'none' then return core end
+    if core or QBX or Core.Framework == 'none' or Core.Alone then return core end
     local ok, obj = Core.Try('framework object', function()
         if ESX then return exports.es_extended:getSharedObject() end
         return exports['qb-core']:GetCoreObject()
@@ -14,7 +14,7 @@ local function framework()
 end
 
 local function fetch()
-    if Core.Framework == 'none' then return {} end
+    if Core.Framework == 'none' or Core.Alone then return {} end
     local ok, d = Core.Try('player data', function()
         if ESX then return framework().GetPlayerData() end
         if QBX then return exports.qbx_core:GetPlayerData() end
@@ -25,6 +25,7 @@ end
 
 local function shape()
     if not loaded then return nil end
+    if Core.Alone then return { source = GetPlayerServerId(PlayerId()), name = GetPlayerName(PlayerId()) } end
     local c = data.charinfo or {}
     if ESX then c = { firstname = data.firstName, lastname = data.lastName } end
     return {
@@ -44,9 +45,16 @@ Core.Expose('HasJob', function(jobs, onDuty)
     return job and Core.JobMatches(job, jobs) and (not onDuty or job.onDuty) or false
 end)
 
+-- QBCore and Qbox: hunger, isdead, ishandcuffed and so on. nil on ESX, where the server has it.
+Core.Expose('GetMetadata', function(key)
+    if not loaded or ESX then return nil end
+    return (fetch().metadata or {})[key]
+end)
+
 -- For showing or hiding things only. The server has to check again before it takes an item.
 Core.Expose('GetItemCount', function(item)
     local name = Core.Pick('inventory')
+    if Core.Alone and name == 'framework' then return 0 end
     local ok, n = Core.Try((name or 'framework') .. ' item count', function()
         if name == 'ox_inventory' then return exports.ox_inventory:Search('count', item) end
         if name == 'tgiann-inventory' then return exports['tgiann-inventory']:GetItemCount(item) end
@@ -120,10 +128,15 @@ CreateThread(function()
     while not loaded do
         local ok, on = pcall(function()
             if Core.Framework == 'none' then return false end
+            if Core.Alone then return NetworkIsSessionStarted() end
             if ESX then return framework().IsPlayerLoaded() end
             return LocalPlayer.state.isLoggedIn or (QBX and exports.qbx_core:GetPlayerData() or framework().Functions.GetPlayerData()).citizenid ~= nil
         end)
-        if ok and on and not loaded then onLoaded() return end
+        if ok and on and not loaded then
+            if Core.Alone then TriggerServerEvent('nayzeee-bridge:ready') end
+            onLoaded()
+            return
+        end
         Wait(1500)
     end
 end)

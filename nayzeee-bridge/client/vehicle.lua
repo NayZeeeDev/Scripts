@@ -100,11 +100,11 @@ local function functions()
     return exports['qb-core']:GetCoreObject().Functions
 end
 Core.Expose('GetVehicleProperties', function(vehicle)
-    if not isVehicle(vehicle) or Core.Framework == 'none' then return nil end
+    if not isVehicle(vehicle) or Core.Framework == 'none' or Core.Alone then return nil end
     local ok, props = Core.Try('get vehicle properties', function() return functions().GetVehicleProperties(vehicle) end)
     return ok and props or nil
 end)
 Core.Expose('SetVehicleProperties', function(vehicle, props)
-    if not isVehicle(vehicle) or type(props) ~= 'table' or Core.Framework == 'none' then return false end
+    if not isVehicle(vehicle) or type(props) ~= 'table' or Core.Framework == 'none' or Core.Alone then return false end
     return (Core.Try('set vehicle properties', function() functions().SetVehicleProperties(vehicle, props) end))
 end)

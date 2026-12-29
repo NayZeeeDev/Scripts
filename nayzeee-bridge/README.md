@@ -51,10 +51,12 @@ end)
 | `GetPlayersWithJob(jobs, anyDuty)` `GetJobCount(jobs, anyDuty)` | on duty only, unless `anyDuty` is true |
 | `SetJob(src, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | ESX has no duty |
 | `CreateJob(name, { label, type, defaultDuty, offDutyPay, grades })` | grades: `{ [0] = { name, label, payment, isBoss } }`. Makes or updates a job. Call it at every start: QBCore and Qbox forget it when the server stops |
-| `GetMoney(src, account)` `AddMoney(src, account, amount, reason)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (ESX), `crypto` (QBCore, Qbox). false when it did not work |
+| `GetMoney(src, account)` `AddMoney(src, account, amount, reason)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (on QBCore and Qbox the item `Config.BlackMoneyItem`), `crypto` (QBCore, Qbox). false when it did not work |
+| `GetAccounts(src)` `SetMoney(src, account, amount, reason)` | every account under the framework's own name, and putting a balance back |
 | `GetMetadata(src, key)` `SetMetadata(src, key, value)` | |
 | `IsAdmin(src)` | `Config.AdminGroups` or the ACE `nayzeee.admin` |
-| `GetItems(src)` `GetItem(src, item, metadata)` `GetItemBySlot(src, slot)` | `{ name, label, count, slot, metadata }` |
+| `GetGroups(src)` | the staff groups as `{ admin = true }`, for scripts with more than one kind of staff |
+| `GetItems(src, item)` `GetItem(src, item, metadata)` `GetItemBySlot(src, slot)` | `{ name, label, count, slot, metadata }` |
 | `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count)` | |
 | `AddItem(src, item, count, metadata)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX |
 | `RemoveItem(src, item, count, where)` | where: nothing, a slot, or a metadata table. Takes nothing when there is too little |
@@ -91,16 +93,18 @@ end)
 | `Progress({ label, duration, canCancel, disable, anim, prop })` | waits, then true or false. `CancelProgress()`, `IsBusy()` |
 | `AddTargetZone(id, coords, radius, options)` `AddTargetBox(id, coords, size, heading, options)` | |
 | `AddTargetEntity(id, entity, options)` `AddTargetModel(id, models, options)` | |
-| `AddTargetVehicle(id, options)` `AddTargetPlayer(id, options)` `RemoveTarget(id)` `HasTarget()` | removed by themselves when the script stops |
+| `AddTargetVehicle(id, options)` `AddTargetPlayer(id, options)` `AddTargetPed(id, options)` `RemoveTarget(id)` `HasTarget()` | removed by themselves when the script stops |
 | `GiveKeys(vehicle, plate)` `RemoveKeys(...)` `GetFuel(vehicle)` `SetFuel(vehicle, value)` | use the server `GiveKeys` when you can: qbx_vehiclekeys and nayzeee-garages only allow that |
 | `GetVehicleProperties(vehicle)` `SetVehicleProperties(vehicle, props)` | the framework's own, so they fit what your garage saved |
 | `GetOutfit()` `SetOutfit(outfit)` | remember the clothes and put them back |
+| `SaveOutfit(part)` | what the player wears now is what they log in with. part: `'hair'`, `'chain'` and so on, or nothing for everything |
+| `GetMetadata(key)` | QBCore and Qbox |
 
-Target option: `{ label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance, jobs, onDuty, item }`.
+Target option: `{ label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance, jobs, onDuty, item, bones }`.
 
 ## Both sides
 
-`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `none`), `GetSystem('inventory')`, `GetVersion()`, `GetBuild()`, `Supports('GetHouses')`.
+`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `standalone`, `none`), `GetSystem('inventory')`, `GetVersion()`, `GetBuild()`, `Supports('GetHouses')`.
 `OnPlayerLoaded` also runs for players who are already in, so restarting a script needs nothing extra.
 
 ## Housing
@@ -134,6 +138,14 @@ end)
 
 This counts messages from every script that uses `NZBridge.Notify`. It stays 0 when `Config.Systems.notify` is another notification script.
 
+## Without a framework
+
+`Config.Framework = 'standalone'`. The game license is the identifier, there are no jobs and no bank, and cash is the item `money` of the inventory script. With `'auto'` and no framework running, nobody has a character until one starts: the bridge does not guess, so nobody's data is saved under the wrong name.
+
+## Logs that show which script it was
+
+Money and items reach the framework in the name of the bridge. A script that logs the caller finds the real one with `exports['nayzeee-bridge']:GetCaller()` while the change happens. nayzeee-inventorylogs does.
+
 ## Weapons
 
 `weapon_pistol` and `WEAPON_PISTOL` are the same: ox, qb, ps, lj and plain ESX get it the way they write it. On ESX without an inventory script guns are not items. `AddItem`, `RemoveItem`, `HasItem` and `GetItems` use the loadout then: one of each gun, `metadata.ammo` is the ammunition, no serial numbers.
@@ -144,7 +156,7 @@ This counts messages from every script that uses `NZBridge.Notify`. It stays 0 w
 
 ## Security
 
-- The server side has no event a player can send. Money, items and keys only move when a server script asks.
+- The server side has no event a player can send, except "I am ready" without a framework. Money, items and keys only move when a server script asks.
 - Amounts below 1, broken numbers and removals above the balance are refused.
 - `OpenStash`, `OpenPlayerInventory` and `CreateJob` do what the script says. The bridge cannot know who may do that.
 - Your own script still has to check who asks, where they stand and how often.

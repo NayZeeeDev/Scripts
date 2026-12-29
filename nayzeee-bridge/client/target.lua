@@ -1,6 +1,6 @@
 -- Third eye (client): ox_target and qb-target with the same options.
 -- option = { label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance,
---            jobs = 'police' | { police = 2 }, onDuty = true, item = 'lockpick' }      data = { entity, coords }
+--            jobs = 'police' | { police = 2 }, onDuty = true, item = 'lockpick', bones = { 'boot' } }      data = { entity, coords }
 -- Everything is remembered per script and removed when that script stops.
 local A = Adapters.target
 local entries = {}      -- [script:id] = { owner, adapter name, how to add it again, handle }
@@ -25,7 +25,7 @@ local function ox(id, options)
     for i, o in ipairs(options) do
         names[i] = id .. ':' .. i
         out[i] = {
-            name = names[i], label = o.label, icon = o.icon, distance = (o.distance or 2.5) + 0.0,
+            name = names[i], label = o.label, icon = o.icon, bones = o.bones, distance = (o.distance or 2.5) + 0.0,
             canInteract = function(entity, distance) return allowed(o, entity, distance) end,
             onSelect = function(d) d = d or {} select(o, d.entity, d.coords) end
         }
@@ -55,6 +55,10 @@ A['ox_target'] = {
         add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalVehicle(list) return names end,
         remove = function(_, h) exports.ox_target:removeGlobalVehicle(h) end
     },
+    ped = {
+        add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalPed(list) return names end,
+        remove = function(_, h) exports.ox_target:removeGlobalPed(h) end
+    },
     player = {
         add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalPlayer(list) return names end,
         remove = function(_, h) exports.ox_target:removeGlobalPlayer(h) end
@@ -62,6 +66,15 @@ A['ox_target'] = {
 }
 
 -- qb-target -----------------------------------------------------------------
+local function atBone(o, entity)        -- it knows no bones on everything of a kind, so stand next to one
+    if not o.bones then return true end
+    local me = GetEntityCoords(PlayerPedId())
+    for _, name in ipairs(type(o.bones) == 'table' and o.bones or { o.bones }) do
+        local bone = GetEntityBoneIndexByName(entity, name)
+        if bone ~= -1 and #(GetWorldPositionOfEntityBone(entity, bone) - me) <= (o.distance or 2.5) then return true end
+    end
+    return false
+end
 local function qb(options)
     local out, labels, far = {}, {}, 0.0
     for i, o in ipairs(options) do
@@ -69,7 +82,7 @@ local function qb(options)
         far = math.max(far, (o.distance or 2.5) + 0.0)
         out[i] = {
             type = 'client', label = o.label, icon = o.icon,
-            canInteract = function(entity, distance) return allowed(o, entity, distance) end,
+            canInteract = function(entity, distance) return atBone(o, entity) and allowed(o, entity, distance) end,
             action = function(entity) select(o, entity) end
         }
     end
@@ -103,6 +116,10 @@ A['qb-target'] = {
     vehicle = {
         add = function(_, _, options) local p, labels = qb(options) exports['qb-target']:AddGlobalVehicle(p) return labels end,
         remove = function(_, h) exports['qb-target']:RemoveGlobalVehicle(h) end
+    },
+    ped = {
+        add = function(_, _, options) local p, labels = qb(options) exports['qb-target']:AddGlobalPed(p) return labels end,
+        remove = function(_, h) exports['qb-target']:RemoveGlobalPed(h) end
     },
     player = {
         add = function(_, _, options) local p, labels = qb(options) exports['qb-target']:AddGlobalPlayer(p) return labels end,
@@ -145,6 +162,7 @@ end)
 Core.Expose('AddTargetEntity', function(id, entity, options) return DoesEntityExist(entity) and add('entity', id, { entity = entity }, options) or false end)
 Core.Expose('AddTargetModel', function(id, models, options) return add('model', id, { models = type(models) == 'table' and models or { models } }, options) end)
 Core.Expose('AddTargetVehicle', function(id, options) return add('vehicle', id, {}, options) end)
+Core.Expose('AddTargetPed', function(id, options) return add('ped', id, {}, options) end)
 Core.Expose('AddTargetPlayer', function(id, options) return add('player', id, {}, options) end)
 Core.Expose('RemoveTarget', function(id) remove((GetInvokingResource() or Core.Name) .. ':' .. tostring(id)) end)
 Core.Expose('HasTarget', function() return Core.Pick('target') ~= nil end)

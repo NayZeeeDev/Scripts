@@ -7,7 +7,8 @@ local function minutes(s) return math.max(1, math.ceil(s / 60)) end
 local function wasabi(a)
     return {
         type = a.type, title = ('%s - %s'):format(a.code, a.title), description = a.message, location = a.street or a.title,
-        coords = { x = a.coords.x, y = a.coords.y, z = a.coords.z }, priority = ({ 4, 2, 1 })[a.priority], departments = a.jobs
+        coords = { x = a.coords.x, y = a.coords.y, z = a.coords.z }, priority = ({ 4, 2, 1 })[a.priority], departments = a.jobs,
+        senderName = a.sender
     }
 end
 -- CreateCall takes the MDT's own fields, 1 = urgent like here. CreateDispatch is for scripts written for wasabi_mdt.
@@ -80,7 +81,7 @@ local function internal(a)
 end
 A['internal'] = internal
 
--- a = { title, message, code, coords, jobs, priority = 1-3 (1 = urgent), type, street, blip = { sprite, color, scale, seconds, radius } }
+-- a = { title, message, code, coords, jobs, priority = 1-3 (1 = urgent), type, street, sender, blip = { sprite, color, scale, seconds, radius } }
 -- src = the player it is about. Without coords their position is used. nil is fine when coords are given.
 Core.Expose('SendDispatch', function(src, a)
     if type(a) ~= 'table' then return false end
@@ -93,7 +94,7 @@ Core.Expose('SendDispatch', function(src, a)
     local base, blip = Config.Dispatch.blip, a.blip or {}
     local alert = {
         title = tostring(a.title or 'Alert'), message = tostring(a.message or ''), code = tostring(a.code or '10-90'), type = tostring(a.type or 'alert'),
-        coords = { x = coords.x, y = coords.y, z = coords.z }, street = a.street, jobs = type(a.jobs) == 'string' and { a.jobs } or a.jobs or Config.Dispatch.jobs,
+        coords = { x = coords.x, y = coords.y, z = coords.z }, street = a.street, sender = a.sender, jobs = type(a.jobs) == 'string' and { a.jobs } or a.jobs or Config.Dispatch.jobs,
         priority = math.max(1, math.min(3, math.floor(tonumber(a.priority) or 2))),
         blip = { sprite = blip.sprite or base.sprite, color = blip.color or base.color, scale = blip.scale or base.scale,
             seconds = blip.seconds or base.seconds, radius = (blip.radius or base.radius) + 0.0 }

@@ -136,7 +136,7 @@ Adapters.progress['nayzeee'] = function(o)
     startAnim(ped, o.anim)
     local obj = makeProp(ped, o.prop)
     local ends, done = GetGameTimer() + length, true
-    SendNUIMessage({ action = 'progress', data = { label = o.label, duration = length, cancel = o.canCancel and 'X' or nil } })
+    SendNUIMessage({ action = 'progress', data = { label = o.label, duration = length, cancel = o.canCancel and Config.UI.cancelLabel or nil } })
     while GetGameTimer() < ends do
         if stop or IsEntityDead(ped) then done = false break end
         if disable.move then block(MOVE) end

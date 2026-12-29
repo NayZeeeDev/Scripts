@@ -113,5 +113,5 @@ local function change(action, name, amount, why)
     local ok, done = Core.Try(res .. ' ' .. action, a[action], (name:gsub('^society_', '')), amount, why or GetInvokingResource() or Core.Name)
     return ok and done ~= false and done ~= nil
 end
-Core.Expose('AddSocietyMoney', function(name, amount, why) return change('add', name, amount, why) end)
-Core.Expose('RemoveSocietyMoney', function(name, amount, why) return change('remove', name, amount, why) end)
+Core.ExposeFor('AddSocietyMoney', function(name, amount, why) return change('add', name, amount, why) end)
+Core.ExposeFor('RemoveSocietyMoney', function(name, amount, why) return change('remove', name, amount, why) end)

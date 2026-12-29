@@ -18,6 +18,7 @@ A['ox_inventory'] = {
 }
 
 local function sharedItems()        -- the item list of the framework
+    if Core.Alone then return {} end
     if Core.ESX then
         local out = MySQL.query.await('SELECT name, label FROM items') or {}
         local esx = exports.es_extended:getSharedObject()
@@ -127,6 +128,7 @@ end
 -- no inventory resource: the framework keeps the items, without metadata on ESX
 A['framework'] = {
     items = function(src)
+        if Core.Alone then return {} end
         local p = Core.RawPlayer(src)
         if not Core.ESX then return qbItems(src) end
         local out = {}
@@ -188,7 +190,14 @@ local function count(src, item, meta)
     return math.floor(n)
 end
 
-Core.Expose('GetItems', items)
+-- with an item name only the slots of that item
+Core.Expose('GetItems', function(src, item)
+    if type(item) ~= 'string' then return items(src) end
+    local out = {}
+    item = nameOf(item)
+    for _, i in ipairs(items(src)) do if i.name == item then out[#out + 1] = i end end
+    return out
+end)
 Core.Expose('GetItemCount', count)
 Core.Expose('HasItem', function(src, item, n, meta) return count(src, item, meta) >= (tonumber(n) or 1) end)
 Core.Expose('GetItem', function(src, item, meta)
@@ -210,17 +219,30 @@ local function carry(src, item, n, meta)
 end
 Core.Expose('CanCarry', carry)
 
+-- the little picture at the side of the screen: ox and the others show it themselves, these leave it to the script
+local BOX = { ['qb-inventory'] = 'qb-inventory:client:ItemBox', ['ps-inventory'] = 'ps-inventory:client:ItemBox', ['lj-inventory'] = 'inventory:client:ItemBox' }
+local function popup(name, src, item, what, n)
+    if not BOX[name] then return end
+    local ok, def = pcall(function() return exports['qb-core']:GetCoreObject().Shared.Items[item:lower()] end)
+    if not ok or not def then return end
+    TriggerClientEvent(BOX[name], src, def, what, n)
+    if name ~= 'lj-inventory' then TriggerClientEvent('inventory:client:ItemBox', src, def, what, n) end      -- the name in older versions
+end
+
 -- false when the player cannot carry it, already has that gun (plain ESX), or the item does not exist
-Core.Expose('AddItem', function(src, item, n, meta)
+Core.ExposeFor('AddItem', function(src, item, n, meta)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
     if not a or type(item) ~= 'string' or not n or not carry(src, item, n, meta) then return false end
-    return yes(try(name .. ' add item', a.add, Core.Src(src), nameOf(item), n, meta))
+    item = nameOf(item)
+    local got = yes(try(name .. ' add item', a.add, Core.Src(src), item, n, meta))
+    if got then popup(name, src, item, 'add', n) end
+    return got
 end)
 
 -- false, and nothing is taken, when the player has less than n.
 -- where = a slot number, or a table of metadata the item must have
-Core.Expose('RemoveItem', function(src, item, n, where)
+Core.ExposeFor('RemoveItem', function(src, item, n, where)
     local name, a = Core.Pick('inventory')
     src, n = Core.Src(src), Core.Amount(n or 1)
     if not a or not src or type(item) ~= 'string' or not n then return false end
@@ -229,7 +251,9 @@ Core.Expose('RemoveItem', function(src, item, n, where)
     local slot = type(where) == 'number' and where or nil
     if not meta and not slot then
         if count(src, item) < n then return false end
-        return yes(try(name .. ' remove item', a.remove, src, item, n))
+        local gone = yes(try(name .. ' remove item', a.remove, src, item, n))
+        if gone then popup(name, src, item, 'remove', n) end
+        return gone
     end
     local from, left = {}, n
     for _, i in ipairs(items(src)) do
@@ -243,10 +267,11 @@ Core.Expose('RemoveItem', function(src, item, n, where)
     for _, f in ipairs(from) do
         if not yes(try(name .. ' remove item', a.remove, src, item, f.n, f.slot)) then return false end
     end
+    popup(name, src, item, 'remove', n)
     return true
 end)
 
-Core.Expose('SetItemMetadata', function(src, slot, meta)
+Core.ExposeFor('SetItemMetadata', function(src, slot, meta)
     local name, a = Core.Pick('inventory')
     local item = API.GetItemBySlot(src, slot)
     if not a or not a.meta or not item or type(meta) ~= 'table' then return false end

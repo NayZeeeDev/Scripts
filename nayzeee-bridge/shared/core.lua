@@ -123,6 +123,7 @@ local SHORT = { ['qbx_core'] = 'qbox', ['qb-core'] = 'qbcore', ['es_extended'] =
 
 local function framework()
     local want = Config.Framework
+    if want == 'standalone' then return 'standalone' end
     for name, short in pairs(SHORT) do if want == name or want == short then return short end end
     for _, name in ipairs(FRAMEWORKS) do if Core.Started(name) then return SHORT[name] end end
     return 'none'
@@ -135,6 +136,7 @@ local function connect()
     Core.Framework = framework()
     Core.ESX = Core.Framework == 'esx'
     Core.QBX = Core.Framework == 'qbox'
+    Core.Alone = Core.Framework == 'standalone'      -- no framework, on purpose
     for _, fn in ipairs(hooks) do Core.Try('connect', fn) end
 end
 connect()
@@ -216,6 +218,21 @@ function Core.Expose(name, fn)
     API[name] = fn
     exports(name, fn)
 end
+
+-- Money and items reach the framework and the inventory in the name of the bridge. A script that logs who gave
+-- them asks GetCaller() at that moment: the script that really called, or nil.
+local caller
+function Core.ExposeFor(name, fn)
+    Core.Expose(name, function(...)
+        local before = caller
+        caller = GetInvokingResource() or caller
+        local r = table.pack(pcall(fn, ...))
+        caller = before
+        if not r[1] then error(r[2], 0) end
+        return table.unpack(r, 2, r.n)
+    end)
+end
+Core.Expose('GetCaller', function() return caller end)
 
 function Core.Newer(have, need)       -- is version `have` at least `need`
     local a, b = {}, {}

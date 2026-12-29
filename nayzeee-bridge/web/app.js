@@ -75,6 +75,7 @@ function progress(p) {
     box.classList.remove('hidden', 'stopped');
     box.querySelector('b').textContent = p.label || 'Working';
     box.querySelector('.cancel').classList.toggle('hidden', !p.cancel);
+    if (p.cancel) box.querySelector('.cancel .key').textContent = p.cancel;
     const step = (now) => {
         const part = Math.max(0, Math.min(1, (now - start) / p.duration));
         bar.style.transform = `scaleX(${part})`;
@@ -96,7 +97,7 @@ function progressEnd(p) {
 /* ---------------- status panel ---------------- */
 const SYSTEMS = [['inventory', 'Inventory'], ['target', 'Target'], ['keys', 'Vehicle keys'], ['fuel', 'Fuel'], ['dispatch', 'Dispatch'], ['society', 'Society money'],
     ['housing', 'Housing'], ['phone', 'Phone'], ['clothing', 'Clothing'], ['notify', 'Notifications'], ['prompt', 'Prompts'], ['progress', 'Progress bar']];
-const FRAMEWORK = { esx: 'ESX', qbcore: 'QBCore', qbox: 'Qbox' };
+const FRAMEWORK = { esx: 'ESX', qbcore: 'QBCore', qbox: 'Qbox', standalone: 'Standalone' };
 const OWN = { nayzeee: 'Bridge', internal: 'Bridge', native: 'GTA', framework: 'Framework' };
 
 function line(name, value, cls) {
