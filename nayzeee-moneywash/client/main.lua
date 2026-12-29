@@ -19,6 +19,7 @@ CreateThread(function()
     FrontDesk.init()
     FacilityUI.init()
     PoliceUI.init()
+    CreateThread(Site.Init)
 
     for _, op in ipairs(Config.Operations) do
         if op.blip and op.stations[1] then

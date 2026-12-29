@@ -123,6 +123,17 @@ Catalog.Repair = {
     { id = 'test',     title = 'Hold the rear service test', text = 'Hold the test button until the drive reads good.', tool = 'tester', kind = 'hold', part = 'Seal and test' },
 }
 
+-- Seats on the washers, in the space of the model (front = -Y): drum and its radius, service cover, motor, test button
+Catalog.Seats = {
+    washer_mk1 = { drum = { 0.0, -0.10, 0.58, 0.235 }, cover = { 0.0, 0.352, 0.53, 0.58, 0.84 }, motor = { 0.0, 0.17, 0.235 }, button = { 0.20, 0.372, 0.80 } },
+    washer_mk2 = { drum = { 0.0, -0.13, 0.72, 0.295 }, cover = { 0.0, 0.422, 0.66, 0.72, 1.04 }, motor = { 0.0, 0.22, 0.265 }, button = { 0.26, 0.442, 1.00 } },
+    washer_ind = { drum = { 0.0, -0.16, 1.02, 0.420 }, cover = { 0.0, 0.592, 0.90, 1.08, 1.34 }, motor = { 0.0, 0.36, 0.40 }, button = { 0.42, 0.612, 1.36 } },
+}
+-- Packing table: cash counter, where the loose bundles lie, the feed on top of the counter, its start key
+Catalog.Table = { top = 0.90, counter = { 0.18, 0.08, 0.90 }, bundles = { { -0.30, -0.14, 0.90 }, { -0.46, -0.10, 0.90 }, { -0.38, -0.22, 0.90 } }, feed = { 0.18, 0.13, 1.115 }, key = { 0.265, -0.025, 1.035 }, out = { 0.18, -0.10, 0.925 } }
+-- Laptop screen in the space of the model: centre, the way it looks, width, height
+Catalog.Laptop = { model = 'nzmw_laptop', at = { 0.0, 0.15368, 0.134745 }, normal = { 0.0, -0.951057, 0.309017 }, w = 0.34, h = 0.204, txd = 'nzmw_props_txd', txn = 'nzmw_laptop_screen' }
+
 Catalog.ByItem = {}
 for key, d in pairs(Catalog.Items) do Catalog.ByItem[d.item] = key end
 Catalog.SkillById = {}

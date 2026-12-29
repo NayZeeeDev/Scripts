@@ -123,6 +123,27 @@ function Target.addZone(id, coords, radius, options)
     return id
 end
 
+--- Box around a machine. size = width, depth, height; coords = its middle
+function Target.addBox(id, coords, size, heading, options)
+    if TGT == 'ox' then
+        local opts = {}
+        for i, o in ipairs(options) do
+            opts[i] = { name = id .. ':' .. o.name, label = o.label, icon = o.icon, distance = o.distance or 2.4,
+                canInteract = function() return o.canInteract == nil or o.canInteract() end, onSelect = function() o.onSelect() end }
+        end
+        return exports.ox_target:addBoxZone({ coords = coords, size = size, rotation = heading or 0.0, debug = Config.Debug, options = opts })
+    elseif TGT == 'qb' then
+        local opts = {}
+        for i, o in ipairs(options) do
+            opts[i] = { label = o.label, icon = o.icon, action = function() o.onSelect() end, canInteract = function() return o.canInteract == nil or o.canInteract() end }
+        end
+        exports['qb-target']:AddBoxZone(id, coords, size.y, size.x, { name = id, heading = heading or 0.0, debugPoly = Config.Debug, minZ = coords.z - size.z / 2, maxZ = coords.z + size.z / 2 }, { options = opts, distance = 2.4 })
+        return id
+    end
+    fallbackZones[id] = { coords = coords, radius = math.max(size.x, size.y) / 2, options = options }
+    return id
+end
+
 function Target.removeZone(handle)
     if not handle then return end
     if TGT == 'ox' then exports.ox_target:removeZone(handle)
