@@ -90,6 +90,7 @@ let closer = null;
 function open(el, onclose) {
   const now = $('stage').firstElementChild;
   closer = onclose;
+  document.body.classList.add('busy');
   if (now && !now.classList.contains('leaving') && now.dataset.panel === el.dataset.panel) { morph(now, el); return; }
   $('stage').replaceChildren(el);
   el.classList.add('entering');
@@ -97,6 +98,7 @@ function open(el, onclose) {
 }
 function shut() {
   closer = null;
+  document.body.classList.remove('busy');
   const el = $('stage').firstElementChild;
   if (!el) return;
   el.classList.add('leaving');

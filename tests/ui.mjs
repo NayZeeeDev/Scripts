@@ -18,7 +18,10 @@ const desk = { owner: true, staff: true, duty: true, hasOwner: true, ownerName: 
 const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 const report = { today: day(0), days: [0, 1, 2, 4, 5, 6, 8, 9, 11, 12].map((n) => ({ day: day(n), taken: String(420 + ((n * 733) % 1900)), owner: String(200 + ((n * 311) % 800)), served: 2 + (n % 7) })), kinds: [['dye', 4120], ['cut', 3310], ['nails', 2480], ['facial', 960], ['lash', 720], ['kiosk', 650], ['retail', 304]].map(([kind, taken]) => ({ kind, taken: String(taken), n: 5 })), pay: [{ name: 'Ana Ruiz', n: 22, score: '91.2', cut: '4120', tips: '880' }, { name: 'Ben Okafor', n: 9, score: '78', cut: '640', tips: '210' }], log: Array.from({ length: 16 }, (_, i) => ({ at: `28 Dec 1${i % 10}:2${i % 6}`, kind: ['dye', 'cut', 'retail', 'nails', 'kiosk'][i % 5], name: i % 5 === 4 ? '' : 'Ben Okafor', gross: 220 + i, tip: i, owner_cut: 143 })) };
 const gallery = { page: 0, more: true, cards: ['cut', 'dye', 'nails', 'cut'].map((kind, i) => ({ id: i + 1, customer: ['Cleo Park', 'Mo Diaz', '<b>x</b>', 'Ivy Chen'][i], stylist: 'Ana Ruiz', kind, req: { cut: { cut: i ? 'sienna' : 'short_bob' }, dye: { shade: 'lilac', addons: ['foils'] }, nails }[kind], score: 90 - i * 9, letter: 'ABCD'[i], before: i === 2 ? null : pic, after: pic, mine: i === 0 })) };
-const errors = [], b = await chromium.launch();
+const errors = [];
+// FiveM's browser is older than the one this test runs in, so refuse newer CSS by name.
+for (const f of ['style', 'panels', 'kiosk']) { const m = readFileSync(new URL(`../nz-salon/web/css/${f}.css`, import.meta.url), 'utf8').match(/[\s;{](translate|scale|rotate):|:has\(|@container|color-mix|@layer/); if (m) errors.push(`${f}.css uses ${m[0].trim()}, too new for FiveM`); }
+const b = await chromium.launch();
 async function session(size, run) {
   const page = await (await b.newContext({ viewport: size })).newPage();
   page.on('pageerror', (e) => errors.push(e.message)); page.on('dialog', (d) => { errors.push('script injected'); d.dismiss(); });
