@@ -5,7 +5,7 @@ Npc = {}
 --- Points just outside and just inside the entrance, in walking order.
 local function doorway(entering)
     local e = C.layout.entrance
-    local out, inn = Logic.offset(e, 0.0, 1.3), Logic.offset(e, 0.0, -1.3)
+    local out, inn = Logic.offset(e, 0.0, 1.3), Logic.offset(e, 0.0, -1.9)
     out.w, inn.w = nil, nil
     if entering then return out, inn end
     return inn, out

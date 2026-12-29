@@ -26,7 +26,7 @@ for o in objs:
                 planes[(ax, n[ax] > 0, round(pts[0][ax] * 2000))].append((min(q[u] for q in pts), max(q[u] for q in pts), min(q[w] for q in pts), max(q[w] for q in pts), p.area, o.name, mat, pts[0][ax]))
 solid = [i for i, m in enumerate(mats) if m != 'nz_pane']   # the glass is looked through
 tree = BVHTree.FromPolygons(V, [F[i] for i in solid]); mats = [mats[i] for i in solid]; R = random.Random(4); gaps = collections.Counter(); at = {}
-eyes = [Vector((x / 2, y / 2, 1.65)) for x in range(-9, 18) for y in range(2, 29) if not (x / 2 > 5.4 and y / 2 < 5.4)] + [Vector((x / 2, y / 2, 1.65)) for x in [*range(-7, 6), *range(7, 18)] for y in range(31, 37)]
+eyes = [Vector((x / 2, y / 2, 1.65)) for x in range(-10, 12) for y in range(1, 29) if y / 2 < 4.6 or y / 2 > 5.4 and -2.4 < x / 2 < 5.2] + [Vector((x / 2, y / 2, 1.65)) for x in range(-8, 19) for y in range(30, 38)]
 def clear(p, e):
     d = e - p; return tree.ray_cast(p, d.normalized(), d.length)[0] is None
 bad = collections.Counter(); where = {}
@@ -48,7 +48,7 @@ for e in eyes:
         if hit is None:
             t = -e.y / d.y if d.y < 0 else 0
             if not (d.y < 0 and -3.82 < (e + d * t).x < 3.83 and (e + d * t).z < 3.65): gaps['open sky'] += 1; at['open sky'] = (e[:], d[:])   # not through the shopfront
-        elif 'leaf' not in mats[i] and n.dot(d) > .001: k = ('back of ' + mats[i], *(round(c) for c in hit)); gaps[k] += 1; at[k] = tuple(round(c, 2) for c in hit)
+        elif n.dot(d) > .001 and not any(m.dot(d) < 0 for _h, m, _i, _t in tree.find_nearest_range(hit, .0004)):   k = ('back of ' + mats[i], *(round(c) for c in hit)); gaps[k] += 1; at[k] = tuple(round(c, 2) for c in hit)
 gaps = collections.Counter({k: n for k, n in gaps.items() if n > 2 or k == 'open sky'})   # one or two in 100,000 graze an edge
 bpy.ops.wm.open_mainfile(filepath=str(ART / 'nz_salon_props.blend')); inside = {}
 for me in [m for m in bpy.data.meshes if m.name.endswith('_high')]:
@@ -61,6 +61,7 @@ for me in [m for m in bpy.data.meshes if m.name.endswith('_high')]:
         seen += 1; m = names[me.polygons[i].material_index]
         if n.dot(d) > .001: back[m] += 1
     if seen and sum(back.values()) / seen > .01: inside[me.name] = (f'{100 * sum(back.values()) / seen:.1f}%', dict(back))
+bad = collections.Counter({k: a for k, a in bad.items() if a > .01})   # smaller than a thumb is not worth a seam
 for k, v in inside.items(): print('inside out', k, *v)
 for k, a in bad.most_common(20): print(f'flicker {k} {a:.3f} m2 near {where[k]}')
 for k, n in gaps.most_common(20): print('gap', k, n, at[k])

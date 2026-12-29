@@ -207,6 +207,8 @@ function Sim.client(src)
     env.IsPedInAnyVehicle = function() return false end
     env.IsEntityDead = function() return false end
     env.GetVehicleLiveryCount = function() return 0 end
+    env.StartExpensiveSynchronousShapeTestLosProbe = function() return 1 end
+    env.GetShapeTestResult = function() return 2, 0, vec(0, 0, 0), vec(0, 0, 1), 0 end
     env.GetModelDimensions = function() return vec(-1, -4, 0), vec(1, 4, 3) end
     env.GetOffsetFromEntityInWorldCoords = function(e, x, y, z) return Sim.ents[e].p + vec(x, y, z) end
     local function move(e, x, y, z) if Sim.ents[e] then Sim.ents[e].p = vec(x, y, z) end end

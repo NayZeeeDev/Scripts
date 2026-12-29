@@ -24,7 +24,7 @@ local function settle(s, title)
         if s.net and ped ~= 0 and Control(ped) then WalkIn(ped, Route.beds(bed)) end
         s.arrived = true
     end)
-    Svc.goTo(Logic.offset(bed, -0.55, -1.35), ('Meet %s in the treatment room, bed %d'):format(s.name, s.station), 'Backspace twice cancels the service')
+    Svc.goTo(Logic.offset(bed, -0.55, -1.5), ('Meet %s in the treatment room, bed %d'):format(s.name, s.station), 'Backspace twice cancels the service')
     while not s.arrived do Svc.check(); Wait(100) end
     s.poseStation = 'bed'
     Svc.place('bed', bed)

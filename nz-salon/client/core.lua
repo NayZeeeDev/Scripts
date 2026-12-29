@@ -94,7 +94,7 @@ function StopAnim(ped, key) local a = Config.Anims[key]; StopAnimTask(ped, a[1],
 --- Hold a ped in a seated or lying animation at a station.
 function Pose(ped, key, point)
     local o = Config.Pose[key]
-    local p = Logic.offset(point, o[1], o[2], o[3])
+    local p = Logic.offset(point, o[1], o[2], key == 'bed' and SurfaceZ(point, 0.60, 0.40, 1.20) + o[3] or o[3])
     ClearPedTasksImmediately(ped)
     SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, false, false, false)
     SetEntityHeading(ped, point.w + o[4])
@@ -102,7 +102,17 @@ function Pose(ped, key, point)
     Anim(ped, key)
 end
 
+--- Height of whatever stands at a point, measured from the model itself, so the
+--- game's own chairs and beds need no numbers. Falls back when nothing fits.
+function SurfaceZ(p, default, low, high)
+    local ray = StartExpensiveSynchronousShapeTestLosProbe(p.x + 0.0, p.y + 0.0, p.z + high + 0.05, p.x + 0.0, p.y + 0.0, p.z + low, 17, 0, 4)
+    local _, hit, at = GetShapeTestResult(ray)
+    local h = (hit == 1 or hit == true) and at.z - p.z or nil
+    return h and h >= low and h <= high and h or default
+end
+
 function Sit(ped, point, height)
+    height = SurfaceZ(point, height, 0.30, 0.70)
     FreezeEntityPosition(ped, false)
     TaskStartScenarioAtPosition(ped, Config.SeatScenario, point.x + 0.0, point.y + 0.0, point.z + height, point.w + 0.0, -1, true, true)
 end
@@ -122,7 +132,20 @@ function WalkIn(ped, points, still)
             WalkTo(ped, { x = p.x, y = p.y, z = p.z }, 12000, still)
         end
     end
-    if hall then WalkTo(ped, { x = hall.x, y = hall.y, z = hall.z }, 12000, still) end
+    -- The way in is a chain of points. Join it at the nearest, leave it nearest to where you are going.
+    if hall and hall.x then hall = { hall } end
+    if hall and hall[1] then
+        local function nearest(p)
+            local best, at = 1e9, 1
+            for i, h in ipairs(hall) do local d = Logic.dist({ x = p.x, y = p.y, z = h.z }, h); if d < best then best, at = d, i end end
+            return at
+        end
+        local i, j = nearest(GetEntityCoords(ped)), nearest(points[1])
+        for k = i, j, j >= i and 1 or -1 do
+            if still and not still() then return end
+            WalkTo(ped, { x = hall[k].x, y = hall[k].y, z = hall[k].z }, 12000, still)
+        end
+    end
     for i, p in ipairs(points) do
         if still and not still() then return end
         local last = i == #points
@@ -137,7 +160,7 @@ Route = {
     desks = function(p) return { Logic.offset(p, 0.0, 1.45) } end,
     beds = function(p)
         local d = C.layout.suiteDoor
-        return { Logic.offset(d, 0.0, -0.9), Logic.offset(d, 0.0, 0.9), Logic.offset(p, 0.0, 1.25) }
+        return { Logic.offset(d, 0.0, -0.9), Logic.offset(d, 0.0, 0.9), Logic.offset(p, 0.0, 1.45) }
     end,
 }
 

@@ -22,7 +22,18 @@ function S.useProduct(id)
     s.uses = s.uses - 1
     if s.uses == 0 and Logic.products[id].kind ~= 'dye' then s.present = false end  -- empty polishes leave the wall
     save(id); S.pushStock()
+    if s.rack == 0 and s.uses <= Config.Stock.lowAt then S.lowStock(Logic.products[id], s.uses) end
     return true
+end
+
+--- Tells everyone on shift, and the owner wherever they are, that a product is
+--- about to run out with no spare in the stock room.
+function S.lowStock(p, uses)
+    local text = uses == 0 and ('%s has run out and there is no spare. Order more at the desk.') or ('%s is almost empty and there is no spare. Order more at the desk.')
+    local told = {}
+    for src in pairs(S.duty) do told[src] = true end
+    for src, id in pairs(S.ids) do if id == S.owner then told[src] = true end end
+    for src in pairs(told) do S.toast(src, text:format(p.name), 'warn') end
 end
 
 -- Swapping an empty bottle: shelf -> bin -> rack -> shelf --------------------
@@ -146,7 +157,7 @@ local function toKerb(id, items, count)
     S.boxes[#S.boxes + 1] = { id = id, count = count }
     S.orders[id] = { items = items, count = count }
     S.pushBoxes()
-    for src in pairs(S.duty) do S.toast(src, ('Delivery outside: %d bottles.'):format(count), 'good') end
+    for src in pairs(S.duty) do S.toast(src, ('Delivery outside: %d products.'):format(count), 'good') end
 end
 
 S.orders = {}
@@ -175,7 +186,7 @@ RPC.on('stock:order', { near = 'reception' }, function(src, d)
         if n > 0 then items[id] = n; count = count + n; total = total + n * p.price end
     end
     if count == 0 then return nil, 'Your order is empty.' end
-    if count > Config.Stock.maxOrder then return nil, ('One delivery holds %d bottles.'):format(Config.Stock.maxOrder) end
+    if count > Config.Stock.maxOrder then return nil, ('One delivery holds %d products.'):format(Config.Stock.maxOrder) end
     if not Bridge.remove(src, total, 'salon-stock') then return nil, ('You need $%d in the bank.'):format(total) end
     local id = MySQL.insert.await('INSERT INTO nz_salon_orders (items, count) VALUES (?, ?)', { json.encode(items), count })
     if not id then Bridge.add(src, total, 'salon-stock-refund'); return nil, 'The order did not go through. You were not charged.' end

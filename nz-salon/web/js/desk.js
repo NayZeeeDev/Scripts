@@ -114,13 +114,13 @@ const VIEW = {
   },
 
   stock() {
-    const all = [...CFG.dyes.map((d) => ({ ...d, pid: `dye_${d.id}`, cost: CFG.stock.dyePrice, art: Art.lock(d.rgb) })), ...CFG.polishes.map((d) => ({ ...d, pid: `polish_${d.id}`, cost: CFG.stock.polishPrice, art: Art.chip({ shape: 'round', colour: d.rgb }) })), ...CFG.retail.map((d, i) => ({ ...d, pid: `retail_${d.id}`, art: Art.bottle(d.rgb, i) }))];
+    const all = [...CFG.dyes.map((d) => ({ ...d, pid: `dye_${d.id}`, cost: CFG.stock.dyePrice, art: Art.lock(d.rgb) })), ...CFG.polishes.map((d) => ({ ...d, pid: `polish_${d.id}`, cost: CFG.stock.polishPrice, art: Art.chip({ shape: 'round', colour: d.rgb }) })), ...CFG.retail.map((d, i) => ({ ...d, pid: `retail_${d.id}`, art: d.prop ? Art.kit() : Art.bottle(d.rgb, i) }))];
     const count = all.reduce((a, p) => a + (cart[p.pid] || 0), 0), total = all.reduce((a, p) => a + (cart[p.pid] || 0) * p.cost, 0);
     const line = (p) => { const [uses, present, rack] = D.stock[p.pid] || [0, 0, 0], n = cart[p.pid] || 0, add = (k) => { cart[p.pid] = Math.max(0, n + k); render(); };
       return h(`div.ware${!rack && uses < 2 ? '.low' : ''}`, null, h('span.pic', { svg: p.art }), h('div.grow', null, h('b', null, p.name), ticks(uses, present), h('span.sub', null, h('span.num', null, rack), ' in stock room')), D.canOrder && h('div.step', null, h('button', { 'aria-label': `One less ${p.name}`, disabled: !n, onclick: () => add(-1) }, ico('minus')), h('b.num', null, n), h('button', { 'aria-label': `One more ${p.name}`, disabled: count >= CFG.stock.maxOrder, onclick: () => add(1) }, ico('plus')))); };
     const part = (t, cost, a, b) => h('section', null, h('h2', null, t, h('span.num', null, cost)), h('div.goods', null, all.slice(a, b).map(line)));
     return [head('Inventory', `Each bottle has ${CFG.uses} uses. Marks show what is left on the shelf.`), h('div.scroll', null, part('Hair dye', `${money(CFG.stock.dyePrice)} each`, 0, 13), part('Nail polish', `${money(CFG.stock.polishPrice)} each`, 13, 25), part('Take-home', `sells for ${money(Math.min(...CFG.retail.map((r) => r.price)))} to ${money(Math.max(...CFG.retail.map((r) => r.price)))}`, 25)),
-      h('div.bill', null, D.canOrder ? [h('span.soft', null, h('span.num', null, `${count}/${CFG.stock.maxOrder}`), ' bottles'), h('b.num', null, money(total)), h('button.primary', { disabled: !count, onclick: press(async () => { const { res, err } = await rpc('stock:order', { items: Object.fromEntries(Object.entries(cart).filter(([, n]) => n)) }); if (err) toast(err, 'bad'); else { cart = {}; toast(`Ordered ${res.count} bottles. The truck is on its way.`, 'good'); } await refresh(); }) }, 'Order delivery')] : h('span.soft', null, 'Only the owner can order stock.'))];
+      h('div.bill', null, D.canOrder ? [h('span.soft', null, h('span.num', null, `${count}/${CFG.stock.maxOrder}`), ' products'), h('b.num', null, money(total)), h('button.primary', { disabled: !count, onclick: press(async () => { const { res, err } = await rpc('stock:order', { items: Object.fromEntries(Object.entries(cart).filter(([, n]) => n)) }); if (err) toast(err, 'bad'); else { cart = {}; toast(`Ordered ${res.count} products. The truck is on its way.`, 'good'); } await refresh(); }) }, 'Order delivery')] : h('span.soft', null, 'Only the owner can order stock.'))];
   },
 
   team() {
@@ -171,7 +171,7 @@ on.retail = (d) => {
   const close = () => { shut(); post('retail:close'); };
   const draw = (stock) => open(h('div.panel.wall', { 'data-panel': 'retail' }, h('div.head', null, h('div', null, h('h1', null, 'Take-home shelf'), h('p.soft', null, 'Paid from your bank, straight into your inventory.')), closeBtn(close)), h('div.products', null, CFG.retail.map((p, i) => {
     const [uses, present] = stock[`retail_${p.id}`] || [0, 0], n = present ? uses : 0;
-    return h('div.product', null, h('span', { svg: Art.bottle(p.rgb, i) }), h('b', null, p.name), h('span.sub', null, n ? `${n} on the shelf` : 'Sold out'), h('button.primary.small', { disabled: !n, 'aria-label': `Buy ${p.name}`, onclick: press(async () => { const r = await post('retail:buy', { product: `retail_${p.id}` }); if (r.err) toast(r.err, 'bad'); else toast(`${r.name} is in your inventory.`, 'good'); draw(r.stock || stock); }) }, h('span.num', null, money(p.price)))); }))), close);
+    return h('div.product', null, h('span', { svg: p.prop ? Art.kit() : Art.bottle(p.rgb, i) }), h('b', null, p.name), h('span.sub', null, n ? `${n} on the shelf` : 'Sold out'), h('button.primary.small', { disabled: !n, 'aria-label': `Buy ${p.name}`, onclick: press(async () => { const r = await post('retail:buy', { product: `retail_${p.id}` }); if (r.err) toast(r.err, 'bad'); else toast(`${r.name} is in your inventory.`, 'good'); draw(r.stock || stock); }) }, h('span.num', null, money(p.price)))); }))), close);
   draw(d.stock);
 };
 

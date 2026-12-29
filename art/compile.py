@@ -75,7 +75,7 @@ def entity(kind, n, pos, w, extra='', flags=1572864):
     z = math.sin(math.radians(w) / 2) * (1 if kind == 'CMloInstanceDef' else -1)
     return (f'<Item type="{kind}"><archetypeName>{n}</archetypeName><flags value="{flags}"/><guid value="0"/><position {v3(pos)}/><rotation x="0" y="0" z="{f6(z)}" w="{f6(math.cos(math.radians(w) / 2))}"/><scaleXY value="1"/><scaleZ value="1"/><parentIndex value="-1"/>'
             f'<lodDist value="200"/><childLodDist value="0"/><lodLevel>LODTYPES_DEPTH_ORPHANHD</lodLevel><numChildren value="0"/><priorityLevel>PRI_REQUIRED</priorityLevel><extensions/><ambientOcclusionMultiplier value="255"/><artificialAmbientOcclusion value="255"/><tintValue value="0"/>{extra}</Item>')
-TXD = {'int_floor': 'nz_salon_tex_a', 'int_shell': 'nz_salon_tex_a', 'int_joinery': 'nz_salon_tex_b'}   # the rest share c
+TXD = {'int_studio': 'nz_salon_tex_a', 'int_fittings': 'nz_salon_tex_b', 'int_wash': 'nz_salon_tex_d'}   # the rest share c
 for part, room in M['parts']:
     txd = TXD.get(part, 'nz_salon_tex_c')
     n = f'nz_salon_{part}'; high = read(bpy.data.objects[n + '_high']); use(high, txd)
@@ -93,12 +93,14 @@ arch += ('<Item type="CMloArchetypeDef">' + archetype(NAME, lo, hi, (lo + hi) / 
 (tmp / 'nz_salon_props.ytyp.xml').write_text(re.sub(r'(?s)<archetypes>.*</archetypes>', lambda _: f'<archetypes>\n{arch}  </archetypes>', ytyp))
 
 # Collision: triangles whose material carries the room number. That is how the game knows which room you are in.
-keys = sorted({(b['m'], b['r']) for b in M['boxes']}); verts, polys = [], ''
+OWN = json.loads((HERE / 'attached/collision.json').read_text())   # the studio's own, with the openings cut
+keys = sorted({(b['m'], b['r']) for b in M['boxes'] + OWN}); verts, polys = [], ''
 QUADS = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
 for b in M['boxes']:
     (x0, y0, z0), (x1, y1, z1) = b['a'], b['b']; k = len(verts); m = keys.index((b['m'], b['r']))
     verts += [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
     for q in QUADS: polys += ''.join(f'<Triangle m="{m}" v1="{k + a}" v2="{k + c}" v3="{k + d}" f1="0" f2="0" f3="0"/>' for a, c, d in ((q[0], q[1], q[2]), (q[0], q[2], q[3])))
+for t in OWN: k = len(verts); verts += [tuple(p) for p in t['v']]; polys += f'<Triangle m="{keys.index((t["m"], t["r"]))}" v1="{k}" v2="{k + 1}" v3="{k + 2}" f1="0" f2="0" f3="0"/>'
 V = np.array(verts); lo, hi = V.min(0), V.max(0); ctr = (lo + hi) / 2
 glass = lambda m: 'FLAG_SEE_THROUGH' if m == 113 else 'NONE'
 mats = ''.join(f'<Item><Type value="{m}"/><ProceduralID value="0"/><RoomID value="{r}"/><PedDensity value="0"/><Flags>{glass(m)}</Flags><MaterialColourIndex value="0"/><Unk value="0"/></Item>' for m, r in keys)
@@ -136,6 +138,15 @@ rl = lambda r: f"{{ name = '{r['name']}', x0 = {r['lo'][0]:g}, y0 = {r['lo'][1]:
 out += '-- Rooms of the interior, measured from the door\nConfig.MLO.rooms = {\n' + ''.join(f'    {rl(r)},\n' for r in M['rooms'][1:][::-1]) + '}\n'
 cf = HERE.parent / 'nz-salon/config.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
 assert a in t and b in t; cf.write_text(t[:t.index(a) + len(a)] + out + t[t.index(b):])
+# The same numbers as a readable map
+row = lambda n, p: '| {} | {:.3f} | {:.3f} | {:.3f} | {:.2f} |\n'.format(n, *(wp(p)[k] for k in 'xyzw'))
+NAMES = dict(entrance='Shop door', door='Door sign', hall='Client route', reception='Reception', retail='Take-home shelf', chairs='Styling chair', basins='Wash basin', desks='Manicure desk', beds='Treatment bed', suiteDoor='Treatment suite doorway', colourShelf='Colour bar', polishWall='Polish wall', kiosk='Nail machine', booth='Reveal booth', rack='Stock rack', bin='Bin', dock='Vacuum dock', waiting='Waiting seat', dropBox='Delivery drop point', clientSpawn='Walk-ins appear', clientExit='Walk-ins leave', truckSpawn='Truck appears', truckStop='Truck parks', truckExit='Truck leaves')
+md = '# Coordinate map\n\nWritten by `compile.py`. The same values are in `Config.Layout`, which is what the script reads.\n\n| Station | X | Y | Z (floor) | Heading |\n|---|---|---|---|---|\n'
+for k, n in NAMES.items(): md += ''.join(row(f'{n} {i + 1}', p) for i, p in enumerate(L[k])) if isinstance(L[k], list) else row(n, L[k])
+md += '\n## Shelf slots\n\n| Slot | X | Y | Z | Heading |\n|---|---|---|---|---|\n' + ''.join(row(f'{k.capitalize()} {i + 1}', p) for k, v in L['slots'].items() for i, p in enumerate(v))
+md += '\n## Cameras\n\n| Camera | Position | Looks at |\n|---|---|---|\n' + ''.join('| {} | {:.3f}, {:.3f}, {:.3f} | {:.3f}, {:.3f}, {:.3f} |\n'.format(k.capitalize(), *world(*v['pos']), *world(*v['look'])) for k, v in L['cameras'].items())
+md += '\nThe manicure, basin, haircut, lash and facial cameras follow the client\'s hands or head, so they have no fixed position.\n\n## Rooms and portals\n\n| Room | Size (m) | Portals |\n|---|---|---|\n' + ''.join('| `{}` | {:.1f} x {:.1f} x {:.1f} | {} |\n'.format(r['name'], *(r['hi'][k] - r['lo'][k] for k in range(3)), sum(i in (p['a'], p['b']) for p in M['portals'])) for i, r in enumerate(M['rooms']))
+(HERE / 'COORDINATES.md').write_text(md)
 for d, names in DICTS.items():
     ytd, total = '', 0
     for n in sorted(names):
@@ -149,7 +160,6 @@ for f in OUT.rglob('nz_salon_*'):
     if f.is_file(): f.unlink()
 # The attached MLO's own map files (shopfront opening, collision and occlusion around it)
 own = HERE / 'attached'; dst = OUT / 'attached'
-if own.is_dir(): shutil.copytree(own, dst, dirs_exist_ok=True); print('copied', len(list(own.iterdir())), 'files from the attached MLO')
-else: print('NOTE: art/attached is missing, so the shopfront will not be open in the map')
+mapfiles = [f for f in own.iterdir() if f.suffix in ('.ybn', '.ymap', '.ydr')]; dst.mkdir(exist_ok=True); [shutil.copy(f, dst) for f in mapfiles]; print('copied', len(mapfiles), 'map files of the original studio')
 r = subprocess.run(['dotnet', 'run', '-c', 'Release', '--project', str(HERE / 'cwbuild'), '--', str(tmp), str(TEX), str(OUT)])
 shutil.rmtree(tmp); sys.exit(r.returncode)

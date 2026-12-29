@@ -49,12 +49,16 @@ function Haircut.run(s)
     Hair.preview(ped, hair, s.rgb)
     Haircut.view(ped)
     Anim(PlayerPedId(), 'cut')
-    Stage.setTool('scissors')
+    local inHand = 'scissors'
+    Stage.setTool(inHand)
     Svc.hud({ step = 1, steps = 1, title = 'Cut each section to length', hint = 'Click to snip at the blade line. Enter when you are done', bars = { len = hair, target = cut.len }, strip = false })
     Svc.loop(function()
         local section, len, p, f = Haircut.aim(ped)
         if p then Stage.moveTool(p + f.back * 0.03, vector3(0.0, 0.0, f and C.layout.chairs[s.station].w or 0.0)) end
         local cuts = section and len and len >= Config.Hair.minLength and hair[section] - len >= 0.3
+        -- Thinning shears for the last few centimetres of a section
+        local tool = section and hair[section] - cut.len[section] <= 4 and 'thinning_shears' or 'scissors'
+        if tool ~= inHand and p then inHand = tool; Stage.setTool(tool) end
         if section and len and len > 0 then
             local a, b = Hair.SPLIT[section][1], Hair.SPLIT[section][2]
             local d = len * Config.Hair.metresPerCm

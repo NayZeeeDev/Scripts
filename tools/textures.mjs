@@ -37,7 +37,7 @@ await p.screenshot({ path: `${art}truck_livery_template.png` });
 mkdirSync(`${art}items`, { recursive: true });
 const cfg = JSON.parse(readFileSync(new URL('../tests/ui-config.json', import.meta.url)));
 for (const [i, r] of cfg.retail.entries()) {
-  const svg = (await p.evaluate(([c, k]) => Art.bottle(c, k), [r.rgb, i])).replace('<svg ', '<svg width="128" height="128" ');
+  const svg = (await p.evaluate(([c, k, kit]) => (kit ? Art.kit() : Art.bottle(c, k)), [r.rgb, i, !!r.prop])).replace('<svg ', '<svg width="128" height="128" ');
   await shot(svg, 128, 128, `../../../art/items/${r.item}.png`);
 }
 await b.close();

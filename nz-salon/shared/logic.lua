@@ -37,7 +37,7 @@ for i, d in ipairs(Config.Polishes) do
 end
 
 for i, d in ipairs(Config.Retail) do
-    local p = { id = 'retail_' .. d.id, ref = d.id, kind = 'retail', name = d.name, rgb = d.rgb, slot = i, price = d.cost, sell = d.price, item = d.item }
+    local p = { id = 'retail_' .. d.id, ref = d.id, kind = 'retail', name = d.name, rgb = d.rgb, slot = i, price = d.cost, sell = d.price, item = d.item, prop = d.prop }
     Logic.products[p.id] = p; Logic.productList[#Logic.productList + 1] = p
 end
 

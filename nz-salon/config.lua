@@ -13,7 +13,9 @@ Config.Blip = { enabled = true, sprite = 71, colour = 30, scale = 0.8 }
 Config.Keys = { use = 'E', alt = 'G', back = 'F' }
 
 --[[ THE INTERIOR ------------------------------------------------------------
-    The attached nail studio, redesigned and extended inside the same building.
+    The attached nail studio, reworked in place: its own walls, floor, ceiling,
+    slat screens, cabinets, desks, couches, collision and portals, with new
+    materials and lighting and three added rooms behind its back wall.
     x, y, z is the middle of the shop door at floor level, w the heading of the
     room's own Y axis. The shopfront is cut into the map here, so these stay put.
 
@@ -34,39 +36,43 @@ Config.MLO = {
 Config.Layout = {
     entrance = { x = 224.977, y = -1540.006, z = 28.288, w = 307.98 },
     door = { x = 223.501, y = -1538.685, z = 29.909, w = 307.98 },
-    hall = { x = 217.180, y = -1542.288, z = 28.288, w = 127.98 },
-    reception = { x = 220.869, y = -1542.707, z = 28.288, w = 127.98 },
-    retail = { x = 226.592, y = -1545.812, z = 28.288, w = 37.98 },
+    hall = {
+        { x = 221.522, y = -1542.324, z = 28.288, w = 127.98 },
+        { x = 217.633, y = -1544.980, z = 28.288, w = 127.98 },
+        { x = 213.926, y = -1546.732, z = 28.288, w = 127.98 },
+    },
+    reception = { x = 224.484, y = -1546.037, z = 28.288, w = 217.98 },
+    retail = { x = 225.453, y = -1545.978, z = 28.288, w = 37.98 },
     chairs = {
-        { x = 222.043, y = -1546.485, z = 28.288, w = 217.98 },
-        { x = 220.309, y = -1547.838, z = 28.288, w = 217.98 },
-        { x = 218.575, y = -1549.192, z = 28.288, w = 217.98 },
+        { x = 216.492, y = -1542.382, z = 28.288, w = 37.98 },
+        { x = 214.915, y = -1543.612, z = 28.288, w = 37.98 },
+        { x = 213.339, y = -1544.843, z = 28.288, w = 37.98 },
     },
     basins = {
-        { x = 217.196, y = -1550.840, z = 28.288, w = 307.98 },
-        { x = 215.965, y = -1549.263, z = 28.288, w = 307.98 },
+        { x = 210.251, y = -1549.094, z = 28.288, w = 307.98 },
+        { x = 209.389, y = -1547.991, z = 28.288, w = 307.98 },
     },
     desks = {
-        { x = 212.743, y = -1540.424, z = 28.288, w = 217.98 },
-        { x = 210.930, y = -1541.840, z = 28.288, w = 217.98 },
+        { x = 219.801, y = -1546.084, z = 28.288, w = 127.98 },
+        { x = 216.960, y = -1548.303, z = 28.288, w = 127.98 },
     },
     beds = {
-        { x = 213.226, y = -1552.417, z = 28.288, w = 307.98 },
-        { x = 210.580, y = -1549.028, z = 28.288, w = 307.98 },
+        { x = 213.349, y = -1552.575, z = 28.288, w = 307.98 },
+        { x = 212.026, y = -1550.880, z = 28.288, w = 307.98 },
     },
-    suiteDoor = { x = 213.368, y = -1548.894, z = 28.288, w = 127.98 },
-    colourShelf = { x = 212.225, y = -1547.299, z = 28.288, w = 307.98 },
-    polishWall = { x = 210.489, y = -1539.406, z = 28.288, w = 217.98 },
-    kiosk = { x = 224.046, y = -1546.126, z = 28.288, w = 307.98 },
-    booth = { x = 214.614, y = -1537.377, z = 28.288, w = 217.98 },
-    rack = { x = 206.153, y = -1546.331, z = 28.288, w = 307.98 },
-    bin = { x = 205.525, y = -1545.235, z = 28.288, w = 307.98 },
-    dock = { x = 207.218, y = -1548.037, z = 28.288, w = 307.98 },
+    suiteDoor = { x = 214.439, y = -1549.681, z = 28.288, w = 127.98 },
+    colourShelf = { x = 213.570, y = -1548.405, z = 28.288, w = 307.98 },
+    polishWall = { x = 219.023, y = -1547.979, z = 28.288, w = 37.98 },
+    kiosk = { x = 221.649, y = -1545.574, z = 28.288, w = 37.98 },
+    booth = { x = 217.660, y = -1540.709, z = 28.288, w = 217.98 },
+    rack = { x = 205.970, y = -1545.967, z = 28.288, w = 307.98 },
+    bin = { x = 205.209, y = -1544.911, z = 28.288, w = 307.98 },
+    dock = { x = 206.603, y = -1547.249, z = 28.288, w = 307.98 },
     waiting = {
-        { x = 220.970, y = -1536.385, z = 28.288, w = 217.98 },
-        { x = 220.182, y = -1537.001, z = 28.288, w = 217.98 },
-        { x = 219.394, y = -1537.616, z = 28.288, w = 217.98 },
-        { x = 218.606, y = -1538.232, z = 28.288, w = 217.98 },
+        { x = 218.755, y = -1538.115, z = 28.288, w = 217.98 },
+        { x = 219.354, y = -1537.647, z = 28.288, w = 217.98 },
+        { x = 221.802, y = -1537.207, z = 28.288, w = 127.98 },
+        { x = 222.270, y = -1537.806, z = 28.288, w = 127.98 },
     },
     dropBox = { x = 224.230, y = -1536.530, z = 28.328, w = 127.98 },
     clientSpawn = { x = 240.775, y = -1538.709, z = 28.288, w = 92.98 },
@@ -77,88 +83,92 @@ Config.Layout = {
     -- where each bottle stands, in the order of Config.Dyes, Config.Polishes and Config.Retail
     slots = {
         dye = {
-            { x = 212.536, y = -1547.551, z = 29.709, w = 307.98 },
-            { x = 212.456, y = -1547.449, z = 29.709, w = 307.98 },
-            { x = 212.376, y = -1547.347, z = 29.709, w = 307.98 },
-            { x = 212.296, y = -1547.244, z = 29.709, w = 307.98 },
-            { x = 212.216, y = -1547.142, z = 29.709, w = 307.98 },
-            { x = 212.136, y = -1547.039, z = 29.709, w = 307.98 },
-            { x = 212.056, y = -1546.937, z = 29.709, w = 307.98 },
-            { x = 212.496, y = -1547.500, z = 29.389, w = 307.98 },
-            { x = 212.416, y = -1547.398, z = 29.389, w = 307.98 },
-            { x = 212.336, y = -1547.295, z = 29.389, w = 307.98 },
-            { x = 212.256, y = -1547.193, z = 29.389, w = 307.98 },
-            { x = 212.176, y = -1547.090, z = 29.389, w = 307.98 },
-            { x = 212.096, y = -1546.988, z = 29.389, w = 307.98 },
+            { x = 213.881, y = -1548.658, z = 29.709, w = 307.98 },
+            { x = 213.801, y = -1548.555, z = 29.709, w = 307.98 },
+            { x = 213.721, y = -1548.453, z = 29.709, w = 307.98 },
+            { x = 213.641, y = -1548.350, z = 29.709, w = 307.98 },
+            { x = 213.561, y = -1548.248, z = 29.709, w = 307.98 },
+            { x = 213.481, y = -1548.145, z = 29.709, w = 307.98 },
+            { x = 213.401, y = -1548.043, z = 29.709, w = 307.98 },
+            { x = 213.841, y = -1548.606, z = 29.389, w = 307.98 },
+            { x = 213.761, y = -1548.504, z = 29.389, w = 307.98 },
+            { x = 213.681, y = -1548.401, z = 29.389, w = 307.98 },
+            { x = 213.601, y = -1548.299, z = 29.389, w = 307.98 },
+            { x = 213.521, y = -1548.196, z = 29.389, w = 307.98 },
+            { x = 213.441, y = -1548.094, z = 29.389, w = 307.98 },
         },
         polish = {
-            { x = 210.288, y = -1539.677, z = 29.709, w = 217.98 },
-            { x = 210.391, y = -1539.597, z = 29.709, w = 217.98 },
-            { x = 210.493, y = -1539.517, z = 29.709, w = 217.98 },
-            { x = 210.596, y = -1539.437, z = 29.709, w = 217.98 },
-            { x = 210.698, y = -1539.357, z = 29.709, w = 217.98 },
-            { x = 210.800, y = -1539.277, z = 29.709, w = 217.98 },
-            { x = 210.288, y = -1539.677, z = 29.389, w = 217.98 },
-            { x = 210.391, y = -1539.597, z = 29.389, w = 217.98 },
-            { x = 210.493, y = -1539.517, z = 29.389, w = 217.98 },
-            { x = 210.596, y = -1539.437, z = 29.389, w = 217.98 },
-            { x = 210.698, y = -1539.357, z = 29.389, w = 217.98 },
-            { x = 210.800, y = -1539.277, z = 29.389, w = 217.98 },
+            { x = 219.224, y = -1547.709, z = 29.709, w = 37.98 },
+            { x = 219.121, y = -1547.789, z = 29.709, w = 37.98 },
+            { x = 219.019, y = -1547.869, z = 29.709, w = 37.98 },
+            { x = 218.916, y = -1547.949, z = 29.709, w = 37.98 },
+            { x = 218.814, y = -1548.029, z = 29.709, w = 37.98 },
+            { x = 218.712, y = -1548.109, z = 29.709, w = 37.98 },
+            { x = 219.224, y = -1547.709, z = 29.389, w = 37.98 },
+            { x = 219.121, y = -1547.789, z = 29.389, w = 37.98 },
+            { x = 219.019, y = -1547.869, z = 29.389, w = 37.98 },
+            { x = 218.916, y = -1547.949, z = 29.389, w = 37.98 },
+            { x = 218.814, y = -1548.029, z = 29.389, w = 37.98 },
+            { x = 218.712, y = -1548.109, z = 29.389, w = 37.98 },
         },
         retail = {
-            { x = 226.825, y = -1545.427, z = 29.773, w = 37.98 },
-            { x = 226.494, y = -1545.686, z = 29.773, w = 37.98 },
-            { x = 226.163, y = -1545.944, z = 29.773, w = 37.98 },
-            { x = 226.825, y = -1545.427, z = 29.354, w = 37.98 },
-            { x = 226.494, y = -1545.686, z = 29.354, w = 37.98 },
-            { x = 226.163, y = -1545.944, z = 29.354, w = 37.98 },
+            { x = 226.000, y = -1545.996, z = 29.960, w = 37.98 },
+            { x = 225.669, y = -1546.254, z = 29.960, w = 37.98 },
+            { x = 225.338, y = -1546.512, z = 29.960, w = 37.98 },
+            { x = 226.000, y = -1545.996, z = 29.421, w = 37.98 },
+            { x = 225.669, y = -1546.254, z = 29.421, w = 37.98 },
+            { x = 225.338, y = -1546.512, z = 29.421, w = 37.98 },
         },
     },
     cameras = {
-        colour = { pos = { x = 213.214, y = -1546.210, z = 29.838 }, look = { x = 212.225, y = -1547.299, z = 29.468 } },
-        booth = { pos = { x = 215.611, y = -1538.654, z = 29.808 }, look = { x = 214.614, y = -1537.377, z = 29.738 } },
-        kiosk = { pos = { x = 225.015, y = -1546.067, z = 29.889 }, look = { x = 224.243, y = -1545.972, z = 29.288 } },
+        colour = { pos = { x = 214.559, y = -1547.316, z = 29.838 }, look = { x = 213.570, y = -1548.405, z = 29.468 } },
+        booth = { pos = { x = 218.657, y = -1541.985, z = 29.808 }, look = { x = 217.660, y = -1540.709, z = 29.738 } },
+        kiosk = { pos = { x = 221.590, y = -1544.605, z = 29.889 }, look = { x = 221.495, y = -1545.377, z = 29.288 } },
     },
 }
 -- Rooms of the interior, measured from the door
 Config.MLO.rooms = {
-    { name = 'salon_stock', x0 = 3.15, y0 = 14.675, x1 = 9.4, y1 = 19 },
-    { name = 'salon_suite', x0 = -4.2, y0 = 14.675, x1 = 3.15, y1 = 19 },
-    { name = 'salon_floor', x0 = -5.58, y0 = 0, x1 = 9.4, y1 = 14.675 },
+    { name = 'salon_wash', x0 = 0.65, y0 = 14.31, x1 = 4.65, y1 = 19 },
+    { name = 'salon_stock', x0 = 4.65, y0 = 14.31, x1 = 9.4, y1 = 19 },
+    { name = 'salon_suite', x0 = -4.2, y0 = 14.31, x1 = 0.65, y1 = 19 },
+    { name = 'salon_floor', x0 = -5.58, y0 = 0, x1 = 5.87, y1 = 14.31 },
 }
 -- <<< end of generated layout
 
 -- With another MLO the script places the furniture itself. Set a piece to false if
 -- that MLO already has it built in, e.g. styling_chair = false.
--- Names: styling_chair, basin, nail_desk, nail_chair, reception, rack, bin, dock,
--- kiosk, lounge_seat, colour_shelf, polish_shelf.
+-- Names: styling_chair, basin, nail_desk, nail_chair, stool, reception, bed, rack,
+-- bin, dock, kiosk, lounge_seat, ring_light, colour_shelf, polish_shelf, retail_shelf.
 Config.Furniture = {}
 
 Config.Radius = { props = 45.0, salon = 30.0, draw = 14.0, use = 1.6 }
 
 --[[ PROPS -------------------------------------------------------------------
-    model    : custom prop in stream/. Coloured props have one model per colour,
+    Furniture is the game's own. Hand tools, bottles and the few pieces the game
+    has no loose version of (basin, nail machine, ring light, vacuum) are custom.
+    model    : prop to use; nz_salon_* are in stream/. Coloured props have one model per colour,
                numbered from 00 in the order of Config.Dyes, Polishes or Hair.natural
     fallback : native models tried in order until one exists on the client
     Run /salonprops in game to see which model each entry resolves to.
 --------------------------------------------------------------------------- ]]
 Config.Props = {
     door_sign      = { model = 'nz_salon_sign' },       -- drawn with a texture when the prop is missing
-    styling_chair  = { model = 'nz_salon_chair',        fallback = { 'v_serv_bs_barbchair5', 'v_serv_bs_barbchair', 'prop_off_chair_01' } },
+    styling_chair  = { model = 'v_ilev_hd_chair',       fallback = { 'v_serv_bs_barbchair5', 'prop_off_chair_01' } },   -- the Bob Mulet salon chair
     basin          = { model = 'nz_salon_basin',        fallback = { 'v_serv_bs_barbchair3', 'v_serv_bs_barbchair', 'prop_off_chair_01' } },
-    nail_desk      = { model = 'nz_salon_nail_desk',    fallback = { 'prop_table_04', 'prop_table_03' } },
-    nail_chair     = { model = 'nz_salon_stool',        fallback = { 'prop_off_chair_01', 'prop_chair_01a' } },
-    reception      = { model = 'nz_salon_reception',    fallback = { 'prop_table_04', 'prop_table_03' } },
+    nail_desk      = { model = 'prop_table_04',         fallback = { 'prop_table_03' } },
+    nail_chair     = { model = 'apa_mp_h_din_chair_04', fallback = { 'prop_off_chair_01', 'prop_chair_01a' } },
+    stool          = { model = 'v_ret_ta_stool',        fallback = { 'prop_off_chair_01', 'prop_chair_01a' } },
+    reception      = { model = 'prop_table_04',         fallback = { 'prop_table_03' } },
     colour_shelf   = { model = 'nz_salon_shelf' },      -- fallback bottles hang at the same heights
     polish_shelf   = { model = 'nz_salon_shelf' },
     retail_shelf   = { model = 'nz_salon_shelf' },
-    bed            = { model = 'nz_salon_bed',          fallback = { 'v_med_bed1', 'v_med_emptybed' } },
+    bed            = { model = 'v_med_emptybed',        fallback = { 'v_med_bed1' } },
     ring_light     = { model = 'nz_salon_ring_light',   fallback = { 'prop_kino_light_02', 'prop_worklight_03b' } },
-    rack           = { model = 'nz_salon_rack',         fallback = { 'prop_shelves_02', 'prop_shelves_01', 'prop_toolchest_05' } },
-    bin            = { model = 'nz_salon_bin',          fallback = { 'prop_cs_bin_02', 'prop_bin_10a' } },
+    rack           = { model = 'prop_shelves_02',       fallback = { 'prop_shelves_01', 'prop_toolchest_05' } },
+    bin            = { model = 'prop_cs_bin_02',        fallback = { 'prop_bin_10a' } },
     dock           = { model = 'nz_salon_vac_dock' },
     kiosk          = { model = 'nz_salon_kiosk',        fallback = { 'prop_atm_01' } },
-    lounge_seat    = { model = 'nz_salon_lounge',       fallback = { 'prop_off_chair_01', 'prop_chair_01a' } },
+    lounge_seat    = { model = 'apa_mp_h_din_chair_04', fallback = { 'prop_off_chair_01', 'prop_chair_01a' } },
 
     efile          = { model = 'nz_salon_efile',        fallback = { 'v_serv_bs_clippers', 'prop_pencil_01' } },
     glue           = { model = 'nz_salon_glue',         fallback = { 'prop_cs_pills' } },
@@ -175,6 +185,7 @@ Config.Props = {
     whisk          = { model = 'nz_salon_whisk',        fallback = { 'prop_whisk', 'prop_paint_brush01' } },
     tint_brush     = { model = 'nz_salon_tint_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
     scissors       = { model = 'nz_salon_scissors',     fallback = { 'p_cs_scissors_s', 'v_serv_bs_scissors' } },
+    thinning_shears = { model = 'nz_salon_thinning_shears', fallback = { 'v_serv_bs_scissors', 'p_cs_scissors_s' } },
 
     blow_dryer     = { model = 'nz_salon_blow_dryer',   fallback = { 'prop_tool_drill' } },
     round_brush    = { model = 'nz_salon_round_brush',  fallback = { 'prop_paint_brush01' } },
@@ -185,7 +196,8 @@ Config.Props = {
     cuticle_oil    = { model = 'nz_salon_cuticle_oil',  fallback = { 'prop_cs_pills' } },
     steamer        = { model = 'nz_salon_steamer',      fallback = { 'prop_cs_spray_can' } },
     mask_brush     = { model = 'nz_salon_mask_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
-    retail_product = { model = 'nz_salon_retail_%02d',  colours = 6, fallback = { 'prop_toilet_shamp_01', 'prop_toilet_shamp_02' } },
+    retail_product = { model = 'nz_salon_retail_%02d',  colours = 6, fallback = { 'v_ret_hd_prod2_', 'v_ret_hd_prod4_' } },
+    file_kit       = { model = 'nz_salon_file_kit',     fallback = { 'prop_cs_nail_file' } },
 
     hair_floor     = { model = 'nz_salon_hair_floor_%02d', colours = 6 }, -- drawn as tinted decals when missing
     hair_seat      = { model = 'nz_salon_hair_seat_%02d', colours = 6 },
@@ -215,6 +227,7 @@ Config.Attach = {
     whisk         = { bone = 28422, custom = { 0.0, 0.0, 0.0,   180.0, 0.0, 0.0 },    native = { 0.0, 0.0, 0.0, 180.0, 0.0, 0.0 } },
     tint_brush    = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
     scissors      = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
+    thinning_shears = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
     blow_dryer    = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 } },
     round_brush   = { bone = 60309, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
     flat_iron     = { bone = 28422, custom = { 0.0, 0.0, 0.0,   0.0, 0.0, 0.0 },      native = { 0.0, 0.0, 0.0, 90.0, 0.0, 0.0 } },
@@ -254,7 +267,7 @@ Config.Pose = {
     hands = { 0.0, 0.0, 0.50, 0.0 },   -- client at the nail table
     work  = { 0.0, 0.0, 0.50, 0.0 },   -- stylist at the nail table
     lie   = { 0.0, 0.0, 0.62, 180.0 }, -- client at the wash basin, head over the bowl
-    bed   = { 0.0, 0.0, 0.66, 180.0 }, -- client on a treatment bed, head at the stylist's end
+    bed   = { 0.0, 0.0, 0.06, 180.0 }, -- client on a treatment bed, head at the stylist's end; height above the mattress, which is measured
 }
 
 Config.SeatScenario = 'PROP_HUMAN_SEAT_CHAIR_MP_PLAYER'
@@ -330,9 +343,9 @@ Config.Retail = {
     { id = 'shampoo',     name = 'Gloss Shampoo',  rgb = { 36, 128, 122 }, cost = 14, price = 38, item = 'salon_shampoo' },
     { id = 'conditioner', name = 'Repair Mask',    rgb = { 214, 160, 120 }, cost = 16, price = 42, item = 'salon_mask' },
     { id = 'hair_oil',    name = 'Argan Hair Oil', rgb = { 226, 190, 96 }, cost = 20, price = 55, item = 'salon_hair_oil' },
-    { id = 'cuticle_oil', name = 'Cuticle Oil',    rgb = { 190, 92, 110 }, cost = 9,  price = 24, item = 'salon_cuticle_oil' },
+    { id = 'cuticle_serum', name = 'Cuticle Serum', rgb = { 190, 92, 110 }, cost = 9, price = 24, item = 'salon_cuticle_serum' },
     { id = 'lash_serum',  name = 'Lash Serum',     rgb = { 88, 96, 150 }, cost = 24, price = 68, item = 'salon_lash_serum' },
-    { id = 'face_mist',   name = 'Calming Mist',   rgb = { 150, 186, 160 }, cost = 12, price = 32, item = 'salon_face_mist' },
+    { id = 'file_kit',    name = 'Nail File Kit',  rgb = { 8, 175, 162 }, cost = 12, price = 32, item = 'salon_file_kit', prop = 'file_kit' },
 }
 Config.RetailSale = { stylistShare = 0.10, npcChance = 0.35, npcFrom = 75 }  -- a walk-in buys after a score of npcFrom or more
 
@@ -340,7 +353,8 @@ Config.Stock = {
     dyePrice = 45, polishPrice = 25,
     emergencyMultiplier = 2.0,      -- mid-service bottle, straight onto the shelf
     startRack = 1,                  -- spare bottles of each on a new database
-    maxOrder = 60,                  -- bottles per order
+    maxOrder = 60,                  -- products per order
+    lowAt = 1,                      -- warn staff at this many uses left when the stock room has no spare
     truck = 'benson', courier = 's_m_m_postal_01',
     plate = 'SALON', livery = 0,
     travelTimeout = 120,            -- box is on the kerb after this long, whatever the truck did

@@ -2,7 +2,7 @@
 local LABELS = {
     { 'entrance', 'Entrance: middle of the doorway, facing the street' },
     { 'door', 'Door sign: where it hangs, facing the street', eye = true },
-    { 'hall', 'Open floor in the middle of the room, for clients to walk through' },
+    { 'hall', 'The way in for clients: open floor, from the door inwards', many = true },
     { 'reception', 'Reception: where people stand to use the desk, back to the counter' },
     { 'chairs', 'Styling chairs: facing the way the client faces', many = true },
     { 'basins', 'Wash basins: head end, facing the way the client faces', many = true },

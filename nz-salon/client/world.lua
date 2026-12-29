@@ -2,23 +2,25 @@
 -- and only exist near the salon; the drawing loop only runs within a few metres.
 World = { objects = {}, bottles = {}, near = false }
 
+-- Only for an interior of your own; the salon's interior brings its furniture with it.
+-- The game's seats and beds face local -Y, so they stand turned round.
 local FURNITURE = {   -- layout key, prop, offset { right, forward, up, heading }
-    { 'chairs', 'styling_chair', { 0, 0, 0, 0 } },
+    { 'chairs', 'styling_chair', { 0, 0, 0, 180 } },
     { 'basins', 'basin', { 0, 0, 0, 0 } },
     { 'desks', 'nail_desk', { 0, 0, 0, 0 } },
-    { 'desks', 'nail_chair', { 0, 0.72, 0, 180 } },
-    { 'desks', 'nail_chair', { 0, -0.72, 0, 0 } },
+    { 'desks', 'nail_chair', { 0, 0.74, 0, 0 } },
+    { 'desks', 'stool', { 0, -0.74, 0, 180 } },
     { 'reception', 'reception', { 0, 0.75, 0, 180 } },
     { 'rack', 'rack', { 0, 0, 0, 0 } },
     { 'bin', 'bin', { 0, 0, 0, 0 } },
     { 'dock', 'dock', { 0, 0, 0, 0 } },
     { 'kiosk', 'kiosk', { 0, 0, 0, 0 } },
-    { 'waiting', 'lounge_seat', { 0, 0, 0, 0 } },
+    { 'waiting', 'lounge_seat', { 0, 0, 0, 180 } },
     { 'colourShelf', 'colour_shelf', { 0, 0, 1.15, 0 } },
     { 'polishWall', 'polish_shelf', { 0, 0, 1.15, 0 } },
     { 'retail', 'retail_shelf', { 0, 0, 1.15, 0 } },
-    { 'beds', 'bed', { 0, 0, 0, 0 } },
-    { 'beds', 'nail_chair', { 0, -1.38, 0, 0 } },
+    { 'beds', 'bed', { 0, 0, 0, 180 } },
+    { 'beds', 'stool', { 0.25, -1.48, 0, 0 } },
     { 'booth', 'ring_light', { 0, 1.75, 0, 180 } },
 }
 
@@ -66,7 +68,7 @@ function World.syncBottles()
             if b and b.o then DeleteEntity(b.o) end
             local at, o = World.slot(p.kind, p.slot), nil
             if level >= 0 then
-                o = Props.spawn(MODEL[p.kind], at, at.w, p.slot - 1, p.kind == 'dye' and level or nil)
+                o = Props.spawn(p.prop or MODEL[p.kind], at, at.w, p.slot - 1, p.kind == 'dye' and level or nil)
                 if o then FreezeEntityPosition(o, true) end
             end
             World.bottles[p.id] = { o = o, level = level, at = at, p = p }
@@ -221,7 +223,7 @@ Interact.add(function()
     if carry then
         local p = carry.product and Logic.products[carry.product]
         if carry.kind == 'box' then
-            out[#out + 1] = { p = L.rack, r = 2.2, tag = 'Delivery', title = ('Put away the box, %d bottles'):format(carry.count), use = function()
+            out[#out + 1] = { p = L.rack, r = 2.2, tag = 'Delivery', title = ('Put away the box (%d products)'):format(carry.count), use = function()
                 Anim(PlayerPedId(), 'putdown', true)
                 if Call('box:store') then Toast('Stock room filled.', 'good') end
             end }

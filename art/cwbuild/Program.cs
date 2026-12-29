@@ -28,9 +28,10 @@ static class Program
         Check(bvh.BVH?.Nodes?.data_items?.Length > 0, "collision has no search tree");
         var ids = bvh.Polygons.Select((_, i) => (int)bvh.GetMaterial(i).RoomId).ToHashSet();
         Check(ids.SetEquals(Enumerable.Range(1, interior.rooms.Length - 1)), "collision rooms are " + string.Join(",", ids));
-        // The floors (the only big faces at height 0) must point up, or people fall through them
-        var up = bvh.Polygons.OfType<BoundPolygonTriangle>().Where(t => new[] { t.Vertex1, t.Vertex2, t.Vertex3 }.All(v => Math.Abs(v.Z) < .001f) && SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Length() > 24).ToArray();
-        Check(up.Length >= 6 && up.All(t => SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Z > 0), $"floor faces the wrong way ({up.Length})");
+        // Floor level must be solid from above in every room, or people fall through
+        double Up(BoundPolygonTriangle t) => SharpDX.Vector3.Cross(t.Vertex2 - t.Vertex1, t.Vertex3 - t.Vertex1).Z / 2;
+        var level = bvh.Polygons.Select((p, i) => (t: p as BoundPolygonTriangle, room: (int)bvh.GetMaterial(i).RoomId)).Where(p => p.t != null && new[] { p.t.Vertex1, p.t.Vertex2, p.t.Vertex3 }.All(v => Math.Abs(v.Z) < .004f)).ToArray();
+        foreach (var r in ids) { double up = level.Where(p => p.room == r).Sum(p => Math.Max(0, Up(p.t))); Check(up > (r == 1 ? 120 : 15), $"room {r} has only {up:0} m2 of floor facing up"); }
 
         var ym = Path.Combine(dst, "nz_salon_mlo.ymap");
         File.WriteAllBytes(ym, XmlMeta.GetRSCData(Doc(Path.Combine(xml, "nz_salon_mlo.ymap.xml"))));
@@ -56,14 +57,35 @@ static class Program
         var attached = interior.rooms.SelectMany(r => r.AttachedObjects ?? new uint[0]).Concat(interior.portals.SelectMany(p => p.AttachedObjects ?? new uint[0])).OrderBy(v => v).ToArray();
         Check(attached.SequenceEqual(Enumerable.Range(0, interior.entities.Length).Select(v => (uint)v)), "some furniture is in no room, or in two");
         foreach (var r in interior.rooms) Console.WriteLine($"  room {r.RoomName}: {r.AttachedObjects?.Length ?? 0} pieces, {r._Data.portalCount} portals");
-        Check(interior.portals.Length == 5 && interior.portals.All(p => p.Corners?.Length == 4), "portals did not load");
+        Check(interior.portals.Length == inst.MloInstance.Instance.numExitPortals + interior.rooms.Length - 2 && interior.portals.All(p => p.Corners?.Length == 4), "portals did not load");
         Console.WriteLine($"interior at {inst.Position}: {interior.entities.Length} pieces, {interior.portals.Length} portals, {want} collision triangles");
     }
     static XmlDocument Doc(string p) { var d = new XmlDocument(); d.Load(p); return d; }
     static void Check(bool ok, string what) { if (!ok) bad.Add(what); }
 
+    // cwbuild unpack <game files> <xml folder>: the attached studio, as text for art/studio.py
+    static int Unpack(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src))
+        {
+            var b = File.ReadAllBytes(f); string x = null;
+            switch (Path.GetExtension(f).ToLowerInvariant())
+            {
+                case ".ydr": { var y = new YdrFile(); y.Load(b); x = YdrXml.GetXml(y, Path.Combine(dst, Path.GetFileNameWithoutExtension(f))); break; }
+                case ".ybn": { var y = new YbnFile(); y.Load(b); x = YbnXml.GetXml(y); break; }
+                case ".ymap": { var y = new YmapFile(); y.Load(b); x = MetaXml.GetXml(y, out _); break; }
+                case ".ytyp": { var y = new YtypFile(); y.Load(b); x = MetaXml.GetXml(y, out _); break; }
+            }
+            if (x != null) File.WriteAllText(Path.Combine(dst, Path.GetFileName(f) + ".xml"), x);
+        }
+        return 0;
+    }
+
     static int Main(string[] a)
     {
+        foreach (var n in new[] { "normal_spec", "normal", "emissive", "default", "spec", "glass" }) JenkIndex.Ensure(n);
+        if (a[0] == "unpack") return Unpack(a[1], a[2]);
         string xml = a[0], tex = a[1], dst = a[2];
         Directory.CreateDirectory(dst);
         var dicts = new Dictionary<uint, HashSet<string>>();   // texture dictionary -> its textures

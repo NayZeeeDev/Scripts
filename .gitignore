@@ -6,3 +6,7 @@ obj/
 # Files from the attached MLO: not ours to publish. art/compile.py copies them in.
 nz-salon/stream/attached/
 art/attached/
+# Contain the attached studio's own geometry or collision. Built by art/build_mlo.py and art/compile.py.
+art/nz_salon_mlo.blend
+nz-salon/stream/nz_salon_int_studio.ydr
+nz-salon/stream/mlo/nz_salon_int.ybn
