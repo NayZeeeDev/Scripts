@@ -9,7 +9,7 @@ Core = {
 -- Adapters.<system>[resource name] = functions for that resource
 Adapters = {
     inventory = {}, society = {}, dispatch = {}, phone = {}, housing = {}, keys = {}, fuel = {},
-    target = {}, clothing = {}, notify = {}, prompt = {}, progress = {}
+    target = {}, clothing = {}, notify = {}, prompt = {}, progress = {}, multijob = {}, voice = {}
 }
 
 -- 'auto' takes the first one that runs. Resources that pretend to be another one
@@ -29,11 +29,22 @@ local ORDER = {
     fuel      = { 'ox_fuel', 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'Renewed-Fuel', 'ti_fuel',
         'lc_fuel', 'qb-fuel', 'myFuel', 'ND_Fuel', 'BigDaddy-Fuel', 'rcore_fuel', 'esx-sna-fuel' },
     target    = { 'sleepless_interact', 'ox_target', 'qb-target' },
-    clothing  = { 'illenium-appearance', 'fivem-appearance', 'esx_skin' },
+    clothing  = { 'illenium-appearance', 'fivem-appearance', 'qb-clothing', 'esx_skin' },
     notify    = { 'nayzeee-notify' },
     prompt    = { 'nayzeee-notify' },
-    progress  = {}
+    progress  = {},
+    multijob  = { 'nayzeee-multijob', 'ps-multijob', 'esx_multijob', 'qb-multijob' },
+    voice     = { 'pma-voice' }
 }
+
+-- These run in the player's game. The server only knows their names, for GetSystem.
+local GAME = { fuel = true, target = true, clothing = true, notify = true, prompt = true, progress = true }
+local function known(kind, name)
+    if Adapters[kind][name] then return true end
+    if not Core.Server or not GAME[kind] then return false end
+    for _, n in ipairs(ORDER[kind]) do if n == name then return true end end
+    return false
+end
 
 -- used when nothing runs. These need no resource.
 local BUILTIN = {
@@ -80,19 +91,20 @@ local function find(kind)
     if want == 'none' or want == false then return nil end
     if type(want) == 'string' and want ~= 'auto' and want ~= '' then
         if want == BUILTIN[kind] then return want end
-        if not Adapters[kind][want] and Core.Started(want) then      -- a stand-in, called by the name it answers to
-            for name in pairs(Adapters[kind]) do if Core.Provides(want, name) then return name end end
+        if not known(kind, want) and Core.Started(want) then      -- a stand-in, called by the name it answers to
+            for _, name in ipairs(ORDER[kind]) do if known(kind, name) and Core.Provides(want, name) then return name end end
+            if Core.Server and GAME[kind] then return want end
         end
-        if not Adapters[kind][want] then
+        if not known(kind, want) and not (Core.Server and GAME[kind]) then
             Core.WarnOnce('unknown:' .. kind .. want, ('Config.Systems.%s: "%s" is not supported, using auto.'):format(kind, want))
-        elseif Core.Started(want) then
+        elseif known(kind, want) and Core.Started(want) then
             return want
         else
             Core.WarnOnce('down:' .. kind .. want, ('Config.Systems.%s: %s is not running, using auto.'):format(kind, want))
         end
     end
     for _, name in ipairs(ORDER[kind]) do
-        if Adapters[kind][name] and Core.Started(name) then return name end
+        if known(kind, name) and Core.Started(name) then return name end
     end
     return BUILTIN[kind]
 end
@@ -106,6 +118,13 @@ function Core.Pick(kind)
         picked[kind] = p
     end
     return p.name, p.adapter
+end
+
+-- the same for one system by name, whatever is set in the config. Without a name the one in use.
+function Core.Use(kind, name)
+    if name == nil then return Core.Pick(kind) end
+    if not Adapters[kind][name] or not Core.Started(name) then return nil end
+    return name, Adapters[kind][name]
 end
 
 -- every one that runs, for systems that work side by side
@@ -204,6 +223,33 @@ function Core.Job(j)
         onDuty = j.onDuty ~= false and j.onduty ~= false, dutyKnown = j.onDuty ~= nil or j.onduty ~= nil, isBoss = j.grade_name == 'boss' }
 end
 
+function Core.Json(v)
+    if type(v) == 'table' then return v end
+    local ok, t = pcall(json.decode, v or '')
+    return ok and type(t) == 'table' and t or {}
+end
+
+-- a function from another script arrives as a table that can be called
+function Core.IsFunction(f) return type(f) == 'function' or type(f) == 'table' and rawget(f, '__cfx_functionReference') ~= nil end
+
+-- the address of an item picture. base = the folder of the inventory
+function Core.Picture(base, file)
+    if Config.ItemImages == false then return nil end
+    if not file:match('^%w+://') then
+        if not base then return nil end
+        file = base .. '/' .. (file:match('%.%w+$') and file or file .. '.png')
+    end
+    return (file:match('^nui://') or file:match('^https://')) and file or nil
+end
+
+-- the ammunition item of a gun: ox says it, QBCore names a kind (AMMO_SNIPER) whose item is snp_ammo
+local SHORT_AMMO = { sniper = 'snp', sniper_remote = 'snp', emplauncher = 'emp' }
+function Core.Ammo(def)
+    if type(def.ammoname) == 'string' then return def.ammoname end
+    local kind = type(def.ammotype) == 'string' and def.ammotype:lower():match('^ammo_(.+)$')
+    return kind and (SHORT_AMMO[kind] or kind) .. '_ammo' or nil
+end
+
 -- jobs = 'police' | { 'police', 'sheriff' } | { police = 2, sheriff = 0 } (lowest grade)
 function Core.JobMatches(job, jobs)
     if not job then return false end
@@ -241,18 +287,18 @@ end
 
 -- Money and items reach the framework and the inventory in the name of the bridge. A script that logs who gave
 -- them asks GetCaller() at that moment: the script that really called, or nil.
-local caller
+local calls = {}      -- running calls, newest last. Each one removes only itself, so overlapping calls cannot leave a name behind
 function Core.ExposeFor(name, fn)
     Core.Expose(name, function(...)
-        local before = caller
-        caller = GetInvokingResource() or caller
+        local mine = { name = GetInvokingResource() or (calls[#calls] and calls[#calls].name) }
+        calls[#calls + 1] = mine
         local r = table.pack(pcall(fn, ...))
-        caller = before
+        for i = #calls, 1, -1 do if calls[i] == mine then table.remove(calls, i) break end end
         if not r[1] then error(r[2], 0) end
         return table.unpack(r, 2, r.n)
     end)
 end
-Core.Expose('GetCaller', function() return caller end)
+Core.Expose('GetCaller', function() return calls[#calls] and calls[#calls].name end)
 
 function Core.Newer(have, need)       -- is version `have` at least `need`
     local a, b = {}, {}
@@ -266,7 +312,12 @@ function Core.Newer(have, need)       -- is version `have` at least `need`
 end
 
 Core.Expose('GetFramework', function() return Core.Framework end)
-Core.Expose('GetSystem', function(kind) return Adapters[kind] and (Core.Pick(kind)) or nil end)
+local SERVER_SIDE = { society = true, dispatch = true, phone = true, housing = true, multijob = true, voice = true }
+Core.Expose('GetSystem', function(kind)
+    if not Adapters[kind] then return nil end
+    if not Core.Server and SERVER_SIDE[kind] then return (GlobalState.nayzeee_bridge or {})[kind] end      -- set in server/main.lua
+    return (Core.Pick(kind)) or nil
+end)
 Core.Expose('GetVersion', function() return Core.Version end)
 Core.Expose('GetBuild', function() return Core.Build end)
 Core.Expose('Supports', function(name) return API[name] ~= nil end)

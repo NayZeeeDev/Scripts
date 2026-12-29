@@ -46,33 +46,53 @@ end)
 | `GetPlayer(src)` | `{ source, identifier, name, firstname, lastname, dob, gender, phone, job, gang }` or nil |
 | `GetPlayers()` | everyone with a character, same shape |
 | `GetIdentifier(src)` `GetName(src)` `GetSource(identifier)` `IsLoaded(src)` | |
-| `GetJob(src)` `GetGang(src)` | `{ name, label, grade, gradeLabel, gradeName, onDuty, isBoss, dutyKnown }`. dutyKnown is false when the framework has no duty |
+| `GetJob(src, number)` `GetGang(src)` | `{ name, label, grade, gradeLabel, gradeName, onDuty, isBoss, dutyKnown }`. dutyKnown is false when the framework has no duty. number 2: the second job (`job2`) of ESX builds that have one |
 | `HasJob(src, jobs, onDuty)` | jobs: `'police'`, `{ 'police', 'sheriff' }` or `{ police = 2 }` for the lowest grade |
 | `GetPlayersWithJob(jobs, anyDuty)` `GetJobCount(jobs, anyDuty)` | on duty only, unless `anyDuty` is true |
-| `SetJob(src, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | only newer versions of ESX have duty. Grades: `{ label, name, salary, isBoss }` |
-| `CreateJob(name, { label, type, defaultDuty, offDutyPay, grades })` | grades: `{ [0] = { name, label, payment, isBoss } }`. Makes or updates a job. Call it at every start: QBCore and Qbox forget it when the server stops |
+| `SetJob(who, name, grade)` `SetDuty(src, on)` `GetJobs()` `GetGangs()` | `SetJob` also works offline. Only newer versions of ESX have duty. Jobs: `{ label, type, defaultDuty, offDutyPay, grades }`, grades: `{ label, name, salary, isBoss }` |
+| `CreateJob(name, { label, type, defaultDuty, offDutyPay, grades })` | grades: `{ [0] = { name, label, payment, isBoss } }`. Makes or updates a job. What you leave out of an existing one stays. Call it at every start: QBCore and Qbox forget it when the server stops |
+| `DeleteJob(name)` `ChangeGrades(name, moves)` | see Jobs |
 | `GetMoney(src, account)` `AddMoney(src, account, amount, reason, cents)` `RemoveMoney(...)` | account: `cash`, `bank`, `black` (on QBCore and Qbox the item `Config.BlackMoneyItem`), `crypto` (QBCore, Qbox). false when it did not work |
 | `GetAccounts(src)` `SetMoney(src, account, amount, reason)` | every account under the framework's own name, and putting a balance back |
 | `GetMetadata(src, key)` `SetMetadata(src, key, value)` | |
+| `AddStatus(src, name, percent)` | `hunger`, `thirst`, `stress`. A negative number takes away. ESX needs `esx_status` |
+| `SetPaycheck(src, on)` | ESX only: stops the framework's wage for one player |
+| `GetFrameworkPlayer(src)` | xPlayer or Player, for the few things the bridge has no function for |
 | `IsAdmin(src)` | `Config.AdminGroups` or the ACE `nayzeee.admin` |
 | `GetGroups(src)` | the staff groups as `{ admin = true }`, for scripts with more than one kind of staff |
 | `GetItems(src, item)` `GetItem(src, item, metadata)` `GetItemBySlot(src, slot)` | `{ name, label, count, slot, metadata }` |
-| `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count)` | |
-| `AddItem(src, item, count, metadata)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX |
+| `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count, metadata)` | |
+| `AddItem(src, item, count, metadata, slot)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX. When something else is in that slot it goes to a free one |
 | `RemoveItem(src, item, count, where)` | where: nothing, a slot, or a metadata table. Takes nothing when there is too little |
 | `SetItemMetadata(src, slot, metadata)` | |
-| `RegisterStash(id, label, slots, weight)` `OpenStash(src, id)` | weight in grams. false without an inventory script that has stashes |
+| `ClearInventory(src, keep)` | takes everything. keep: item names that stay |
+| `GetOfflineItems(identifier)` `SetOfflineItems(identifier, items)` | ox, qb, ps and lj. nil when it cannot be read. Setting replaces everything, and is refused for somebody online |
+| `GetCurrentWeapon(src)` `GetAmmoItem(weapon)` | the gun in their hands `{ name, label, slot, metadata, serial }`, and the item that is its ammunition. With two of the same gun only ox knows which one it is |
+| `OnItemAdded` `OnItemMove` `OnItemUsed` `OnItemBought` `OnItemCrafted` | see Item events |
+| `RegisterStash(id, label, slots, weight, lock)` `OpenStash(src, id)` | weight in grams. false without an inventory script that has stashes. lock: see Stashes |
+| `GetStashItems(id)` `GetStashItemCount(id, item)` | nil when this inventory cannot be asked, which is not the same as empty |
+| `AddStashItem(id, item, count, metadata)` `RemoveStashItem(id, item, count)` | false when it does not fit or there is too little |
+| `GetStashes()` | the names of all stashes. ox, qb, ps, lj |
 | `OpenPlayerInventory(src, target)` | searching someone. Same |
-| `GetVehicleItems(plate)` | `{ trunk = items, glovebox = items }`. nil when the inventory cannot be asked: ox, qb, ps and lj can |
-| `GetItemList()` | every item: `{ [name] = { name, label, image } }`. Kept for ten minutes |
+| `GetVehicleItems(plate)` | `{ trunk = items, glovebox = items }`. nil when the inventory cannot be asked. ox, qb, ps and lj can. origen, tgiann, core and jaksam are asked too, but could not be confirmed |
+| `GetItemList()` | every item: `{ [name] = { name, label, image, weight, stack, weapon, description, ammo } }`. Kept for ten minutes |
 | `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
 | `RegisterUsableItem(item, function(src, item) end)` | |
 | `HasSociety(job)` | true when there is an account money can go to, also when it is empty |
 | `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason, cents)` `RemoveSocietyMoney(...)` | |
 | `CreateSociety(job, label)` | an account for a job that was just made. nayzeee-banking, Renewed-Banking, qb-banking, esx_addonaccount |
+| the last argument `system` | all five take the name of a banking script when it has to be that one: `GetSocietyMoney('police', 'qb-banking')`, `AddSocietyMoney(job, amount, reason, cents, 'qb-banking')` |
+| `GetCharacter(who)` `SearchCharacters(query, limit)` | like `GetPlayer`, also offline, plus `online` |
+| `GetEmployees(job)` | everyone with it, online or not: `{ { identifier, name, grade, gradeLabel, isBoss, active, online, source } }` |
+| `GetAllJobs(who)` | all jobs somebody holds, the active one first |
+| `AddToJob(who, job, grade)` `RemoveFromJob(who, job)` | gives or takes one job, or changes its grade, without touching the one they work in |
+| `GetBankMoney(who)` `AddBankMoney(who, amount, reason, cents)` `RemoveBankMoney(...)` | also offline |
+| `GetLicences(who)` `SetLicence(who, kind, on)` | `{ weapon = true }`. The names are those of your server: `drive` on ESX, `driver` on QBCore and Qbox |
 | `GetHouses(who)` | `{ { id, system, label, address, coords = { x, y, z }, role } }`. who: see below. role: `owner` or `tenant`. Coords and address can be nil. Kept for 30 seconds |
 | `HasHouseKey(who, house)` | true for the owner, a tenant or a key holder. house: the `id` from `GetHouses`. Always checked live |
-| `SendDispatch(src, { title, message, code, jobs, priority, coords, blip })` | priority 1 is urgent. Without coords the player's position is used |
+| `SendDispatch(src, { title, message, code, jobs, priority, coords, street, type, sender, blip })` | priority 1 is urgent. Without coords the player's position is used. type: a short word for the kind of call. sender: the name of who called |
+| `IsOfficer(src)` | nayzeee-mdt, nayzeee-police or wasabi_mdt says so. Without them: a job in `Config.Dispatch.jobs` |
+| `SetCallChannel(src, channel)` | phone calls: the same number hears each other, 0 = off the call. pma-voice |
 | `GiveKeys(src, vehicle, plate)` `RemoveKeys(...)` | vehicle: the entity on the server |
 | `GetPhoneNumber(who)` `GetSourceByNumber(number)` | the second one finds online players only |
 | `SendMail(who, sender, subject, message)` | true when it is in the mail app. Else false, and it was tried as a phone message, then as a notification. Second value: `mail`, `phone`, `notify`, or nil when it reached nobody |
@@ -88,8 +108,10 @@ end)
 | --- | --- |
 | `IsLoaded()` `GetPlayer()` `GetIdentifier()` `GetJob()` `GetGang()` `HasJob(jobs, onDuty)` | |
 | `GetItemCount(item)` `HasItem(item, count)` | to show or hide things. Check again on the server |
+| `GetItemList()` `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | like on the server. On ESX only with ox_inventory |
 | `Notify(message, kind, title, duration)` | |
 | `GetNotifyArea()` | how far down the bridge's notifications reach: 0 = none, 0.25 = a quarter of the screen height. Second value: the position |
+| `SetNotifyArea(bottom, position)` | for nayzeee-notify, so it can report its height the same way |
 | `ShowPrompt(text, key)` `HidePrompt()` | one per script |
 | `Progress({ label, duration, canCancel, disable, anim, prop })` | waits, then true or false. `CancelProgress()`, `IsBusy()` |
 | `AddTargetZone(id, coords, radius, options)` `AddTargetBox(id, coords, size, heading, options)` | |
@@ -98,6 +120,7 @@ end)
 | `GiveKeys(vehicle, plate)` `RemoveKeys(...)` `GetFuel(vehicle)` `SetFuel(vehicle, value)` | use the server `GiveKeys` when you can: qbx_vehiclekeys and nayzeee-garages only allow that |
 | `GetVehicleProperties(vehicle)` `SetVehicleProperties(vehicle, props)` | the framework's own, so they fit what your garage saved |
 | `GetOutfit()` `SetOutfit(outfit)` | remember the clothes and put them back |
+| `SetClothes({ components, props })` | uniforms: face, hair and tattoos stay. Pieces: `{ 11, 5, 0 }` = number, style, texture. Style -1 takes a prop off |
 | `SaveOutfit(part)` | what the player wears now is what they log in with. part: `'hair'`, `'chain'` and so on, or nothing for everything |
 | `GetMetadata(key)` | QBCore and Qbox |
 
@@ -105,8 +128,44 @@ Target option: `{ label, icon, onSelect = function(data) end, canInteract = func
 
 ## Both sides
 
-`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `GetFramework()` (`esx`, `qbcore`, `qbox`, `standalone`, `none`), `GetSystem('inventory')`, `GetVersion()`, `GetBuild()`, `Supports('GetHouses')`.
+`OnPlayerLoaded(fn)`, `OnPlayerUnloaded(fn)`, `OnJobChange(fn)`, `OnMoneyChange(fn)` (server: source, account, balance, reason), `OnTargetChange(fn)` (client: the target script that started, or nil), `GetFramework()` (`esx`, `qbcore`, `qbox`, `standalone`, `none`), `GetSystem('inventory')`, `GetVersion()`, `GetBuild()`, `Supports('GetHouses')`.
 `OnPlayerLoaded` also runs for players who are already in, so restarting a script needs nothing extra.
+
+## Jobs
+
+- `SetJob` makes it the job they work in. `AddToJob` and `RemoveFromJob` are for a second one: Qbox has several jobs itself, QBCore with `ps-multijob`. Other multijob scripts can only be read.
+- `DeleteJob(name)` makes everyone who has it unemployed, online or not. Money in the job account stays. QBCore and Qbox read their job files again at the next start, so take it out there too.
+- `ChangeGrades('police', { [3] = 4, [2] = false })` gives grade 3 the number 4 and removes grade 2. Everyone moves along; who had a removed grade gets the next lower one.
+- With jaksam's jobs_creator these two do nothing: it is the owner of its jobs.
+
+## Stashes
+
+`RegisterStash('evidence', 'Evidence', 50, 100000, { jobs = { police = 2 }, coords = vector3(1.0, 2.0, 3.0), owner = identifier })`
+
+The last part decides who may open it through ox_inventory itself. **Use it with ox_inventory:** without it, a modified game can ask ox for the stash by its name. `OpenStash` does not look at it, there your script decides.
+
+`AddStashItem` counts afterwards, so an inventory that did nothing is noticed. ox and qb are confirmed. qs, tgiann, origen, core and jaksam are asked the way their documentation or other bridges do it: test them. ps, lj and codem can only be read. On plain ESX it uses `esx_addoninventory`.
+
+## Item events
+
+```lua
+local id = NZBridge.OnItemAdded({ 'coke', 'weed' }, function(e) end)     -- without a list: every item
+NZBridge.OnItemMove('stash_bag', function(e)
+    if e.to.type == 'player' then return false end                      -- false: it stays where it is
+end)
+```
+
+| | e |
+| --- | --- |
+| `OnItemAdded` | `{ source, item, count, how, by, from }`. how: `created` or `moved`. by: the script that gave it |
+| `OnItemMove` | `{ source, item, count, from, to, swap }`. from and to: `{ type, id }`, type is `player`, `stash`, `trunk`, `glovebox`, `drop` and so on |
+| `OnItemUsed` | `{ source, item }` |
+| `OnItemBought` | `{ source, item, count, price, currency, shop, shopId }` |
+| `OnItemCrafted` | `{ source, item, count, bench }`. Only newer versions of ox_inventory |
+
+- They work with `ox_inventory` and `qb-inventory` 2.2 or newer, and return false with every other one. Else a number: `RemoveItemWatch(id)` stops it. A script that stops is removed by itself.
+- `OnItemMove` is about moves between two places, not inside one. It has to answer at once: do not wait in it.
+- `OnItemAdded` comes a moment later, when the item is really there. Look at what the player has instead of adding up the events.
 
 ## Housing
 
@@ -124,6 +183,8 @@ qb-houses, qb-apartments, qbx_properties, ps-housing, esx_property, qs-housing, 
 | 17mov_Phone | yes, when the number is known | |
 | qs-smartphone, qs-smartphone-pro, gksphone, okokPhone, roadphone | no | |
 | npwd, high-phone | | no mail, it becomes a phone message |
+
+`SendPhoneMessage` and `SendMail` can wait for the phone or the database. Use `CreateThread` when your script must go on at once.
 
 yflip-phone is not confirmed by its maker's documentation. Test it.
 
@@ -149,11 +210,11 @@ Amounts are whole: 12.70 becomes 12. A script that charges cents passes `true` a
 
 ## Without a framework
 
-`Config.Framework = 'standalone'`. The game license is the identifier, there are no jobs and no bank, and cash is the item `money` of the inventory script. With `'auto'` and no framework running, nobody has a character until one starts: the bridge does not guess, so nobody's data is saved under the wrong name.
+`Config.Framework = 'standalone'`. The game license is the identifier, there are no jobs and no bank, and cash is the item `money` of the inventory script. `RegisterUsableItem` does nothing: give the item an export in ox_inventory. With `'auto'` and no framework running, nobody has a character until one starts: the bridge does not guess, so nobody's data is saved under the wrong name.
 
 ## Logs that show which script it was
 
-Money and items reach the framework in the name of the bridge. A script that logs the caller finds the real one with `exports['nayzeee-bridge']:GetCaller()` while the change happens. nayzeee-inventorylogs does.
+Money and items reach the framework in the name of the bridge. A script that logs the caller finds the real one with `exports['nayzeee-bridge']:GetCaller()` while the change happens. nayzeee-inventorylogs does. Society money is not part of it: those functions get a reason instead.
 
 ## Weapons
 
@@ -165,9 +226,9 @@ Money and items reach the framework in the name of the bridge. A script that log
 
 ## Security
 
-- The server side has no event a player can send, except "I am ready" without a framework. Money, items and keys only move when a server script asks.
+- The server side has two events a player can send: "I am ready" without a framework, and saving their own clothes with qb-clothing. Money, items and keys only move when a server script asks.
 - Amounts below 1, broken numbers and removals above the balance are refused.
-- `OpenStash`, `OpenPlayerInventory` and `CreateJob` do what the script says. The bridge cannot know who may do that.
+- `OpenStash`, `OpenPlayerInventory`, `CreateJob`, `DeleteJob` and everything for offline characters do what the script says. The bridge cannot know who may do that.
 - Your own script still has to check who asks, where they stand and how often.
 
 ## Asset Escrow

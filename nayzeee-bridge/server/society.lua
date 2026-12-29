@@ -90,8 +90,9 @@ A['esx_addonaccount'] = {
 }
 
 -- ═══════════════════════════════════════════════════════════
-local function get(name)
-    local res, a = Core.Pick('society')
+-- system = the name of a banking script when it has to be that one. Without it the one in use.
+local function get(name, system)
+    local res, a = Core.Use('society', system)
     if not a or type(name) ~= 'string' then return nil end
     local ok, money = Core.Try(res .. ' balance', a.get, (name:gsub('^society_', '')))
     if type(money) == 'table' then money = money.account_balance or money.balance or money.money end
@@ -99,37 +100,39 @@ local function get(name)
 end
 
 -- is there an account money can go to
-local function exists(name, money)
+local function exists(name, money, system)
     if (money or 0) ~= 0 then return true end
-    local res, a = Core.Pick('society')
+    local res, a = Core.Use('society', system)
     if not a or type(name) ~= 'string' then return false end
     if not a.exists then return money ~= nil end
     local ok, yes = Core.Try(res .. ' account', a.exists, (name:gsub('^society_', '')))
     return ok and yes == true
 end
-Core.Expose('HasSociety', function(name) return exists(name, get(name)) end)
+Core.Expose('HasSociety', function(name, system) return exists(name, get(name, system), system) end)
 
 -- For a job that was just made. true when the account is there afterwards. Not every banking script can do this.
-Core.Expose('CreateSociety', function(name, label)
-    local res, a = Core.Pick('society')
+Core.Expose('CreateSociety', function(name, label, system)
+    local res, a = Core.Use('society', system)
     if not a or type(name) ~= 'string' or name == '' then return false end
-    if exists(name, get(name)) and not (a.exists and a.create) then return true end
+    if exists(name, get(name, system), system) and not (a.exists and a.create) then return true end
     if not a.create then return false end
     name = name:gsub('^society_', '')
     Core.Try(res .. ' create account', a.create, name, tostring(label or name))
-    return exists(name, get(name))
+    return exists(name, get(name, system), system)
 end)
 
 -- The money, or 0 without an account. HasSociety tells an empty account from a missing one.
-Core.Expose('GetSocietyMoney', function(name) return get(name) or 0 end)
+Core.Expose('GetSocietyMoney', function(name, system) return get(name, system) or 0 end)
 
-local function change(action, name, amount, why, cents)
-    local res, a = Core.Pick('society')
+local function change(action, name, amount, why, cents, system)
+    why = why or GetInvokingResource() or Core.Name      -- asked first: after waiting for the bank it is somebody else
+    local res, a = Core.Use('society', system)
     amount = Core.Money(amount, cents)
     if not a or type(name) ~= 'string' or not amount then return false end
-    if action == 'remove' and (get(name) or 0) < amount then return false end
-    local ok, done = Core.Try(res .. ' ' .. action, a[action], (name:gsub('^society_', '')), amount, why or GetInvokingResource() or Core.Name)
+    if action == 'remove' and (get(name, system) or 0) < amount then return false end
+    local ok, done = Core.Try(res .. ' ' .. action, a[action], (name:gsub('^society_', '')), amount, why)
     return ok and done ~= false and done ~= nil
 end
-Core.ExposeFor('AddSocietyMoney', function(name, amount, why, cents) return change('add', name, amount, why, cents) end)
-Core.ExposeFor('RemoveSocietyMoney', function(name, amount, why, cents) return change('remove', name, amount, why, cents) end)
+-- Not part of GetCaller: these can wait for the bank, and everything in between would get this name.
+Core.Expose('AddSocietyMoney', function(name, amount, why, cents, system) return change('add', name, amount, why, cents, system) end)
+Core.Expose('RemoveSocietyMoney', function(name, amount, why, cents, system) return change('remove', name, amount, why, cents, system) end)

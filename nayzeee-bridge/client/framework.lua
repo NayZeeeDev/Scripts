@@ -23,6 +23,16 @@ local function fetch()
     return ok and d or {}
 end
 
+function Core.PlayerItems()      -- from the copy that is here already. ESX sends no copy, so there it is asked (client/items.lua remembers it)
+    if ESX then return fetch().inventory end
+    return loaded and data.items or fetch().items
+end
+function Core.SharedItems()      -- the item list of QBCore and Qbox
+    if ESX or Core.Alone or Core.Framework == 'none' then return {} end
+    local ok, list = Core.Try('shared items', function() return exports['qb-core']:GetCoreObject().Shared.Items end)
+    return ok and list or {}
+end
+
 local function shape()
     if not loaded then return nil end
     if Core.Alone then return { source = GetPlayerServerId(PlayerId()), name = GetPlayerName(PlayerId()) } end
@@ -50,28 +60,6 @@ Core.Expose('GetMetadata', function(key)
     if not loaded or ESX then return nil end
     return (fetch().metadata or {})[key]
 end)
-
--- For showing or hiding things only. The server has to check again before it takes an item.
-Core.Expose('GetItemCount', function(item)
-    local name = Core.Pick('inventory')
-    if Core.Alone and name == 'framework' then return 0 end
-    local ok, n = Core.Try((name or 'framework') .. ' item count', function()
-        if name == 'ox_inventory' then return exports.ox_inventory:Search('count', item) end
-        if name == 'tgiann-inventory' then return exports['tgiann-inventory']:GetItemCount(item) end
-        if name == 'origen_inventory' then return exports.origen_inventory:Search('count', item) end
-        if name == 'core_inventory' then return exports.core_inventory:getItemCount(item) end
-        local list
-        if name == 'qs-inventory' or name == 'qs-inventory-pro' then list = exports[name]:getUserInventory()
-        elseif name == 'codem-inventory' then list = exports['codem-inventory']:GetClientPlayerInventory()
-        elseif ESX then list = fetch().inventory
-        else list = fetch().items end
-        local total = 0
-        for _, i in ipairs(Core.Items(list)) do if i.name == item then total = total + i.count end end
-        return total
-    end)
-    return ok and math.floor(tonumber(n) or 0) or 0
-end)
-Core.Expose('HasItem', function(item, n) return API.GetItemCount(item) >= (tonumber(n) or 1) end)
 
 -- on the client only the names matter
 for _, name in ipairs({ 'ox_inventory', 'jaksam_inventory', 'qs-inventory-pro', 'qs-inventory', 'codem-inventory', 'tgiann-inventory', 'origen_inventory', 'core_inventory',

@@ -5,7 +5,7 @@ Core.Expose('Connect', function()
     if name then connected[name] = true end
 end)
 
-local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'housing', 'phone', 'keys' }
+local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'housing', 'phone', 'keys', 'multijob', 'voice' }
 
 local function status()
     local out = { version = Core.Version, build = Core.Build, framework = Core.Framework, systems = {}, scripts = {} }
@@ -20,6 +20,23 @@ local function status()
     return out
 end
 Core.Expose('GetStatus', status)
+
+-- The player's game cannot see which bank or phone runs, so it is told (GetSystem on the client), with the folder of the item pictures.
+local function publish()
+    local out = {}
+    for _, kind in ipairs({ 'society', 'dispatch', 'housing', 'phone', 'multijob', 'voice' }) do out[kind] = Core.Pick(kind) or nil end
+    out.images = Core.ImageFolder()
+    GlobalState:set('nayzeee_bridge', out, true)
+end
+CreateThread(function() Wait(500) publish() end)
+local waiting = false
+local function later()      -- many resources start at once
+    if waiting then return end
+    waiting = true
+    SetTimeout(1500, function() waiting = false publish() end)
+end
+AddEventHandler('onResourceStart', later)
+AddEventHandler('onResourceStop', function(res) if res ~= Core.Name then later() end end)
 
 RegisterCommand(Config.Command, function(src)
     if src ~= 0 then

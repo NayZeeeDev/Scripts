@@ -13,8 +13,9 @@ local function wasabi(a)
 end
 -- CreateCall takes the MDT's own fields, 1 = urgent like here. CreateDispatch is for scripts written for wasabi_mdt.
 A['nayzeee-mdt'] = function(a)
-    exports['nayzeee-mdt']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, message = a.message, priority = a.priority, coords = a.coords, street = a.street })
-    return true
+    -- no call ID = it has no department for these jobs, so the next one is asked
+    return exports['nayzeee-mdt']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, message = a.message, priority = a.priority, coords = a.coords, street = a.street,
+        caller = a.sender }) ~= nil
 end
 A['nayzeee-police'] = function(a)
     return exports['nayzeee-police']:CreateCall({ jobs = a.jobs, code = a.code, title = a.title, desc = a.message, priority = a.priority, coords = a.coords,
@@ -106,4 +107,20 @@ Core.Expose('SendDispatch', function(src, a)
         if ok and sent then return true end
     end
     return #boards > 0 and internal(alert)      -- none did: officers still get it
+end)
+
+-- Is this player police? The MDT or police script knows it. Without one it is a job of Config.Dispatch.jobs.
+local MDT = { 'nayzeee-mdt', 'nayzeee-police', 'wasabi_mdt' }
+Core.Expose('IsOfficer', function(src)
+    src = Core.Src(src)
+    if not src then return false end
+    local asked = false
+    for _, res in ipairs(MDT) do
+        if Core.Started(res) then
+            local ok, yes = Core.Try(res .. ' officer', function() return exports[res]:IsOfficer(src) end)
+            if ok and yes == true then return true end
+            asked = asked or ok
+        end
+    end
+    return not asked and Core.JobMatches(API.GetJob(src), Config.Dispatch.jobs)
 end)

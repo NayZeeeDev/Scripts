@@ -185,6 +185,9 @@ AddEventHandler('onClientResourceStop', function(res)
         if res == Core.Name or e.owner == res then remove(key)
         elseif runs(res, e.system) then e.system, e.handle = nil, nil end
     end
+    local gone = false
+    for name in pairs(A) do gone = gone or runs(res, name) end
+    if gone and res ~= Core.Name then SetTimeout(100, function() TriggerEvent('nayzeee-bridge:targetChanged', (Core.Pick('target'))) end) end
 end)
 AddEventHandler('onClientResourceStart', function(res)
     local target = false
@@ -195,5 +198,6 @@ AddEventHandler('onClientResourceStart', function(res)
             if e.kind == 'entity' and not DoesEntityExist(e.spec.entity) then entries[key] = nil
             elseif not e.system then create(key, e) end
         end
+        TriggerEvent('nayzeee-bridge:targetChanged', (Core.Pick('target')))
     end)
 end)

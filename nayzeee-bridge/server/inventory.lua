@@ -1,5 +1,5 @@
 -- Items (server). Every inventory gets the same functions:
---   items(src)   add(src, item, count, metadata)   remove(src, item, count, slot)
+--   items(src)   add(src, item, count, metadata, slot)   remove(src, item, count, slot)   clear(src, keep)
 --   carry(src, item, count, metadata)   meta(src, slot, metadata, item)   usable(name, fn)
 local A = Adapters.inventory
 local try = Core.Try
@@ -7,20 +7,50 @@ local try = Core.Try
 -- true unless the inventory clearly said no
 local function yes(ok, r) return ok and r ~= false and r ~= nil end
 
+-- the script that really asked, for inventories that log a reason
+local function why() return API.GetCaller() or Core.Name end
+
+-- ox_inventory takes the client part out of its items on the server, and own pictures are in there. So read them from its files.
+-- The files get no functions of the game: only what they return is used.
+local function oxPictures()
+    local any
+    local function same() return any end
+    any = setmetatable({}, { __index = same, __call = same, __unm = same, __add = same, __sub = same, __mul = same, __div = same, __concat = same })
+    local safe = { tostring = tostring, tonumber = tonumber, type = type, pairs = pairs, ipairs = ipairs, math = math, string = string, table = table }
+    local env, out = setmetatable({}, { __index = function(_, k) return safe[k] or any end }), {}
+    local function read(list)
+        for name, v in pairs(type(list) == 'table' and list ~= any and list or {}) do
+            local c = type(name) == 'string' and type(v) == 'table' and rawget(v, 'client')
+            local file = type(c) == 'table' and rawget(c, 'image')
+            if type(file) == 'string' and file ~= '' then out[name:lower()] = file end
+        end
+    end
+    for _, path in ipairs({ 'data/items.lua', 'data/weapons.lua' }) do
+        local fn = load(LoadResourceFile('ox_inventory', path) or '', '@' .. path, 't', env)
+        local ok, data = pcall(fn or function() end)
+        if ok and type(data) == 'table' and data ~= any then
+            read(data)
+            for _, group in ipairs({ 'Weapons', 'Ammo', 'Components' }) do read(rawget(data, group)) end
+        end
+    end
+    return out
+end
+
 A['ox_inventory'] = {
     items = function(src) return exports.ox_inventory:GetInventoryItems(src) end,
-    add = function(src, item, n, meta) return exports.ox_inventory:AddItem(src, item, n, meta) end,
+    add = function(src, item, n, meta, slot) return exports.ox_inventory:AddItem(src, item, n, meta, slot) end,
     remove = function(src, item, n, slot) return exports.ox_inventory:RemoveItem(src, item, n, nil, slot) end,
     carry = function(src, item, n, meta) return exports.ox_inventory:CanCarryItem(src, item, n, meta) end,
     meta = function(src, slot, meta) exports.ox_inventory:SetMetadata(src, slot, meta) return true end,
     list = function() return exports.ox_inventory:Items() end,
-    images = function() return GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images') end
+    images = function() return GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images') end, pictures = oxPictures,
+    clear = function(src, keep) exports.ox_inventory:ClearInventory(src, keep) return true end
 }
 
 local function sharedItems()        -- the item list of the framework
     if Core.Alone then return {} end
     if Core.ESX then
-        local out = MySQL.query.await('SELECT name, label FROM items') or {}
+        local out = MySQL.query.await('SELECT * FROM items') or {}
         local esx = exports.es_extended:getSharedObject()
         for _, w in pairs(esx.GetWeaponList and esx.GetWeaponList() or {}) do out[#out + 1] = { name = w.name, label = w.label } end
         return out
@@ -33,19 +63,29 @@ local function qbItems(src)
     local p = Core.RawPlayer(src)
     return p and p.PlayerData and p.PlayerData.items or {}
 end
+-- the items are in the player data of the framework, so that is where the metadata changes
+local function qbMeta(src, slot, meta)
+    local p = Core.RawPlayer(src)
+    local list, found = p and p.PlayerData and p.PlayerData.items or {}, false
+    for k, v in pairs(list) do
+        if type(v) == 'table' and (tonumber(v.slot) or tonumber(k)) == slot then v.info, found = meta, true end
+    end
+    if found then p.Functions.SetPlayerData('items', list) end
+    return found
+end
 
 A['qb-inventory'] = {
     items = qbItems,
-    add = function(src, item, n, meta) return exports['qb-inventory']:AddItem(src, item, n, false, meta or false, 'nayzeee-bridge') end,
-    remove = function(src, item, n, slot) return exports['qb-inventory']:RemoveItem(src, item, n, slot or false, 'nayzeee-bridge') end,
+    add = function(src, item, n, meta, slot) return exports['qb-inventory']:AddItem(src, item, n, slot or false, meta or false, why()) end,
+    remove = function(src, item, n, slot) return exports['qb-inventory']:RemoveItem(src, item, n, slot or false, why()) end,
     carry = function(src, item, n) return (exports['qb-inventory']:CanAddItem(src, item, n)) end,
     meta = function(src, slot, meta, item) return exports['qb-inventory']:SetItemData(src, item, 'info', meta, slot) end,
     list = sharedItems, images = folder('qb-inventory/html/images')
 }
 for _, res in ipairs({ 'ps-inventory', 'lj-inventory' }) do
     A[res] = {
-        items = qbItems,
-        add = function(src, item, n, meta) return exports[res]:AddItem(src, item, n, nil, meta) end,
+        items = qbItems, meta = qbMeta,
+        add = function(src, item, n, meta, slot) return exports[res]:AddItem(src, item, n, slot, meta) end,
         remove = function(src, item, n, slot) return exports[res]:RemoveItem(src, item, n, slot) end,
         list = sharedItems, images = folder(res .. '/html/images')
     }
@@ -53,7 +93,7 @@ end
 for _, res in ipairs({ 'qs-inventory', 'qs-inventory-pro' }) do
     A[res] = {
         items = function(src) return exports[res]:GetInventory(src) end,
-        add = function(src, item, n, meta) return exports[res]:AddItem(src, item, n, nil, meta) end,
+        add = function(src, item, n, meta, slot) return exports[res]:AddItem(src, item, n, slot, meta) end,
         remove = function(src, item, n, slot) return exports[res]:RemoveItem(src, item, n, slot) end,
         carry = function(src, item, n) return exports[res]:CanCarryItem(src, item, n) end,
         meta = function(src, slot, meta) exports[res]:SetItemMetadata(src, slot, meta) return true end,
@@ -63,14 +103,14 @@ for _, res in ipairs({ 'qs-inventory', 'qs-inventory-pro' }) do
 end
 A['codem-inventory'] = {
     items = function(src) return exports['codem-inventory']:GetInventory(API.GetIdentifier(src), src) end,
-    add = function(src, item, n, meta) return exports['codem-inventory']:AddItem(src, item, n, nil, meta) end,
+    add = function(src, item, n, meta, slot) return exports['codem-inventory']:AddItem(src, item, n, slot, meta) end,
     remove = function(src, item, n, slot) return exports['codem-inventory']:RemoveItem(src, item, n, slot) end,
     meta = function(src, slot, meta) exports['codem-inventory']:SetItemMetadata(src, slot, meta) return true end,
     list = function() return exports['codem-inventory']:GetItemList() end, images = folder('codem-inventory/html/itemimages')
 }
 A['tgiann-inventory'] = {
     items = function(src) return exports['tgiann-inventory']:GetPlayerItems(src) end,
-    add = function(src, item, n, meta) return exports['tgiann-inventory']:AddItem(src, item, n, nil, meta, false) end,
+    add = function(src, item, n, meta, slot) return exports['tgiann-inventory']:AddItem(src, item, n, slot, meta, false) end,
     remove = function(src, item, n, slot) return exports['tgiann-inventory']:RemoveItem(src, item, n, slot) end,
     carry = function(src, item, n) return exports['tgiann-inventory']:CanCarryItem(src, item, n) end,
     meta = function(src, slot, meta, item) exports['tgiann-inventory']:UpdateItemMetadata(src, item, slot, meta) return true end,
@@ -78,7 +118,7 @@ A['tgiann-inventory'] = {
 }
 A['origen_inventory'] = {
     items = function(src) return exports.origen_inventory:getItems(src) end,
-    add = function(src, item, n, meta) return exports.origen_inventory:addItem(src, item, n, meta) end,
+    add = function(src, item, n, meta, slot) return exports.origen_inventory:addItem(src, item, n, meta, slot) end,
     remove = function(src, item, n, slot) return exports.origen_inventory:removeItem(src, item, n, nil, slot) end,
     carry = function(src, item, n) return exports.origen_inventory:canCarryItem(src, item, n) end,
     meta = function(src, slot, meta) exports.origen_inventory:setMetadata(src, slot, meta) return true end,
@@ -105,7 +145,8 @@ A['jaksam_inventory'] = {
         local inv = exports.jaksam_inventory:getInventory(src)
         return type(inv) == 'table' and (inv.items or inv) or {}
     end,
-    add = function(src, item, n, meta) return (exports.jaksam_inventory:addItem(src, item, n, meta)) end,
+    add = function(src, item, n, meta, slot) return (exports.jaksam_inventory:addItem(src, item, n, meta, slot)) end,
+    meta = function(src, slot, meta) exports.jaksam_inventory:setItemMetadataInSlot(src, slot, meta) return true end,
     remove = function(src, item, n, slot) return (exports.jaksam_inventory:removeItem(src, item, n, nil, slot)) end
 }
 
@@ -138,7 +179,7 @@ A['framework'] = {
         end
         return out
     end,
-    add = function(src, item, n, meta)
+    add = function(src, item, n, meta, slot)
         local p = Core.RawPlayer(src)
         if not p then return false end
         if Core.ESX and isWeapon(item) then
@@ -151,7 +192,7 @@ A['framework'] = {
             p.addInventoryItem(item, n)
             return held(Core.RawPlayer(src), item) >= before + n
         end
-        return p.Functions.AddItem(item, n, nil, meta)
+        return p.Functions.AddItem(item, n, slot, meta)
     end,
     remove = function(src, item, n, slot)
         local p = Core.RawPlayer(src)
@@ -166,6 +207,7 @@ A['framework'] = {
         if isWeapon(item) then return n == 1 and not p.hasWeapon(item) end
         return p.canCarryItem(item, n)
     end,
+    meta = function(src, slot, meta) return not Core.ESX and qbMeta(src, slot, meta) end,
     list = sharedItems
 }
 
@@ -230,12 +272,15 @@ local function popup(name, src, item, what, n)
 end
 
 -- false when the player cannot carry it, already has that gun (plain ESX), or the item does not exist
-Core.ExposeFor('AddItem', function(src, item, n, meta)
+-- slot = where to put it. When something else is there it goes to a free one.
+Core.ExposeFor('AddItem', function(src, item, n, meta, slot)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
     if not a or type(item) ~= 'string' or not n or not carry(src, item, n, meta) then return false end
-    item = nameOf(item)
-    local got = yes(try(name .. ' add item', a.add, Core.Src(src), item, n, meta))
+    item, slot = nameOf(item), Core.Amount(slot)
+    local there = slot and API.GetItemBySlot(src, slot)
+    if there and (there.name ~= item or not same(there.metadata, meta) or not same(meta or {}, there.metadata)) then slot = nil end
+    local got = yes(try(name .. ' add item', a.add, Core.Src(src), item, n, meta, slot))
     if got then popup(name, src, item, 'add', n) end
     return got
 end)
@@ -278,19 +323,33 @@ Core.ExposeFor('SetItemMetadata', function(src, slot, meta)
     return yes(try(name .. ' set metadata', a.meta, Core.Src(src), item.slot, meta, item.name))
 end)
 
+-- Takes everything a player carries. keep = item names that stay. true when nothing else is left.
+Core.ExposeFor('ClearInventory', function(src, keep)
+    local name, a = Core.Pick('inventory')
+    src = Core.Src(src)
+    if not a or not src or not API.IsLoaded(src) then return false end
+    local stay, names = {}, {}
+    for _, item in ipairs(type(keep) == 'table' and keep or { keep }) do names[#names + 1] = nameOf(item) stay[nameOf(item)] = true end
+    if a.clear then try(name .. ' clear', a.clear, src, names[1] and names or nil) end
+    for _, i in ipairs(items(src)) do      -- the others one by one
+        if not stay[i.name] then try(name .. ' remove item', a.remove, src, i.name, i.count, i.slot) end
+    end
+    for _, i in ipairs(items(src)) do if not stay[i.name] then return false end end
+    return true
+end)
+
 -- ═══════════════════════════════════════════════════════════
---  ITEM LIST   { [name] = { name, label, image } }
+--  ITEM LIST   { [name] = { name, label, image, weight, stack, weapon, description, ammo } }
 --  image is an address for an <img>. Nothing is copied: the picture comes from the inventory's own folder.
 -- ═══════════════════════════════════════════════════════════
 local list, lower, listOf, listAt = {}, {}, nil, 0
 
-local function picture(base, file)
-    if Config.ItemImages == false then return nil end
-    if not file:match('^%w+://') then
-        if not base then return nil end
-        file = base .. '/' .. (file:match('%.%w+$') and file or file .. '.png')
-    end
-    return (file:match('^nui://') or file:match('^https://')) and file or nil
+-- the folder with the pictures. The player's game asks for it too (server/main.lua)
+function Core.ImageFolder()
+    local name, a = Core.Pick('inventory')
+    local base = type(Config.ItemImages) == 'string' and Config.ItemImages ~= 'auto' and Config.ItemImages or nil
+    if not base and a and a.images then local got, path = try(name .. ' images', a.images) base = got and path or nil end
+    return base and base:gsub('/+$', '') or nil
 end
 
 -- kept for ten minutes, or until another inventory starts. Tried again after 30 seconds when nothing came back.
@@ -301,14 +360,19 @@ local function all()
     local ok, raw = false, nil
     if a and a.list then ok, raw = try(name .. ' item list', a.list) end      -- can wait for the database, so nothing is replaced before this
     local new, small = {}, {}
-    local base = type(Config.ItemImages) == 'string' and Config.ItemImages ~= 'auto' and Config.ItemImages or nil
-    if not base and a and a.images then local got, path = try(name .. ' images', a.images) base = got and path or nil end
-    base = base and base:gsub('/+$', '') or nil
+    local base = Core.ImageFolder()
+    local read, own = false, nil
+    if a and a.pictures then read, own = try(name .. ' pictures', a.pictures) end
+    own = read and own or {}
     for k, v in pairs(ok and type(raw) == 'table' and raw or {}) do
         local id = type(v) == 'table' and (type(v.name) == 'string' and v.name or type(k) == 'string' and k)
         if id then
-            local file = type(v.client) == 'table' and v.client.image or v.image
-            new[id] = { name = id, label = tostring(v.label or id), image = picture(base, type(file) == 'string' and file ~= '' and file or id) }
+            local file = own[id:lower()] or type(v.client) == 'table' and v.client.image or v.image
+            local stack = v.stack
+            if stack == nil then stack = not v.unique end
+            new[id] = { name = id, label = tostring(v.label or id), image = Core.Picture(base, type(file) == 'string' and file ~= '' and file or id),
+                weight = tonumber(v.weight) or 0, stack = stack ~= false, weapon = v.weapon == true or v.type == 'weapon' or isWeapon(id),
+                description = type(v.description) == 'string' and v.description or nil, ammo = Core.Ammo(v) }
             small[id:lower()] = new[id]
         end
     end
@@ -325,6 +389,67 @@ Core.Expose('GetItemInfo', info)
 Core.Expose('GetItemLabel', function(item) local i = info(item) return i and i.label or item end)
 Core.Expose('GetItemImage', function(item) local i = info(item) return i and i.image or nil end)
 
+-- the item that is the ammunition of a gun. nil when it has none, or when this inventory does not say (then it is on the gun: metadata.ammo)
+Core.Expose('GetAmmoItem', function(weapon)
+    local i = info(weapon)
+    local ammo = i and i.ammo and info(i.ammo)
+    return ammo and ammo.name or nil
+end)
+
+-- the gun in somebody's hands: { name, label, slot, metadata, serial }, or nil. With two of the same gun only ox knows which one it is.
+Core.Expose('GetCurrentWeapon', function(src)
+    src = Core.Src(src)
+    if not src then return nil end
+    local found
+    if Core.Pick('inventory') == 'ox_inventory' then
+        local ok, w = try('ox_inventory current weapon', function() return exports.ox_inventory:GetCurrentWeapon(src) end)
+        found = ok and Core.Item(w)
+    else
+        local ped = GetPlayerPed(tostring(src))
+        local hash = ped ~= 0 and GetSelectedPedWeapon(ped) or 0
+        for _, i in ipairs(hash ~= 0 and items(src) or {}) do
+            if isWeapon(i.name) and (joaat(i.name) & 0xFFFFFFFF) == (hash & 0xFFFFFFFF) then found = i break end
+        end
+    end
+    if not found then return nil end
+    local serial = found.metadata.serial or found.metadata.serie
+    found.count, found.serial = nil, serial and tostring(serial) or nil
+    return found
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  ITEMS OF SOMEBODY WHO IS OFFLINE   ox, qb, ps and lj: they keep them with the character
+-- ═══════════════════════════════════════════════════════════
+local SAVED = { ['ox_inventory'] = true, ['qb-inventory'] = true, ['ps-inventory'] = true, ['lj-inventory'] = true }
+local function characters() if Core.ESX then return 'users', 'identifier' end return 'players', 'citizenid' end
+
+-- for an online player this is GetItems. nil when there is no such character, or the inventory keeps them somewhere else.
+Core.Expose('GetOfflineItems', function(id)
+    local src = type(id) == 'string' and API.GetSource(id)
+    if src then return items(src) end
+    if type(id) ~= 'string' or not SAVED[Core.Pick('inventory')] or Core.Alone or Core.Framework == 'none' then return nil end
+    local r = MySQL.query.await(('SELECT inventory FROM %s WHERE %s = ? LIMIT 1'):format(characters()), { id })
+    return r and r[1] and Core.Items(Core.Json(r[1].inventory)) or nil
+end)
+
+-- Replaces everything they have. list = what GetOfflineItems gave, changed. false when they are online: use AddItem and RemoveItem then.
+Core.Expose('SetOfflineItems', function(id, list)
+    if type(id) ~= 'string' or type(list) ~= 'table' or not SAVED[Core.Pick('inventory')] or Core.Alone or Core.Framework == 'none' or API.GetSource(id) then return false end
+    local out, used = {}, {}
+    for _, i in ipairs(list) do
+        local slot, n = Core.Amount(i.slot), Core.Amount(i.count)
+        if type(i.name) ~= 'string' or not slot or not n or used[slot] then return false end
+        used[slot] = true
+        local meta = type(i.metadata) == 'table' and next(i.metadata) and i.metadata or nil
+        if Core.Pick('inventory') == 'ox_inventory' then out[#out + 1] = { name = i.name, count = n, slot = slot, metadata = meta }
+        else
+            local def = info(i.name)
+            out[#out + 1] = { name = i.name, amount = n, slot = slot, info = meta or {}, type = def and def.weapon and 'weapon' or 'item' }
+        end
+    end
+    return (MySQL.update.await(('UPDATE %s SET inventory = ? WHERE %s = ?'):format(characters()), { #out > 0 and json.encode(out) or '[]', id }) or 0) > 0
+end)
+
 -- ═══════════════════════════════════════════════════════════
 --  USABLE ITEMS
 --  import.lua listens to nayzeee-bridge:useItem:<name>, this makes the inventory send it
@@ -334,6 +459,10 @@ local watched, lastUse = {}, {}
 local function watch(item)
     local name, a = Core.Pick('inventory')
     if a and a.usable and try(name .. ' usable item', a.usable, item, watched[item]) then return end
+    if Core.Alone then
+        Core.WarnOnce('usable:' .. item, ('RegisterUsableItem("%s") does nothing without a framework. Give the item an export in your inventory script.'):format(item))
+        return
+    end
     Core.FrameworkUsable(item, watched[item])
 end
 Core.OnFramework(function() for item in pairs(watched) do watch(item) end end)

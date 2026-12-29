@@ -10,7 +10,7 @@
 
 local BRIDGE = 'nayzeee-bridge'
 local SERVER = IsDuplicityVersion()
-local OWN = { Require = true, OnPlayerLoaded = true, OnPlayerUnloaded = true, OnJobChange = true, RegisterUsableItem = SERVER } -- made in this file
+local OWN = { Require = true, OnPlayerLoaded = true, OnPlayerUnloaded = true, OnJobChange = true, RegisterUsableItem = SERVER, OnMoneyChange = SERVER, OnTargetChange = not SERVER } -- made in this file
 
 NZBridge = {}
 
@@ -69,6 +69,9 @@ function NZBridge.OnPlayerUnloaded(fn) AddEventHandler('nayzeee-bridge:playerUnl
 function NZBridge.OnJobChange(fn) AddEventHandler('nayzeee-bridge:jobChanged', fn) end
 
 if SERVER then
+    -- fn(source, account, balance, reason)   Every change of cash, bank and so on, also by the framework and other scripts
+    function NZBridge.OnMoneyChange(fn) AddEventHandler('nayzeee-bridge:moneyChanged', fn) end
+
     -- fn(source, item)   item = { name, label, count, slot, metadata }
     function NZBridge.RegisterUsableItem(name, fn)
         AddEventHandler('nayzeee-bridge:useItem:' .. name, fn)
@@ -76,4 +79,7 @@ if SERVER then
     end
 
     CreateThread(function() exports[BRIDGE]:Connect() end)
+else
+    -- fn(name)   A target script started (its name) or stopped (nil). To switch between key prompts and the target.
+    function NZBridge.OnTargetChange(fn) AddEventHandler('nayzeee-bridge:targetChanged', fn) end
 end

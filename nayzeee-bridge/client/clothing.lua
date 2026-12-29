@@ -19,6 +19,7 @@ C['native'] = {
         return true
     end
 }
+C['qb-clothing'] = C['native']      -- it has no function for this, and it does not mind
 for _, res in ipairs({ 'illenium-appearance', 'fivem-appearance' }) do
     C[res] = {
         get = function(ped) return exports[res]:getPedAppearance(ped) end,
@@ -54,7 +55,21 @@ end)
 -- part = 'hair', 'chain', 'mask' ... saves only that on esx_skin. The others always save the whole look.
 local KEYS = { [0] = { tshirt = 8, torso = 11, decals = 10, arms = 3, pants = 4, shoes = 6, mask = 1, bproof = 9, chain = 7, bags = 5, hair = 2 },
     { helmet = 0, glasses = 1, ears = 2, watches = 6, bracelets = 7 } }
+-- the names of qb-clothing for the same parts: [ours] = { theirs, component or prop }
+local QB = { [0] = { tshirt = 't-shirt', torso = 'torso2', decals = 'decals', arms = 'arms', pants = 'pants', shoes = 'shoes', mask = 'mask', bproof = 'vest', chain = 'accessory', bags = 'bag', hair = 'hair' },
+    { helmet = 'hat', glasses = 'glass', ears = 'ear', watches = 'watch', bracelets = 'bracelet' } }
 local SAVE = {
+    ['qb-clothing'] = function(ped, part)
+        local parts = {}
+        for name, i in pairs(KEYS[0]) do
+            if not part or part == name then parts[QB[0][name]] = { GetPedDrawableVariation(ped, i), name == 'hair' and GetPedHairColor(ped) or GetPedTextureVariation(ped, i) } end
+        end
+        for name, i in pairs(KEYS[1]) do
+            if not part or part == name then parts[QB[1][name]] = { GetPedPropIndex(ped, i), math.max(0, GetPedPropTextureIndex(ped, i)) } end
+        end
+        if not next(parts) then return false end
+        TriggerServerEvent('nayzeee-bridge:saveLook', parts)      -- server/services.lua
+    end,
     ['illenium-appearance'] = function(ped) TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped)) end,
     ['fivem-appearance'] = function(ped) TriggerServerEvent('fivem-appearance:save', exports['fivem-appearance']:getPedAppearance(ped)) end,
     ['esx_skin'] = function(ped, part)        -- skinchanger keeps its own list, so tell it what is different
@@ -83,4 +98,59 @@ Core.Expose('SaveOutfit', function(part)
     if not SAVE[name] then return false end
     local ok, done = Core.Try(name .. ' save outfit', SAVE[name], PlayerPedId(), type(part) == 'string' and part or nil)
     return ok and done ~= false
+end)
+
+-- ═══════════════════════════════════════════════════════════
+--  CLOTHES ONLY   for uniforms: face, hair and tattoos stay
+--  o = { components = { { 11, 5, 0 }, ... }, props = { { 0, 3, 0 }, ... } }      { number, style, texture }, style -1 takes a prop off
+--  Also as { component_id = 11, drawable = 5, texture = 0 }, or by number: { ['11'] = { 5, 0 } }
+-- ═══════════════════════════════════════════════════════════
+local function pieces(list, key)
+    local out = {}
+    for k, v in pairs(type(list) == 'table' and list or {}) do
+        if type(v) == 'table' then
+            local id, style, texture = tonumber(v[key] or v.id), v.drawable, v.texture
+            if not id and type(k) == 'string' then id, style, texture = tonumber(k), style or v[1], texture or v[2]
+            elseif not id then id, style, texture = tonumber(v[1]), v[2], v[3] end
+            if id and tonumber(style) then out[#out + 1] = { math.floor(id), math.floor(tonumber(style)), math.floor(tonumber(texture) or 0) } end
+        end
+    end
+    return out
+end
+local SKIP = { [0] = true, [2] = true }      -- face and hair
+
+Core.Expose('SetClothes', function(o)
+    if type(o) ~= 'table' then return false end
+    local ped, name = PlayerPedId(), Core.Pick('clothing')
+    local wear, props = pieces(o.components, 'component_id'), pieces(o.props, 'prop_id')
+    for i = #wear, 1, -1 do if SKIP[wear[i][1]] or wear[i][1] > 11 then table.remove(wear, i) end end
+    if #wear + #props == 0 then return false end
+    if name == 'illenium-appearance' or name == 'fivem-appearance' then
+        local c, p = {}, {}
+        for i, w in ipairs(wear) do c[i] = { component_id = w[1], drawable = w[2], texture = w[3] } end
+        for i, w in ipairs(props) do p[i] = { prop_id = w[1], drawable = w[2], texture = w[3] } end
+        if Core.Try(name .. ' clothes', function()
+            exports[name]:setPedComponents(ped, c)
+            exports[name]:setPedProps(ped, p)
+        end) then return true end
+    elseif name == 'esx_skin' then
+        local skin = C['esx_skin'].get()
+        if skin then
+            local clothes, byId = {}, { [0] = {}, {} }
+            for group, keys in pairs(KEYS) do for key, id in pairs(keys) do byId[group][id] = key end end
+            for group, list in pairs({ [0] = wear, props }) do
+                for _, w in ipairs(list) do
+                    local key = byId[group][w[1]]
+                    if key then clothes[key == 'arms' and 'arms' or key .. '_1'], clothes[key .. '_2'] = w[2], w[3] end
+                end
+            end
+            TriggerEvent('skinchanger:loadClothes', skin, clothes)
+            return true
+        end
+    end
+    for _, w in ipairs(wear) do SetPedComponentVariation(ped, w[1], w[2], w[3], 0) end
+    for _, w in ipairs(props) do
+        if w[2] < 0 then ClearPedProp(ped, w[1]) else SetPedPropIndex(ped, w[1], w[2], w[3], true) end
+    end
+    return true
 end)
