@@ -123,8 +123,10 @@ end
 ---------------------------------------------------------------------------------------------------
 -- items and commands
 ---------------------------------------------------------------------------------------------------
+local usedAt = 0
 RegisterNetEvent('nzmw:ops:use', function(kind, key)
-    if Site.Busy() then return end
+    if Site.Busy() or GetGameTimer() - usedAt < 700 then return end -- some setups report one use twice
+    usedAt = GetGameTimer()
     if kind == 'ledger' then return Laptop.Ledger() end
     if kind == 'brick' then
         Site.Anim('mini@repair', 'fixing_a_ped')

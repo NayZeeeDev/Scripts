@@ -50,6 +50,39 @@ local function fit(n, x) return function(p) local m = job.s.motor set(job.o['fit
 MOVE.fitLeft, MOVE.fitRight = fit(1, 0.115), fit(2, -0.115)
 function MOVE.test(p) set(job.o.drum, job.s.drum, 720 * p) end
 
+--- The tool is in the picture while it works: driver at the screws, grip on the parts, tester at the button
+local function tool(step, p)
+    local v, model = nil, 'nzmw_tool_driver'
+    local m, c = job.s.motor, job.s.cover
+    local n = step:match('^screw(%d)$')
+    if n then local s = job.screws[tonumber(n)] v = { s[1], s[2] + 0.15 + 0.045 * p, s[3] }
+    elseif step == 'fitLeft' then v = { m[1] + 0.115, m[2] + 0.27, m[3] - 0.135 }
+    elseif step == 'fitRight' then v = { m[1] - 0.115, m[2] + 0.27, m[3] - 0.135 }
+    elseif step == 'test' then v, model = { job.s.button[1] + 0.02, job.s.button[2] + 0.10, job.s.button[3] - 0.22 }, 'nzmw_tool_tester'
+    elseif step == 'motorOut' or step == 'motorIn' then
+        local k = step == 'motorOut' and p or 1 - p
+        local a, b = math.min(1, k / 0.55), math.max(0, (k - 0.55) / 0.45)
+        v, model = { m[1] - 0.46 * ease(b), m[2] + 0.30 + 0.44 * ease(a), m[3] - (m[3] - 0.12) * ease(b) + 0.02 }, 'nzmw_tool_grip'
+    end
+    if job.toolModel ~= (v and model) then
+        Site.Del(job.o.tool)
+        job.o.tool, job.toolModel = nil, v and model or nil
+        if v then
+            local j = job
+            local e = Site.Put(model, off(v), 0.0, false)
+            if job ~= j then return Site.Del(e) end
+            job.o.tool = e
+        end
+    end
+    local e = job.o.tool
+    if not v or not e then return end
+    local w = off(v)
+    SetEntityCoordsNoOffset(e, w.x, w.y, w.z, false, false, false)
+    -- driver and grip point at the work, the tester stands upright
+    if model == 'nzmw_tool_tester' then SetEntityRotation(e, 0.0, 0.0, job.h + 180.0, 2, true)
+    else SetEntityRotation(e, 90.0, 0.0, job.h, 2, true) end
+end
+
 --- Where the hand goes for a step, and in which direction a drag runs
 local function points()
     local s, m, c = job.s, job.s.motor, job.s.cover
@@ -142,7 +175,9 @@ end
 
 Laptop.Local['repair:move'] = function(d)
     local fn = job and MOVE[d.step]
-    if fn then fn(math.max(0.0, math.min(1.0, tonumber(d.p) or 0.0))) end
+    local p = math.max(0.0, math.min(1.0, tonumber(d.p) or 0.0))
+    if fn then fn(p) end
+    if job then tool(d.step, p) end
     return true
 end
 local SOUND = { turn = 'ratchet', drag = 'drop', hold = 'motor' }
@@ -151,6 +186,8 @@ Laptop.Local['repair:step'] = function(d)
     local step = C.Repair[n]
     if not job or not step then return false end
     MOVE[step.id](1.0)
+    Site.Del(job.o.tool)
+    job.o.tool, job.toolModel = nil, nil
     if step.id == 'fitRight' or step.id == 'motorOut' then Site.Sound('drop', 0.5) else Site.Sound(SOUND[step.kind], 0.5) end
     local r = Site.Try('service:step', { id = job.id, n = n })
     if not r then Repair.Stop() return false end

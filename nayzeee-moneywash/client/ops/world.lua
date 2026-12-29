@@ -66,8 +66,8 @@ local function wanted(e, w)
         out.motor = { 'nzmw_motor', s.motor }
         out.drum = { d.model .. (e.loaded and not e.done and '_drum_cash' or e.done and '_drum_cash' or '_drum'), s.drum }
         out.led = { d.model .. (e.broken and '_led_fault' or e.running and '_led_run' or e.done and '_led_done' or e.on and '_led_on' or '_led_off'), { 0, 0, 0 } }
-    elseif d.cat == 'cooling' then
-        out.fan = { d.model .. '_fan', { 0, 0, 0 } }
+    elseif e.item == 'cooler_ind' then
+        for i, f in ipairs(C.Fans) do out['fan' .. i] = { 'nzmw_fan_rotor', f } end
     elseif d.cat == 'packing' then
         out.counter = { 'nzmw_counter', C.Table.counter }
         if w.tray > 0 then for i, b in ipairs(C.Table.bundles) do out['bundle' .. i] = { 'nzmw_bundle', b } end end
@@ -111,13 +111,19 @@ local function options(id)
     return out
 end
 
+--- Coolers have a second model with a lit display
+local function modelOf(e, w)
+    local d = C.Items[e.item]
+    return d.cat == 'cooling' and e.on and w.powered and not e.broken and d.model .. '_on' or d.model
+end
+
 local function draw(e, w, mine)
-    local o, d = objs[e.id], C.Items[e.item]
-    local sig = ('%s|%.3f|%.3f|%.3f|%.1f'):format(d.model, e.x, e.y, e.z, e.h)
+    local o, model = objs[e.id], modelOf(e, w)
+    local sig = ('%s|%.3f|%.3f|%.3f|%.1f'):format(model, e.x, e.y, e.z, e.h)
     if not o or o.sig ~= sig then
         drop(e.id)
         local at = Site.World(e.x, e.y, e.z)
-        local ent = put(d.model, at, e.h)
+        local ent = put(model, at, e.h)
         if not ent then return end
         if version ~= mine then del(ent) return end
         local wd, dp, h = Fit.Size(e.item)
@@ -135,7 +141,7 @@ local function draw(e, w, mine)
     end
     o.live = e.running
     spinning[e.id] = e.running and o.parts.drum and o.parts.drum.e or nil
-    fans[e.id] = o.parts.fan and e.on and w.powered and not e.broken and o.parts.fan.e or nil
+    fans[e.id] = o.parts.fan1 and e.on and w.powered and not e.broken and { o.parts.fan1.e, o.parts.fan2 and o.parts.fan2.e } or nil
     if Repair.active == e.id then World.Hide(e.id, true) end
     smoke(o, e)
 end
@@ -157,9 +163,9 @@ local function spin()
                         SetEntityRotation(ent, 0.0, turn * 1440.0 % 360.0, e.h + 0.0, 2, true)
                     end
                 end
-                for id, ent in pairs(fans) do
+                for id, pair in pairs(fans) do
                     local e = World.list[id]
-                    if e and DoesEntityExist(ent) then SetEntityRotation(ent, 0.0, (t % 600) / 600 * 360.0, e.h + 0.0, 2, true) end
+                    for _, ent in ipairs(pair) do if e and DoesEntityExist(ent) then SetEntityRotation(ent, 0.0, (t % 600) / 600 * 360.0, e.h + 0.0, 2, true) end end
                 end
             end
             Wait(busy and 0 or 400)

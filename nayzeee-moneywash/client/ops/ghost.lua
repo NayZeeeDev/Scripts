@@ -50,9 +50,9 @@ local KEYS = { { 'LMB', 'Place', true }, { 'Scroll', 'Rotate' }, { 'Shift', 'Fin
 --- check(pos) -> ok, reason, pos. where(cam, dir, heading, fine) -> pos. Returns the confirmed position or nil.
 local function run(model, title, heading, where, check, footprint)
     if Ghost.active then return nil end
-    local hash = Site.Model(model)
-    if not hash then UI.toast(nil, 'The model is not streamed.', 'error') return nil end
     Ghost.active, cancelled = true, false
+    local hash = Site.Model(model)
+    if not hash then Ghost.active = false UI.toast(nil, 'The model is not streamed.', 'error') return nil end
     local ped, at = PlayerPedId(), Site.World(0.0, 0.0, 0.0)
     local ent = CreateObjectNoOffset(hash, at.x, at.y, at.z, false, false, false)
     SetModelAsNoLongerNeeded(hash)

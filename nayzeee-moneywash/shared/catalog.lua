@@ -14,13 +14,13 @@ Catalog.Items = {
         size = { 1.40, 1.24, 1.72 }, cap = 250000, power = 95, heat = 3.0, noise = 69, spec = '250,000 load · 95 PU',
         desc = 'Tilt-drum extractor on an I-beam skid with hydraulic dampers.' },
     gen_100      = { cat = 'generator', label = 'Generator 100', item = 'nzmw_eq_gen_100', model = 'nzmw_generator_100', price = 24000, tier = 1,
-        size = { 1.30, 0.74, 1.10 }, supply = 100, heat = 0.4, noise = 64, spec = '100 PU output', desc = 'Skid-mounted diesel set with ribbed acoustic doors.' },
+        size = { 1.20, 0.64, 0.84 }, supply = 100, heat = 0.4, noise = 64, spec = '100 PU output', desc = 'Skid-mounted diesel set with ribbed acoustic doors.' },
     gen_240      = { cat = 'generator', label = 'Generator 240', item = 'nzmw_eq_gen_240', model = 'nzmw_generator_240', price = 70000, tier = 2,
-        size = { 1.90, 0.96, 1.46 }, supply = 240, heat = 0.7, noise = 69, spec = '240 PU output', desc = 'Twin-door diesel set with cam-lock outlets and a load meter.' },
+        size = { 1.70, 0.84, 1.10 }, supply = 240, heat = 0.7, noise = 69, spec = '240 PU output', desc = 'Twin-door diesel set with cam-lock outlets and a load meter.' },
     cooler_port  = { cat = 'cooling', label = 'Portable Cooling Unit', item = 'nzmw_eq_cooler_port', model = 'nzmw_cooler_portable', price = 14000, tier = 1,
-        size = { 0.52, 0.48, 1.04 }, cooling = 2.4, power = 10, noise = 46, spec = '2.4 °C/min · 10 PU', desc = 'Axial fan tower on castors.' },
+        size = { 0.48, 0.44, 0.98 }, cooling = 2.4, power = 10, noise = 46, spec = '2.4 °C/min · 10 PU', desc = 'Axial fan tower on castors.' },
     cooler_ind   = { cat = 'cooling', label = 'Industrial Cooling Unit', item = 'nzmw_eq_cooler_ind', model = 'nzmw_cooler_industrial', price = 52000, tier = 2,
-        size = { 1.24, 0.80, 1.66 }, cooling = 6.0, power = 22, noise = 53, spec = '6.0 °C/min · 22 PU', desc = 'Twin condenser with copper fins and insulated ducting.' },
+        size = { 1.24, 0.76, 1.62 }, cooling = 6.0, power = 22, noise = 53, spec = '6.0 °C/min · 22 PU', desc = 'Twin condenser with copper fins and insulated ducting.' },
     storage_rack = { cat = 'storage', label = 'Storage Rack', item = 'nzmw_eq_storage_rack', model = 'nzmw_storage_rack', price = 10000, tier = 1,
         size = { 1.20, 0.52, 1.90 }, room = 50000, spec = '50,000 storage', desc = 'Boltless steel rack. Fills up with wrapped cash as you work.' },
     storage_cage = { cat = 'storage', label = 'Secure Cage', item = 'nzmw_eq_storage_cage', model = 'nzmw_storage_cage', price = 35000, tier = 1,
@@ -30,7 +30,7 @@ Catalog.Items = {
     table_pack   = { cat = 'packing', label = 'Packing Table', item = 'nzmw_eq_table_pack', model = 'nzmw_table_pack', price = 8000, tier = 1,
         size = { 1.80, 0.86, 1.30 }, spec = 'Count, screen and wrap', desc = 'Stainless table with cash counter, bill strapper and check scale.' },
     bench        = { cat = 'maintenance', label = 'Maintenance Bench', item = 'nzmw_eq_bench', model = 'nzmw_bench', price = 18000, tier = 1,
-        size = { 1.60, 0.78, 1.62 }, spec = '+10% repair', desc = 'Pegboard, vise, oscilloscope and spare motor cartridges.' },
+        size = { 1.60, 0.76, 1.50 }, spec = '+10% repair', desc = 'Pegboard, vise, oscilloscope and spare motor cartridges.' },
 }
 Catalog.Order = { 'washer_mk1', 'washer_mk2', 'washer_ind', 'gen_100', 'gen_240', 'cooler_port', 'cooler_ind', 'storage_rack', 'storage_cage', 'storage_safe', 'table_pack', 'bench' }
 Catalog.Categories = {
@@ -131,8 +131,10 @@ Catalog.Seats = {
 }
 -- Packing table: cash counter, where the loose bundles lie, the feed on top of the counter, its start key
 Catalog.Table = { top = 0.90, counter = { 0.18, 0.08, 0.90 }, bundles = { { -0.30, -0.14, 0.90 }, { -0.46, -0.10, 0.90 }, { -0.38, -0.22, 0.90 } }, feed = { 0.18, 0.13, 1.115 }, key = { 0.265, -0.025, 1.035 }, out = { 0.18, -0.10, 0.925 } }
+-- The two fans of the industrial cooler
+Catalog.Fans = { { -0.27, -0.368, 0.454 }, { 0.27, -0.368, 0.454 } }
 -- Laptop screen in the space of the model: centre, the way it looks, width, height
-Catalog.Laptop = { model = 'nzmw_laptop', at = { 0.0, 0.15368, 0.134745 }, normal = { 0.0, -0.951057, 0.309017 }, w = 0.34, h = 0.204, txd = 'nzmw_props_txd', txn = 'nzmw_laptop_screen' }
+Catalog.Laptop = { model = 'nzmw_laptop', at = { 0.0, 0.15368, 0.134745 }, normal = { 0.0, -0.951057, 0.309017 }, w = 0.34, h = 0.204, txd = 'nzmw_props_txd', txn = 'nzw_screen_d' }
 
 Catalog.ByItem = {}
 for key, d in pairs(Catalog.Items) do Catalog.ByItem[d.item] = key end

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>counter</title>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'Lexend';font-weight:100 900;src:url('fonts/lexend-latin.woff2') format('woff2')}
 /* Money counter screen — rendered as a DUI texture onto the machine (512 × 256) */
 :root{ --teal:#08afa2; --teal-hi:#0fd4c4; --red:#e5484d; --ink:#f2f4f5; --ink-3:#63696d; }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -35,7 +35,7 @@ body{font-family:'Lexend',system-ui,sans-serif;color:var(--ink);font-variant-num
 </head>
 <body>
 <div class="screen" id="s">
-  <div class="top"><span><span class="dot idle" id="dot"></span><span id="status">READY</span></span><b id="mode">THE WASH</b></div>
+  <div class="top"><span><span class="dot idle" id="dot"></span><span id="status">READY</span></span><b id="mode">CASH</b></div>
   <div class="idle-msg" id="idle">INSERT NOTES</div>
   <div class="amount" id="amount" style="display:none"><small>$</small><span id="num">0</span></div>
   <div class="split" id="split" style="display:none">

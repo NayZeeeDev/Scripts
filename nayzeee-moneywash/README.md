@@ -1,14 +1,94 @@
-# `nayzeee-moneywash`
+# `nayzeee-moneywash` 2.0
 
-A money-laundering pipeline for FiveM where every step is a physical, synced machine. Dirty cash goes through the **washer**, then the **re-serial press**, then the **guillotine**, and finally gets **declared as revenue at a front business**. Every load is tracked server-side, police can trace it, the books can be audited, and the whole city shares one laundering rate.
+Money laundering for FiveM in two parts:
 
-Built on the [bzzz_money](https://bzzz.tebex.io/) prop pack. The UI uses NAYZEEE UI v3.
+- **Facilities** (new): buy a private workshop or a two-floor complex, order washers and generators, collect the crates at the dock, set them up, wash, count and cash out. Run it alone or with a team from a laptop on the desk.
+- **The street pipeline** (from version 1): washer, re-serial press, guillotine and the books at a front business.
 
-**Frameworks:** ESX · QBCore · Qbox  **Inventories:** ox_inventory · qb-inventory (and forks)  **Targets:** ox_target · qb-target · built-in fallback
+**Frameworks:** ESX, QBCore, Qbox. **Inventories:** ox_inventory, qb-inventory and forks (ESX needs ox_inventory). **Targets:** ox_target, qb-target, built-in fallback.
+
+## Install
+
+1. Start order in `server.cfg`:
+   ```
+   ensure ox_lib
+   ensure oxmysql
+   ensure bzzz_money          # props of the street machines, its own resource
+   ensure lev_laundromat      # only if you use the laundromat operation
+   ensure nayzeee-moneywash
+   ```
+2. OneSync has to be on (every facility is its own routing bucket).
+3. Items: `install/ox_inventory_items.lua` or `install/qb_items.lua`. Pictures: `install/images/`.
+4. Tables are created on the first start. `sql/install.sql` is there if you prefer to do it by hand.
+5. Admin rights: `add_ace group.admin command.mwadmin allow` (framework admins count as well).
+
+On the first start two facilities are created for sale: **Canal Workshop** (small) and **Foundry Complex** (large). Their entrances are only a starting point. Move them with `/mwadmin`, pick one, *Move entrance*.
+
+## How a facility works
+
+1. Buy it at the door. You get the **laptop** as an item: use it inside and set it on the desk.
+2. **Supply**: put clean money in the wallet, order equipment, wait until it is packed, collect it at the dock (or let a Runner do it).
+3. Use each **crate** inside to place it. Two MK1 washers can be stacked.
+4. **Deposit** dirty cash at the storage. Part of it is dyed or torn: screen it at the packing table for a better yield.
+5. **Load a washer** standing in front of it, pick a method and an amount, wait, empty the drum.
+6. **Count** the wash with the cash counter on the packing table, then **collect** it at the storage. Or wrap it into bricks, or deliver a contract for a fee.
+
+| Method | Time | Base yield | Drum used |
+|---|---|---|---|
+| Small Batch | 3 min | 78% | 30% |
+| Standard Cycle | 6 min | 82% | 60% |
+| Bulk Load | 10 min | 86% | 100% |
+| Priority Batch | 15 min | 90% | 100% |
+
+Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, worn machines and dyed bills lower it.
+
+- **Power:** if the washers draw more than the generators give, everything goes on hold until you fix it.
+- **Heat:** washers and generators warm the room, cooling units bring it down. 75 °C breaks machines.
+- **Wear:** below 20% a machine refuses to start. A repair takes a parts kit and eleven steps by hand: +35%, +45% with a maintenance bench.
+- **Noise:** above 66 dB somebody outside may call the police. Baffles and mufflers help. The purge clears heat and evidence and destroys 35% of the dirty cash.
+- **Police** can force the door and seize dirty cash. The door camera warns the crew.
+
+## Commands
+
+| Command | Who | What |
+|---|---|---|
+| `/mwtutorial` | everyone | step by step card on or off (Backspace does the same inside) |
+| `/mwcomputer` | team | open the laptop pages from anywhere inside |
+| `/mwadmin` | admins | all facilities: edit, move, owner, money, finish timers, reset, delete |
+| `/mwcreator` | admins | create a facility |
+| `/nzmw` | admins | market event, audit, rate (street pipeline) |
+
+## Settings
+
+- `config/ops.lua`: prices of the starters, dock, delivery mode (`pickup` or `instant`), heat, noise, police, contracts.
+- `shared/catalog.lua`: equipment, detergents, wash methods, skills, roles.
+- `config/config.lua`: colours (`Config.UI.accent`, `Config.UI.danger`), street pipeline, police jobs.
+- `Config.Facility.enabled` turns the older wash units back on. They are off because the facilities replace them.
+
+## Preview and tests
+
+- Open `web/index.html` in a browser to see every page with sample data. The box in the lower left corner switches screens. It does nothing in the game.
+- `lua5.4 tests/ops_test.lua` and `lua5.4 tests/client_test.lua`, run from this folder.
+
+## What version 2 changed
+
+**Kept as it was:** every existing NUI callback (`ready`, `result`, `request`), every existing message action (`init`, `open`, `close`, `toast`, `progress`, `progressEnd`, `hint`), all server callbacks and events starting with `nzmw:`, all panel names and element ids.
+
+**Files changed:** `fxmanifest.lua`, `config/config.lua`, `bridge/client.lua`, `bridge/server.lua`, `server/db.lua`, `server/main.lua`, `server/stations.lua`, `client/main.lua`, `client/nui.lua`, `sql/install.sql`, `install/*`, `web/index.html`, `web/style.css`, `web/app.js`, `web/counter.html`. In other Lua files only the resource name in log lines changed.
+
+**Files added:** `config/ops.lua`, `shared/catalog.lua`, `shared/ops.lua`, `shared/fit.lua`, `server/ops/*`, `client/ops/*`, `web/core.js`, `web/ops.js`, `web/overlays.js`, `web/mock.js`, `web/screen.html`, `web/fonts`, `web/img`, `web/sound`, `stream/*`, `tests/*`.
+
+**New NUI callbacks:** `ops:call`, `ops:close`, `ops:local`. **New message actions:** `ops`, `opsPush`, `opsClose`, `guide`, `repair`, `counter`, `room`, `timer`, `zones`, `keys`, `keysState`, `sound`, `hum`.
+
+**New server callback:** `nzmw:ops` (one entry point; the requests behind it are in `server/ops/`). **New client events:** `nzmw:ops:doors`, `nzmw:ops:world`, `nzmw:ops:view`, `nzmw:ops:out`, `nzmw:ops:use`, `nzmw:ops:dock`, `nzmw:ops:closed`. `nayzeee-moneywash:interior` fires on this client when somebody goes in (true) or out (false).
+
+**New tables:** `nzmw_ops`, `nzmw_crates`, `nzmw_bricks`.
 
 ---
 
-## What makes it different
+# The street pipeline
+
+### What it does
 
 | System | What happens |
 |---|---|
@@ -29,26 +109,7 @@ Built on the [bzzz_money](https://bzzz.tebex.io/) prop pack. The UI uses NAYZEEE
 
 ---
 
-## Install
-
-1. **Props:** keep `bzzz_money` as its **own resource** and start it **before** this one. Don't merge it in: restarting a resource with spawned props can crash clients, and loading a `.ytyp` twice breaks the props.
-2. Requires **ox_lib** and **oxmysql**. ESX needs **ox_inventory**, because batch metadata lives on items.
-3. Drop `nayzeee-moneywash` into your resources folder. Tables are created automatically on first start (`sql/install.sql` is there if you prefer to create them yourself).
-4. Add the items:
-   - ox_inventory → `install/ox_inventory_items.lua`
-   - qb-inventory → `install/qb_items.lua`
-   - Images → `install/images/` (cut from the prop pack). Solvent, repair kit and scanner need your own icons.
-5. `server.cfg`
-   ```
-   ensure ox_lib
-   ensure oxmysql
-   ensure bzzz_money
-   ensure bob74_ipl        # loads GTA's counterfeit factory interior used by wash units
-   ensure lev_laundromat   # the MLO the default operation lives in
-   ensure nayzeee-moneywash
-   ```
-
-## The laundromat (default setup)
+### The laundromat (default setup)
 
 Out of the box the operation lives in the **lev_laundromat MLO** (La Mesa, building origin `898.05, -1038.16, 34.25`):
 
@@ -64,7 +125,7 @@ The positions were worked out from the MLO's own `.ymap`/`.ytyp`, not tested in 
 
 Admin means the `command.nzmw` ace (`group.admin` by default).
 
-## Wash units
+### Wash units (off by default)
 
 1. **Lease:** at the laundromat's back room (`Config.Facility.entrance`), open **Wash units** and lease one ($250,000 from the bank by default). You're taken straight inside.
 2. **Build:** at the **unit terminal** by the door, order machine crates under *Supplies* (washer, press, guillotine, counter, plus paper, solvent and repair kits). Use a crate inside the unit to place it with the see-through preview. The unit holds 6 machines, 10 with both expansion upgrades.
@@ -81,7 +142,7 @@ Requirements:
 - **Kits only work inside a unit** by default. Set `Config.Placement.mode = 'world'` or `'both'` to allow building anywhere indoors.
 - **Check the spawn point.** The point inside (`Config.Facility.interior.inside`) is the factory's usual door spot; nudge it if your build differs.
 
-## Money counter
+### Money counter
 
 Target the counter:
 - **Count & strap stacks:** feeds every uncounted Clean Stack you carry. The screen ticks up with the heist cash-counter sounds, and the stacks come out strapped (+3% at the books, shown as *strapped* in Cook the Books).
@@ -89,15 +150,15 @@ Target the counter:
 
 The screen is a DUI page (`web/counter.html`) drawn in the world, so everyone within 8 m can read it. The model, table, timings, bonus, sounds and particle effect are all in `Config.Counter`.
 
-## Configure
+### Configure
 
 | File | What's in it |
 |---|---|
-| `config/config.lua` | Frameworks, UI colour tokens, props & offsets, dirty money sources, stage timings, wash program, wear, heat, theft, crew, market, books, audits, placement |
+| `config/config.lua` | Frameworks, UI colours, props & offsets, dirty money sources, stage timings, wash program, wear, heat, theft, crew, market, books, audits, placement |
 | `config/locations.lua` | Fixed operations (machines + decor + optional teleport entrance) and **front businesses** (categories, typical shares, daily cap) |
 | `config/sv_config.lua` | Discord webhook + a dispatch hook (ps-dispatch / cd_dispatch / anything) |
 
-**UI colours:** `Config.UI` drives every colour in the NUI (teal, red, amber, font).
+**UI colours:** `Config.UI.accent` and `Config.UI.danger`.
 
 **Dirty money:** QBCore `markedbills` (metadata `worth`), ox `black_money` items and the ESX `black_money` account all work out of the box. Add your own in `Config.DirtySources`.
 
@@ -105,7 +166,7 @@ The screen is a DUI page (`web/counter.html`) drawn in the world, so everyone wi
 
 **Printer offsets:** the prop author didn't publish ped offsets for the press, so `Config.Offsets.printer` is a starting point. Set `Config.Debug = true` and run `/nzmw_offsets` to draw every offset in-game while you tune.
 
-## Commands
+### Commands
 
 | Command | Who | What |
 |---|---|---|
@@ -116,7 +177,7 @@ The screen is a DUI page (`web/counter.html`) drawn in the world, so everyone wi
 | `/nzmw_offsets` | debug | Toggle offset markers |
 | Move machine / Reset (target) | admin | Reposition any machine in game |
 
-## Flow cheat-sheet
+### Flow cheat-sheet
 
 ```
 Dirty money ─▶ WASHER  open · load · close · program (temp / spin / solvent) · [jam?] · unload
@@ -127,12 +188,12 @@ Dirty money ─▶ WASHER  open · load · close · program (temp / spin / solve
 
 Payout = `amount × market rate × quality × (1 + crew) × (1 − heat penalty)`, minus the instant fee if you cash out now.
 
-## Security notes
+### Security notes
 
 - The server owns every state change. Items only carry a batch id; value, heat, dye and quality never leave the server, so metadata can't be spoofed.
 - Every callback checks distance, access, machine state and the session lock. The cutter enforces a minimum interval between cuts.
 - The NUI can only reach a whitelisted set of server callbacks.
 
-## Credits
+### Credits
 
 Props & animations: **BzZz** — https://bzzz.tebex.io/ (props must stay unescrowed; point customers to the original pack for updates).
