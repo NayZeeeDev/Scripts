@@ -228,6 +228,7 @@ function World.Apply(w)
     World.list, World.state = map, w
     for id in pairs(objs) do if not map[id] then drop(id) end end
     applyLaptop(w.laptop)
+    SendNUIMessage({ action = 'room', data = Site.inside and Site.inside.role and { label = Site.inside.label, temp = w.temp, draw = w.draw, supply = w.supply, powered = w.powered, soon = w.soon, now = w.now, badges = Config.Ops.badges, timer = Config.Ops.timer } or nil })
     screenState(w)
     for _, e in ipairs(w.equip) do
         if version ~= mine then return end
@@ -236,6 +237,7 @@ function World.Apply(w)
 end
 
 function World.Clear()
+    SendNUIMessage({ action = 'room' })
     version = version + 1
     for id in pairs(objs) do drop(id) end
     for _, z in pairs(zones) do Target.removeZone(z) end

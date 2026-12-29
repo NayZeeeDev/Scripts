@@ -1,109 +1,31 @@
-/* ═══════════════════════════════════════════════════════════
-   THE WASH — NUI (NAYZEEE UI v3)
-   ═══════════════════════════════════════════════════════════ */
+/* Street machines, books, police and wash units. Page names, actions and element ids are the ones the Lua side uses. */
 'use strict';
 
-const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'nz_moneywash';
-const $stage = document.getElementById('stage');
-const $toasts = document.getElementById('toasts');
-
-let theme = { brand: 'THE WASH', subtitle: 'Off-book operations', version: 'v1.0.0' };
-let labels = {};
 let cur = null;          // active panel controller
-let clockOffset = 0;     // server unix - local unix
 
-/* ─────────────── utils ─────────────── */
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n) => '$' + Math.floor(n || 0).toLocaleString('en-US');
-const pct = (n, d = 0) => (n * 100).toFixed(d) + '%';
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const nowS = () => Date.now() / 1000 + clockOffset;
-const fmtT = (s) => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-const initials = (name) => String(name || '?').split(/\s+/).map((p) => p[0] || '').join('').slice(0, 2).toUpperCase();
-const syncClock = (serverNow) => { if (serverNow) clockOffset = serverNow - Date.now() / 1000; };
-
-function post(name, body) {
-  return fetch(`https://${RES}/${name}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(body || {}),
-  }).then((r) => r.json()).catch(() => null);
-}
-const request = (name, ...args) => post('request', { name, args });
-
-function hexToRgba(hex, a) {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
-
-function applyTheme(t) {
-  theme = Object.assign(theme, t || {});
-  const r = document.documentElement.style;
-  if (t.teal) { r.setProperty('--teal', t.teal); r.setProperty('--teal-wash', hexToRgba(t.teal, 0.11)); r.setProperty('--teal-edge', hexToRgba(t.teal, 0.34)); }
-  if (t.tealHi) r.setProperty('--teal-hi', t.tealHi);
-  if (t.tealLo) r.setProperty('--teal-lo', t.tealLo);
-  if (t.red) { r.setProperty('--red', t.red); r.setProperty('--red-wash', hexToRgba(t.red, 0.11)); r.setProperty('--red-edge', hexToRgba(t.red, 0.34)); }
-  if (t.redLo) r.setProperty('--red-lo', t.redLo);
-  if (t.amber) { r.setProperty('--amber', t.amber); r.setProperty('--amber-wash', hexToRgba(t.amber, 0.11)); r.setProperty('--amber-edge', hexToRgba(t.amber, 0.34)); }
-  if (t.font) r.setProperty('--font', `'${t.font}'`);
-}
-
-/* ─────────────── icons ─────────────── */
-const I = {
-  check: '<path d="M4 12.5 9 17.5 20 6.5"/>',
-  info: '<path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/>',
-  alert: '<path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
-  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
-  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
-  flame: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 1.6 1 2.6 2 3 0-3-.5-5.5.5-8z"/>',
-  shield: '<path d="M12 3 4.5 6v6c0 4.5 3.2 7.8 7.5 9 4.3-1.2 7.5-4.5 7.5-9V6L12 3z"/>',
-  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>',
-  bank: '<path d="M3 10h18L12 4 3 10zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
-  chart: '<path d="M4 17h2l1.5-6L10 19l2.5-14L15 15l1.5-4H20"/>',
-  gauge: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/>',
-  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
-  users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.3M18 14a6 6 0 0 1 3 6"/>',
-  spin: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
-  wrench: '<path d="M14.7 6.3a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.6-7.6"/><path d="M14.7 6.3 17 4l3 3-2.3 2.3"/>',
-  box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
-  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-  scissors: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 18M8 16.5 20 6"/>',
-  layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
-  mix: '<path d="M4 6h16M7 12h10M10 18h4"/>',
-  door: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18"/><path d="M15 12v.01"/>',
-  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2"/>',
-  cart: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>',
-  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  washer: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13" r="4.5"/><path d="M7 6.5h2"/>',
-};
-const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${I[n] || ''}</svg>`;
+const ICON = { check: 'check', info: 'circle-info', alert: 'triangle-exclamation', cash: 'money-bill-wave', clock: 'clock', drop: 'droplet', flame: 'fire', shield: 'shield-halved', book: 'book', bank: 'building-columns', chart: 'chart-line',
+  gauge: 'gauge-high', scan: 'barcode', users: 'users', spin: 'rotate', wrench: 'wrench', box: 'box', doc: 'file-lines', scissors: 'scissors', layers: 'layer-group', mix: 'sliders', door: 'door-open', key: 'key', cart: 'cart-shopping', up: 'arrow-up', washer: 'soap' };
+const svg = (n) => ic(ICON[n] || 'circle');
 
 /* ─────────────── building blocks ─────────────── */
 function shell(o) {
-  const keys = (o.keys || [['ESC', 'Close']]).map((k) => `<span><span class="key">${k[0]}</span>${k[1]}</span>`).join('');
-  return `<div class="frame enter" style="width:${o.width}px">
-    <div class="shell"${o.height ? ` style="height:${o.height}px"` : ''}>
-      <div class="bar">
-        <div class="bar-brand${o.side ? '' : ' auto'}"><div class="mark"></div>
-          <div class="bar-name"><div class="title-txt">${esc(theme.brand)}</div><div class="sub">${esc(o.sub || theme.subtitle)}</div></div></div>
-        <div class="bar-mid"><span class="dot ${o.dot || ''}"></span><p>${o.status || ''}</p><span class="ver">${esc(theme.version)}</span></div>
-        <button class="pill-close" data-act="close">Close</button>
-      </div>
-      <div class="body${o.side ? '' : ' single'}">
+  const keyList = (o.keys || [['ESC', 'Close']]).map((k, n) => keycap([k[0], k[1], n === 1])).join('');
+  return `<div class="win old" style="width:${u(o.width + 80)};${o.height ? `height:${u(o.height + 40)}` : `max-height:${u(980)}`}">
+      <header class="w-head"><span class="mark"></span><h1>${esc(o.sub || o.title || 'Machine')}</h1><p class="w-status">${o.status || ''}</p>${o.right ? `<span class="w-right">${o.right}</span>` : ''}<button class="close" data-act="close">Close</button></header>
+      <div class="w-body">
         ${o.side ? `<nav class="side">${o.side}</nav>` : ''}
-        <main class="main${o.tight ? ' tight' : ''}" id="main">${o.main}</main>
+        <main class="main" id="main">${o.main}</main>
       </div>
-      <div class="statusbar">${keys}<span class="push">${o.right || ''}</span></div>
-    </div></div>`;
+    </div><div class="keys in"><div class="k-bar">${keyList}</div></div>`;
 }
 
-const head = (title, sub, right = '') => `<div class="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;
+const head = (title, sub, right = '') => `<div class="head"><div><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right}</div>`;
 const clockBox = (big, small) => `<div class="clock"><b>${big}</b><span>${small}</span></div>`;
 const stat = (icon, label, value, tone = '', id = '') =>
   `<div class="stat"><div class="tile ${tone}">${svg(icon)}</div><div class="stat-txt"><span>${label}</span><b${id ? ` id="${id}"` : ''}>${value}</b></div></div>`;
 const meter = (v, tone = '') => `<div class="meter ${tone}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div>`;
 const heatTone = (h) => (h >= 60 ? 'hot' : h >= 25 ? 'warm' : 'live');
-const heatChip = (h) => (h >= 60 ? 'red' : h >= 25 ? 'amber' : '');
+const heatChip = (h) => (h >= 60 ? 'amber' : h >= 25 ? 'amber' : '');
 const empty = (icon, title, text) => `<div class="empty">${svg(icon)}<b>${title}</b><span>${text}</span></div>`;
 const setRange = (el) => { if (!el) return; const p = ((el.value - el.min) / ((el.max - el.min) || 1)) * 100; el.style.setProperty('--p', p + '%'); };
 const stageName = (s) => ['Loaded', 'Washed', 'Re-serialised', 'Banded'][s] || 'Stage ' + s;
@@ -153,10 +75,6 @@ document.addEventListener('keydown', (e) => {
   if (cur.key) cur.key(e);
 });
 
-// live countdowns: any element with data-until="unix"
-setInterval(() => {
-  document.querySelectorAll('[data-until]').forEach((el) => { el.textContent = fmtT(Number(el.dataset.until) - nowS()); });
-}, 1000);
 
 /* ═══════════════════════════════════════════════════════════
    PANELS
@@ -195,7 +113,7 @@ Panels.load = {
         <section class="panel"><div class="p-head"><div><h2>Dirty money</h2><p>What you're carrying</p></div></div>
           <div class="p-body">${rows}</div></section>
         <section class="panel"><div class="p-head"><div><h2>Amount</h2><p>${money(d.min)} – ${money(d.max)} per load</p></div></div>
-          <div class="p-body pad" style="gap:14px">
+          <div class="p-body pad" style="gap:${u(14)}">
             <div class="field"><label>Load size <b id="l-amt2">${money(st.amount)}</b></label>
               <input type="range" id="l-range" min="${Math.min(d.min, max)}" max="${Math.max(max, d.min)}" step="100" value="${st.amount}" ${ok ? '' : 'disabled'}></div>
             <div class="field"><label>Exact</label><input type="number" id="l-num" value="${st.amount}" min="${d.min}" max="${max}" ${ok ? '' : 'disabled'}></div>
@@ -268,25 +186,25 @@ Panels.program = {
       <b>${esc(d.temps[k].label)}</b><span>Suits: ${esc(suits[k] || '—')}<br>Heat −${d.heatDrop + (d.temps[k].heatBonus || 0)}</span></button>`).join('');
     const spin = ['low', 'med', 'high'].map((k) => `<button class="${st.spin === k ? 'on' : ''}" data-act="spin" data-k="${k}">
       <b>${k === 'low' ? 'Low' : k === 'med' ? 'Medium' : 'High'}</b><span>${fmtT(d.spins[k].time)} · jam ${d.spins[k].jam}%<br>Noise ×${d.spins[k].noise}</span></button>`).join('');
-    const qTone = p.q < -0.001 ? 'red' : '';
+    const qTone = p.q < -0.001 ? 'amber' : '';
     const main = `
       ${head('Program the cycle', 'Read the bills, then pick a program. Wrong temperature ruins notes; a fast spin is loud and jams more.',
         clockBox(money(b.amount), esc(b.serial)))}
       <div class="cols">
         <section class="panel"><div class="p-head"><div><h2>Batch</h2><p>${esc(b.source)}</p></div><span class="chip ${heatChip(b.heat)}">${esc(b.serial)}</span></div>
-          <div class="p-body pad" style="gap:12px">
+          <div class="p-body pad" style="gap:${u(12)}">
             <div>
               <div class="kv"><span>Bills look</span><span class="tag ${b.dyeKey === 'heavy' ? 'hot' : b.dyeKey === 'medium' ? 'warm' : 'live'}">${esc(b.dyeLabel)}</span></div>
               <div class="kv"><span>Load</span><b>${money(b.amount)}</b></div>
               <div class="kv"><span>Quality now</span><b>${pct(b.quality)}</b></div>
               <div class="kv"><span>Heat</span><b>${b.heat}</b></div>
             </div>
-            ${meter(b.heat / 100, b.heat >= 60 ? 'red' : b.heat >= 25 ? 'amber' : '')}
+            ${meter(b.heat / 100, b.heat >= 60 ? 'amber' : b.heat >= 25 ? 'amber' : '')}
             <div class="kv"><span>Machine wear</span><b>${Math.floor(d.wear)}%</b></div>
-            ${meter(d.wear / 100, d.wear >= 60 ? 'red' : '')}
+            ${meter(d.wear / 100, d.wear >= 60 ? 'amber' : '')}
           </div></section>
-        <section class="panel"><div class="p-head"><div><h2>Program</h2><p>WIWANG 69 Express · industrial</p></div></div>
-          <div class="p-body pad" style="gap:14px">
+        <section class="panel"><div class="p-head"><div><h2>Program</h2><p>Washer control panel</p></div></div>
+          <div class="p-body pad" style="gap:${u(14)}">
             <div><div class="sec-label">Temperature</div><div class="seg">${temp}</div></div>
             <div><div class="sec-label">Spin</div><div class="seg">${spin}</div></div>
             <div class="sw-line"><span>Dye solvent<small>${d.solvent > 0 ? `${d.solvent} in your bag · halves the dye, +${pct(d.solventBonus)} quality` : 'You have none'}</small></span>
@@ -295,8 +213,8 @@ Panels.program = {
       </div>
       <div class="stats four">
         ${stat('clock', 'Cycle', fmtT(p.time))}
-        ${stat('wrench', 'Jam risk', pct(p.jam, 1), p.jam > 0.25 ? 'red' : '')}
-        ${stat('alert', '911 call risk', pct(p.alert, 1), p.alert > 0.3 ? 'red' : p.alert > 0.15 ? 'amber' : '')}
+        ${stat('wrench', 'Jam risk', pct(p.jam, 1), p.jam > 0.25 ? 'amber' : '')}
+        ${stat('alert', '911 call risk', pct(p.alert, 1), p.alert > 0.3 ? 'amber' : p.alert > 0.15 ? 'amber' : '')}
         ${stat('drop', 'Quality impact', (p.q >= 0 ? '+' : '') + pct(p.q, 1), qTone)}
       </div>
       <div class="actions"><span class="note">Heat after wash: <b style="color:var(--white)">${p.heatAfter}</b></span>
@@ -406,19 +324,19 @@ Panels.inspect = {
     const main = `
       ${head(esc(d.label), [d.op, d.placed && d.owner ? 'Owner ' + d.owner : null].filter(Boolean).map(esc).join(' · ') || 'Machine diagnostics')}
       <div class="stats">
-        ${stat('gauge', 'State', esc(stateTxt), d.state === 'jammed' ? 'red' : '')}
-        ${stat('wrench', 'Wear', Math.floor(d.wear) + '%', d.wear >= 60 ? 'red' : d.wear >= 35 ? 'amber' : '')}
-        ${stat('alert', 'Jam chance / run', d.jam + '%', d.jam >= 25 ? 'red' : '')}
+        ${stat('gauge', 'State', esc(stateTxt), d.state === 'jammed' ? 'amber' : '')}
+        ${stat('wrench', 'Wear', Math.floor(d.wear) + '%', d.wear >= 60 ? 'amber' : d.wear >= 35 ? 'amber' : '')}
+        ${stat('alert', 'Jam chance / run', d.jam + '%', d.jam >= 25 ? 'amber' : '')}
       </div>
       ${d.state === 'running' && d.remaining != null ? `<div class="banner teal">${svg('spin')}<span>Cycle finishes in <b data-until="${nowS() + d.remaining}">${fmtT(d.remaining)}</b></span></div>` : ''}
-      ${b ? `<article class="inc ${b.heat >= 60 ? 'urgent' : b.heat >= 25 ? 'amber' : ''}">
+      ${b ? `<article class="inc ${b.heat >= 60 ? 'amber' : b.heat >= 25 ? 'amber' : ''}">
           <div class="inc-top"><span class="chip ${heatChip(b.heat)}">${esc(stageName(b.stage))}</span><span class="ref">${esc(b.serial)}</span></div>
           <h3>${money(b.amount)} · ${esc(b.source)}</h3>
           <p>${b.reserialized ? 'Serials re-printed — the paper trail is broken.' : 'Original serials still on the notes.'}</p>
           <div class="meta"><span>Heat <b>${b.heat}</b></span><span>Quality <b>${pct(b.quality)}</b></span><span>Bills <b>${esc(b.dyeLabel)}</b></span></div>
         </article>` : empty('box', 'Nothing inside', 'No batch is loaded in this machine right now.')}
       <div class="actions"><button class="btn-line" data-act="close">Close</button></div>`;
-    return shell({ width: 680, tight: true, main, sub: 'Diagnostics', status: `<b>${esc(d.label)}</b> · ${esc(stateTxt)}`, dot: d.state === 'jammed' ? 'red' : '' });
+    return shell({ width: 680, tight: true, main, sub: 'Diagnostics', status: `<b>${esc(d.label)}</b> · ${esc(stateTxt)}`, dot: d.state === 'jammed' ? 'amber' : '' });
   },
 };
 
@@ -481,7 +399,7 @@ Panels.books = {
     const nav = (k, icon, label, tally) => `<button class="nav ${st.view === k ? 'on' : ''}" data-act="view" data-k="${k}">${svg(icon)}${label}${tally != null ? `<span class="tally">${tally}</span>` : ''}</button>`;
     return `
       <div class="who"><div class="av">${esc(initials(d.name))}</div><div class="who-txt"><b>${esc(d.name)}</b><span>Bookkeeper · ${esc(d.front.label)}</span></div></div>
-      <div class="shift"><span>Wash rate</span><b class="${m.event && m.event.mod < 0 ? 'red' : ''}"><span class="dot ${m.event && m.event.mod < 0 ? 'red' : ''}"></span>${m.rate ? pct(m.rate) : '—'}</b></div>
+      <div class="shift"><span>Wash rate</span><b class="${m.event && m.event.mod < 0 ? 'amber' : ''}"><span class="dot ${m.event && m.event.mod < 0 ? 'amber' : ''}"></span>${m.rate ? pct(m.rate) : '—'}</b></div>
       ${nav('declare', 'book', 'Declare revenue', d.batches.length)}
       <div class="grp">Money</div>
       ${nav('clearing', 'bank', 'Clearing house', d.pending.length)}
@@ -495,7 +413,7 @@ Panels.books = {
     return shell({
       width: 1180, height: 820, side: this.side(), main, sub: this.data.front.sub,
       status: sealed ? `<b>${esc(this.data.front.label)}</b> · books sealed by Treasury` : `<b>${esc(this.data.front.label)}</b> · back office`,
-      dot: sealed ? 'red' : '',
+      dot: sealed ? 'amber' : '',
       keys: [['ESC', 'Close'], ['↵', 'Sign the books']],
       right: `Declared today <b>${money(this.data.declared)}</b> / ${money(this.data.front.dailyCap)}`,
     }) + (this.st.receipt ? this.receipt() : '');
@@ -519,7 +437,7 @@ Panels.books = {
           <span class="typ" style="left:calc(${cat.share * 100}% - 1px)"></span></div>
         <div class="alloc-foot"><span>Typical ${Math.round(cat.share * 100)}%</span><span id="am-${cat.key}">${money((c.amount * v) / 100)}</span></div></div>`;
     }).join('');
-    const sTone = c.s >= d.rules.flagAt ? 'red' : c.s >= d.rules.flagAt * 0.6 ? 'amber' : '';
+    const sTone = c.s >= d.rules.flagAt ? 'amber' : c.s >= d.rules.flagAt * 0.6 ? 'amber' : '';
     return `
       ${sealed ? `<div class="banner">${svg('shield')}<span><b>Treasury audit in progress.</b> The books are sealed for <b data-until="${d.auditUntil}">${fmtT(d.auditUntil - nowS())}</b>. Pending clearings from this front were partly frozen.</span></div>` : ''}
       ${head(esc(d.front.label), `${esc(d.front.sub || '')} · Declare washed stacks as revenue. Stick close to the usual mix and under the daily cap.`,
@@ -528,7 +446,7 @@ Panels.books = {
         ${stat('cash', 'Declaring', money(c.amount), '', 'b-amount')}
         ${stat('bank', st.mode === 'instant' ? 'Cash now' : 'Clears to bank', money(c.value), '', 'b-value')}
         ${stat('scan', 'Suspicion', pct(c.s), sTone, 'b-sus')}
-        ${stat('shield', 'Audit chance', pct(c.audit, 1), c.audit > 0.25 ? 'red' : '', 'b-audit')}
+        ${stat('shield', 'Audit chance', pct(c.audit, 1), c.audit > 0.25 ? 'amber' : '', 'b-audit')}
       </div>
       <div class="cols">
         <section class="panel"><div class="p-head"><div><h2>Stacks on you</h2><p>Tap to include · value at today's rate</p></div>
@@ -536,7 +454,7 @@ Panels.books = {
           <div class="p-body">${rows}</div></section>
         <section class="panel"><div class="p-head"><div><h2>Revenue lines</h2><p>How the money shows up on paper</p></div>
           <button class="btn-ghost" data-act="typical">${svg('mix')}Typical mix</button></div>
-          <div class="p-body pad" style="gap:14px">
+          <div class="p-body pad" style="gap:${u(14)}">
             <div class="alloc">${lines}</div>
             <div class="choice">
               <button class="${st.mode === 'clearing' ? 'on' : ''}" data-act="mode" data-k="clearing"><b>Clearing house <em>bank</em></b>
@@ -573,8 +491,8 @@ Panels.books = {
         `<div class="clock"><div class="rate-big">${m.rate ? pct(m.rate) : '—'}<small>per $1</small></div></div>`)}
       <div class="stats">
         ${stat('chart', 'Current rate', m.rate ? pct(m.rate, 1) : '—')}
-        ${stat('layers', 'Saturation', pct(m.saturation || 0), (m.saturation || 0) > 0.6 ? 'red' : '')}
-        ${stat('info', 'Street news', e ? esc(e.label) : 'Quiet', e ? (e.mod < 0 ? 'red' : '') : '')}
+        ${stat('layers', 'Saturation', pct(m.saturation || 0), (m.saturation || 0) > 0.6 ? 'amber' : '')}
+        ${stat('info', 'Street news', e ? esc(e.label) : 'Quiet', e ? (e.mod < 0 ? 'amber' : '') : '')}
       </div>
       <section class="panel"><div class="p-head"><div><h2>Rate history</h2><p>Last ${hist.length} readings</p></div></div>
         <div class="p-body pad"><svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
@@ -582,7 +500,7 @@ Panels.books = {
           ${[0.5, 0.7, 0.9].map((v) => `<line x1="0" x2="${W}" y1="${H - ((v - lo) / (hi - lo)) * H}" y2="${H - ((v - lo) / (hi - lo)) * H}" stroke="rgba(255,255,255,.06)"/>`).join('')}
           ${area ? `<polygon points="${area}" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="var(--teal)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}
         </svg></div></section>
-      ${e ? `<article class="inc ${e.mod < 0 ? 'urgent' : ''}"><div class="inc-top"><span class="chip ${e.mod < 0 ? 'red' : ''}">${e.mod < 0 ? 'Headwind' : 'Tailwind'} ${(e.mod > 0 ? '+' : '') + pct(e.mod)}</span>
+      ${e ? `<article class="inc ${e.mod < 0 ? 'amber' : ''}"><div class="inc-top"><span class="chip ${e.mod < 0 ? 'amber' : ''}">${e.mod < 0 ? 'Headwind' : 'Tailwind'} ${(e.mod > 0 ? '+' : '') + pct(e.mod)}</span>
           <span class="ref">ends in <span data-until="${e.endsAt}">${fmtT(e.endsAt - nowS())}</span></span></div><h3>${esc(e.label)}</h3><p>${esc(e.note || '')}</p></article>` : ''}`;
   },
   receipt() {
@@ -594,8 +512,8 @@ Panels.books = {
           <div class="big">${money(r.payout)}</div>
           <p>${r.mode === 'instant' ? 'Paid out in cash. Nothing pending.' : `Clearing to your bank in <b style="color:var(--white)" data-until="${r.releaseAt}">${fmtT(r.releaseAt - nowS())}</b>.`}
             Rate ${pct(r.rate)}${r.crew > 0 ? ` · crew +${pct(r.crew)}` : ''} · suspicion ${pct(r.suspicion)}${r.flagged ? ' · <b style="color:var(--red)">flagged</b>' : ''}.</p>
-          ${r.audited ? '<p style="margin-top:8px;color:var(--red)">An audit is about to open on this front. Anything still clearing here will be partly frozen.</p>' : ''}
-          <div style="margin-top:10px">${lines}</div></div></div>
+          ${r.audited ? '<p style="margin-top:${u(8)};color:var(--red)">An audit is about to open on this front. Anything still clearing here will be partly frozen.</p>' : ''}
+          <div style="margin-top:${u(10)}">${lines}</div></div></div>
       <div class="modal-f"><button class="btn-white" data-act="done">Done</button></div></div></div>`;
   },
   updateLive() {
@@ -612,8 +530,8 @@ Panels.books = {
       if (r && Number(r.value) !== v) { r.value = v; setRange(r); }
     });
     const tileOf = (id) => document.getElementById(id)?.closest('.stat')?.querySelector('.tile');
-    const sT = tileOf('b-sus'); if (sT) sT.className = 'tile ' + (c.s >= d.rules.flagAt ? 'red' : c.s >= d.rules.flagAt * 0.6 ? 'amber' : '');
-    const aT = tileOf('b-audit'); if (aT) aT.className = 'tile ' + (c.audit > 0.25 ? 'red' : '');
+    const sT = tileOf('b-sus'); if (sT) sT.className = 'tile ' + (c.s >= d.rules.flagAt ? 'amber' : c.s >= d.rules.flagAt * 0.6 ? 'amber' : '');
+    const aT = tileOf('b-audit'); if (aT) aT.className = 'tile ' + (c.audit > 0.25 ? 'amber' : '');
   },
   input(el) {
     if (el.dataset.alloc) { this.setAlloc(el.dataset.alloc, Number(el.value)); this.updateLive(); }
@@ -665,24 +583,24 @@ Panels.audit = {
       const ago = Math.max(0, nowS() - r.created_at);
       return `<tr class="${flagged ? 'flag' : ''}"><td>${ago < 3600 ? Math.floor(ago / 60) + 'm' : Math.floor(ago / 3600) + 'h'} ago</td>
         <td><b>${esc(r.name)}</b></td><td><b>${money(r.amount)}</b></td><td><div class="mix">${mix}</div></td>
-        <td><span class="chip ${flagged ? 'red' : r.suspicion > d.flagAt * 0.6 ? 'amber' : ''}">${pct(r.suspicion)}</span></td>
-        <td style="font-size:10.5px">${esc(String(r.serials || '').split(',').slice(0, 2).join(', '))}${String(r.serials || '').split(',').length > 2 ? '…' : ''}</td></tr>`;
+        <td><span class="chip ${flagged ? 'amber' : r.suspicion > d.flagAt * 0.6 ? 'amber' : ''}">${pct(r.suspicion)}</span></td>
+        <td style="font-size:${u(10.5)}">${esc(String(r.serials || '').split(',').slice(0, 2).join(', '))}${String(r.serials || '').split(',').length > 2 ? '…' : ''}</td></tr>`;
     }).join('');
-    const legend = cats.map((c, i) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-left:12px"><i style="width:8px;height:8px;border-radius:2px;background:${colors[i % colors.length]};display:inline-block"></i>${esc(c.label)}</span>`).join('');
+    const legend = cats.map((c, i) => `<span style="display:inline-flex;align-items:center;gap:${u(6)};margin-left:${u(12)}"><i style="width:${u(8)};height:${u(8)};border-radius:${u(2)};background:${colors[i % colors.length]};display:inline-block"></i>${esc(c.label)}</span>`).join('');
     const main = `
       ${head(esc(d.front.label) + ' — ledger', 'Last 48 hours of declared revenue. Flagged entries were pulled for review and show the full signature.',
         active ? `<div class="clock"><b data-until="${d.auditUntil}">${fmtT(d.auditUntil - nowS())}</b><span>audit in progress</span></div>` : clockBox('Open', 'books status'))}
       <div class="stats">
-        ${stat('cash', 'Declared · 24h', money(d.declared), d.declared > d.front.dailyCap ? 'red' : '')}
+        ${stat('cash', 'Declared · 24h', money(d.declared), d.declared > d.front.dailyCap ? 'amber' : '')}
         ${stat('doc', 'Daily cap', money(d.front.dailyCap))}
-        ${stat('alert', 'Flagged · 24h', d.flags, d.flags > 0 ? 'red' : '')}
+        ${stat('alert', 'Flagged · 24h', d.flags, d.flags > 0 ? 'amber' : '')}
       </div>
       <section class="panel" style="flex:1"><div class="p-head"><div><h2>Entries</h2><p>Revenue mix per entry ${legend}</p></div></div>
         <div class="p-body pad">${rows ? `<table><thead><tr><th>When</th><th>Signed</th><th>Amount</th><th>Mix</th><th>Suspicion</th><th>Serials</th></tr></thead><tbody>${rows}</tbody></table>`
           : empty('book', 'Clean books', 'Nothing has been declared here in the last two days.')}</div></section>
       <div class="actions"><span class="note">Opening an audit seals the books and freezes ${'part of'} every pending clearing from this front.</span>
-        <button class="btn-red" data-act="audit" ${active ? 'disabled' : ''}>Order Treasury audit</button></div>`;
-    return shell({ width: 1120, height: 720, main, sub: 'Treasury · forensic accounting', status: `<b>${esc(d.front.label)}</b> · ${active ? 'under audit' : 'records request'}`, dot: active ? 'red' : '' });
+        <button class="btn-teal" data-act="audit" ${active ? 'disabled' : ''}>Order Treasury audit</button></div>`;
+    return shell({ width: 1120, height: 720, main, sub: 'Treasury · forensic accounting', status: `<b>${esc(d.front.label)}</b> · ${active ? 'under audit' : 'records request'}`, dot: active ? 'amber' : '' });
   },
   async on(act) {
     if (act !== 'audit') return;
@@ -701,7 +619,7 @@ Panels.scan = {
     const d = this.data;
     const cards = (d.batches || []).map((b) => {
       const trail = (b.trail || []).map((t) => `<div><span>${new Date(t.t * 1000).toTimeString().slice(0, 5)}</span>${esc(t.text)}</div>`).join('');
-      return `<article class="inc ${b.reserialized ? '' : b.heat >= 60 ? 'urgent' : b.heat >= 25 ? 'amber' : ''}">
+      return `<article class="inc ${b.reserialized ? '' : b.heat >= 60 ? 'amber' : b.heat >= 25 ? 'amber' : ''}">
         <div class="inc-top"><span class="chip ${b.reserialized ? 'off' : heatChip(b.heat)}">${esc(b.verdict)}</span><span class="ref">${esc(b.serial)}</span></div>
         <h3>${money(b.amount)} · ${esc(b.item || '')}</h3>
         <p>${b.origin ? `Serial range matches <b style="color:var(--white)">${esc(b.origin)}</b>. Notes first logged by <b style="color:var(--white)">${esc(b.loader)}</b>.` : b.reserialized ? 'Serials were re-printed. No usable trail on the notes themselves.' : 'Trace too faint to pull an origin.'}</p>
@@ -713,7 +631,7 @@ Panels.scan = {
     const main = `
       ${head('UV serial scan', esc(d.subject || ''), clockBox((d.batches || []).length + (d.dirty || []).length, 'hits'))}
       ${d.kind === 'station' ? `<div class="stats">${stat('gauge', 'State', esc(d.state))}${stat('wrench', 'Wear', Math.floor(d.wear) + '%')}${stat('users', 'Registered to', esc(d.owner || 'Operation'))}</div>` : ''}
-      <section class="panel" style="flex:1;min-height:200px"><div class="p-head"><div><h2>Findings</h2><p>Serial ranges cross-checked against flagged cash</p></div></div>
+      <section class="panel" style="flex:1;min-height:${u(200)}"><div class="p-head"><div><h2>Findings</h2><p>Serial ranges cross-checked against flagged cash</p></div></div>
         <div class="p-body">${nothing ? empty('scan', 'Nothing glows', 'No marked bills or laundering batches detected.') : dirty + cards}</div></section>`;
     return shell({ width: 820, height: 640, tight: true, main, sub: 'LSPD · financial crimes', status: `UV scanner · <b>${nothing ? 'clean' : 'hits found'}</b>`, dot: nothing ? '' : 'red' });
   },
@@ -739,17 +657,17 @@ Panels.units = {
         <h3>A private floor of your own</h3>
         <p>An empty warehouse floor out of sight. Fit it with your own washers, press, guillotine and money counter. Only you and the people you give keys to can get in.</p>
         <div class="meta"><span>Price <b>${money(d.price)}</b></span><span>Your bank <b>${money(d.bank)}</b></span></div>
-        <div class="actions" style="margin-top:12px"><button class="btn-teal" data-act="buy" ${d.bank < d.price ? 'disabled' : ''}>Lease a unit · ${money(d.price)}</button></div>
+        <div class="actions" style="margin-top:${u(12)}"><button class="btn-teal" data-act="buy" ${d.bank < d.price ? 'disabled' : ''}>Lease a unit · ${money(d.price)}</button></div>
       </article>` : '';
     const flagged = (d.flagged || []).map((f) => `
       <div class="row"><div class="av">#${f.id}</div><div class="row-txt"><b>Unit #${f.id}</b><span>911 call ${Math.max(1, Math.floor((nowS() - f.at) / 60))} min ago</span></div>
-        <span class="tag hot">Flagged</span><button class="btn-red" data-act="breach" data-id="${f.id}">Breach</button></div>`).join('');
+        <span class="tag hot">Flagged</span><button class="btn-line" data-act="breach" data-id="${f.id}">Breach</button></div>`).join('');
     const police = d.police ? `
       <section class="panel"><div class="p-head"><div><h2>Breach a unit</h2><p>Units flagged by recent 911 calls, or force any unit by number</p></div></div>
         <div class="p-body">
           ${flagged || empty('shield', 'Nothing flagged', 'Calls from machines inside a unit list the unit number here.')}
           <div class="row"><div class="field" style="flex:1"><input type="number" id="u-num" placeholder="Unit number"></div>
-            <button class="btn-red" data-act="breachNum">Breach</button></div>
+            <button class="btn-line" data-act="breachNum">Breach</button></div>
         </div></section>` : '';
     const main = `
       ${head('Wash units', 'Private floors out of sight. Each unit is its own space; nobody sees another crew\'s floor.', clockBox((d.units || []).length, 'keys on you'))}
@@ -774,7 +692,7 @@ Panels.unit = {
     const nav = (k, icon, label, tally) => `<button class="nav ${st.view === k ? 'on' : ''}" data-act="view" data-k="${k}">${svg(icon)}${label}${tally != null ? `<span class="tally">${tally}</span>` : ''}</button>`;
     return `
       <div class="who"><div class="av">${esc(initials(d.name))}</div><div class="who-txt"><b>${esc(d.name)}</b><span>${d.isOwner ? 'Leaseholder' : 'Crew'} · Unit #${d.id}</span></div></div>
-      <div class="shift"><span>Floor space</span><b class="${d.used >= d.slots ? 'red' : ''}"><span class="dot ${d.used >= d.slots ? 'red' : ''}"></span>${d.used}/${d.slots}</b></div>
+      <div class="shift"><span>Floor space</span><b class="${d.used >= d.slots ? 'amber' : ''}"><span class="dot ${d.used >= d.slots ? 'amber' : ''}"></span>${d.used}/${d.slots}</b></div>
       ${nav('overview', 'gauge', 'Overview', d.machines.length)}
       <div class="grp">Manage</div>
       ${nav('crew', 'users', 'Crew', d.members.length + 1)}
@@ -799,7 +717,7 @@ Panels.unit = {
         ${stat('box', 'Machines', `${d.used}/${d.slots}`)}
         ${stat('spin', 'Busy', busy)}
         ${stat('alert', 'Need you', needs, needs ? 'amber' : '')}
-        ${stat('wrench', 'Avg wear', Math.floor(wear) + '%', wear >= 60 ? 'red' : '')}
+        ${stat('wrench', 'Avg wear', Math.floor(wear) + '%', wear >= 60 ? 'amber' : '')}
       </div>
       <section class="panel" style="flex:1"><div class="p-head"><div><h2>The floor</h2><p>Every machine in this unit</p></div>
         <button class="btn-ghost" data-act="refresh">${svg('spin')}Refresh</button></div><div class="p-body">${rows}</div></section>`;
@@ -835,7 +753,7 @@ Panels.unit = {
       return `<article class="inc">
         <div class="inc-top"><span class="chip ${maxed ? '' : 'off'}">${maxed ? 'Installed' : `Level ${u.level}/${u.max}`}</span><div class="pips">${pips}</div></div>
         <h3>${esc(u.label)}</h3><p>${esc(u.desc)}</p>
-        <div class="actions" style="margin-top:10px">${maxed ? '<span class="note">Fully installed.</span>'
+        <div class="actions" style="margin-top:${u(10)}">${maxed ? '<span class="note">Fully installed.</span>'
           : `<span class="note">${d.isOwner ? 'Leaseholder only' : 'Only the leaseholder can renovate'}</span><button class="btn-teal" data-act="upgrade" data-k="${esc(u.key)}" ${!d.isOwner || d.bank < u.price || this.st.busy ? 'disabled' : ''}>Install · ${money(u.price)}</button>`}</div>
       </article>`;
     }).join('');
@@ -869,58 +787,8 @@ Panels.unit = {
   },
 };
 
-/* ═══════════════════════════════════════════════════════════
-   TOAST / PROGRESS / HINT
-   ═══════════════════════════════════════════════════════════ */
-function toast(t) {
-  const err = t.type === 'error';
-  const dur = t.duration || 5000;
-  const el = document.createElement('div');
-  el.className = 'toast' + (err ? ' err' : '');
-  el.style.setProperty('--d', dur + 'ms');
-  el.innerHTML = `<div class="ti">${svg(err ? 'info' : t.type === 'success' ? 'check' : 'info')}</div><div><b>${esc(t.title)}</b><p>${esc(t.message)}</p></div>`;
-  $toasts.prepend(el);
-  while ($toasts.children.length > 5) $toasts.lastChild.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 230); }, dur);
-}
-
-const $prog = document.getElementById('progress');
-const $progFill = document.getElementById('progress-fill');
-function progress(label, duration) {
-  document.getElementById('progress-label').textContent = label;
-  $prog.classList.remove('hidden', 'fail');
-  $progFill.style.transition = 'none';
-  $progFill.style.width = '0%';
-  void $progFill.offsetWidth;
-  $progFill.style.transition = `width ${duration}ms linear`;
-  $progFill.style.width = '100%';
-}
-function progressEnd(ok) {
-  if (!ok) { $prog.classList.add('fail'); $progFill.style.transition = 'none'; }
-  setTimeout(() => $prog.classList.add('hidden'), ok ? 120 : 600);
-}
-
-const $hint = document.getElementById('hint');
-function hint(text) {
-  if (!text) return $hint.classList.add('hidden');
-  $hint.textContent = text;
-  $hint.classList.remove('hidden');
-}
-
-/* ═══════════════════════════════════════════════════════════
-   MESSAGES
-   ═══════════════════════════════════════════════════════════ */
-window.addEventListener('message', (e) => {
-  const m = e.data || {};
-  switch (m.action) {
-    case 'init': applyTheme(m.theme || {}); labels = m.labels || {}; break;
-    case 'open': teardown(); open(m.panel, m.data || {}); break;
-    case 'close': teardown(); break;
-    case 'toast': toast(m); break;
-    case 'progress': progress(m.label, m.duration); break;
-    case 'progressEnd': progressEnd(m.ok); break;
-    case 'hint': hint(m.text); break;
-  }
-});
+/* ── messages ── */
+ON.open = (m) => { teardown(); open(m.panel, m.data || {}); };
+ON.close = () => teardown();
 
 post('ready');

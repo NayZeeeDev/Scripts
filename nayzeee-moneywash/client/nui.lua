@@ -1,4 +1,4 @@
---[[ NUI bridge — NAYZEEE UI v3 panels, toasts and progress ]]
+--[[ NUI bridge: panels, toasts and progress ]]
 
 UI = {}
 local pending
@@ -16,7 +16,9 @@ local allowed = {
 }
 
 function UI.init()
-    SendNUIMessage({ action = 'init', theme = Config.UI, labels = Config.ItemLabels })
+    local C = Catalog
+    SendNUIMessage({ action = 'init', theme = Config.UI, labels = Config.ItemLabels, catalog = { items = C.Items, order = C.Order, categories = C.Categories, supplies = C.Supplies, supplyOrder = C.SupplyOrder,
+        methods = C.Methods, methodOrder = C.MethodOrder, skills = C.Skills, perms = C.Perms, roles = C.Roles, roleOrder = C.RoleOrder, rules = { quiet = Config.Ops.noise.quiet } } })
 end
 
 -- Blocking panel: returns whatever the NUI submits, or nil if closed

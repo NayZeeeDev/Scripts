@@ -163,7 +163,13 @@ function Ops.world(f)
     end
     table.sort(list, function(a, b) return a.id < b.id end)
     local room = R.room(f)
-    return { equip = list, laptop = f.laptop, fill = room > 0 and NZ.round(R.used(f) / room, 2) or 0, temp = NZ.round(f.temp, 1), powered = f.powered ~= false, tray = #f.tray }
+    local supply, draw = R.power(f)
+    local soon
+    for _, e in pairs(f.equip) do
+        local b = e.batch
+        if b and not b.done and not b.left and (not soon or b.endsAt < soon.endsAt) then soon = { name = e.name, start = b.start, endsAt = b.endsAt, expect = b.expect } end
+    end
+    return { supply = supply, draw = draw, soon = soon, now = now(), noise = NZ.round(R.noise(f), 0), equip = list, laptop = f.laptop, fill = room > 0 and NZ.round(R.used(f) / room, 2) or 0, temp = NZ.round(f.temp, 1), powered = f.powered ~= false, tray = #f.tray }
 end
 
 function Ops.guideStep(f)

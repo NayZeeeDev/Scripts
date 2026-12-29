@@ -15,6 +15,8 @@ Config.Ops = {
     -- Interiors are spawned for the player at `origin`; every facility is its own routing bucket.
     origin     = vec3(1200.0, 2500.0, -100.0),
     bucketBase = 52000,
+    badges     = true,                          -- temperature and power at the top of the screen while inside
+    timer      = true,                          -- countdown of the next washer that finishes
     lit        = 'int_extlight_none',           -- timecycle inside (no daylight through the shell)
     ledgerItem = 'nzmw_ledger',                 -- opens the laptop pages read-only, anywhere
     laptopItem = 'nzmw_laptop',

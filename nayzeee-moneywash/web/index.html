@@ -3,20 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>THE WASH</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
+<title>UI</title>
+<link rel="stylesheet" href="fontawesome.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="stage"></div>
-  <div id="toasts"></div>
+  <div id="ops"></div>
+  <div id="overlay"></div>
+  <div id="column"><div id="cards"></div><div id="toasts"></div></div>
   <div id="progress" class="progress hidden">
     <div class="progress-top"><span id="progress-label"></span><span class="key">X</span><em>Cancel</em></div>
     <div class="progress-track"><i id="progress-fill"></i></div>
   </div>
   <div id="hint" class="hint hidden"></div>
+  <div id="keys" class="keys hidden"></div>
+  <script src="core.js"></script>
+  <script src="mock.js"></script>
   <script src="app.js"></script>
+  <script src="ops.js"></script>
+  <script src="overlays.js"></script>
 </body>
 </html>
