@@ -44,29 +44,41 @@ function applySite(site) {
   SITE.danger = document.documentElement.style.getPropertyValue('--d') || '229 72 77';   // Config.UI.danger
   SITE.mode = site.mode === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.site = site.style;
-  document.querySelectorAll('[data-sitemark]').forEach(n => siteLogo(n));
   setRail(!!site.rail);
   document.querySelectorAll('[data-sitename]').forEach(n => { n.textContent = site.name; });
   $id('urlHost').textContent = site.domain;
   paintSite();
 }
 
-/** The bank's logo into this element: its picture, or the drawn mark while there
-    is none and whenever the picture will not load. A wide logo already says the
-    name, so the one written beside it steps aside. */
-function siteLogo(node) {
-  const s = SITE.now, by = node.parentElement;
-  node.innerHTML = bankMark(s ? s.style : 'fleeca');
-  if (by) by.classList.remove('wide-logo');
-  if (!s || !s.logo) return;
-  const img = new Image();
-  img.alt = s.name;
-  img.onload = () => {
-    if (SITE.now !== s || !node.isConnected) return;
-    node.replaceChildren(img);
-    if (by) by.classList.toggle('wide-logo', img.naturalWidth > img.naturalHeight * 1.7);
+/** The bank's logo into this element. A logo at least `wide` times as broad as it
+    is tall goes in whole, and as it says the name itself, the name written beside
+    it steps aside. Otherwise it is the badge with the name. The drawn mark holds
+    the place, and stays when there is no picture or it will not load. */
+function siteLogo(node, wide) {
+  const s = SITE.now, by = node.parentElement, logo = (s && s.logo) || {}, light = SITE.mode === 'light';
+  const full = wide && (light ? logo.light : logo.full), icon = (light && logo.iconLight) || logo.icon;
+  const key = [s && s.id, full, icon].join('|');
+  if (node.dataset.logo === key) return;      // already showing it
+  node.dataset.logo = key;
+  const show = (el, whole) => { node.replaceChildren(el); if (by) by.classList.toggle('whole-logo', !!whole); };
+  const load = (url, ok) => {
+    const img = new Image();
+    img.alt = s.name;
+    img.onload = () => { if (node.dataset.logo === key) ok(img); };
+    img.src = url;
   };
-  img.src = s.logo;
+  const badge = () => { if (icon) load(icon, img => show(img)); };
+  const hold = document.createElement('template');
+  hold.innerHTML = bankMark(s ? s.style : 'fleeca');
+  show(hold.content.firstChild);
+  if (full) load(full, img => (img.naturalWidth >= img.naturalHeight * wide ? show(img, true) : badge()));
+  else badge();
+}
+function siteLogos() {
+  document.querySelectorAll('[data-sitemark]').forEach(n => siteLogo(n, n.classList.contains('brand-m') && !SITE.rail ? 1.9 : 0));
+  const si = document.querySelector('.si-mark'), tk = document.querySelector('.tk-mark');
+  if (si) siteLogo(si, 1.25);
+  if (tk) siteLogo(tk);
 }
 
 /* ── the sidebar: names, or icons only ────────────────────── */
@@ -78,6 +90,7 @@ function setRail(on) {
   btn.innerHTML = `<i class="fa-solid fa-arrow-${on ? 'right' : 'left'}"></i>`;
   btn.title = on ? 'Show the names' : 'Icons only';
   btn.setAttribute('aria-expanded', String(!on));
+  siteLogos();
 }
 $id('railBtn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -111,6 +124,7 @@ function paintSite() {
   set('--page', light ? mixHex('#eff2f6', s.accent, .03) : mixHex('#090b0d', s.accent, .04));
   set('--rail', light ? '#ffffff' : mixHex('#060708', s.accent, .03));
   set('--art-base', light ? mixHex('#e9edf2', s.accent, .12) : mixHex('#07090b', s.accent, .1));
+  siteLogos();
   const b2 = $id('modeBtn');
   b2.innerHTML = `<i class="fa-solid fa-${light ? 'moon' : 'sun'}"></i><span>${light ? 'Dark' : 'Light'}</span>`;
 }
@@ -182,7 +196,7 @@ function signIn() {
       <div class="si-go" id="siGo"><span>${esc(t.button || 'Sign in')}</span><i class="fa-solid fa-arrow-right"></i></div>
     </div>
     <span class="si-skip">${esc(t.skip || 'Click or press any key to skip')}</span>`;
-  siteLogo(box.querySelector('.si-mark'));
+  siteLogos();
   document.body.classList.add('signing');
   box.classList.remove('out');
   siteAddress('sign-in');

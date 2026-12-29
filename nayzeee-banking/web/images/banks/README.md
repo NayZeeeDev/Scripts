@@ -1,10 +1,16 @@
-Drop a bank's logo here and it is used on that bank's site and its ATMs:
+The banks' logos. A bank uses the files named after its id in Config.Sites:
 
-    fleeca.png   pacific.png   blaine.png   maze.png   union.png
+    <id>.png              the logo, for dark pages
+    <id>-light.png        the logo, for light pages
+    <id>-icon.png         the badge on its own: browser tab, icon strip, ATM
+    <id>-icon-light.png   the badge, for light pages
 
-(or the id of a bank you added in Config.Sites). Transparent PNG, about
-400 px wide. A wide logo replaces the bank's name; a square one sits beside it.
-Restart the resource after adding a file.
+Only the first is needed. Transparent PNG, about 500 px wide; the badge is
+160 x 160. A broad logo takes the place of the bank's name; a tall or round one
+is shown as its badge beside the name. Restart the resource after a change.
 
-Without a file, Fleeca and Maze Bank use the game's own picture, read from the
-player's GTA install. The others use the mark drawn for this script.
+Delete a bank's files and it uses the game's own picture where there is one
+(Fleeca, Maze Bank), or the mark drawn for this script.
+
+These logos belong to Rockstar Games. They are not covered by this script's
+licence.

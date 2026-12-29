@@ -5,7 +5,7 @@ lua54 'yes'
 name 'nayzeee-banking'
 author 'NayZeee Development'
 description 'Immersive banking — a site for every bank, bankers who talk, personal, shared, society and savings accounts, cards, loans, bills, scheduled transfers'
-version '1.4.0'
+version '1.5.0'
 
 shared_scripts {
     'lock.lua',

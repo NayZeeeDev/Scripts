@@ -22,6 +22,7 @@ html[data-site=fleeca]{--disp-ls:-.01em;--r-lg:calc(10 * var(--u));--r-md:calc(8
 html[data-site=pacific]{--disp:'Playfair Display','Lexend';--disp-w:700;--disp-k:1.1;--r-lg:calc(2 * var(--u));--r-md:calc(2 * var(--u));--r-sm:calc(2 * var(--u))}
 html[data-site=blaine]{--disp:'Zilla Slab','Lexend';--disp-w:700;--disp-k:1.12;--r-lg:calc(6 * var(--u));--r-md:calc(5 * var(--u));--r-sm:calc(4 * var(--u))}
 html[data-site=maze]{--disp:'Archivo Expanded','Lexend';--disp-w:800;--disp-k:.94;--disp-tt:uppercase;--r-lg:0px;--r-md:0px;--r-sm:0px}
+html[data-site=lombank]{--disp:'Archivo Expanded','Lexend';--disp-w:800;--disp-k:.92;--r-lg:calc(4 * var(--u));--r-md:calc(3 * var(--u));--r-sm:calc(3 * var(--u))}
 html[data-site=union]{--disp:'Barlow Condensed','Lexend';--disp-w:700;--disp-k:1.24;--disp-ls:.02em;--disp-tt:uppercase;--r-lg:calc(14 * var(--u));--r-md:calc(10 * var(--u));--r-sm:calc(8 * var(--u))}
 
 /* ── the light site ── */
@@ -76,16 +77,18 @@ html:not(.light) .web-url{background:#121519}
 #bank .side{position:relative;width:calc(248 * var(--u));padding:0 0 calc(10 * var(--u));gap:0;overflow:visible;background:var(--rail);border-right:1px solid var(--line-soft);
   transition:width .22s var(--ease)}
 .brand{position:relative;display:flex;align-items:center;flex:none;height:calc(68 * var(--u));padding:0 calc(10 * var(--u)) 0 calc(18 * var(--u));border-bottom:1px solid var(--line-soft)}
-.brand-b{display:flex;align-items:center;gap:calc(12 * var(--u));flex:1;min-width:0;text-align:left}
+.brand-b{margin-right:calc(8 * var(--u));display:flex;align-items:center;gap:calc(12 * var(--u));flex:1;min-width:0;text-align:left}
 .brand-m{height:calc(36 * var(--u));min-width:calc(34 * var(--u));flex:none;color:rgb(var(--a))}
 .brand-m > *{display:block;height:100%;max-width:calc(178 * var(--u));object-fit:contain}
-.brand-m img,.si-mark img,.tk-mark img{border-radius:calc(6 * var(--u))}
-.wide-logo > b{display:none}
-.wide-logo img{border-radius:0!important}
+.whole-logo > b{display:none}
+.brand .whole-logo .brand-m{height:calc(44 * var(--u));flex:1;min-width:0}
+.brand .whole-logo .brand-m > *{max-width:100%;object-position:left center}
+html[data-site=blaine] .brand .whole-logo .brand-m{height:calc(42 * var(--u))}
 .brand b{font-family:var(--disp);font-weight:var(--disp-w);font-size:calc(19 * var(--disp-k) * var(--u));letter-spacing:var(--disp-ls);text-transform:var(--disp-tt);line-height:1.02;color:var(--ink)}
 html[data-site=blaine] .brand b{font-size:calc(18 * var(--u))}
 html[data-site=maze] .brand b{font-size:calc(16 * var(--u))}
-html[data-site=pacific] .brand b{font-size:calc(18 * var(--u))}
+html[data-site=lombank] .brand b{font-size:calc(17 * var(--u))}
+html[data-site=pacific] .brand b{font-size:calc(16.5 * var(--u))}
 .rail-t{width:calc(30 * var(--u));height:calc(30 * var(--u));flex:none;display:grid;place-items:center;border-radius:var(--r-sm);color:var(--ink-2);background:rgba(var(--w) / .06);font-size:calc(12 * var(--u));transition:color var(--fast),background var(--fast)}
 .rail-t:hover{color:var(--ink);background:rgba(var(--w) / .13)}
 
@@ -117,7 +120,7 @@ html[data-site=pacific] .brand b{font-size:calc(18 * var(--u))}
   box-shadow:0 calc(10 * var(--u)) calc(30 * var(--u)) rgba(0,0,0,.35);z-index:12}
 html.light #bank.rail .side{box-shadow:0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(22,30,46,.14)}
 #bank.rail .brand{flex-direction:column;gap:calc(5 * var(--u));height:auto;padding:0 0 calc(6 * var(--u));margin-bottom:calc(6 * var(--u))}
-#bank.rail .brand-b{flex:none;justify-content:center;width:calc(46 * var(--u));height:calc(42 * var(--u))}
+#bank.rail .brand-b{flex:none;margin:0;justify-content:center;width:calc(46 * var(--u));height:calc(42 * var(--u))}
 #bank.rail .brand-b b,#bank.rail .who-txt,#bank.rail .who-av{display:none}
 #bank.rail .brand-m{height:calc(32 * var(--u));min-width:0}
 #bank.rail .brand-m > *{max-width:calc(44 * var(--u))}
@@ -275,9 +278,13 @@ html.light .si-card{box-shadow:0 calc(20 * var(--u)) calc(50 * var(--u)) rgba(22
 @keyframes siCard{from{opacity:0;transform:translateY(-51%)}to{opacity:1;transform:translateY(-54%)}}
 .si-logo{display:flex;align-items:center;gap:calc(12 * var(--u));margin-bottom:calc(26 * var(--u))}
 .si-mark{height:calc(42 * var(--u));color:rgb(var(--a))}
-.si-mark > *{display:block;height:100%;width:auto;max-width:calc(300 * var(--u))}
+.si-mark > *{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;object-position:left center}
+html[data-site=pacific] .si-mark{height:calc(66 * var(--u))}
+.si-logo.whole-logo .si-mark{height:calc(70 * var(--u));flex:1;min-width:0}
+html[data-site=maze] html[data-site=pacific] .si-mark{height:calc(66 * var(--u))}
+.si-logo.whole-logo .si-mark{height:calc(96 * var(--u))}
 .si-logo b{font-family:var(--disp);font-weight:var(--disp-w);font-size:calc(22 * var(--disp-k) * var(--u));letter-spacing:var(--disp-ls);text-transform:var(--disp-tt);line-height:1}
-html[data-site=maze] .si-logo b{font-size:calc(19 * var(--u))}
+html[data-site=maze] .si-logo b,html[data-site=lombank] .si-logo b{font-size:calc(19 * var(--u))}
 .si-card h3{font-size:calc(17 * var(--u));font-weight:600}
 .si-card p{font-size:calc(12.5 * var(--u));color:var(--ink-3);margin-top:calc(3 * var(--u))}
 .si-f{margin-top:calc(16 * var(--u))}

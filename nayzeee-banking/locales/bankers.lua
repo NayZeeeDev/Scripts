@@ -31,6 +31,7 @@ Bankers.en = {
         welcome_blaine   = 'Welcome to Blaine County Savings. What can I do for you?',
         welcome_union    = 'Welcome to Union Depository. How may I help you?',
         welcome_maze     = 'Welcome to Maze Bank. How can I help?',
+        welcome_lombank  = 'Welcome to Lombank. What can I do for you?',
 
         account          = 'Alright, let me pull up your account.',
         card             = 'A card, of course. Let me bring up your wallet.',
@@ -89,6 +90,7 @@ Bankers.fr = {
         welcome_blaine   = 'Bienvenue à la banque de Blaine County. Que puis-je faire pour vous ?',
         welcome_union    = 'Bienvenue chez Union Depository. Comment puis-je vous aider ?',
         welcome_maze     = 'Bienvenue chez Maze Bank. Comment puis-je vous aider ?',
+        welcome_lombank  = 'Bienvenue chez Lombank. Que puis-je faire pour vous ?',
 
         account          = 'Très bien, voici votre compte.',
         card             = 'Une carte, bien sûr. Je vous montre vos cartes.',

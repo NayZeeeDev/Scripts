@@ -49,22 +49,34 @@ local function imageUrl(file)
     return ('https://cfx-nui-%s/web/images/%s'):format(GetCurrentResourceName(), file)
 end
 
---- A bank's logo, best first: the one named in Config.Sites, a file dropped in
---- web/images/banks/<id>.png, then the game's own picture of it (gameLogo). That
---- one is read from the player's game, never shipped with this resource.
---- Returns nil when there is none: the page draws its mark instead.
---- The second value is true for a real logo file, false for a square game picture.
-local dropped = {}
+--- A bank's logo, best first: the one named in Config.Sites, the files in
+--- web/images/banks/, then the game's own picture of it (gameLogo), read from the
+--- player's game. With none of them the page draws its own mark.
+---
+---   <id>.png             the logo, for dark pages     <id>-light.png       for light ones
+---   <id>-icon.png        the badge on its own         <id>-icon-light.png  the same, light
+---
+--- Only the first is needed; each missing one falls back to the nearest that is there.
+local files = {}
 local function siteLogo(id)
     local s = Config.Sites[id]
-    if s.logo and s.logo ~= '' then return imageUrl(s.logo), true end
-    if dropped[id] == nil then
-        dropped[id] = LoadResourceFile(GetCurrentResourceName(), ('web/images/banks/%s.png'):format(id)) ~= nil
+    if s.logo and s.logo ~= '' then
+        local full = imageUrl(s.logo)
+        return { full = full, light = imageUrl(s.logoLight) or full, icon = imageUrl(s.icon) or full }
     end
-    if dropped[id] then return imageUrl(('banks/%s.png'):format(id)), true end
+    if not files[id] then
+        local function find(name)
+            local file = ('banks/%s.png'):format(name)
+            return LoadResourceFile(GetCurrentResourceName(), 'web/images/' .. file) and imageUrl(file) or nil
+        end
+        local full, icon = find(id), find(id .. '-icon')
+        files[id] = { full = full, light = find(id .. '-light') or full, icon = icon or full,
+                      iconLight = find(id .. '-icon-light') or icon or find(id .. '-light') or full }
+    end
+    if files[id].icon then return files[id] end
     local g = s.gameLogo
     if g and HasStreamedTextureDictLoaded(g[1]) then
-        return ('https://nui-img/%s/%s'):format(g[1], g[2] or g[1]), false
+        return { icon = ('https://nui-img/%s/%s'):format(g[1], g[2] or g[1]) }
     end
 end
 
@@ -90,7 +102,7 @@ function Bank.sitePayload(id)
     return {
         id = id, style = s.style or id, name = s.name or id, domain = s.domain or 'www.bank.ls',
         accent = s.accent, accentLight = s.accentLight, accentDark = s.accentDark,
-        logo = (siteLogo(id)), rail = pref('rail') == '1', tagline = spoken(s.tagline, lang), points = spoken(s.points, lang),
+        logo = siteLogo(id), rail = pref('rail') == '1', tagline = spoken(s.tagline, lang), points = spoken(s.points, lang),
         mode = siteMode(), signin = (Config.SignIn and Config.SignIn.enabled) and {
             seconds = tonumber(Config.SignIn.seconds) or 2.4, text = (Bankers[lang] or Bankers.en).signin
         } or nil
@@ -111,9 +123,9 @@ function Bank.siteUI(ui, id)
     for k, v in pairs(ui or {}) do out[k] = v end
     out.accent, out.accentLight, out.accentDark = s.accent or out.accent, s.accentLight or s.accent, s.accentDark or s.accent
     out.name = s.name or out.name
-    -- a real logo goes in the wide spots too; a square game picture is only the badge
-    local logo, wide = siteLogo(NZSites.valid(id) or NZSites.default())
-    out.logo, out.mark = wide and logo or '', logo or ''
+    -- the logo in the wide spots, the badge on the boot screen
+    local logo = siteLogo(NZSites.valid(id) or NZSites.default()) or {}
+    out.logo, out.mark = logo.full or '', logo.icon or ''
     out.badge = s.style or id
     return out
 end

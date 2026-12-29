@@ -158,14 +158,11 @@ Config.WorkingHours = { enabled = false, openHour = 6, closeHour = 22 }
 -- A branch opens the site named in its `site` (Config.Banks below): that
 -- bank's name, address, colours and logo. Add a bank by copying a block.
 --
---   style    the logo mark, lettering and artwork: fleeca / pacific / blaine /
---            maze / union. A bank you add can use any of them.
---   gameLogo the bank's logo out of the player's own game files: { texture dict, texture }.
---            GTA has one ready for Fleeca and Maze Bank. If you find another in
---            OpenIV, name it here
---   logo     your own instead: a PNG in web/images/, or a URL. A file at
---            web/images/banks/<id>.png (pacific.png, blaine.png...) is picked up by itself
---            With none of these the mark drawn for this script is used
+--   style    the lettering and artwork: fleeca / pacific / blaine /
+--            maze / union / lombank. A bank you add can use any of them.
+--   logo     a PNG in web/images/ or a URL. Leave it out and the bank uses its files in
+--            web/images/banks/ (see the README there), then gameLogo, then a drawn mark
+--   gameLogo a picture out of the player's own game files: { texture dict, texture }
 --   accent   its colour on the dark site; accentDark is used on the light one
 --   blip     its colour on the map (https://docs.fivem.net/docs/game-references/blips/)
 --   voice    who greets you: marcus / george / walt / claire
@@ -189,7 +186,7 @@ Config.Sites = {
     blaine = {
         name = 'Blaine County Savings', style = 'blaine', domain = 'www.blainecountysavings.ls', voice = 'walt', blip = 47,
         match = { 'blaine', 'paleto', 'sandy', 'grapeseed' },
-        accent = '#e0834e', accentLight = '#f2a274', accentDark = '#a34e1e',
+        accent = '#e07a5f', accentLight = '#f09a83', accentDark = '#9a3b2a',
         tagline = { en = 'Honest money, north of the city', fr = 'L\'argent honnête, au nord de la ville' },
         points  = { en = { 'Farm and truck loans', 'Savings that stay put', 'No city nonsense' },
                     fr = { 'Prêts agricoles et véhicules', 'Une épargne à l\'abri', 'Sans les manières de la ville' } },
@@ -202,13 +199,20 @@ Config.Sites = {
         points  = { en = { 'Cash day and night', 'Statements on the spot', 'Every card welcome' },
                     fr = { 'Du liquide jour et nuit', 'Relevés sur place', 'Toutes les cartes acceptées' } },
     },
-    -- no branch uses this one yet: give a branch site = 'union'
+    -- no branch uses these two yet: give a branch site = 'union' or site = 'lombank'
     union = {
         name = 'Union Depository', style = 'union', domain = 'www.uniondepository.ls', voice = 'claire', blip = 3, match = { 'union' },
         accent = '#6c8cff', accentLight = '#93abff', accentDark = '#3350c4',
         tagline = { en = 'Built to be kept', fr = 'Conçue pour durer' },
         points  = { en = { 'Business and payroll accounts', 'Scheduled transfers', 'Reserves you can count on' },
                     fr = { 'Comptes professionnels et paie', 'Virements programmés', 'Des réserves solides' } },
+    },
+    lombank = {
+        name = 'Lombank', style = 'lombank', domain = 'www.lombank-west.ls', voice = 'george', blip = 38, match = { 'lombank' },
+        accent = '#4fa9e0', accentLight = '#7cc3ee', accentDark = '#1d5f96',
+        tagline = { en = 'Big city money, handled', fr = 'L\'argent des grandes villes, bien géré' },
+        points  = { en = { 'Property and mortgages', 'Investment accounts', 'One card for everything' },
+                    fr = { 'Immobilier et crédits', 'Comptes d\'investissement', 'Une seule carte pour tout' } },
     },
 }
 Config.DefaultSite = 'fleeca'   -- a branch that matches none of them

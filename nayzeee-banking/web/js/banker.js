@@ -103,7 +103,7 @@ function drawTalk() {
       <div class="tk-lang">${b.langs.length > 1 ? b.langs.map(l => `<button class="${l.id === b.lang ? 'on' : ''}" data-lang="${esc(l.id)}" title="${esc(l.name)}">${esc(l.id)}</button>`).join('') : ''}</div>
     </div>
     <div class="tk-list">${[...TALK.options, 'leave'].map(item).join('')}</div>`;
-  siteLogo(box.querySelector('.tk-mark'));
+  siteLogos();
 }
 
 function openTalk(m) {

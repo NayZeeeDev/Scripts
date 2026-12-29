@@ -418,3 +418,6 @@ kbd{
 /* the machine's bank */
 .chrome .bmark{width:62%;height:62%}
 .chrome.lg .bmark{width:78px;height:78px}
+/* money in is green whatever the bank's colour */
+.cells .in{color:var(--ok)}
+.st-row.in::before{background:var(--ok)}

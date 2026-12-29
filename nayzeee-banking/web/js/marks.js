@@ -16,6 +16,8 @@ const BANK_MARKS = {
   // a way in and a way round
   maze: '<path d="M42 42H6V6h36v28H15V15h18v10h-9" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linejoin="miter"/>',
   // two rings that hold each other
+  // panes of a tower with one corner cut off
+  lombank: '<path d="M6 4h26l12 12v28H6zM11 9v30h10V9zm14 14 8-9 5 6-13 17zm4 16h10v-8h-3z" fill-rule="evenodd"/>',
   union: '<g fill="none" stroke="currentColor" stroke-width="5"><circle cx="17" cy="24" r="12"/><path d="M26.2 16.300A12 12 0 1 1 24.5 33.3"/></g>',
 };
 
@@ -69,6 +71,21 @@ const BANK_ART = {
       s += v ? `M${X} ${Y}v${g}` : `M${X} ${Y}h${g}`;
     }
     return `<path d="${s}" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="square" opacity=".17"/>`;
+  },
+  lombank() {
+    // a skyline of cut-corner towers, their windows lit here and there
+    let r = 17, s = '';
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    for (const [base, op, wide] of [[330, .1, 150], [470, .17, 190], [620, .28, 230]]) {
+      for (let x = -40; x < 1440;) {
+        const w = wide * (.6 + rnd() * .6), y = base - rnd() * 230, c = w * .34;
+        const d = `M${x.toFixed(0)} 820V${y.toFixed(0)}h${(w - c).toFixed(0)}l${c.toFixed(0)} ${c.toFixed(0)}V820z`;
+        s += `<path d="${d}" fill="var(--art-base)"/><path d="${d}" fill="currentColor" opacity="${op}"/>`;
+        if (op > .1) for (let wy = y + c + 22; wy < 780; wy += 44) for (let wx = x + 16; wx < x + w - 26; wx += 34) if (rnd() > .72 && (wx > 720 || wy < 500)) s += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="14" height="24" fill="currentColor" opacity="${(op * 1.5).toFixed(2)}"/>`;
+        x += w + 14 + rnd() * 26;
+      }
+    }
+    return s;
   },
   union() {
     let s = '';

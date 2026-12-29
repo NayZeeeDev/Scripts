@@ -353,8 +353,9 @@ The bank opens as a browser window on the site of the bank you are standing in:
 | **Blaine County Savings** | Paleto Bay | Walt |
 | **Maze Bank** | Every street ATM | Marcus |
 | **Union Depository** | Not placed: give a branch `site = 'union'` | Claire |
+| **Lombank** | Not placed: give a branch `site = 'lombank'` | George |
 
-Each one has its own colours, lettering, logo, artwork, address and corners. Players choose **dark or light** with the button beside the address bar and their choice is remembered. Back, forward, reload and home work.
+Each one has its own logo, colours, lettering, artwork, address and corners. Players choose **dark or light** with the button beside the address bar and their choice is remembered. Back, forward, reload and home work.
 
 The pages are on the left. The **arrow** beside the logo folds them into a floating strip of icons, with each name on hover; press it again to bring the names back. That is remembered too.
 
@@ -366,21 +367,31 @@ Config.Sites.fleeca = {
     accent = '#2fbf71', accentLight = '#4fdc8f', accentDark = '#10733f',
     tagline = { en = 'Banking that keeps up with you', fr = 'La banque qui suit votre rythme' },
     points  = { en = { 'Personal and shared accounts', ... }, fr = { ... } },
-    gameLogo = { 'CHAR_BANK_FLEECA', 'CHAR_BANK_FLEECA' },   -- the game's own picture
-    -- logo = 'https://...',     -- or your own, a file in web/images/ or a URL
+    -- logo = 'https://...',     -- instead of its files in web/images/banks/
 }
 ```
 
 **Logos.** Each bank uses the first of these it finds:
 
-1. `logo` in its `Config.Sites` block: a file in `web/images/`, or a URL.
-2. A file named after the bank in `web/images/banks/`: `fleeca.png`, `pacific.png`, `blaine.png`, `maze.png`, `union.png`. Restart the resource after adding one.
-3. `gameLogo`: the game's own picture, read from the player's GTA install. Set for Fleeca and Maze Bank, the two GTA has one for by name. If you find another in OpenIV, put its texture dictionary and texture name here.
+1. `logo` in its `Config.Sites` block: a file in `web/images/`, or a URL (`logoLight` and `icon` go with it).
+2. Its files in `web/images/banks/`, named after its id. All six banks have theirs.
+3. `gameLogo`: a picture out of the player's own GTA files, set for Fleeca and Maze Bank.
 4. The mark drawn for this script.
 
-A wide logo replaces the bank's name beside it; a square one sits next to it. Pictures from the game do not show in the browser preview.
+| File | Used for |
+|---|---|
+| `fleeca.png` | The logo on dark pages, and on the ATM |
+| `fleeca-light.png` | The logo on light pages |
+| `fleeca-icon.png` | The badge: browser tab, icon strip, ATM start screen |
+| `fleeca-icon-light.png` | The badge on light pages |
 
-**Add a bank:** copy a block in `Config.Sites`, change the name and colours, pick a `style` (`fleeca`, `pacific`, `blaine`, `maze`, `union`) and put its id in a branch's `site`. The same can be picked per branch in `/bankingmanager` → Branches.
+Only the first is needed. A broad logo takes the place of the bank's name; a tall or round one shows as its badge beside the name. Restart the resource after a change.
+
+{% hint style="warning" %}
+The logos in `web/images/banks/` belong to Rockstar Games and are not covered by this script's licence. Delete a bank's files to go back to the game's picture or the drawn mark.
+{% endhint %}
+
+**Add a bank:** copy a block in `Config.Sites`, change the name and colours, pick a `style` (`fleeca`, `pacific`, `blaine`, `maze`, `union`, `lombank`) and put its id in a branch's `site`. The same can be picked per branch in `/bankingmanager` → Branches.
 
 **ATMs:** `Config.ATMSites` says which bank runs which machine model. The screen on the machine wears that bank's name and colours too.
 
@@ -444,7 +455,7 @@ Open `web/index.html` straight from disk in Chrome or Edge. Outside FiveM, `mock
 | Add | Opens |
 |---|---|
 | `?talk` | The banker at the counter |
-| `?site=pacific` | Another bank: `fleeca`, `pacific`, `blaine`, `maze`, `union` |
+| `?site=pacific` | Another bank: `fleeca`, `pacific`, `blaine`, `maze`, `union`, `lombank` |
 | `?light` | The light site |
 | `?rail` | The sidebar as icons only |
 | `?lang=fr` | The banker in French |
