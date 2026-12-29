@@ -28,7 +28,7 @@ local ORDER = {
         'qs-vehiclekeys', 'Renewed-Vehiclekeys', 'vehicles_keys', 'cd_garage', 'okokGarage', 't1ger_keys', 'mk_vehiclekeys', 'tgiann-hotwire' },
     fuel      = { 'ox_fuel', 'LegacyFuel', 'cdn-fuel', 'ps-fuel', 'lj-fuel', 'okokGasStation', 'qs-fuelstations', 'Renewed-Fuel', 'ti_fuel',
         'lc_fuel', 'qb-fuel', 'myFuel', 'ND_Fuel', 'BigDaddy-Fuel', 'rcore_fuel', 'esx-sna-fuel' },
-    target    = { 'ox_target', 'qb-target' },
+    target    = { 'sleepless_interact', 'ox_target', 'qb-target' },
     clothing  = { 'illenium-appearance', 'fivem-appearance', 'esx_skin' },
     notify    = { 'nayzeee-notify' },
     prompt    = { 'nayzeee-notify' },
@@ -66,12 +66,23 @@ function Core.Try(label, fn, ...)
     return false
 end
 
+-- true when a resource says in its manifest that it takes the place of another one (provide 'ox_target')
+function Core.Provides(res, name)
+    for i = 0, (GetNumResourceMetadata(res, 'provide') or 0) - 1 do
+        if GetResourceMetadata(res, 'provide', i) == name then return true end
+    end
+    return false
+end
+
 local picked = {}
 local function find(kind)
     local want = Config.Systems[kind]
     if want == 'none' or want == false then return nil end
     if type(want) == 'string' and want ~= 'auto' and want ~= '' then
         if want == BUILTIN[kind] then return want end
+        if not Adapters[kind][want] and Core.Started(want) then      -- a stand-in, called by the name it answers to
+            for name in pairs(Adapters[kind]) do if Core.Provides(want, name) then return name end end
+        end
         if not Adapters[kind][want] then
             Core.WarnOnce('unknown:' .. kind .. want, ('Config.Systems.%s: "%s" is not supported, using auto.'):format(kind, want))
         elseif Core.Started(want) then

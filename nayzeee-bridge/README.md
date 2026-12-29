@@ -138,6 +138,10 @@ end)
 
 This counts messages from every script that uses `NZBridge.Notify`. It stays 0 when `Config.Systems.notify` is another notification script.
 
+## Target scripts
+
+`ox_target`, `qb-target` and `sleepless_interact` are called directly. Others that take the place of ox_target or qb-target work too, as long as their `fxmanifest.lua` has `provide 'ox_target'` or `provide 'qb-target'`. Run only one of them.
+
 ## Without a framework
 
 `Config.Framework = 'standalone'`. The game license is the identifier, there are no jobs and no bank, and cash is the item `money` of the inventory script. With `'auto'` and no framework running, nobody has a character until one starts: the bridge does not guess, so nobody's data is saved under the wrong name.

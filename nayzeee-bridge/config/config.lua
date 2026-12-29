@@ -17,7 +17,7 @@ Config.Systems = {
                             -- 'auto' reads all that run, a name reads only that one
     keys      = 'auto',     -- nayzeee-garages, qbx, qb, wasabi_carlock, MrNewb, qs, Renewed, vehicles_keys and more
     fuel      = 'auto',     -- ox_fuel, LegacyFuel, cdn-fuel, ps-fuel, lj-fuel and more. 'native' = GTA fuel
-    target    = 'auto',     -- ox_target, qb-target
+    target    = 'auto',     -- sleepless_interact, ox_target, qb-target, and every script that takes the place of one of the last two
     clothing  = 'auto',     -- illenium-appearance, fivem-appearance, esx_skin, 'native'
     notify    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokNotify, ...
     prompt    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokTextUI

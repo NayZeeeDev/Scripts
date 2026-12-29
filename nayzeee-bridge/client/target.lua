@@ -1,4 +1,5 @@
--- Third eye (client): ox_target and qb-target with the same options.
+-- Third eye (client): ox_target, qb-target and sleepless_interact with the same options.
+-- A script that takes the place of ox_target or qb-target (provide 'ox_target' in its manifest) is used the same way.
 -- option = { label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance,
 --            jobs = 'police' | { police = 2 }, onDuty = true, item = 'lockpick', bones = { 'boot' } }      data = { entity, coords }
 -- Everything is remembered per script and removed when that script stops.
@@ -32,38 +33,48 @@ local function ox(id, options)
     end
     return out, names
 end
-A['ox_target'] = {
-    zone = {
-        add = function(id, s, options) return exports.ox_target:addSphereZone({ name = id, coords = s.coords, radius = s.radius, debug = Config.Debug, options = (ox(id, options)) }) end,
-        remove = function(_, h) exports.ox_target:removeZone(h) end
-    },
-    box = {
-        add = function(id, s, options)
-            return exports.ox_target:addBoxZone({ name = id, coords = s.coords, size = s.size, rotation = s.heading, debug = Config.Debug, options = (ox(id, options)) })
-        end,
-        remove = function(_, h) exports.ox_target:removeZone(h) end
-    },
-    entity = {
-        add = function(id, s, options) local list, names = ox(id, options) exports.ox_target:addLocalEntity(s.entity, list) return names end,
-        remove = function(s, h) exports.ox_target:removeLocalEntity(s.entity, h) end
-    },
-    model = {
-        add = function(id, s, options) local list, names = ox(id, options) exports.ox_target:addModel(s.models, list) return names end,
-        remove = function(s, h) exports.ox_target:removeModel(s.models, h) end
-    },
-    vehicle = {
-        add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalVehicle(list) return names end,
-        remove = function(_, h) exports.ox_target:removeGlobalVehicle(h) end
-    },
-    ped = {
-        add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalPed(list) return names end,
-        remove = function(_, h) exports.ox_target:removeGlobalPed(h) end
-    },
-    player = {
-        add = function(id, _, options) local list, names = ox(id, options) exports.ox_target:addGlobalPlayer(list) return names end,
-        remove = function(_, h) exports.ox_target:removeGlobalPlayer(h) end
+-- sleepless_interact uses the same names, only its zones are different
+local function family(res, zone, box)
+    local function call(name, ...) return exports[res][name](nil, ...) end
+    local function kind(add, remove, where)
+        return {
+            add = function(id, s, options)
+                local list, names = ox(id, options)
+                if where then call(add, s[where], list) else call(add, list) end
+                return names
+            end,
+            remove = function(s, h) if where then call(remove, s[where], h) else call(remove, h) end end
+        }
+    end
+    return {
+        zone = zone, box = box,
+        entity = kind('addLocalEntity', 'removeLocalEntity', 'entity'),
+        model = kind('addModel', 'removeModel', 'models'),
+        vehicle = kind('addGlobalVehicle', 'removeGlobalVehicle'),
+        ped = kind('addGlobalPed', 'removeGlobalPed'),
+        player = kind('addGlobalPlayer', 'removeGlobalPlayer')
     }
+end
+
+A['ox_target'] = family('ox_target', {
+    add = function(id, s, options) return exports.ox_target:addSphereZone({ name = id, coords = s.coords, radius = s.radius, debug = Config.Debug, options = (ox(id, options)) }) end,
+    remove = function(_, h) exports.ox_target:removeZone(h) end
+}, {
+    add = function(id, s, options)
+        return exports.ox_target:addBoxZone({ name = id, coords = s.coords, size = s.size, rotation = s.heading, debug = Config.Debug, options = (ox(id, options)) })
+    end,
+    remove = function(_, h) exports.ox_target:removeZone(h) end
+})
+
+-- a floating prompt at a point. Two scripts can share a point, so only our own options are removed.
+local point = {
+    add = function(id, s, options)
+        local list, names = ox(id, options)
+        return { id = exports.sleepless_interact:addCoords(s.coords, list), names = names }
+    end,
+    remove = function(_, h) exports.sleepless_interact:removeCoords(h.id, h.names) end
 }
+A['sleepless_interact'] = family('sleepless_interact', point, point)
 
 -- qb-target -----------------------------------------------------------------
 local function atBone(o, entity)        -- it knows no bones on everything of a kind, so stand next to one
@@ -167,14 +178,18 @@ Core.Expose('AddTargetPlayer', function(id, options) return add('player', id, {}
 Core.Expose('RemoveTarget', function(id) remove((GetInvokingResource() or Core.Name) .. ':' .. tostring(id)) end)
 Core.Expose('HasTarget', function() return Core.Pick('target') ~= nil end)
 
+local function runs(res, system) return system ~= nil and (res == system or Core.Provides(res, system)) end
+
 AddEventHandler('onClientResourceStop', function(res)
     for key, e in pairs(entries) do
         if res == Core.Name or e.owner == res then remove(key)
-        elseif e.system == res then e.system, e.handle = nil, nil end
+        elseif runs(res, e.system) then e.system, e.handle = nil, nil end
     end
 end)
 AddEventHandler('onClientResourceStart', function(res)
-    if not Adapters.target[res] then return end
+    local target = false
+    for name in pairs(A) do target = target or runs(res, name) end
+    if not target then return end
     SetTimeout(1000, function()      -- the target script was restarted: add everything again
         for key, e in pairs(entries) do
             if e.kind == 'entity' and not DoesEntityExist(e.spec.entity) then entries[key] = nil
