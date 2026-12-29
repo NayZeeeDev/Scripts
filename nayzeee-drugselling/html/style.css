@@ -139,18 +139,25 @@ body.phone-open #bagbar, body.panel-open #bagbar { opacity: 0; }
 .bb-added b { margin-right: calc(6 * var(--u)); color: #2fd3c6; }
 @keyframes cell { 30% { transform: scaleY(2.2); } }
 
-/* ---------------- XP bar ---------------- */
-#xpbar { --xp: rgb(var(--a)); position: fixed; left: 50%; bottom: calc(34 * var(--u)); width: calc(520 * var(--u)); margin-left: calc(-260 * var(--u)); padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(13 * var(--u)); border: 1px solid var(--line); border-radius: calc(6 * var(--u)); background: rgba(12, 12, 15, .94); animation: fade .3s ease; transition: opacity .35s, transform .35s; }
-#xpbar.out { opacity: 0; transform: translateY(calc(8 * var(--u))); }
-body.panel-open #xpbar { opacity: 0; }
-.xp-top { display: flex; justify-content: space-between; align-items: baseline; }
-.xp-label { font-size: calc(13 * var(--u)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.xp-gain { font-size: calc(12 * var(--u)); font-weight: 700; color: var(--xp); font-variant-numeric: tabular-nums; } .xp-gain.up { letter-spacing: .12em; }
-.xp-row { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-top: calc(9 * var(--u)); }
-.xp-num { font-size: calc(13 * var(--u)); font-weight: 700; color: var(--sec); }
-.xp-cells { flex: 1; display: flex; gap: calc(3 * var(--u)); height: calc(6 * var(--u)); }
-.xp-cells i { flex: 1; border-radius: calc(1 * var(--u)); background: rgba(255, 255, 255, .1); transition: background .2s; }
-.xp-cells i.on { background: var(--xp); } .xp-cells i.new { animation: cell .4s ease; }
+/* ---------------- XP bar (its own look on purpose: original font, size and red) ---------------- */
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url('fonts/chakra-petch-600.woff2') format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-weight: 700; src: url('fonts/chakra-petch-700.woff2') format('woff2'); }
+#xpbar { --u: calc(100vh / 1080); font-family: 'Chakra Petch', system-ui, sans-serif; position: fixed; left: 50%; bottom: calc(30 * var(--u)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
+    gap: calc(6 * var(--u)); pointer-events: none; animation: xpIn .3s ease; transition: opacity .4s ease; }
+#xpbar.out { opacity: 0; }
+body.phone-open #xpbar { opacity: 0; }
+.xp-label { font-size: calc(15 * var(--u)); font-weight: 600; letter-spacing: .02em; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .9); }
+.xp-row { display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(9 * var(--u));
+    border-radius: calc(5 * var(--u)); background: rgba(10, 10, 12, .72); box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgba(0, 0, 0, .45); }
+.xp-num { min-width: calc(14 * var(--u)); text-align: center; font-size: calc(13 * var(--u)); font-weight: 700; color: #fff; }
+.xp-cells { display: flex; gap: calc(4 * var(--u)); }
+.xp-cells i { width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(255, 255, 255, .28); transition: background .2s, box-shadow .2s; }
+.xp-cells i.on { background: var(--xp); box-shadow: 0 0 calc(5 * var(--u)) color-mix(in srgb, var(--xp) 70%, transparent); }
+.xp-cells i.new { animation: xpPop .35s ease; }
+.xp-gain { position: absolute; left: 100%; bottom: calc(8 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; font-size: calc(10.5 * var(--u)); font-weight: 700; letter-spacing: .16em; color: rgba(255, 255, 255, .7); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+.xp-gain.up { color: var(--xp); }
+@keyframes xpIn { from { opacity: 0; transform: translate(-50%, calc(8 * var(--u))); } }
+@keyframes xpPop { 0% { transform: scale(1.6); filter: brightness(1.8); } 100% { transform: none; } }
 
 /* ---------------- burner phone ---------------- */
 #phone { position: fixed; right: calc(56 * var(--u)); bottom: calc(26 * var(--u)); height: calc(880 * var(--u)); aspect-ratio: 842 / 1514; animation: phIn .35s var(--ease); filter: drop-shadow(0 calc(24 * var(--u)) calc(40 * var(--u)) rgba(0, 0, 0, .5)); }

@@ -2,7 +2,7 @@
 RegisterNetEvent('cs_drugselling:client:xp', function(d)
     local X = Config.XPBar
     if not X or not X.enabled then return end
-    d.segments, d.duration, d.color = X.segments or 15, X.duration or 4500, (X.colors or {})[d.kind] or '#08afa2'
+    d.segments, d.duration, d.color = X.segments or 15, X.duration or 4500, (X.colors or {})[d.kind] or '#ff454b'
     SendNUIMessage({ action = 'xp', data = d })
 end)
 local canCheck = true
