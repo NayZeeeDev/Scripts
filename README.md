@@ -83,5 +83,6 @@ npm i --ignore-scripts @citizenfx/client @citizenfx/server
 python tests/run.py               # plays every service in a simulator against a real database
 python tests/natives.py node_modules
 python tests/mlo.py               # walking routes, floor and portals of the building
+blender -b -P tests/mlo_mesh.py   # flickering faces, gaps in walls, inside-out models
 python tests/ui_config.py && node tests/ui.mjs <screenshot folder>    # needs playwright
 ```

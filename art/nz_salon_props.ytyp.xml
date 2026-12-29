@@ -7,9 +7,9 @@
       <flags value="131104"/>
       <specialAttribute value="0"/>
       <bbMin x="-0.35000" y="-0.85000" z="0.00000"/>
-      <bbMax x="0.35000" y="0.87500" z="1.11293"/>
-      <bsCentre x="0.00000" y="0.01250" z="0.55647"/>
-      <bsRadius value="0.98405"/>
+      <bbMax x="0.35000" y="0.87500" z="1.11291"/>
+      <bsCentre x="0.00000" y="0.01250" z="0.55645"/>
+      <bsRadius value="0.98387"/>
       <hdTextureDist value="15.0"/>
       <name>nz_salon_basin</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -132,10 +132,10 @@
       <lodDist value="45"/>
       <flags value="131104"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.46500" y="-0.40061" z="-0.00104"/>
+      <bbMin x="-0.46500" y="-0.40061" z="-0.00105"/>
       <bbMax x="0.46500" y="0.35000" z="0.84977"/>
       <bsCentre x="0.00000" y="-0.02531" z="0.42436"/>
-      <bsRadius value="0.66072"/>
+      <bsRadius value="0.66080"/>
       <hdTextureDist value="15.0"/>
       <name>nz_salon_lounge</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -240,10 +240,10 @@
       <lodDist value="20"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.03950" y="-0.07325" z="-0.18344"/>
+      <bbMin x="-0.03950" y="-0.07323" z="-0.18343"/>
       <bbMax x="0.08134" y="0.13000" z="0.12450"/>
-      <bsCentre x="0.02092" y="0.02838" z="-0.02947"/>
-      <bsRadius value="0.19192"/>
+      <bsCentre x="0.02092" y="0.02839" z="-0.02947"/>
+      <bsRadius value="0.19197"/>
       <hdTextureDist value="10.0"/>
       <name>nz_salon_blow_dryer</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -295,8 +295,8 @@
       <flags value="32"/>
       <specialAttribute value="0"/>
       <bbMin x="-0.01500" y="-0.01477" z="-0.17173"/>
-      <bbMax x="0.02272" y="0.03272" z="0.16300"/>
-      <bsCentre x="0.00386" y="0.00898" z="-0.00437"/>
+      <bbMax x="0.02274" y="0.03270" z="0.16300"/>
+      <bsCentre x="0.00387" y="0.00896" z="-0.00436"/>
       <bsRadius value="0.16909"/>
       <hdTextureDist value="7.5"/>
       <name>nz_salon_curl_wand</name>
@@ -456,10 +456,10 @@
       <lodDist value="15"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.01180" y="-0.01162" z="-0.18270"/>
-      <bbMax x="0.02269" y="0.12105" z="0.09500"/>
-      <bsCentre x="0.00545" y="0.05471" z="-0.04385"/>
-      <bsRadius value="0.15380"/>
+      <bbMin x="-0.01180" y="-0.01162" z="-0.18266"/>
+      <bbMax x="0.02262" y="0.12103" z="0.09500"/>
+      <bsCentre x="0.00541" y="0.05470" z="-0.04383"/>
+      <bsRadius value="0.15381"/>
       <hdTextureDist value="7.5"/>
       <name>nz_salon_efile</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -474,10 +474,10 @@
       <lodDist value="15"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.01500" y="-0.02031" z="-0.20201"/>
-      <bbMax x="0.03249" y="0.03264" z="0.12749"/>
-      <bsCentre x="0.00874" y="0.00616" z="-0.03726"/>
-      <bsRadius value="0.16742"/>
+      <bbMin x="-0.01500" y="-0.02031" z="-0.20200"/>
+      <bbMax x="0.03249" y="0.03271" z="0.12749"/>
+      <bsCentre x="0.00874" y="0.00620" z="-0.03725"/>
+      <bsRadius value="0.16740"/>
       <hdTextureDist value="7.5"/>
       <name>nz_salon_flat_iron</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -528,10 +528,10 @@
       <lodDist value="20"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.17567" y="-0.15948" z="0.00017"/>
-      <bbMax x="0.15459" y="0.11821" z="0.02178"/>
-      <bsCentre x="-0.01054" y="-0.02063" z="0.01097"/>
-      <bsRadius value="0.17868"/>
+      <bbMin x="-0.17567" y="-0.15948" z="0.00009"/>
+      <bbMax x="0.15459" y="0.11821" z="0.02179"/>
+      <bsCentre x="-0.01054" y="-0.02063" z="0.01094"/>
+      <bsRadius value="0.17869"/>
       <hdTextureDist value="10.0"/>
       <name>nz_salon_hair_floor</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -546,9 +546,9 @@
       <lodDist value="20"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.13676" y="-0.14277" z="0.00017"/>
-      <bbMax x="0.12101" y="0.13364" z="0.01986"/>
-      <bsCentre x="-0.00787" y="-0.00456" z="0.01001"/>
+      <bbMin x="-0.13675" y="-0.14277" z="0.00006"/>
+      <bbMax x="0.12101" y="0.13364" z="0.01972"/>
+      <bsCentre x="-0.00787" y="-0.00456" z="0.00989"/>
       <bsRadius value="0.14784"/>
       <hdTextureDist value="10.0"/>
       <name>nz_salon_hair_seat</name>
@@ -762,10 +762,10 @@
       <lodDist value="20"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.03100" y="-0.20228" z="-0.27618"/>
-      <bbMax x="0.05609" y="0.03100" z="0.09550"/>
-      <bsCentre x="0.01254" y="-0.08564" z="-0.09034"/>
-      <bsRadius value="0.22145"/>
+      <bbMin x="-0.03100" y="-0.20226" z="-0.27642"/>
+      <bbMax x="0.05601" y="0.03100" z="0.09550"/>
+      <bsCentre x="0.01251" y="-0.08563" z="-0.09046"/>
+      <bsRadius value="0.22154"/>
       <hdTextureDist value="10.0"/>
       <name>nz_salon_sprayer</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -780,10 +780,10 @@
       <lodDist value="20"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.03100" y="-0.06353" z="-0.18412"/>
-      <bbMax x="0.03429" y="0.03068" z="0.11200"/>
-      <bsCentre x="0.00164" y="-0.01642" z="-0.03606"/>
-      <bsRadius value="0.15601"/>
+      <bbMin x="-0.03100" y="-0.06328" z="-0.18384"/>
+      <bbMax x="0.03451" y="0.03068" z="0.11200"/>
+      <bsCentre x="0.00176" y="-0.01630" z="-0.03592"/>
+      <bsRadius value="0.15594"/>
       <hdTextureDist value="10.0"/>
       <name>nz_salon_steamer</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -852,10 +852,10 @@
       <lodDist value="30"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.04680" y="-0.02650" z="-0.10900"/>
+      <bbMin x="-0.04680" y="-0.02401" z="-0.10900"/>
       <bbMax x="0.04680" y="0.30000" z="0.10146"/>
-      <bsCentre x="0.00000" y="0.13675" z="-0.00377"/>
-      <bsRadius value="0.18575"/>
+      <bsCentre x="0.00000" y="0.13799" z="-0.00377"/>
+      <bsRadius value="0.18679"/>
       <hdTextureDist value="15.0"/>
       <name>nz_salon_vac_body</name>
       <textureDictionary>nz_salon_props</textureDictionary>
@@ -870,10 +870,10 @@
       <lodDist value="35"/>
       <flags value="32"/>
       <specialAttribute value="0"/>
-      <bbMin x="-0.07000" y="0.00000" z="0.01931"/>
+      <bbMin x="-0.07000" y="0.00000" z="0.01934"/>
       <bbMax x="0.07000" y="0.09500" z="1.08000"/>
-      <bsCentre x="0.00000" y="0.04750" z="0.54965"/>
-      <bsRadius value="0.53469"/>
+      <bsCentre x="0.00000" y="0.04750" z="0.54967"/>
+      <bsRadius value="0.53467"/>
       <hdTextureDist value="15.0"/>
       <name>nz_salon_vac_dock</name>
       <textureDictionary>nz_salon_props</textureDictionary>

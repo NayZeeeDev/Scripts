@@ -14,6 +14,7 @@ The compiled files are already in `nz-salon/stream/`. You only need this folder 
 blender -b -P build_props.py
 blender -b -P build_mlo.py
 python ../tests/mlo.py          # is the floor plan still walkable?
+blender -b -P ../tests/mlo_mesh.py   # flicker, gaps, inside-out models
 blender -b -P compile.py        # needs the .NET 8 SDK
 ```
 

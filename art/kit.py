@@ -174,10 +174,11 @@ def cyl(mat, r, h, loc=(0, 0, 0), rot=(0, 0, 0), n=20, bev=.002):
     b = min(bev, r * .4, h * .4); lathe(mat, [(0, 0), (r - b, 0), (r, b), (r, h - b), (r - b, h), (0, h)], loc, rot, n)
 def tube(mat, pts, r, n=10, flat=1.0):
     """Tube through points; r may be a list of radii."""
-    bm = bmesh.new(); P = [Vector(p) for p in pts]; rings = []; up = Vector((0, 0, 1))
+    bm = bmesh.new(); P = [Vector(p) for p in pts]; rings = []; s = None
     for i, p in enumerate(P):
         t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-        s = t.cross(up); s = t.cross(Vector((1, 0, 0))) if s.length < .05 else s
+        if s is None: s = t.cross(Vector((0, 0, 1)) if abs(t.z) < .99 else Vector((1, 0, 0)))
+        else: s = s - t * s.dot(t)   # carried along the tube, so it never twists or pinches
         s.normalize(); u = s.cross(t); q = r[i] if isinstance(r, (list, tuple)) else r
         rings.append([bm.verts.new(p + s * math.cos(2 * pi * k / n) * q + u * math.sin(2 * pi * k / n) * q * flat) for k in range(n)])
     for a, b in zip(rings, rings[1:]):

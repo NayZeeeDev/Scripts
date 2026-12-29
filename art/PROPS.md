@@ -15,7 +15,7 @@ Written by `build_props.py`.
 | `nz_salon_nail_desk` | 1156 / 520 / 182 | 45 m | 3 | emissivestrong, normal_spec |
 | `nz_salon_rack` | 1836 / 826 / 292 | 50 m | 3 | normal_spec |
 | `nz_salon_reception` | 2268 / 1020 / 362 | 60 m | 2 | normal_spec |
-| `nz_salon_ring_light` | 2040 / 918 / 324 | 45 m | 3 | emissivestrong, normal_spec |
+| `nz_salon_ring_light` | 2040 / 916 / 324 | 45 m | 3 | emissivestrong, normal_spec |
 | `nz_salon_stool` | 1200 / 540 / 192 | 40 m | 3 | normal_spec |
 | `nz_salon_blow_dryer` | 1160 / 521 / 182 | 20 m | 1 | normal_spec |
 | `nz_salon_bowl` | 528 / 236 / 82 | 20 m | 1 | normal_spec, normal_spec_tnt |
@@ -54,4 +54,4 @@ Written by `build_props.py`.
 | `nz_salon_vac_body` | 1072 / 482 / 169 | 30 m | 1 | normal_spec, normal_spec_alpha |
 | `nz_salon_vac_dock` | 396 / 176 / 62 | 35 m | 1 | emissivestrong, normal_spec |
 | `nz_salon_vac_ext` | 544 / 242 / 87 | 30 m | 1 | emissivestrong, normal_spec, normal_spec_tnt |
-| `nz_salon_whisk` | 682 / 306 / 108 | 15 m | 1 | normal_spec |
+| `nz_salon_whisk` | 682 / 306 / 109 | 15 m | 1 | normal_spec |
