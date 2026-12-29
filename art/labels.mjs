@@ -3,7 +3,7 @@
 import { createRequire } from 'module';
 import { readFileSync } from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const css = readFileSync(new URL('../nz-salon/web/styles.css', import.meta.url), 'utf8').match(/@font-face\{[^}]*\}/g).join('');
+const css = readFileSync(new URL('../nayzeee-salon/web/styles.css', import.meta.url), 'utf8').match(/@font-face\{[^}]*\}/g).join('');
 const b = await chromium.launch(), p = await b.newPage();
 await p.setContent(`<style>${css}*{box-sizing:border-box;margin:0}body{background:#000}#x{position:relative;overflow:hidden;font-family:Inter;color:#2b1810}canvas{position:absolute;inset:0;mix-blend-mode:multiply}i{display:block;background:#2b1810}</style><div id="x"></div>`);
 // weave: linen threads. grain: speckle. Both are drawn over the artwork, multiplied.

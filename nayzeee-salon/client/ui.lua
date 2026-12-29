@@ -83,7 +83,7 @@ function UI.on(name, fn)
     RegisterNUICallback(name, function(data, cb)
         CreateThread(function()
             local ok, res, text = pcall(fn, data or {})
-            if not ok then print('[nz-salon] ' .. name .. ': ' .. tostring(res)); cb({ ok = false, error = 'Something went wrong. Try again.' })
+            if not ok then print('[nayzeee-salon] ' .. name .. ': ' .. tostring(res)); cb({ ok = false, error = 'Something went wrong. Try again.' })
             elseif res == nil then cb({ ok = false, error = text or 'That is not available right now.' })
             else cb({ ok = true, data = type(res) == 'table' and res or nil, message = text }) end
         end)

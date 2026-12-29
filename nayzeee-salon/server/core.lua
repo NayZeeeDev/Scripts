@@ -57,7 +57,7 @@ RegisterNetEvent('nz_salon:rpc', function(id, name, data)
     b.left = b.left - 1
     local ok, res, err = pcall(RPC.run, src, name, data)
     if not ok then
-        print(('^1[nz-salon] %s failed: %s^0'):format(name, res))
+        print(('^1[nayzeee-salon] %s failed: %s^0'):format(name, res))
         res, err = nil, 'Something went wrong. Try again.'
     end
     if name == 'desk:open' then   -- carries portraits, so it is streamed instead of sent in one go

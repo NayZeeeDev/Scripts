@@ -3,7 +3,7 @@
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const web = new URL('../nz-salon/web/', import.meta.url).pathname;
+const web = new URL('../nayzeee-salon/web/', import.meta.url).pathname;
 mkdirSync(`${web}img/nails`, { recursive: true });
 const app = readFileSync(`${web}app.js`, 'utf8'), css = readFileSync(`${web}styles.css`, 'utf8');
 const between = (a, b) => app.slice(app.indexOf(a), app.indexOf(b, app.indexOf(a)));
@@ -15,7 +15,7 @@ const shot = async (html, w, h, file) => {
   await p.evaluate(async (m) => { document.getElementById('x').innerHTML = m; await document.fonts.ready; }, html);
   await p.screenshot({ path: `${web}img/${file}`, omitBackground: true });
 };
-const cfg = readFileSync(new URL('../nz-salon/config/services.lua', import.meta.url), 'utf8');
+const cfg = readFileSync(new URL('../nayzeee-salon/config/services.lua', import.meta.url), 'utf8');
 const ids = [...cfg.slice(cfg.indexOf('Config.Designs')).split('\n}')[0].matchAll(/id = '(\w+)'/g)].map((m) => m[1]);
 for (const [i, id] of ids.entries()) await shot(`<svg width="128" height="230" viewBox="0 0 50 90" style="display:block">${await p.evaluate((k) => motif(k), i)}</svg>`, 128, 230, `nails/${id}.png`);
 const frame = (w, h, body) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block"><defs><linearGradient id="wood" x2="1" y2="1"><stop stop-color="#6b422d"/><stop offset=".3" stop-color="#2b1810"/><stop offset=".65" stop-color="#4a2c1d"/><stop offset="1" stop-color="#6b422d"/></linearGradient></defs>${body}</svg>`;

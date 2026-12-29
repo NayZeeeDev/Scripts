@@ -146,9 +146,9 @@ function Svc.start(s)
     if ok then
         Wait(350)   -- the finished look reaches everyone first
         local fine, err = pcall(reveal, s)
-        if not fine then print('[nz-salon] reveal: ' .. tostring(err)) end
+        if not fine then print('[nayzeee-salon] reveal: ' .. tostring(err)) end
     elseif result ~= Cancelled then
-        print('[nz-salon] service failed: ' .. tostring(result))
+        print('[nayzeee-salon] service failed: ' .. tostring(result))
         Call('svc:cancel', nil, true)
         Toast('Something went wrong, so the service was stopped.')
     end

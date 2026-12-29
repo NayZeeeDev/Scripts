@@ -1,6 +1,6 @@
 # Props and building
 
-The compiled files are already in `nz-salon-map/stream/`. You only need this folder to change a prop, change the building or move it.
+The compiled files are already in `nayzeee-salon-map/stream/`. You only need this folder to change a prop, change the building or move it.
 
 | File | What it is |
 |---|---|

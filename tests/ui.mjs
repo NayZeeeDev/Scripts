@@ -3,7 +3,7 @@
 import { createRequire } from 'module';
 import { readFileSync, mkdirSync } from 'fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const web = new URL('../nz-salon/web/', import.meta.url).pathname, out = process.argv[2];
+const web = new URL('../nayzeee-salon/web/', import.meta.url).pathname, out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const bad = [], must = (ok, text) => ok || bad.push(text);
 const b = await chromium.launch();
@@ -59,9 +59,9 @@ await Promise.all([[1920, 1080], [1280, 720], [2560, 1080], [1440, 1080]].map(as
 // As the game sees it ----------------------------------------------------------------
 const p = await page({ viewport: { width: 1920, height: 1080 } }), calls = [];
 p.on('pageerror', (e) => bad.push(`live: ${e.message}`));
-await p.addInitScript(() => { window.GetParentResourceName = () => 'nz-salon'; window.invokeNative = 1; });
+await p.addInitScript(() => { window.GetParentResourceName = () => 'nayzeee-salon'; window.invokeNative = 1; });
 let answer = { ok: true };
-await p.route('https://nz-salon/**', async (r) => {
+await p.route('https://nayzeee-salon/**', async (r) => {
   const name = new URL(r.request().url()).pathname.slice(1);
   if (name !== 'ready') calls.push([name, r.request().postDataJSON()]);
   await r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(name === 'ready' ? { ok: true, data: { catalog: JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url))) } } : answer) });

@@ -52,7 +52,7 @@ local function press(which)
     acting = true
     CreateThread(function()
         local ok, err = pcall(p[which])
-        if not ok then print('[nz-salon] ' .. tostring(err)) end
+        if not ok then print('[nayzeee-salon] ' .. tostring(err)) end
         acting = false
         Interact.refresh()
     end)

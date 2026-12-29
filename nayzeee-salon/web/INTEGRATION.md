@@ -1,6 +1,6 @@
 # Salon NUI
 
-This page is already wired into nz-salon: `client/ui.lua` sends the messages and answers the callbacks below. Open `web/index.html` in a browser. Use Preview in the lower right or keys 1–9 to change screens. Open Preview again for contextual controls such as changing the consultation service, trimming a section or advancing a manicure step. Escape closes the current view. Browser actions use local demo data that resets on reload.
+This page is already wired into nayzeee-salon: `client/ui.lua` sends the messages and answers the callbacks below. Open `web/index.html` in a browser. Use Preview in the lower right or keys 1–9 to change screens. Open Preview again for contextual controls such as changing the consultation service, trimming a section or advancing a manicure step. Escape closes the current view. Browser actions use local demo data that resets on reload.
 
 ## Screen messages
 
@@ -66,7 +66,7 @@ The front end displays the state your resource sends. Implement gameplay, permis
 - Art — French Tip, Gold Glitter, Love Hearts, Starry, Daisies, Butterfly, Cherries, Smiley, Polka Dots, Leopard, Checkerboard, Swirl.
 
 
-## Added for nz-salon
+## Added for nayzeee-salon
 
 `app.js` is the original interface, extended in place. `extras.js` and `extras.css` hold what is new around it: the guide card on the right and the key prompt.
 

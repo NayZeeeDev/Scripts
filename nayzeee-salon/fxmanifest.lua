@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 
-name 'nz-salon'
+name 'nayzeee-salon'
 author 'NayZeeeDev'
 description 'Hair and nail salons: shifts, walk-ins, hands-on services, bookings, staff, stock and nail art'
 version '3.0.0'
@@ -65,5 +65,5 @@ files {
 dependencies {
     '/onesync',
     'oxmysql',
-    'nz-salon-map',   -- the interior and props
+    'nayzeee-salon-map',   -- the interior and props
 }

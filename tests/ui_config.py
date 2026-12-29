@@ -1,7 +1,7 @@
 """Writes what the game sends the page at start (client/ui.lua, 'ready') to tests/catalog.json,
 and checks that the page's own demo lists are the same as the config."""
 import json, pathlib, re, sys, lupa.lua54 as lupa
-here = pathlib.Path(__file__).resolve().parent; res = here.parent / 'nz-salon'
+here = pathlib.Path(__file__).resolve().parent; res = here.parent / 'nayzeee-salon'
 L = lupa.LuaRuntime()
 for f in ('config/main.lua', 'config/services.lua', 'config/salons.lua', 'shared/logic.lua'): L.execute((res / f).read_text())
 L.execute("UI = {} function UI.hex(c) return ('#%02x%02x%02x'):format(c[1], c[2], c[3]) end function UI.on(_, fn) ready = fn end")

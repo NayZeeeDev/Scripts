@@ -1,16 +1,16 @@
-# nz-salon
+# nayzeee-salon
 
 A FiveM salon resource: shifts and walk-in clients, an eight-step manicure, colour mixing, freehand haircuts, player bookings, hiring, stock deliveries and a self-service nail art machine. Run as many salons as you like, each with its own owner, staff, stock, shift and money.
 
 | Folder | Contents |
 |---|---|
-| `nz-salon/` | The script. Goes on your server |
-| `nz-salon-map/` | The interior, shopfront and props. Goes on your server too |
-| `art/` | [Sources](art/README.md) for the custom props and the building, which ship compiled in `nz-salon-map/stream/` |
+| `nayzeee-salon/` | The script. Goes on your server |
+| `nayzeee-salon-map/` | The interior, shopfront and props. Goes on your server too |
+| `art/` | [Sources](art/README.md) for the custom props and the building, which ship compiled in `nayzeee-salon-map/stream/` |
 | `tests/`, `tools/` | Simulator, interface tests, texture generator |
 
 ```
-nz-salon/
+nayzeee-salon/
   fxmanifest.lua
   sql/salon.sql        tables, created on first start
   config/              main.lua (props, keys)  services.lua (menu, prices, grades)  salons.lua (locations)
@@ -19,19 +19,19 @@ nz-salon/
   server/              one file per area; all scores, prices and stock live here
   client/              world, services, desk, deliveries
   web/                 the interface; see web/INTEGRATION.md
-nz-salon-map/
+nayzeee-salon-map/
   stream/              building and props
 ```
 
 ## Install
 
-1. Copy `nz-salon` **and** `nz-salon-map` into `resources`. Delete the old `nz-salon` folder first: earlier versions had the map inside it, and two copies must not run together.
+1. Copy `nayzeee-salon` **and** `nayzeee-salon-map` into `resources`. Delete any old `nz-salon` or `nz-salon-map` folder and its `ensure` line first: that is what this resource used to be called, and two copies must not run together.
 2. **Remove the original nail studio resource** (`ccnailstu`). This one contains it, reworked, and running both puts two buildings in the same place.
-3. Use the zip you were sent, not a plain copy of this repository. Files made from the original studio's own models belong to its author and are left out here: `attached/`, `nz_salon_int_studio.ydr` and `mlo/nz_salon_int.ybn` in `nz-salon-map/stream/`. To rebuild them, see [art](art/README.md).
+3. Use the zip you were sent, not a plain copy of this repository. Files made from the original studio's own models belong to its author and are left out here: `attached/`, `nz_salon_int_studio.ydr` and `mlo/nz_salon_int.ybn` in `nayzeee-salon-map/stream/`. To rebuild them, see [art](art/README.md).
 4. In `server.cfg`, after your framework and oxmysql:
    ```
-   ensure nz-salon-map
-   ensure nz-salon
+   ensure nayzeee-salon-map
+   ensure nayzeee-salon
    add_ace group.admin nzsalon.admin allow
    ```
 5. Start the server. OneSync is required. Tables are created by themselves (or import `sql/salon.sql`).
@@ -39,8 +39,8 @@ nz-salon-map/
 
 ### Keeping it crash-free
 
-- **Never restart or stop `nz-salon-map` with players online.** Unloading an interior while someone is inside can crash their game. Change it, then restart the whole server. `nz-salon` itself can be restarted at any time.
-- Run only one copy of this building. The console warns you if a resource with `nailstu` in its name is running.
+- **Never restart or stop `nayzeee-salon-map` with players online.** Unloading an interior while someone is inside can crash their game. Change it, then restart the whole server. `nayzeee-salon` itself can be restarted at any time.
+- Run only one copy of this building. The console warns you if `nz-salon`, `nz-salon-map` or anything with `nailstu` in its name is running.
 - After an update, clear the server's `cache` folder so players get the new files.
 
 Version 3 uses new tables (`nzsalon_*`). Data from earlier versions (`nz_salon_*`) is left alone and not imported.
@@ -90,7 +90,7 @@ A score of 0 pays 60% of the price and 100 pays all of it. The stylist gets thei
 
 ## The interface
 
-Open `nz-salon/web/index.html` in Chrome to see it without the game. **Preview** in the lower right, or keys 1 to 9, changes the screen. [INTEGRATION.md](nz-salon/web/INTEGRATION.md) lists every message and callback. Names, colours and prices come from `config/services.lua` when the game starts.
+Open `nayzeee-salon/web/index.html` in Chrome to see it without the game. **Preview** in the lower right, or keys 1 to 9, changes the screen. [INTEGRATION.md](nayzeee-salon/web/INTEGRATION.md) lists every message and callback. Names, colours and prices come from `config/services.lua` when the game starts.
 
 ## Tests
 

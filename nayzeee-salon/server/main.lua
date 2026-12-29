@@ -13,8 +13,9 @@ local function warnAboutCopies()
     for i = 0, GetNumResources() - 1 do
         local name = GetResourceByFindIndex(i)
         local state = name and GetResourceState(name)
-        if name and name:lower():find('nailstu') and (state == 'started' or state == 'starting') then
-            print(('^1[nz-salon] "%s" puts a second building in the same place, which can crash players. Remove it from server.cfg and restart the server.^0'):format(name))
+        local old = name and (name == 'nz-salon' or name == 'nz-salon-map' or name:lower():find('nailstu'))   -- earlier names of this resource, and the original studio
+        if old and (state == 'started' or state == 'starting') then
+            print(('^1[nayzeee-salon] "%s" puts a second building in the same place, which can crash players. Remove it from server.cfg and restart the server.^0'):format(name))
         end
     end
 end
@@ -27,9 +28,9 @@ function S.start()
     S.ready = true
     for _, id in ipairs(Logic.salonIds) do
         local sal = S.salons[id]
-        print(sal.live and ('[nz-salon] %s is ready.'):format(id) or ('[nz-salon] %s has no %s yet. Stand inside it and run /salonsetup %s.'):format(id, sal.missing, id))
+        print(sal.live and ('[nayzeee-salon] %s is ready.'):format(id) or ('[nayzeee-salon] %s has no %s yet. Stand inside it and run /salonsetup %s.'):format(id, sal.missing, id))
     end
-    print(('[nz-salon] Running with %s.'):format(Bridge.kind))
+    print(('[nayzeee-salon] Running with %s.'):format(Bridge.kind))
 end
 
 -- Joining: the client calls this once a character is loaded, and again after
@@ -76,7 +77,7 @@ AddEventHandler('onResourceStop', function(name)
 end)
 
 -- Admin ----------------------------------------------------------------------
-local function reply(src, text) if src == 0 then print('[nz-salon] ' .. text) else S.toast(src, text) end end
+local function reply(src, text) if src == 0 then print('[nayzeee-salon] ' .. text) else S.toast(src, text) end end
 
 --- The salon named in a command, or the one the admin is standing in.
 local function named(src, id)
@@ -126,7 +127,7 @@ end)
 
 for _, cmd in ipairs({ 'salonsetup', 'salonexport', 'salonprops', 'salonattach' }) do
     admin(cmd, function(src, args)
-        if src == 0 then return print('[nz-salon] Run this in game.') end
+        if src == 0 then return print('[nayzeee-salon] Run this in game.') end
         local arg = args[1]
         if cmd == 'salonsetup' or cmd == 'salonexport' then
             local sal = named(src, arg)

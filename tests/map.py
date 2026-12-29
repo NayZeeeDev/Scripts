@@ -3,4 +3,4 @@ Fails on anything known to crash a client: broken meshes, shader settings that d
 portals, tangled collision, missing textures or models, and files too big to stream."""
 import pathlib, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent.parent
-sys.exit(subprocess.run(['dotnet', 'run', '-c', 'Release', '--project', str(root / 'art/cwbuild'), '--', 'audit', str(root / 'nz-salon-map/stream'), 'attached']).returncode)
+sys.exit(subprocess.run(['dotnet', 'run', '-c', 'Release', '--project', str(root / 'art/cwbuild'), '--', 'audit', str(root / 'nayzeee-salon-map/stream'), 'attached']).returncode)

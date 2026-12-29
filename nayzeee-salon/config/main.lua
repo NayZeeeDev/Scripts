@@ -22,7 +22,7 @@ Config.Furniture = {}
 --[[ PROPS -------------------------------------------------------------------
     Furniture is the game's own. Hand tools, bottles and the few pieces the game
     has no loose version of (basin, nail machine, vacuum) are custom.
-    model    : prop to use; nz_salon_* are in nz-salon-map. Coloured props have one model per colour,
+    model    : prop to use; nz_salon_* are in nayzeee-salon-map. Coloured props have one model per colour,
                numbered from 00 in the order of Config.Dyes, Config.Polishes or Config.Hair.natural
     fallback : native models tried in order until one exists on the client
     Run /salonprops in game to see which model each entry resolves to.

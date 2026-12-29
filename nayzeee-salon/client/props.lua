@@ -76,7 +76,7 @@ function Props.attach(o, ped, name, override)
 end
 
 function Props.report()
-    print('[nz-salon] prop -> model')
+    print('[nayzeee-salon] prop -> model')
     for name in pairs(Config.Props) do
         local _, custom, native = Props.resolve(name)
         print(('  %-15s %s'):format(name, custom and 'custom' or native or (custom == nil and 'none (drawn in code)')))

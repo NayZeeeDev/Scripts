@@ -1,4 +1,4 @@
-"""Turns the props and the salon building into game files in nz-salon-map/stream.
+"""Turns the props and the salon building into game files in nayzeee-salon-map/stream.
 
     blender -b -P build_props.py      first, if the props changed
     blender -b -P build_mlo.py        first, if the building changed
@@ -18,7 +18,7 @@ import gta
 from gta import f6, v3, read, drawable_xml, common, F1, F2
 
 HERE = pathlib.Path(__file__).resolve().parent
-OUT = HERE.parent / 'nz-salon-map/stream'
+OUT = HERE.parent / 'nayzeee-salon-map/stream'
 bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_props.blend'))
 tmp = pathlib.Path(tempfile.mkdtemp(prefix='nzs')); TEX = tmp / 'tex'
 shutil.copytree(HERE / 'textures', TEX, ignore=shutil.ignore_patterns('nz_pal_*'))
@@ -64,7 +64,7 @@ for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
 
 # --- the building -------------------------------------------------------------------
 M = json.loads((HERE / 'mlo.json').read_text()); NAME = 'nz_salon_int'
-place = {k: float(re.search(r'mlo = \{[^}]*?\b%s = (-?[\d.]+)' % k, (HERE.parent / 'nz-salon/config/salons.lua').read_text(), re.S)[1]) for k in 'xyzw'}
+place = {k: float(re.search(r'mlo = \{[^}]*?\b%s = (-?[\d.]+)' % k, (HERE.parent / 'nayzeee-salon/config/salons.lua').read_text(), re.S)[1]) for k in 'xyzw'}
 bpy.ops.wm.open_mainfile(filepath=str(HERE / 'nz_salon_mlo.blend'))
 A = lambda v: np.array(v, float)
 def archetype(n, lo, hi, ctr, rad, phys, txd='nz_salon_props'):
@@ -148,7 +148,7 @@ out += '    cameras = {\n' + ''.join(f"        {k} = {{ pos = {vec(v['pos'])}, l
 out += '    -- display pieces that are never used up\n    decor = {\n' + ''.join(f"        {{ model = 'nz_salon_retail_{i:02d}', at = {lua(p)} }},\n" for i, p in enumerate(L['slots']['retail'])) + '    },\n}\n'
 rl = lambda r: f"{{ name = '{r['name']}', x0 = {r['lo'][0]:g}, y0 = {r['lo'][1]:g}, x1 = {r['hi'][0]:g}, y1 = {r['hi'][1]:g} }}"
 out += f'-- Rooms of the interior, measured from the door\nConfig.Salons.{KEY}.mlo.rooms = {{\n' + ''.join(f'    {rl(r)},\n' for r in M['rooms'][1:][::-1]) + '}\n'
-cf = HERE.parent / 'nz-salon/config/salons.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
+cf = HERE.parent / 'nayzeee-salon/config/salons.lua'; t = cf.read_text(); a, b = '-- >>> written by art/compile.py\n', '-- <<< end of generated layout\n'
 assert a in t and b in t; cf.write_text(t[:t.index(a) + len(a)] + out + t[t.index(b):])
 # The same numbers as a readable map
 row = lambda n, p: '| {} | {:.3f} | {:.3f} | {:.3f} | {:.2f} |\n'.format(n, *(wp(p)[k] for k in 'xyzw'))

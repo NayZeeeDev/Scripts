@@ -79,7 +79,7 @@ local function base(env)
     env.promise = { new = function() return { resolve = function(self, v) self.done, self.value = true, v end } end }
     env.Citizen = { Await = function(p) while not p.done do coroutine.yield(p) end return p.value end }
     env.json = Sim.json
-    env.GetCurrentResourceName = function() return 'nz-salon' end
+    env.GetCurrentResourceName = function() return 'nayzeee-salon' end
     Sim.resources = Sim.resources or {}
     env.GetNumResources = function() return #Sim.resources end
     env.GetResourceByFindIndex = function(i) return Sim.resources[i + 1] end

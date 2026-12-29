@@ -2,7 +2,7 @@
 Every callback the page posts exists, every message sent is understood, every
 screen opened is real, and every server request made by a client has a handler."""
 import pathlib, re, sys
-res = pathlib.Path(__file__).resolve().parent.parent / 'nz-salon'
+res = pathlib.Path(__file__).resolve().parent.parent / 'nayzeee-salon'
 read = lambda d, x: '\n'.join(f.read_text() for f in sorted((res / d).glob(x)))
 C, S, app, extras = read('client', '*.lua'), read('server', '*.lua'), (res / 'web/app.js').read_text(), (res / 'web/extras.js').read_text()
 used = set(re.findall(r"\bsend\(\s*'(\w+)'", app)) | {'hire', 'declineApplicant', 'ready', 'portraitReady'}

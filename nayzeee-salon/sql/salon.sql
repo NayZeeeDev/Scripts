@@ -1,4 +1,4 @@
--- nz-salon. Runs automatically on first start (Config.AutoInstallSQL); you can
+-- nayzeee-salon. Runs automatically on first start (Config.AutoInstallSQL); you can
 -- also import it by hand. Safe to run more than once. `salon` is always the key
 -- of an entry in config/salons.lua.
 

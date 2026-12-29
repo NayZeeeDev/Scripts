@@ -5,7 +5,7 @@ Reports calls to functions that do not exist, and calls with too many arguments.
 """
 import re, sys, pathlib
 
-root = pathlib.Path(__file__).resolve().parent.parent / 'nz-salon'
+root = pathlib.Path(__file__).resolve().parent.parent / 'nayzeee-salon'
 mods = pathlib.Path(sys.argv[1]) / '@citizenfx'
 LUA = set('''print type tostring tonumber pairs ipairs next select error pcall assert setmetatable getmetatable require
 CreateThread Wait SetTimeout RegisterNetEvent AddEventHandler TriggerEvent TriggerServerEvent TriggerClientEvent
