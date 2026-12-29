@@ -85,7 +85,7 @@ local function blocked(f, e)
     if e.service then return 'Somebody is working on it.' end
     if not e.on then return 'The washer is switched off.' end
     local supply, use = R.power(f)
-    if use + C.Items[e.item].power - 5 > supply then return 'Not enough power. Add a generator or switch something off.' end
+    if use + R.watts(f, e.item) - 5 > supply then return 'Not enough power. Add a generator or switch something off.' end
     if f.temp >= O.faultTemp then return 'The room is too hot.' end
 end
 
@@ -98,7 +98,7 @@ local function begin(f, e, method, amount, who)
     if why then return nil, why end
     draw(f, amount)
     local t = now()
-    e.batch = { amount = amount, method = method, yield = q.yield, expect = R.clean(amount, q.yield), time = q.time, heat = q.heat, wear = q.wear, start = t, endsAt = t + q.time, by = who, bad = math.floor(R.clean(amount, q.yield) * (bills.dyed + bills.torn) * O.counter.badShare),
+    e.batch = { amount = amount, method = method, yield = q.yield, expect = R.clean(amount, q.yield), time = q.time, heat = q.heat, wear = q.wear, start = t, endsAt = t + q.time, by = who, bad = math.floor(R.clean(amount, q.yield) * (bills.dyed + bills.torn) * O.counter.badShare * (1 - R.fx(f, 'bad'))),
         faultLeft = math.random() < R.fault(f, e, bills) and math.floor(q.time * (0.1 + math.random() * 0.6)) or nil }
     if e.drum then
         e.drum.left = e.drum.left - 1
@@ -166,9 +166,9 @@ Ops.on('washer:plumb', { where = 'inside', perm = 'wash' }, function(ctx, a)
     if not (ses and ses.open) and not Ops.near(ctx.src, e) then return false, 'You are too far away.' end
     if (f.stock[a.kind] or 0) < 1 then return false, 'None in stock. Order it under Supply.' end
     if e.drum and e.drum.kind == a.kind then return false, 'That drum is already connected.' end
-    if e.drum and e.drum.left == O.dose then f.stock[e.drum.kind] = (f.stock[e.drum.kind] or 0) + 1 end -- untouched drums go back on the shelf
+    if e.drum and e.drum.left == e.drum.full then f.stock[e.drum.kind] = (f.stock[e.drum.kind] or 0) + 1 end -- untouched drums go back on the shelf
     f.stock[a.kind] = f.stock[a.kind] - 1
-    e.drum = { kind = a.kind, left = O.dose }
+    e.drum = { kind = a.kind, left = R.dose(f), full = R.dose(f) }
     Ops.sync(f)
     return true
 end)
@@ -181,7 +181,8 @@ Ops.on('recipe:save', { where = 'laptop', perm = 'wash' }, function(ctx, a)
     local name, split = Ops.text(a.name, 24), Ops.int(a.split, 10, 100)
     if not name or not split or not C.Methods[a.method] then return false, 'Give the recipe a name and a method.' end
     if a.detergent and (not C.Supplies[a.detergent] or C.Supplies[a.detergent].kind ~= 'detergent') then return false, 'Pick a detergent.' end
-    if #f.recipes >= 8 then return false, 'Eight recipes at most.' end
+    local limit = O.maxPresets + R.fx(f, 'presets')
+    if #f.recipes >= limit then return false, ('%d presets at most.'):format(limit) end
     f.recipes[#f.recipes + 1] = { id = Ops.serial('R'), name = name, method = a.method, detergent = a.detergent, split = split }
     Ops.sync(f)
     return true
@@ -217,13 +218,13 @@ end)
 local function feed(f, e)
     local l = f.queue[e.id]
     if not l or #l == 0 or (e.batch and not e.batch.done) then return false end
-    if f.temp >= O.queueTemp or blocked(f, e) then return false end
+    if f.temp >= O.queueTemp + R.fx(f, 'qtemp') or blocked(f, e) then return false end
     local r
     for _, x in ipairs(f.recipes) do if x.id == l[1] then r = x end end
     if not r then table.remove(l, 1) return true end
     if r.detergent and (not e.drum or e.drum.kind ~= r.detergent) and (f.stock[r.detergent] or 0) > 0 then
         f.stock[r.detergent] = f.stock[r.detergent] - 1
-        e.drum = { kind = r.detergent, left = O.dose }
+        e.drum = { kind = r.detergent, left = R.dose(f), full = R.dose(f) }
     end
     local q = R.quote(f, e, r.method, e.drum and e.drum.kind, R.bills(f))
     local amount = math.min(math.floor(q.max * r.split / 100), R.dirty(f))
@@ -245,10 +246,11 @@ local function finish(f, e)
     local h = e.hist
     h.cycles, h.money, h.wear = h.cycles + 1, h.money + b.amount, NZ.round((h.wear or 0) + b.wear, 2)
     f.stats.batches, f.stats.washed, f.stats.clean = f.stats.batches + 1, f.stats.washed + b.amount, f.stats.clean + b.clean
-    f.evidence = math.min(100, f.evidence + b.amount / 10000 * O.evidence.per10k)
+    f.evidence = math.min(100, f.evidence + b.amount / 10000 * O.evidence.per10k * (1 - R.fx(f, 'evid')))
     f.rep = f.rep + 1
     Ops.log(f, 'wash', C.Methods[b.method].label .. ' finished', ('%s in · %s out · %d%% yield'):format(NZ.money(b.amount), NZ.money(b.clean), math.floor(b.yield * 100 + 0.5)), nil, b.by)
     Ops.tell(f, 'Cycle finished', ('%s has %s ready to count.'):format(e.name, NZ.money(b.clean)), 'success')
+    if R.fx(f, 'unload') > 0 then empty(f, e) end
 end
 
 local function breakDown(f, e, why)
@@ -295,13 +297,13 @@ function Ops.step(f, dt)
     if dt > 0 then
         local gain, cool = R.climate(f, powered)
         local was = f.temp
-        f.temp = math.max(O.ambient, math.min(O.maxTemp, f.temp + (gain - cool - (f.temp - O.ambient) * O.naturalLoss) * dt / 60))
+        f.temp = math.max(O.ambient, math.min(O.maxTemp, f.temp + (gain - cool - (f.temp - O.ambient) * O.naturalLoss * (1 + R.fx(f, 'loss'))) * dt / 60))
         if math.floor(was * 2) ~= math.floor(f.temp * 2) then changed = true end
         if was < O.hotTemp and f.temp >= O.hotTemp then Ops.tell(f, 'Room is hot', 'Yield drops and machines wear twice as fast. Add cooling.', 'warning', 8000) end
         if f.temp >= O.faultTemp then
             for _, e in pairs(f.equip) do if e.batch and not e.batch.done and R.works(e) and math.random() < 0.15 * dt / 60 then breakDown(f, e, 'overheated') changed = true end end
         end
-        f.evidence = math.max(0, f.evidence - O.evidence.fadePerMinute * dt / 60)
+        f.evidence = math.max(0, f.evidence - O.evidence.fadePerMinute * (1 + R.fx(f, 'fade')) * dt / 60)
         for _, e in pairs(f.equip) do if e.on and e.cond > 0 and C.Items[e.item].cat == 'generator' and use > 0 then e.cond = math.max(0, e.cond - 0.12 * dt / 60) end end
     end
     for _, e in pairs(f.equip) do if C.Items[e.item].cat == 'washer' and feed(f, e) then changed = true end end

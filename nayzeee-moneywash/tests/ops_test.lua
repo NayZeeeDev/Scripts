@@ -265,13 +265,58 @@ ok(1, 'queue:add', { id = 2, recipe = rec.id })
 small.equip[2].batch.faultLeft = nil
 T.pass(200) Ops.step(small, 5)
 check('next load follows', small.equip[2].batch and not small.equip[2].batch.done and #small.tray == 5 and #small.queue[2] == 0)
-ok(1, 'skill:unlock', { id = 'capacity' }) check('1.5x drum', R.quote(small, small.equip[3], 'bulk').max == 75000)
-small.skills.yield = 3
-small.skills.capacity = 3
-check('capacity 2.3x', R.quote(small, small.equip[3], 'bulk').cap == 115000)
+ok(1, 'skill:unlock', { id = 'capacity' }) check('first drum upgrade', R.quote(small, small.equip[3], 'bulk').max == 55000)
+small.skills.yield = 12
+small.skills.capacity = 15
+check('capacity 2.5x', R.quote(small, small.equip[3], 'bulk').cap == 125000, R.quote(small, small.equip[3], 'bulk').cap)
 small.equip[3].drum = { kind = 'clarifier', left = 5 }
 check('yield never above 98%', R.quote(small, small.equip[3], 'priority', 'clarifier').yield == 0.98)
 small.skills.yield, small.skills.capacity, small.equip[3].drum = nil, nil, nil
+
+-- every skill: enough of them, sensible, and every effect reaches a rule -----------------------------------------------------------------
+local code = ''
+for _, f in ipairs({ 'shared/ops.lua', 'server/ops/core.lua', 'server/ops/equip.lua', 'server/ops/wash.lua', 'server/ops/supply.lua', 'server/ops/work.lua', 'server/ops/security.lua' }) do local h = io.open(f) code = code .. h:read('a') h:close() end
+local names = {}
+for _, b in ipairs(Catalog.Skills) do
+    check(b.id .. ' has 5 to 15 upgrades', #b.tiers >= 5 and #b.tiers <= 15, #b.tiers)
+    for n, x in ipairs(b.tiers) do
+        check('upgrade ' .. b.id .. n, x.cost > 0 and #x.text > 5 and x.icon and next(x.fx) and not names[x.name], x.name) names[x.name] = true
+    end
+end
+for k in pairs(Catalog.Effects) do check('effect is given: ' .. k, Catalog.Adds[k] ~= nil) check('effect is used: ' .. k, code:find("R%.fx%(f, '" .. k .. "'%)") ~= nil) end
+local keep, full = small.skills, {}
+for _, b in ipairs(Catalog.Skills) do full[b.id] = #b.tiers end
+local function both(what, fn) small.skills = {} local x = fn() small.skills = full local y = fn() small.skills = keep return x, y, what end
+local w3, bad3 = small.equip[3], { dyed = 0.4, torn = 0.2 }
+local x, y = both('time', function() return R.quote(small, w3, 'bulk').time end) check('cycles 40% shorter', x == 600 and y == 360, y)
+x, y = both('yield', function() return R.quote(small, w3, 'small', nil, bad3).yield end) check('dye hurts less, yield up', math.abs(y - x - (0.08 + 0.4 * 0.14 * 0.35)) < 1e-9, y - x)
+x, y = both('wear', function() return R.quote(small, w3, 'bulk', nil, bad3).wear end) check('less wear', y < x * 0.60, y / x)
+x, y = both('fault', function() return R.fault(small, w3, bad3) end) check('fewer faults', y < x * 0.60 and y > 0, y / x)
+x, y = both('heat', function() return R.quote(small, w3, 'bulk').heat end) check('30% less heat', math.abs(y / x - 0.70) < 1e-9)
+x, y = both('power', function() return R.watts(small, 'washer_mk1') end) check('washers draw less', x == 35 and y == 29, y)
+x, y = both('room', function() return R.room(small) end) check('25% more storage', y == math.floor(x * 1.25 + 0.5))
+x, y = both('repair', function() return R.repair(small) end) check('better repairs', y == x + 15)
+x, y = both('dose', function() return R.dose(small) end) check('longer drums of detergent', x == 5 and y == 8)
+x, y = both('pack', function() return R.skill(small, 'packing') end) check('packing line', x == 50000 and y == 500000)
+x, y = both('tier', function() return R.skill(small, 'facility') end) check('equipment tiers', x == 1 and y == 3)
+x, y = both('refund', function() return R.refund(small, w3) end) check('better resale', y >= math.floor(x * 1.09))
+x, y = both('fee', function() return Ops.offers(small)[1].fee end) check('contract fee', math.abs(y - x - 0.01) < 1e-9)
+do -- a finished drum empties itself
+    small.skills = full
+    local e2, trays, was, line = small.equip[2], #small.tray, small.equip[2].batch, small.queue[2]
+    e2.batch, small.queue[2] = { amount = 10000, method = 'small', yield = 0.8, expect = 8000, time = 180, heat = 1, wear = 1, start = os.time() - 200, endsAt = os.time() - 1, by = 'x', bad = 0 }, nil
+    Ops.step(small, 5)
+    check('auto unload', e2.batch == nil and #small.tray == trays + 1 and small.tray[#small.tray].clean == 8000)
+    table.remove(small.tray) small.skills, e2.batch, small.queue[2] = keep, was, line
+end
+do -- buying a whole branch
+    local wallet = small.wallet
+    small.wallet, small.skills = 1e6, {}
+    for n = 1, 10 do check('unlock ' .. n, ok(1, 'skill:unlock', { id = 'stability' }).tier == n) T.ms = T.ms + 3000 end
+    check('paid the listed prices', small.wallet == 1e6 - 193000, 1e6 - small.wallet)
+    no(1, 'skill:unlock', { id = 'stability' }, 'branch is complete')
+    small.wallet, small.skills = wallet, keep
+end
 
 -- contracts ----------------------------------------------------------------------------------------------------------------
 small.rep = 0
@@ -304,7 +349,7 @@ local slot for k, it in pairs(me.inv) do if it.name == 'nzmw_eq_washer_mk1' then
 check('serial and condition stay with the crate', slot and slot.metadata.serial and Ops.crates[slot.metadata.serial].cond < 100)
 no(1, 'stow', { id = 8 }, 'cash in the storage')
 before = small.wallet
-local worth = R.refund(small.equip[3])
+local worth = R.refund(small, small.equip[3])
 ok(1, 'scrap', { id = 3 }) check('refund', small.wallet == before + worth and worth <= 50000 * 0.65)
 local packed = Ops.pack(small)
 local again = Ops.load({ id = small.id, label = small.label, shell = small.shell, price = small.price, owner = small.owner, owner_name = small.ownerName, entrance = json.encode(small.entrance), data = packed })

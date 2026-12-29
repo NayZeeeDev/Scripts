@@ -9,7 +9,7 @@ local function spot(f) return vec3(f.entrance.x + 0.0, f.entrance.y + 0.0, f.ent
 function Ops.noiseRisk(f)
     local db = R.noise(f)
     if db <= O.noise.quiet then return 0, db end
-    return math.min(0.6, (db - O.noise.quiet) * O.noise.perDb * (1 + f.evidence / 50)), db
+    return math.min(0.6, (db - O.noise.quiet) * O.noise.perDb * (1 + f.evidence / 50) * (1 - R.fx(f, 'calls'))), db
 end
 
 local seen = {}

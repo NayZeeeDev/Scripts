@@ -1,9 +1,11 @@
-# `nayzeee-moneywash` 2.2
+# `nayzeee-moneywash`
+
+Version 1.0.0
 
 Money laundering for FiveM in two parts:
 
-- **Facilities** (new): buy a private workshop or a two-floor complex, order washers and generators, collect the crates at the dock, set them up, wash, count and cash out. Run it alone or with a team from a laptop on the desk.
-- **The street pipeline** (from version 1): washer, re-serial press, guillotine and the books at a front business.
+- **Facilities**: buy a private workshop or a two-floor complex, order washers and generators, collect the crates at the dock, set them up, wash, count and cash out. Run it alone or with a team from a laptop on the desk.
+- **The street pipeline**: washer, re-serial press, guillotine and the books at a front business.
 
 **Frameworks:** ESX, QBCore, Qbox. **Inventories:** ox_inventory, qb-inventory and forks (ESX needs ox_inventory). **Targets:** ox_target, qb-target, built-in fallback.
 
@@ -48,6 +50,23 @@ Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, 
 - **Noise:** above 66 dB somebody outside may call the police. Baffles and mufflers help. The purge clears heat and evidence and destroys 35% of the dirty cash.
 - **Police** can force the door and seize dirty cash. The door camera warns the crew.
 
+### Skills
+
+89 upgrades in eight branches, paid from the facility wallet and unlocked one after the other. With a whole branch you have:
+
+| Branch | Upgrades | Price of all | What it adds up to |
+|---|---|---|---|
+| Machine Capacity | 15 | $380,000 | +150% load per washer, +3 cycles per drum of detergent, -16% power use of washers |
+| Throughput | 12 | $307,000 | -40% time to count, screen and wrap, -50% packing time of shipments, -40% cycle time |
+| Yield | 12 | $357,000 | -25% bad notes after a wash, -30% wear and faults from torn bills, -35% yield lost to dyed bills, -50% bills lost while screening, +8% yield |
+| Reliability | 12 | $228,500 | -40% chance of a fault, +15% condition from a repair, -40% wear per cycle |
+| Stability | 10 | $193,000 | +20% cooling power, -30% heat of a cycle, +40% heat that leaves on its own, -4 dB noise of the room |
+| Automation | 8 | $278,000 | +4 shift presets, +6 °C room limit for queued loads, +12 queued loads per washer, Finished drums empty themselves |
+| Packing | 12 | $225,500 | Damp cash no longer jams the counter, +1% contract fee, -30% jams of the cash counter, +$450,000 cash handled at a time, +25% storage space |
+| Facility | 8 | $500,000 | -25% chance of a noise complaint, -30% evidence from washing, +100% speed at which evidence fades, -2 dB noise of the room, +2 open shipments, +10% price when you sell a machine, +2 equipment tier |
+
+Names, prices and effects are in `Catalog.Skills` (`shared/catalog.lua`). Add, remove or change lines there: the text and the layout on the laptop follow by themselves. The effects a line can use are listed in `Catalog.Effects`.
+
 ### The laptop
 
 *Use laptop* glides the camera onto the screen. The idle laptop already shows the desktop with live numbers, so the page opens exactly where the picture was. Every page is an app: desktop icons, taskbar and alerts lead to them, *Close* goes back to the desktop, the power button or `Esc` leaves the laptop. *Help* explains each app, and *Getting started* on the desktop shows the next step of the tutorial. The ledger item opens the same desktop read-only.
@@ -88,29 +107,14 @@ All cash is shown with props that are already in GTA V. The names are in `shared
 - Open `web/index.html` in a browser to see every page with sample data. The box in the lower left corner switches screens. It does nothing in the game.
 - `lua5.4 tests/ops_test.lua` and `lua5.4 tests/client_test.lua`, run from this folder.
 
-## What version 2 changed
+## For developers
 
-**Kept as it was:** every existing NUI callback (`ready`, `result`, `request`), every existing message action (`init`, `open`, `close`, `toast`, `progress`, `progressEnd`, `hint`), all server callbacks and events starting with `nzmw:`, all panel names and element ids.
-
-**Files changed:** `fxmanifest.lua`, `config/config.lua`, `bridge/client.lua`, `bridge/server.lua`, `server/db.lua`, `server/main.lua`, `server/stations.lua`, `client/main.lua`, `client/nui.lua`, `sql/install.sql`, `install/*`, `web/index.html`, `web/style.css`, `web/app.js`, `web/counter.html`. In other Lua files only the resource name in log lines changed.
-
-**Files added:** `config/ops.lua`, `shared/catalog.lua`, `shared/ops.lua`, `shared/fit.lua`, `server/ops/*`, `client/ops/*`, `web/core.js`, `web/ops.js`, `web/overlays.js`, `web/mock.js`, `web/screen.html`, `web/fonts`, `web/img`, `web/sound`, `stream/*`, `tests/*`.
-
-**New NUI callbacks:** `ops:call`, `ops:close`, `ops:local`. **New message actions:** `ops`, `opsPush`, `opsClose`, `guide`, `repair`, `counter`, `room`, `timer`, `zones`, `keys`, `keysState`, `sound`, `hum`.
-
-**New server callback:** `nzmw:ops` (one entry point; the requests behind it are in `server/ops/`). **New client events:** `nzmw:ops:doors`, `nzmw:ops:world`, `nzmw:ops:view`, `nzmw:ops:out`, `nzmw:ops:use`, `nzmw:ops:dock`, `nzmw:ops:closed`. `nayzeee-moneywash:interior` fires on this client when somebody goes in (true) or out (false).
-
-**New tables:** `nzmw_ops`, `nzmw_crates`, `nzmw_bricks`.
-
-## What version 2.2 changed
-
-**Changed:** `web/{ops.js,index.html,screen.html,style.css,mock.js}`, `client/ops/{laptop,world}.lua`, `client/nui.lua` (sends the tutorial steps with the catalogue), `shared/catalog.lua` (one tutorial title). **Added:** `web/desktop.js`, JetBrains Mono in `web/fonts` (Open Font License). No new callbacks or events, every page keeps its buttons.
-
-## What version 2.1 changed
-
-**Changed:** all models and textures in `stream/`, `client/ops/{world,table,laptop}.lua`, `server/ops/{wash,work}.lua`, `shared/catalog.lua`, `config/ops.lua`, `fxmanifest.lua`, `web/{index.html,core.js,overlays.js,style.css,mock.js}`, `web/img`, `install/images`, `tests/*`. **Added:** `shared/config.lua`, `shared/cash.lua`, `client/ops/{money,count}.lua`, `web/counting.js`, `web/lcd.html`, sounds `belt`, `flutter`, `riffle`, `reject`, `jam`, `lid`, `band`, `key`. **Removed:** the drawn cash models (`nzmw_bundle`, `nzmw_brick`, `*_cash_*`) and `count.wav`.
-
-**Kept:** collision boxes, footprints, stacking distance, cover and motor seats, laptop screen layout, room sizes and doors, all NUI callbacks and events. **New `ops:local` actions:** `count:keys`, `count:step`, `count:tick` (they replace `count:load`). `count:start` takes a mode and a batch, `count:finish` what happens to the rejects.
+- **NUI callbacks:** `ready`, `result`, `request` (street panels), `ops:call`, `ops:close`, `ops:local` (facilities).
+- **Message actions:** `init`, `open`, `close`, `toast`, `progress`, `progressEnd`, `hint` (street panels), `ops`, `opsPush`, `opsClose`, `guide`, `repair`, `counter`, `room`, `timer`, `zones`, `keys`, `keysState`, `sound`, `hum` (facilities).
+- **Server callback:** `nzmw:ops`, one entry point. The requests behind it are in `server/ops/`, every one is checked there.
+- **Client events:** `nzmw:ops:doors`, `nzmw:ops:world`, `nzmw:ops:view`, `nzmw:ops:out`, `nzmw:ops:use`, `nzmw:ops:dock`, `nzmw:ops:closed`. `nayzeee-moneywash:interior` fires on this client when somebody goes in (true) or out (false).
+- **Tables:** `nzmw_ops`, `nzmw_crates`, `nzmw_bricks`, and the ones of the street pipeline in `sql/install.sql`.
+- **Fonts:** Lexend, JetBrains Mono (SIL Open Font License) and Font Awesome Free, all local.
 
 ---
 

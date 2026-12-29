@@ -182,7 +182,7 @@ end
 
 local function washerView(f, e)
     local d, b = C.Items[e.item], e.batch
-    return { id = e.id, item = e.item, name = e.name, cond = math.floor(e.cond), on = e.on, broken = e.broken, service = e.service ~= nil, power = d.power, drum = e.drum,
+    return { id = e.id, item = e.item, name = e.name, cond = math.floor(e.cond), on = e.on, broken = e.broken, service = e.service ~= nil, power = R.watts(f, e.item), drum = e.drum,
         batch = b and { amount = b.amount, expect = b.expect, method = b.method, start = b.start, endsAt = b.endsAt, done = b.done, heat = NZ.round(b.heat, 1), yield = b.yield, held = f.powered == false and not b.done or nil, left = b.left } or nil,
         queue = f.queue[e.id] or {}, forecast = R.forecast(f, e), hist = e.hist }
 end
@@ -196,7 +196,7 @@ function Ops.view(f, src, readOnly)
         local d = C.Items[e.item]
         if d.cat == 'washer' then washers[#washers + 1] = washerView(f, e) end
         if d.cat == 'cooling' then coolTotal = coolTotal + 1 end
-        equip[#equip + 1] = { id = id, item = e.item, name = e.name, cond = math.floor(e.cond), on = e.on, broken = e.broken, busy = e.batch ~= nil or e.service ~= nil, refund = R.refund(e), hist = e.hist, forecast = d.cat == 'washer' and R.forecast(f, e) or nil }
+        equip[#equip + 1] = { id = id, item = e.item, name = e.name, cond = math.floor(e.cond), on = e.on, broken = e.broken, busy = e.batch ~= nil or e.service ~= nil, refund = R.refund(f, e), hist = e.hist, forecast = d.cat == 'washer' and R.forecast(f, e) or nil }
     end
     table.sort(washers, function(a, b) return a.id < b.id end)
     table.sort(equip, function(a, b) return a.id < b.id end)
@@ -220,7 +220,7 @@ function Ops.view(f, src, readOnly)
         noise = NZ.round(R.noise(f), 1), evidence = NZ.round(f.evidence, 1), dirty = f.dirty, dirtyTotal = R.dirty(f), clean = f.clean, tray = f.tray, trayTotal = tray, inWash = inWash, room = R.room(f), bills = bills,
         washers = washers, equip = equip, stock = f.stock, fittings = f.fittings, orders = f.orders, members = members, coverage = count, ownerOnline = f.owner and Bridge.getSourceByIdentifier(f.owner) ~= nil,
         log = f.log, stats = f.stats, recipes = f.recipes, offers = Ops.offers and Ops.offers(f) or {}, contract = f.contract, motion = f.motion, flagged = f.flagged, purgeAt = f.purgeAt, guide = Ops.guideStep(f),
-        packLimit = R.skill(f, 'packing'), queueMax = R.skill(f, 'automation'),
+        packLimit = R.skill(f, 'packing'), queueMax = R.skill(f, 'automation'), queueTemp = O.queueTemp + R.fx(f, 'qtemp'), presetMax = O.maxPresets + R.fx(f, 'presets'), cooling = 1 + R.fx(f, 'cool'),
     }
 end
 
@@ -374,7 +374,7 @@ Ops.on('facility:sell', { where = 'laptop', perm = 'owner' }, function(ctx)
     if f.contract then return false, 'Finish or drop the contract first.' end
     local pay = math.floor(f.price * O.resell) + f.wallet + f.clean
     for _, t in ipairs(f.tray) do pay = pay + t.clean end
-    for _, e in pairs(f.equip) do pay = pay + R.refund(e) end
+    for _, e in pairs(f.equip) do pay = pay + R.refund(f, e) end
     f.owner, f.ownerName = nil, ''
     local people = {}
     for s in pairs(f.inside) do people[#people + 1] = s end

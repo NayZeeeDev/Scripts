@@ -2,7 +2,7 @@
    One state object, one render function. A push from the server redraws in place, fields keep their focus. */
 'use strict';
 
-let CAT = { items: {}, order: [], categories: [], supplies: {}, supplyOrder: [], methods: {}, methodOrder: [], skills: [], perms: [], roles: {}, roleOrder: [], rules: {} };
+let CAT = { items: {}, order: [], categories: [], effects: {}, tierNames: [], supplies: {}, supplyOrder: [], methods: {}, methodOrder: [], skills: [], perms: [], roles: {}, roleOrder: [], rules: {} };
 ON.init = ((base) => (m) => { base(m); if (m.catalog) CAT = m.catalog; })(ON.init);
 
 let S = null; // { kind, v: data of the server, page, f: fields, cart, modal, busy }
@@ -93,7 +93,7 @@ P.production = () => {
         ${box('Shift presets', `<div class="pad">${v.recipes.length ? `<div class="list tight">${v.recipes.map((r) => `<div class="li"><div class="grow"><b>${esc(r.name)}</b><small>${esc(CAT.methods[r.method].label)} · ${r.split}% load${r.detergent ? ` · ${esc(CAT.supplies[r.detergent].label)}` : ''}</small></div>${can('wash') ? `<button class="btn icon dan" data-do="recipeDel" data-x="${r.id}">${ic('trash')}</button>` : ''}</div>`).join('')}</div>` : ''}
           ${field('r_name', 'Name', { text: true, max: 24, hint: 'Night shift' })}<div class="two">${select('r_method', 'Method', CAT.methodOrder.map((m) => [m, CAT.methods[m].label]))}${field('r_split', 'Load %')}</div>
           ${select('r_det', 'Detergent', [['', 'None']].concat(det.map((k) => [k, CAT.supplies[k].label])))}${btn('Save preset', 'recipeAdd', { cls: 'wide', off: !can('wash'), icon: 'floppy-disk' })}</div>`)}
-        ${box('Batch queue', v.queueMax ? `<div class="pad">${v.washers.length && v.recipes.length ? `<div class="two">${select('q_id', 'Washer', v.washers.map((w) => [w.id, w.name]))}${select('q_rec', 'Preset', v.recipes.map((r) => [r.id, r.name]))}</div>${btn('Add to queue', 'queueAdd', { cls: 'pri wide', off: !can('wash'), icon: 'list-check' })}<p class="note">The next load starts once the drum is empty and the room is below 48 °C.</p>` : '<p class="note">Save a preset first.</p>'}</div>` : `<div class="pad"><p class="note">Unlock Queued Loads under Skills to line up batches.</p>${btn('Open Skills', 'go', { x: 'skills', y: 'automation', cls: 'wide' })}</div>`)}
+        ${box('Batch queue', v.queueMax ? `<div class="pad">${v.washers.length && v.recipes.length ? `<div class="two">${select('q_id', 'Washer', v.washers.map((w) => [w.id, w.name]))}${select('q_rec', 'Preset', v.recipes.map((r) => [r.id, r.name]))}</div>${btn('Add to queue', 'queueAdd', { cls: 'pri wide', off: !can('wash'), icon: 'list-check' })}<p class="note">The next load starts once the drum is empty and the room is below ${v.queueTemp} °C.</p>` : '<p class="note">Save a preset first.</p>'}</div>` : `<div class="pad"><p class="note">Unlock Queued Loads under Skills to line up batches.</p>${btn('Open Skills', 'go', { x: 'skills', y: 'automation', cls: 'wide' })}</div>`)}
         ${box('Detergent', `<div class="pad">${v.washers.length ? select('p_id', 'Connect to', v.washers.map((w) => [w.id, w.name])) : ''}${det.map((k) => `<div class="li flat"><span class="ico">${ic(CAT.supplies[k].icon)}</span><div class="grow"><b>${esc(CAT.supplies[k].label)}</b><small>${plural(v.stock[k] || 0, 'drum', 'drums')} in stock</small></div>${btn('Connect', 'plumb', { cls: 'sm', x: k, off: !can('wash') || !(v.stock[k] > 0) || !v.washers.length })}</div>`).join('')}</div>`)}
       </div>
     </div>`;
@@ -166,13 +166,22 @@ function cartBox() {
     ${btn('Create shipment', 'order', { cls: 'pri wide', off: !lines.length || short > 0 || lines.length > 12 || !can('buy'), wait: 'Creating shipment...', icon: 'truck' })}<p class="note">12 lines, 6 per item at most</p></div>`, chip(plural(lines.reduce((a, l) => a + l[1], 0), 'item', 'items')));
 }
 
+/* the text of an effect, the same way the script writes it */
+const fxText = (k, v) => { const e = CAT.effects[k]; if (e.flag) return ''; const n = e.pct ? v * 100 : v; return `${e.minus || (e.pct || 1) < 0 ? '-' : '+'}${e.money ? money(n) : String(Math.round(n * 10) / 10)}${e.pct ? '%' : e.unit || ''}`; };
+const fxSum = (b, upTo) => { const out = {}; b.tiers.slice(0, upTo).forEach((t) => Object.entries(t.fx).forEach(([k, v]) => { out[k] = (out[k] || 0) + v; })); return out; };
 P.skills = () => {
-  const v = S.v, id = S.f.skill || (S.f.skill = 'capacity'), b = CAT.skills.find((s) => s.id === id), at = v.skills[id] || 1;
-  const pick = clamp(Number(S.f.node) || Math.min(3, at + 1), 1, 3), t = b.tiers[pick - 1], all = CAT.skills.reduce((a, s) => a + (v.skills[s.id] || 1), 0);
-  return `<div class="branches">${CAT.skills.map((s) => `<button class="${s.id === id ? 'on' : ''}" data-do="skill" data-x="${s.id}">${ic(s.icon)}<span>${esc(s.label)}</span><em>${v.skills[s.id] || 1}/3</em></button>`).join('')}</div>
-    <div class="split tree fill"><section class="box path"><header><h3>${esc(b.title)}</h3><small>${all}/24 unlocked</small></header><img class="ghost" src="img/${b.art}.png" alt="" onerror="this.remove()">
-      <div class="nodes">${b.tiers.map((n, i) => { const k = i + 1; return `<button class="${k <= at ? 'done' : k === at + 1 ? 'next' : 'lock'}${k === pick ? ' on' : ''}" data-do="node" data-x="${k}"><span>${ic(k <= at ? 'check' : k === at + 1 ? b.icon : 'lock')}</span><small>Tier ${k}</small><b>${esc(n.name)}</b></button>`; }).join(`<i></i>`)}</div></section>
-      ${box(esc(t.name), `<div class="pad tall"><p class="lead">${esc(t.text)}</p><div class="grow"></div>${kv('Wallet', money(v.wallet))}${t.cost ? kv('Unlock cost', money(t.cost)) : ''}${pick <= at ? chip('Installed', 'good', 'check') : btn('Unlock upgrade', 'unlock', { cls: 'pri wide', x: id, off: pick !== at + 1 || v.wallet < t.cost || !can('funds'), wait: 'Unlocking...', icon: 'unlock' })}${pick > at + 1 ? `<p class="note">Unlock tier ${pick - 1} first</p>` : pick > at && v.wallet < t.cost ? `<p class="note warn">The wallet needs ${money(t.cost - v.wallet)} more</p>` : ''}</div>`, chip(`Tier ${pick}`), 'fill')}</div>`;
+  const v = S.v, id = S.f.skill || (S.f.skill = 'capacity'), b = CAT.skills.find((s) => s.id === id), at = v.skills[id] || 0, max = b.tiers.length;
+  const pick = clamp(Number(S.f.node) || Math.min(max, at + 1), 1, max), t = b.tiers[pick - 1], all = CAT.skills.reduce((x, s) => x + s.tiers.length, 0), have = CAT.skills.reduce((x, s) => x + (v.skills[s.id] || 0), 0);
+  const cols = max > 12 ? 5 : 4, rows = Math.ceil(max / cols), now = Object.entries(fxSum(b, at)), way = b.tiers.slice(at, pick).reduce((x, n) => x + n.cost, 0);
+  const node = (n, i) => {
+    const k = i + 1, row = Math.floor(i / cols), back = row % 2 === 1, col = back ? cols - 1 - (i % cols) : i % cols, turn = i % cols === cols - 1;
+    return `<button class="${k <= at ? 'done' : k === at + 1 ? 'next' : 'lock'}${k === pick ? ' on' : ''}${k === max ? ' last' : turn ? ' down' : back ? ' left' : ''}" style="grid-area:${row + 1}/${col + 1}" data-do="node" data-x="${k}"><span>${ic(n.icon)}<em>${k <= at ? ic('check') : k}</em></span><div><b>${esc(n.name)}</b><small>${esc(n.text)}</small></div></button>`;
+  };
+  return `<div class="branches">${CAT.skills.map((s) => { const n = v.skills[s.id] || 0; return `<button class="${s.id === id ? 'on' : ''}" data-do="skill" data-x="${s.id}">${ic(s.icon)}<span>${esc(s.label)}</span><em>${n} / ${s.tiers.length}</em>${bar(n / s.tiers.length)}</button>`; }).join('')}</div>
+    <div class="split tree fill"><section class="box path"><header><h3>${esc(b.title)}</h3><small>${at} of ${max} here, ${have} of ${all} in total</small></header><img class="ghost" src="img/${b.art}.png" alt="" onerror="this.remove()">
+      <div class="nodes" style="grid-template:repeat(${rows},minmax(0,${u(190)}))/repeat(${cols},minmax(0,1fr))">${b.tiers.map(node).join('')}</div></section>
+      <div class="stack fill">${box(esc(t.name), `<div class="pad"><div class="fx">${Object.entries(t.fx).map(([k, x]) => `<div><span class="ico">${ic(CAT.effects[k].icon)}</span><div><b>${fxText(k, x) || 'New'}</b><small>${esc(CAT.effects[k].label)}</small></div></div>`).join('')}</div>${kv('Wallet', money(v.wallet))}${kv('Price', money(t.cost))}${pick > at + 1 ? kv(`Everything up to ${pick}`, money(way)) : ''}${pick <= at ? chip('Installed', 'good', 'check') : btn('Unlock upgrade', 'unlock', { cls: 'pri wide', x: id, off: pick !== at + 1 || v.wallet < t.cost || !can('funds'), wait: 'Unlocking...', icon: 'unlock' })}${pick > at + 1 ? `<p class="note">Unlock ${esc(b.tiers[at].name)} first</p>` : pick > at && v.wallet < t.cost ? `<p class="note warn">The wallet needs ${money(t.cost - v.wallet)} more</p>` : ''}</div>`, chip(`${pick} / ${max}`))}
+      ${box('Active in this branch', now.length ? `<div class="scroll pad">${now.map(([k, x]) => kv(esc(CAT.effects[k].label), fxText(k, x) || 'On')).join('')}</div>` : none(b.icon, 'Nothing unlocked yet'), '', 'fill')}</div></div>`;
 };
 
 P.team = () => {
@@ -198,7 +207,7 @@ P.activity = () => {
 
 P.facility = () => {
   const v = S.v, r = v.ready, sys = [['laptop', 'Management laptop'], ['power', 'Power system'], ['washer', 'Processing machine'], ['storage', 'Shared storage'], ['packing', 'Packaging station']], cond = v.equip.length ? Math.round(v.equip.reduce((a, e) => a + e.cond, 0) / v.equip.length) : 100, cam = v.fittings.camera > 0, cool = v.purgeAt > nowS();
-  const tierName = CAT.skills.find((s) => s.id === 'facility').tiers[v.tier - 1].name;
+  const tierName = CAT.tierNames[v.tier - 1];
   return `<div class="split fill"><div class="stack fill">
       ${box(esc(v.label), `<div class="pad">${kv('Facility tier', `${v.tier} · ${esc(tierName)}`)}${kv('Layout', esc(v.shellLabel))}${kv('Owner', esc(v.owner))}${kv('Your role', esc((CAT.roles[v.me.role] || { label: v.me.role === 'owner' ? 'Owner' : 'Guest' }).label))}${kv('Condition', cond + '%')}${kv('Reputation', v.rep)}${kv('Installed assets', v.equip.length)}</div>`, chip(`Tier ${v.tier}`))}
       ${box('Security', `<div class="pad"><div class="two">${tile('Noise', `${v.noise.toFixed(0)} <u>dB</u>`, v.noise > CAT.rules.quiet ? 'Heard outside' : 'Quiet outside', v.noise / 90, v.noise > CAT.rules.quiet ? 'warn' : '')}${tile('Evidence', pct(v.evidence / 100), 'Fades over time', v.evidence / 100, v.evidence > 50 ? 'warn' : '')}</div>
@@ -333,7 +342,7 @@ const HELP = {
   storage: ['All the cash inside the facility.', ['Deposit dirty cash at a rack, cage or safe.', 'Wash it, count it at the packing table, then collect it here.', 'Contracts pay a fee on top: deliver clean cash before the deadline.'], [['Dyed and torn', 'bad notes. Screen them at the packing table'], ['Reputation', 'better contracts open up as it grows']]],
   assets: ['Every machine you own.', ['Move puts you into the room and lets you place the machine again.', 'Store packs it into a crate.', 'The clock shows its history and when it needs a repair. Repairs are done at the machine with a parts kit.'], [['Condition', 'below 20% a machine refuses to start']]],
   supply: ['Buy machines and supplies.', ['Put clean money into the facility wallet first.', 'Choose what you need and create a shipment.', 'When it is packed, collect it at the dock, or give the job to a runner under Orders.'], [['Wallet', 'pays for orders and upgrades of the facility'], ['Parts kit', 'one repair']]],
-  skills: ['Permanent upgrades.', ['Pick a branch, then the next tier.', 'Everything is paid from the wallet.', 'Raise Facility first, it unlocks stronger machines.'], []],
+  skills: ['Permanent upgrades, from 8 to 15 in every branch.', ['Pick a branch, then unlock its upgrades one after the other.', 'Click any upgrade further on to see what it does and what the way there costs.', 'Everything is paid from the wallet.', 'Workshop and Complex in the Facility branch open the stronger machines.'], [['Equipment tier', 'which machines you may buy under Supply']]],
   team: ['Decide who works here.', ['The player has to be close by. Type the server ID, choose a role and press Add to team.', 'The pen changes role and permissions of a member.'], [['Runner', 'may collect shipments at the dock']]],
   activity: ['Who did what.', ['Filter for money or wash cycles.', 'The right side shows what came in and what went out.'], []],
   facility: ['Security and the building itself.', ['Watch the door through the camera.', 'Keep noise below the limit, or somebody calls the police.', 'The purge removes heat and evidence at once, but destroys part of the dirty cash.'], [['Evidence', 'what police find when they get in. It fades with time']]],

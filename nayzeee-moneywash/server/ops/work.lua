@@ -29,8 +29,7 @@ Ops.on('service:start', { where = 'inside', perm = 'service' }, function(ctx, a)
     e.on = false
     Ops.step(f, 0)
     Ops.sync(f)
-    local gain = O.repair.gain
-    for _, x in pairs(f.equip) do if C.Items[x.item].cat == 'maintenance' then gain = gain + O.repair.bench break end end
+    local gain = R.repair(f)
     return { name = e.name, item = e.item, cond = math.floor(e.cond), gain = gain, steps = #C.Repair, session = O.repair.session }
 end)
 
@@ -46,8 +45,7 @@ Ops.on('service:step', { where = 'inside', perm = 'service' }, function(ctx, a)
     local f = ctx.f
     if (f.stock.parts or 0) > 0 then f.stock.parts = f.stock.parts - 1
     elseif not Inv.remove(ctx.src, O.partsItem, 1) then endService(f, e) Ops.sync(f) return false, 'The parts kit is gone.' end
-    local gain = O.repair.gain
-    for _, x in pairs(f.equip) do if C.Items[x.item].cat == 'maintenance' then gain = gain + O.repair.bench break end end
+    local gain = R.repair(f)
     e.cond, e.broken = math.min(100, e.cond + gain), nil
     table.insert(e.hist.swaps, 1, { at = now(), by = ctx.name, cond = math.floor(e.cond) })
     while #e.hist.swaps > 6 do e.hist.swaps[#e.hist.swaps] = nil end
@@ -135,8 +133,9 @@ Ops.on('count:start', { where = 'inside', perm = 'storage' }, function(ctx, a)
     if R.used(f) + amount > R.room(f) then return false, 'Storage is full. Make room first.' end
     local bad, damp = take(f, amount, true)
     local pieces = math.ceil(amount / 100)
-    local ms = math.floor(math.max(K.minMs, math.min(K.maxMs, pieces / mode.speed * 60000)))
-    local jam = math.random() < K.jam.base + (damp and K.jam.damp or 0) + (100 - e.cond) / 100 * K.jam.worn
+    damp = damp and R.fx(f, 'dry') == 0
+    local ms = math.floor(math.max(K.minMs, math.min(K.maxMs, pieces / mode.speed * 60000)) * (1 - R.fx(f, 'job')))
+    local jam = math.random() < (K.jam.base + (damp and K.jam.damp or 0) + (100 - e.cond) / 100 * K.jam.worn) * (1 - R.fx(f, 'jam'))
     return start(ctx, 'count', amount, ms, { mode = a.mode or 'mix', batch = batch, bundles = amount > 100000 and 3 or 2, pieces = pieces, rejected = math.floor(bad * mode.finds), speed = mode.speed, jamAt = jam and NZ.round(0.25 + math.random() * 0.5, 2) or nil, damp = damp })
 end)
 --- a.reject = 'screen' (the rejected notes go back to the dirty cash) | 'discard'
@@ -165,7 +164,7 @@ Ops.on('screen:start', { where = 'inside', perm = 'storage' }, function(ctx)
     if not Ops.nearCat(ctx.src, f, 'packing') then return false, 'Stand at the packing table.' end
     local bad = f.dirty.dyed + f.dirty.torn
     if bad < 1 then return false, 'There are no dyed or torn bills in the storage.' end
-    return start(ctx, 'screen', math.min(bad, R.skill(f, 'packing')), 6000)
+    return start(ctx, 'screen', math.min(bad, R.skill(f, 'packing')), math.floor(6000 * (1 - R.fx(f, 'job'))))
 end)
 Ops.on('screen:finish', { where = 'inside', perm = 'storage' }, function(ctx)
     local f = ctx.f
@@ -173,7 +172,7 @@ Ops.on('screen:finish', { where = 'inside', perm = 'storage' }, function(ctx)
     if not j then return false, why end
     local dyed = math.min(j.amount, f.dirty.dyed)
     local torn = math.min(j.amount - dyed, f.dirty.torn)
-    local good = math.floor((dyed + torn) * (1 - O.screenLoss))
+    local good = math.floor((dyed + torn) * (1 - O.screenLoss * (1 - R.fx(f, 'screen'))))
     f.dirty.dyed, f.dirty.torn, f.dirty.good = f.dirty.dyed - dyed, f.dirty.torn - torn, f.dirty.good + good
     Ops.log(f, 'wash', 'Bills screened', ('%s sorted, %s rejected'):format(NZ.money(good), NZ.money(dyed + torn - good)), nil, ctx.name)
     Ops.sync(f)
@@ -187,7 +186,7 @@ Ops.on('wrap:start', { where = 'inside', perm = 'storage' }, function(ctx, a)
     if not Ops.nearCat(ctx.src, f, 'packing') then return false, 'Stand at the packing table.' end
     if size > R.skill(f, 'packing') then return false, 'Your packing line can not handle that size yet.' end
     if f.clean < size then return false, 'There is not enough clean cash in the storage.' end
-    return start(ctx, 'wrap', size, 5000)
+    return start(ctx, 'wrap', size, math.floor(5000 * (1 - R.fx(f, 'job'))))
 end)
 Ops.on('wrap:finish', { where = 'inside', perm = 'storage' }, function(ctx)
     local f = ctx.f
@@ -229,7 +228,7 @@ local function window() return math.floor(now() / O.contracts.refresh) end
 function Ops.offers(f)
     local out, w = {}, window()
     for i, c in ipairs(O.contracts.offers) do
-        out[i] = { n = i, label = c.label, amount = c.amount, minutes = c.minutes, fee = c.fee, rep = c.rep, minRep = c.minRep, open = f.rep >= c.minRep and f.offers ~= w and not f.contract }
+        out[i] = { n = i, label = c.label, amount = c.amount, minutes = c.minutes, fee = c.fee + R.fx(f, 'fee'), rep = c.rep, minRep = c.minRep, open = f.rep >= c.minRep and f.offers ~= w and not f.contract }
     end
     return out
 end
@@ -241,7 +240,7 @@ Ops.on('contract:accept', { where = 'laptop', perm = 'funds' }, function(ctx, a)
     if f.offers == window() then return false, 'New offers come in soon.' end
     if f.rep < c.minRep then return false, ('Needs %d reputation.'):format(c.minRep) end
     f.offers = window()
-    f.contract = { label = c.label, amount = c.amount, fee = c.fee, rep = c.rep, due = now() + c.minutes * 60, start = now(), delivered = 0 }
+    f.contract = { label = c.label, amount = c.amount, fee = c.fee + R.fx(f, 'fee'), rep = c.rep, due = now() + c.minutes * 60, start = now(), delivered = 0 }
     Ops.log(f, 'wash', 'Contract accepted', ('%s · %s'):format(c.label, NZ.money(c.amount)), nil, ctx.name)
     Ops.sync(f)
     return true

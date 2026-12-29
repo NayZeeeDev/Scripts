@@ -127,7 +127,7 @@ Ops.on('scrap', { where = 'laptop', perm = 'funds' }, function(ctx, a)
     local e, why = idle(f, a.id)
     if not e then return false, why end
     if not spare(f, e) then return false, 'There is too much cash in the storage.' end
-    local pay = R.refund(e)
+    local pay = R.refund(ctx.f, e)
     f.equip[e.id], f.queue[e.id] = nil, nil
     f.wallet = f.wallet + pay
     Ops.log(f, 'money', 'Equipment sold', e.name, pay, ctx.name)

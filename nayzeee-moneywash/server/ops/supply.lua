@@ -63,7 +63,7 @@ end
 Ops.on('order:create', { where = 'laptop', perm = 'buy' }, function(ctx, a)
     local f, D = ctx.f, O.delivery
     if type(a.lines) ~= 'table' then return false, 'Nothing selected.' end
-    if #f.orders >= 6 then return false, 'Collect your open orders first.' end
+    if #f.orders >= O.maxOrders + R.fx(f, 'orders') then return false, 'Collect your open orders first.' end
     local lines, total, tier = {}, 0, R.skill(f, 'facility')
     for key, qty in pairs(a.lines) do
         local d, n = describe(key), Ops.int(qty, 1, D.maxPerItem)
@@ -78,7 +78,7 @@ Ops.on('order:create', { where = 'laptop', perm = 'buy' }, function(ctx, a)
     table.sort(lines, function(x, y) return x.key < y.key end)
     if not Ops.pay(f, total) then return false, ('The wallet needs %s more.'):format(NZ.money(total - f.wallet)) end
     f.guide.order = true
-    local o = { id = f.nextOrder, lines = lines, total = total, at = now(), ready = now() + D.prepare, by = ctx.name }
+    local o = { id = f.nextOrder, lines = lines, total = total, at = now(), ready = now() + math.floor(D.prepare * (1 - R.fx(f, 'prep'))), by = ctx.name }
     f.nextOrder = f.nextOrder + 1
     Ops.log(f, 'money', ('Shipment %d'):format(o.id), 'Equipment and supplies', -total, ctx.name)
     if D.mode == 'instant' then

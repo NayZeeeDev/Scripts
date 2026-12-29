@@ -53,7 +53,7 @@ Config.Ops = {
     evidence = { per10k = 0.8, fadePerMinute = 0.25, purgeLoss = 0.35, purgeCooldown = 1800 },
     breach   = { time = 10000 },
 
-    minLoad = 5000, maxLoad = 500000, yieldCap = 0.98,
+    minLoad = 5000, maxLoad = 625000, yieldCap = 0.98,
     lockout = 20,                   -- % condition below which a machine refuses to start
     repair  = { gain = 35, bench = 10, minStep = 0.35, session = 300 }, -- minStep = least seconds per step
     refund  = { min = 0.20, max = 0.65 },   -- selling a machine, by condition
@@ -68,6 +68,8 @@ Config.Ops = {
 
     -- Cash counter. Bad notes that nobody sorts out leave a trail; worn rollers and damp cash jam.
     counter   = { badShare = 0.25, evidencePer1k = 0.6, wear = 0.8, damp = 60, jam = { base = 0.05, damp = 0.15, worn = 0.55 }, minMs = 4000, maxMs = 14000 },
+    packBase  = 50000,              -- cash handled at a time without any packing upgrade
+    maxPresets = 8, maxOrders = 6,
     bricks    = { 25000, 100000 },
     contracts = {
         refresh = 1800,             -- seconds a set of offers stays up

@@ -67,9 +67,9 @@ end)
 Ops.on('skill:unlock', { where = 'laptop', perm = 'funds' }, function(ctx, a)
     local f, s = ctx.f, C.SkillById[a.id]
     if not s then return false, 'Unknown upgrade.' end
-    local nextTier = (f.skills[s.id] or 1) + 1
+    local nextTier = (f.skills[s.id] or 0) + 1
     local t = s.tiers[nextTier]
-    if not t then return false, 'Already at the highest tier.' end
+    if not t then return false, 'This branch is complete.' end
     if not Ops.pay(f, t.cost) then return false, ('The wallet needs %s more.'):format(NZ.money(t.cost - f.wallet)) end
     f.skills[s.id] = nextTier
     Ops.log(f, 'money', 'Upgrade unlocked', ('%s · %s'):format(s.label, t.name), -t.cost, ctx.name)

@@ -40,9 +40,9 @@ Catalog.Categories = {
 
 -- Consumables go straight into the stock of the facility; fittings are built in for good.
 Catalog.Supplies = {
-    standard = { kind = 'detergent', label = 'Standard Detergent', price = 1500, icon = 'droplet', yield = 0.01, heat = 1.0, desc = 'One drum lasts 5 cycles. +1% yield.' },
-    coolwash = { kind = 'detergent', label = 'Low-Foam Cool Wash', price = 3200, icon = 'snowflake', yield = 0.0, heat = 0.6, desc = 'One drum lasts 5 cycles. 40% less cycle heat.' },
-    clarifier = { kind = 'detergent', label = 'High-Yield Clarifier', price = 6500, icon = 'flask', yield = 0.03, heat = 1.15, desc = 'One drum lasts 5 cycles. +3% yield, runs 15% hotter.' },
+    standard = { kind = 'detergent', label = 'Standard Detergent', price = 1500, icon = 'droplet', yield = 0.01, heat = 1.0, desc = 'A drum lasts 5 cycles or more. +1% yield.' },
+    coolwash = { kind = 'detergent', label = 'Low-Foam Cool Wash', price = 3200, icon = 'snowflake', yield = 0.0, heat = 0.6, desc = 'A drum lasts 5 cycles or more. 40% less cycle heat.' },
+    clarifier = { kind = 'detergent', label = 'High-Yield Clarifier', price = 6500, icon = 'flask', yield = 0.03, heat = 1.15, desc = 'A drum lasts 5 cycles or more. +3% yield, runs 15% hotter.' },
     parts    = { kind = 'parts', label = 'Machine Parts Kit', price = 4500, icon = 'toolbox', desc = 'One repair. Restores 35% condition.' },
     baffle   = { kind = 'fitting', label = 'Acoustic Wall Baffles', price = 32000, max = 3, icon = 'volume-low', desc = 'Each set takes 4 dB off the whole room.' },
     muffler  = { kind = 'fitting', label = 'Generator Mufflers', price = 28000, max = 1, icon = 'volume-xmark', desc = 'Generators run 9 dB quieter.' },
@@ -59,25 +59,97 @@ Catalog.Methods = {
 }
 Catalog.MethodOrder = { 'small', 'standard', 'bulk', 'priority' }
 
--- Tier 1 is always owned. value = what the rules read.
+--[[ Skills. A branch is unlocked from top to bottom, every upgrade adds its effects to the ones before.
+     { name, price, { effect = amount } }   The text on the laptop is written from Catalog.Effects, so it always tells the truth. ]]
+Catalog.Effects = {
+    -- pct = shown as percent, unit = what stands behind a plain number, flag = simply on
+    cap     = { label = 'Load per washer', icon = 'weight-hanging', pct = 1 },
+    power   = { label = 'Power use of washers', icon = 'plug', pct = -1 },
+    dose    = { label = 'Cycles per drum of detergent', icon = 'droplet' },
+    speed   = { label = 'Cycle time', icon = 'gauge-high', pct = -1 },
+    prep    = { label = 'Packing time of shipments', icon = 'truck-fast', pct = -1 },
+    job     = { label = 'Time to count, screen and wrap', icon = 'stopwatch', pct = -1 },
+    yield   = { label = 'Yield', icon = 'chart-line', pct = 1 },
+    dye     = { label = 'Yield lost to dyed bills', icon = 'fill-drip', pct = -1 },
+    screen  = { label = 'Bills lost while screening', icon = 'magnifying-glass-dollar', pct = -1 },
+    clog    = { label = 'Wear and faults from torn bills', icon = 'scissors', pct = -1 },
+    bad     = { label = 'Bad notes after a wash', icon = 'money-bill-wave', pct = -1 },
+    wear    = { label = 'Wear per cycle', icon = 'gear', pct = -1 },
+    fault   = { label = 'Chance of a fault', icon = 'triangle-exclamation', pct = -1 },
+    repair  = { label = 'Condition from a repair', icon = 'screwdriver-wrench', unit = '%' },
+    heat    = { label = 'Heat of a cycle', icon = 'fire', pct = -1 },
+    cool    = { label = 'Cooling power', icon = 'snowflake', pct = 1 },
+    loss    = { label = 'Heat that leaves on its own', icon = 'wind', pct = 1 },
+    noise   = { label = 'Noise of the room', icon = 'volume-low', unit = ' dB', minus = true },
+    queue   = { label = 'Queued loads per washer', icon = 'list-check' },
+    presets = { label = 'Shift presets', icon = 'floppy-disk' },
+    qtemp   = { label = 'Room limit for queued loads', icon = 'temperature-half', unit = ' °C' },
+    unload  = { label = 'Finished drums empty themselves', icon = 'robot', flag = true },
+    pack    = { label = 'Cash handled at a time', icon = 'boxes-stacked', money = true },
+    jam     = { label = 'Jams of the cash counter', icon = 'circle-exclamation', pct = -1 },
+    dry     = { label = 'Damp cash no longer jams the counter', icon = 'sun', flag = true },
+    room    = { label = 'Storage space', icon = 'vault', pct = 1 },
+    fee     = { label = 'Contract fee', icon = 'file-signature', pct = 1 },
+    tier    = { label = 'Equipment tier', icon = 'unlock' },
+    orders  = { label = 'Open shipments', icon = 'truck' },
+    refund  = { label = 'Price when you sell a machine', icon = 'tag', pct = 1 },
+    evid    = { label = 'Evidence from washing', icon = 'fingerprint', pct = -1 },
+    fade    = { label = 'Speed at which evidence fades', icon = 'eraser', pct = 1 },
+    calls   = { label = 'Chance of a noise complaint', icon = 'phone-slash', pct = -1 },
+}
+Catalog.TierNames = { 'Side Room', 'Workshop', 'Complex' }
 Catalog.Skills = {
     { id = 'capacity', label = 'Machine Capacity', title = 'Drum Capacity', icon = 'weight-hanging', art = 'washer_ind', tiers = {
-        { name = 'Factory Drum', text = 'Standard load per washer', value = 1.0 }, { name = 'Deep Drum', text = '1.5x load per washer', value = 1.5, cost = 40000 }, { name = 'Overbuilt Drum', text = '2.3x load per washer', value = 2.3, cost = 160000 } } },
+        { 'Deep Drum', 6000, { cap = 0.10 } }, { 'Wide Door', 8000, { cap = 0.10 } }, { 'Pressed Ribs', 10000, { cap = 0.10 } }, { 'Eco Drive', 12000, { power = 0.08 } }, { 'Long Lifters', 14000, { cap = 0.10 } },
+        { 'Steel Bearings', 16000, { cap = 0.10 } }, { 'Dosing Pump', 18000, { dose = 1 } }, { 'Twin Baffles', 21000, { cap = 0.10 } }, { 'Heavy Axle', 24000, { cap = 0.15 } }, { 'Soft Start', 28000, { power = 0.08 } },
+        { 'Stretched Shell', 32000, { cap = 0.15 } }, { 'Double Dosing', 37000, { dose = 2 } }, { 'Pressed Load', 42000, { cap = 0.15 } }, { 'Titan Hub', 50000, { cap = 0.20 } }, { 'Overbuilt Drum', 62000, { cap = 0.25 } } } },
     { id = 'speed', label = 'Throughput', title = 'Line Speed', icon = 'gauge-high', art = 'washer_mk2', tiers = {
-        { name = 'Hand Fed', text = 'Standard cycle time', value = 1.0 }, { name = 'Belt Fed', text = '15% faster cycles', value = 0.85, cost = 35000 }, { name = 'Continuous Line', text = '40% faster cycles', value = 0.60, cost = 180000 } } },
+        { 'Belt Feed', 6000, { speed = 0.04 } }, { 'Quick Latch', 8000, { speed = 0.04 } }, { 'Fast Fill', 10000, { speed = 0.04 } }, { 'Priority Packing', 13000, { prep = 0.25 } }, { 'High Spin', 16000, { speed = 0.04 } }, { 'Trained Hands', 19000, { job = 0.20 } },
+        { 'Twin Valves', 23000, { speed = 0.05 } }, { 'Pre-Soak', 27000, { speed = 0.05 } }, { 'Express Dock', 32000, { prep = 0.25 } }, { 'Hot Fill', 38000, { speed = 0.05 } }, { 'Rush Crew', 45000, { job = 0.20 } }, { 'Continuous Line', 70000, { speed = 0.09 } } } },
     { id = 'yield', label = 'Yield', title = 'Wash Chemistry', icon = 'chart-line', art = 'table_pack', tiers = {
-        { name = 'By Eye', text = 'Standard yield', value = 0.0 }, { name = 'Dosed Mix', text = '+3% yield', value = 0.03, cost = 45000 }, { name = 'Lab Grade', text = '+8% yield', value = 0.08, cost = 220000 } } },
+        { 'Dosed Mix', 8000, { yield = 0.010 } }, { 'Test Strips', 10000, { yield = 0.005 } }, { 'Dye Lifter', 12000, { dye = 0.15 } }, { 'Soft Water', 15000, { yield = 0.005 } }, { 'Fine Screens', 18000, { screen = 0.50 } }, { 'Enzyme Blend', 22000, { yield = 0.010 } },
+        { 'Paper Press', 26000, { clog = 0.30 } }, { 'Slow Rinse', 31000, { yield = 0.010 } }, { 'Solvent Wash', 37000, { dye = 0.20 } }, { 'Ink Fix', 43000, { bad = 0.25 } }, { 'Optical Sorter', 55000, { yield = 0.015 } }, { 'Lab Grade', 80000, { yield = 0.025 } } } },
     { id = 'reliability', label = 'Reliability', title = 'Machine Care', icon = 'screwdriver-wrench', art = 'bench', tiers = {
-        { name = 'Run to Failure', text = 'Standard wear and faults', value = 1.0 }, { name = 'Service Plan', text = '15% less wear and fewer faults', value = 0.85, cost = 30000 }, { name = 'Predictive Care', text = '40% less wear and fewer faults', value = 0.60, cost = 120000 } } },
+        { 'Grease Plan', 5000, { wear = 0.05 } }, { 'Spare Belts', 6500, { fault = 0.08 } }, { 'Service Log', 8000, { wear = 0.05 } }, { 'Fitted Tools', 10000, { repair = 3 } }, { 'Vibration Mounts', 12000, { wear = 0.07 } }, { 'Thermal Fuses', 14000, { fault = 0.10 } },
+        { 'Hardened Gears', 17000, { wear = 0.08 } }, { 'Master Mechanic', 20000, { repair = 5 } }, { 'Oil Analysis', 24000, { fault = 0.10 } }, { 'Smart Sensors', 29000, { wear = 0.07 } }, { 'Overhaul Kit', 35000, { repair = 7 } }, { 'Predictive Care', 48000, { wear = 0.08, fault = 0.12 } } } },
     { id = 'stability', label = 'Stability', title = 'Airflow', icon = 'wind', art = 'cooler_ind', tiers = {
-        { name = 'Open Vents', text = 'Standard cycle heat', value = 1.0 }, { name = 'Ducted Air', text = '12% less cycle heat', value = 0.88, cost = 28000 }, { name = 'Sealed Loop', text = '30% less cycle heat', value = 0.70, cost = 110000 } } },
+        { 'Ducted Air', 5000, { heat = 0.04 } }, { 'Duct Seals', 7000, { heat = 0.04 } }, { 'Bigger Coils', 9000, { cool = 0.08 } }, { 'Rubber Mounts', 12000, { noise = 1.5 } }, { 'Heat Shields', 15000, { heat = 0.05 } },
+        { 'Free Cooling', 18000, { loss = 0.40 } }, { 'Insulated Hoses', 22000, { heat = 0.05 } }, { 'Twin Compressors', 27000, { cool = 0.12 } }, { 'Silent Housing', 33000, { noise = 2.5 } }, { 'Sealed Loop', 45000, { heat = 0.12 } } } },
     { id = 'automation', label = 'Automation', title = 'Batch Control', icon = 'robot', art = 'gen_240', tiers = {
-        { name = 'Hand Loaded', text = 'No batch queue', value = 0 }, { name = 'Queued Loads', text = 'Queue 2 loads per washer', value = 2, cost = 60000 }, { name = 'Shift Control', text = 'Queue 6 loads per washer', value = 6, cost = 200000 } } },
+        { 'Queued Loads', 15000, { queue = 2 } }, { 'Preset Library', 18000, { presets = 4 } }, { 'Longer Queue', 24000, { queue = 2 } }, { 'Smart Thermostat', 30000, { qtemp = 3 } },
+        { 'Second Shift', 36000, { queue = 2 } }, { 'Auto Unload', 50000, { unload = 1 } }, { 'Deep Queue', 45000, { queue = 3 } }, { 'Shift Control', 60000, { queue = 3, qtemp = 3 } } } },
     { id = 'packing', label = 'Packing', title = 'Packing Line', icon = 'boxes-stacked', art = 'storage_cage', tiers = {
-        { name = 'Hand Counted', text = 'Handle 50,000 at a time', value = 50000 }, { name = 'Strapped Stacks', text = 'Handle 175,000 at a time', value = 175000, cost = 30000 }, { name = 'Pallet Line', text = 'Handle 500,000 at a time', value = 500000, cost = 130000 } } },
+        { 'Strap Guns', 5000, { pack = 25000 } }, { 'Second Tray', 6500, { pack = 25000 } }, { 'Roller Care', 8000, { jam = 0.30 } }, { 'Stack Jigs', 10000, { pack = 50000 } }, { 'Wide Hopper', 12000, { pack = 50000 } }, { 'Drying Rack', 14000, { dry = 1 } },
+        { 'Pallet Wrap', 17000, { pack = 75000 } }, { 'Tight Shelving', 20000, { room = 0.10 } }, { 'Trade Contacts', 24000, { fee = 0.01 } }, { 'Twin Counter', 29000, { pack = 100000 } }, { 'High Shelving', 35000, { room = 0.15 } }, { 'Pallet Line', 45000, { pack = 125000 } } } },
     { id = 'facility', label = 'Facility', title = 'Operation Size', icon = 'warehouse', art = 'storage_safe', tiers = {
-        { name = 'Side Room', text = 'Tier 1 equipment', value = 1 }, { name = 'Workshop', text = 'Unlocks tier 2 equipment', value = 2, cost = 75000 }, { name = 'Complex', text = 'Unlocks tier 3 equipment', value = 3, cost = 300000 } } },
+        { 'Loading Bay', 15000, { orders = 2 } }, { 'Workshop', 50000, { tier = 1 } }, { 'Trade Partner', 25000, { refund = 0.10 } }, { 'Clean Paperwork', 35000, { evid = 0.15 } },
+        { 'Complex', 180000, { tier = 1 } }, { 'Thick Walls', 45000, { noise = 2 } }, { 'Quiet Neighbours', 60000, { calls = 0.25 } }, { 'Cover Business', 90000, { fade = 1.0, evid = 0.15 } } } },
 }
+
+--- '+10% load per washer'
+function Catalog.EffectText(key, v)
+    local e = Catalog.Effects[key]
+    if e.flag then return e.label end
+    local sign = (e.minus or (e.pct or 1) < 0) and '-' or '+'
+    local n = e.pct and v * 100 or v
+    local s = e.money and '$' .. tostring(math.floor(n)):reverse():gsub('(%d%d%d)', '%1,'):reverse():gsub('^,', '') or ('%.1f'):format(n):gsub('%.0$', '')
+    return ('%s%s%s %s'):format(sign, s, e.pct and '%' or e.unit or '', e.label:sub(1, 1):lower() .. e.label:sub(2))
+end
+Catalog.Adds = {} -- effect -> { { branch, number of the upgrade, amount } }
+for _, b in ipairs(Catalog.Skills) do
+    for n, t in ipairs(b.tiers) do
+        local keys, text = {}, {}
+        for k in pairs(t[3]) do keys[#keys + 1] = k end
+        table.sort(keys)
+        for i, k in ipairs(keys) do
+            assert(Catalog.Effects[k], 'unknown effect ' .. k)
+            text[i] = Catalog.EffectText(k, t[3][k])
+            Catalog.Adds[k] = Catalog.Adds[k] or {}
+            table.insert(Catalog.Adds[k], { b.id, n, t[3][k] })
+        end
+        b.tiers[n] = { name = t[1], cost = t[2], fx = t[3], icon = Catalog.Effects[keys[1]].icon, text = table.concat(text, ', ') }
+    end
+end
 
 Catalog.Perms = {
     { id = 'buy', label = 'Order supplies' }, { id = 'funds', label = 'Use the wallet' }, { id = 'wash', label = 'Run washers' }, { id = 'storage', label = 'Use storage' },
