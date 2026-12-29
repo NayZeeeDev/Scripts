@@ -1,123 +1,103 @@
 Bridge = {}
 
-local function started(res) return GetResourceState(res) == 'started' end
+local function started(resource) return GetResourceState(resource) == 'started' end
 
-local fw = Config.Framework
-if fw == 'auto' then
-    fw = started('qbx_core') and 'qbx'
-        or started('es_extended') and 'esx'
-        or started('qb-core') and 'qb'
-        or 'standalone'
+local framework = Config.Framework
+if framework == 'auto' then
+    framework = started('qbx_core') and 'qbx' or started('es_extended') and 'esx' or started('qb-core') and 'qb' or 'standalone'
 end
-Bridge.framework = fw
-
-local ESX, QB
-if fw == 'esx' then
-    ESX = exports.es_extended:getSharedObject()
-elseif fw == 'qb' then
-    QB = exports['qb-core']:GetCoreObject()
+local inventory = Config.Inventory
+if inventory == 'auto' then
+    inventory = started('ox_inventory') and 'ox' or started('qb-inventory') and 'qb' or 'framework'
 end
+Bridge.framework, Bridge.inventory = framework, inventory
 
-local oxInv = started('ox_inventory')
+local isQb = framework == 'qb' or framework == 'qbx'
+local esx, qb
+if framework == 'esx' then esx = exports.es_extended:getSharedObject() end
+if framework == 'qb' then qb = exports['qb-core']:GetCoreObject() end
 
 local function player(src)
-    if fw == 'esx' then return ESX.GetPlayerFromId(src) end
-    if fw == 'qb' then return QB.Functions.GetPlayer(src) end
-    if fw == 'qbx' then return exports.qbx_core:GetPlayer(src) end
+    if framework == 'esx' then return esx.GetPlayerFromId(src) end
+    if framework == 'qb' then return qb.Functions.GetPlayer(src) end
+    if framework == 'qbx' then return exports.qbx_core:GetPlayer(src) end
 end
 
-function Bridge.GetIdentifier(src)
+function Bridge.getIdentifier(src)
+    if framework == 'standalone' then return GetPlayerIdentifierByType(src, 'license') end
     local p = player(src)
-    if fw == 'esx' then return p and p.identifier end
-    if fw == 'qb' or fw == 'qbx' then return p and p.PlayerData.citizenid end
-    return GetPlayerIdentifierByType(src, 'license')
+    if not p then return nil end
+    return isQb and p.PlayerData.citizenid or p.identifier
 end
 
-function Bridge.GetName(src)
+function Bridge.getName(src)
     local p = player(src)
-    if fw == 'esx' and p then return p.getName() end
-    if (fw == 'qb' or fw == 'qbx') and p then
-        local c = p.PlayerData.charinfo
-        return ('%s %s'):format(c.firstname, c.lastname)
-    end
-    return GetPlayerName(src)
+    if not p then return GetPlayerName(src) end
+    if not isQb then return p.getName() end
+    local info = p.PlayerData.charinfo
+    return ('%s %s'):format(info.firstname, info.lastname)
 end
 
 -- ── money ───────────────────────────────────────────────────────
 
-function Bridge.GetMoney(src, account)
+function Bridge.getMoney(src, account)
     local p = player(src)
     if not p then return 0 end
-    if fw == 'esx' then
-        local acc = p.getAccount(account == 'cash' and 'money' or account)
-        return acc and acc.money or 0
-    end
-    if fw == 'qb' or fw == 'qbx' then return p.PlayerData.money[account] or 0 end
-    return 0
+    if isQb then return p.PlayerData.money[account] or 0 end
+    local found = p.getAccount(account)
+    return found and found.money or 0
 end
 
-function Bridge.RemoveMoney(src, account, amount, reason)
+function Bridge.removeMoney(src, account, amount, reason)
     local p = player(src)
-    if not p or Bridge.GetMoney(src, account) < amount then return false end
-    if fw == 'esx' then
-        p.removeAccountMoney(account == 'cash' and 'money' or account, amount, reason)
-        return true
-    end
-    if fw == 'qb' or fw == 'qbx' then return p.Functions.RemoveMoney(account, amount, reason) ~= false end
-    return false
+    if not p or Bridge.getMoney(src, account) < amount then return false end
+    if isQb then return p.Functions.RemoveMoney(account, amount, reason) ~= false end
+    p.removeAccountMoney(account, amount, reason)
+    return true
 end
 
-function Bridge.AddMoney(src, account, amount, reason)
+function Bridge.addMoney(src, account, amount, reason)
     local p = player(src)
     if not p then return false end
-    if fw == 'esx' then
-        p.addAccountMoney(account == 'cash' and 'money' or account, amount, reason)
-        return true
-    end
-    if fw == 'qb' or fw == 'qbx' then return p.Functions.AddMoney(account, amount, reason) ~= false end
-    return false
+    if isQb then return p.Functions.AddMoney(account, amount, reason) ~= false end
+    p.addAccountMoney(account, amount, reason)
+    return true
 end
 
 -- ── items ───────────────────────────────────────────────────────
 
-function Bridge.HasItem(src, item)
-    if oxInv then return (exports.ox_inventory:Search(src, 'count', item) or 0) > 0 end
+function Bridge.hasItem(src, item)
+    if inventory == 'ox' then return (exports.ox_inventory:Search(src, 'count', item) or 0) > 0 end
+    if inventory == 'qb' then return exports['qb-inventory']:HasItem(src, item, 1) == true end
     local p = player(src)
-    if not p then return false end
-    if fw == 'esx' then
-        local i = p.getInventoryItem(item)
-        return i ~= nil and i.count > 0
-    end
-    if fw == 'qb' then return p.Functions.GetItemByName(item) ~= nil end
-    return fw == 'standalone'
+    if not p then return framework == 'standalone' end
+    if isQb then return p.Functions.GetItemByName(item) ~= nil end
+    local found = p.getInventoryItem(item)
+    return found ~= nil and found.count > 0
 end
 
-function Bridge.RemoveItem(src, item)
-    if oxInv then return exports.ox_inventory:RemoveItem(src, item, 1) == true end
+function Bridge.removeItem(src, item)
+    if inventory == 'ox' then return exports.ox_inventory:RemoveItem(src, item, 1) == true end
+    if not Bridge.hasItem(src, item) then return false end
     local p = player(src)
-    if not p then return false end
-    if fw == 'esx' then p.removeInventoryItem(item, 1) return true end
-    if fw == 'qb' then return p.Functions.RemoveItem(item, 1) ~= false end
-    return fw == 'standalone'
+    if not p then return framework == 'standalone' end
+    if isQb then return p.Functions.RemoveItem(item, 1) ~= false end
+    p.removeInventoryItem(item, 1)
+    return true
 end
 
-function Bridge.AddItem(src, item)
-    if oxInv then return exports.ox_inventory:AddItem(src, item, 1) == true end
+function Bridge.addItem(src, item)
+    if inventory == 'ox' then return exports.ox_inventory:AddItem(src, item, 1) == true end
     local p = player(src)
-    if not p then return false end
-    if fw == 'esx' then p.addInventoryItem(item, 1) return true end
-    if fw == 'qb' then return p.Functions.AddItem(item, 1) ~= false end
-    return fw == 'standalone'
+    if not p then return framework == 'standalone' end
+    if isQb then return p.Functions.AddItem(item, 1) ~= false end
+    if p.canCarryItem and not p.canCarryItem(item, 1) then return false end
+    p.addInventoryItem(item, 1)
+    return true
 end
 
-function Bridge.RegisterUsable(item, cb)
-    if fw == 'esx' then
-        ESX.RegisterUsableItem(item, function(src) cb(src) end)
-    elseif fw == 'qb' then
-        QB.Functions.CreateUseableItem(item, function(src) cb(src) end)
-    elseif fw == 'qbx' then
-        exports.qbx_core:CreateUseableItem(item, function(src) cb(src) end)
-    end
+function Bridge.registerUsable(item, handler)
+    if framework == 'esx' then return esx.RegisterUsableItem(item, handler) end
+    if framework == 'qb' then return qb.Functions.CreateUseableItem(item, handler) end
+    if framework == 'qbx' then return exports.qbx_core:CreateUseableItem(item, handler) end
 end
-
-if fw == 'standalone' then Config.Live.enabled = false end

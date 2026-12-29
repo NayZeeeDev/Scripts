@@ -1,34 +1,45 @@
-local T = Config.Tablet
-local MODEL = joaat(T.model)
+-- Handheld tablet: same terminal, no camera move.
+
+local TABLET = Config.Tablet
+local MODEL = joaat(TABLET.model)
 local prop
 
 local function putAway()
-    local ped = PlayerPedId()
-    StopAnimTask(ped, T.anim.dict, T.anim.clip, 2.0)
-    RemoveAnimDict(T.anim.dict)
-    if prop then DeleteEntity(prop) prop = nil end
-    Trading.busy = false
+    StopAnimTask(PlayerPedId(), TABLET.anim.dict, TABLET.anim.clip, 2.0)
+    RemoveAnimDict(TABLET.anim.dict)
+    if prop then DeleteEntity(prop) end
+    prop, Terminal.busy = nil, false
 end
 
-function Trading.UseTablet()
-    if Trading.busy or Trading.open then return end
-    Trading.busy = true
+local function useTablet()
+    if Terminal.busy then return end
+    Terminal.busy = true
+    local boot, why = Terminal.prepare('tablet')
+    if not boot then
+        Terminal.busy = false
+        return Terminal.notify(why, 'error')
+    end
 
     local ped = PlayerPedId()
-    lib.requestAnimDict(T.anim.dict)
+    lib.requestAnimDict(TABLET.anim.dict)
     lib.requestModel(MODEL)
-
     prop = CreateObject(MODEL, GetEntityCoords(ped), true, true, false)
-    AttachEntityToEntity(prop, ped, GetPedBoneIndex(ped, T.bone), T.pos.x, T.pos.y, T.pos.z, T.rot.x, T.rot.y, T.rot.z, true, true, false, true, 1, true)
+    AttachEntityToEntity(prop, ped, GetPedBoneIndex(ped, TABLET.bone), TABLET.pos.x, TABLET.pos.y, TABLET.pos.z, TABLET.rot.x, TABLET.rot.y, TABLET.rot.z, true, true, false, true, 1, true)
     SetModelAsNoLongerNeeded(MODEL)
-    TaskPlayAnim(ped, T.anim.dict, T.anim.clip, 3.0, 3.0, -1, 49, 0, false, false, false)
-
-    if not Trading.Open('tablet', putAway) then putAway() end
+    TaskPlayAnim(ped, TABLET.anim.dict, TABLET.anim.clip, 3.0, 3.0, -1, 49, 0, false, false, false)
+    Terminal.show('tablet', boot, nil, putAway)
 end
 
-RegisterNetEvent('nz_trading:client:useTablet', Trading.UseTablet)
-exports('useTablet', Trading.UseTablet)
+RegisterNetEvent('trading:useTablet', useTablet)
+exports('useTablet', useTablet)
 
-AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() and prop then DeleteEntity(prop) end
+if Config.Command then
+    RegisterCommand(Config.Command, function()
+        if Terminal.isOpen then return Terminal.requestClose() end
+        useTablet()
+    end, false)
+end
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() and prop then DeleteEntity(prop) end
 end)

@@ -1,101 +1,84 @@
-Props = { list = {}, inUse = {} }
+-- Placed laptops: persistence, pick-up and the shared ticker shown on their screens.
 
-local L = Config.Laptop
+Props = { list = {}, inUse = {}, watchers = {} }
 
-local function view(p)
-    return { id = p.id, owner = p.owner, x = p.x, y = p.y, z = p.z, h = p.h }
-end
+local LAPTOP = Config.Laptop
 
-local function near(src, p, range)
-    local pc = GetEntityCoords(GetPlayerPed(src))
-    return #(pc - vec3(p.x, p.y, p.z)) <= range
-end
+local function coordsOf(p) return vec3(p.x, p.y, p.z) end
 
-function Props.Init()
-    for _, r in ipairs(DB.GetProps()) do
-        Props.list[r.id] = { id = r.id, owner = r.owner, x = r.x, y = r.y, z = r.z, h = r.heading }
+function Props.init()
+    for _, row in ipairs(Database.props()) do
+        Props.list[row.id] = { id = row.id, owner = row.owner, x = row.x, y = row.y, z = row.z, rx = row.rx, ry = row.ry, rz = row.rz }
     end
 end
 
-function Props.Release(src)
-    for id, user in pairs(Props.inUse) do
-        if user == src then Props.inUse[id] = nil end
-    end
-end
-
-lib.callback.register('nz_trading:props:list', function()
-    local out = {}
-    for _, p in pairs(Props.list) do out[#out + 1] = view(p) end
-    return out
-end)
-
-lib.callback.register('nz_trading:props:place', function(src, coords, heading)
-    local owner = Bridge.GetIdentifier(src)
-    if not owner or type(coords) ~= 'vector3' or type(heading) ~= 'number' then return false end
-
-    local pc = GetEntityCoords(GetPlayerPed(src))
-    if #(pc - coords) > L.placeDistance + 1.5 then return false, 'Too far away' end
-
-    local count = 0
-    for _, p in pairs(Props.list) do
-        if p.owner == owner then count = count + 1 end
-    end
-    if count >= L.maxPerPlayer then return false, ('You can only place %d laptops'):format(L.maxPerPlayer) end
-    if not Bridge.RemoveItem(src, L.item) then return false, 'You need a trading laptop' end
-
-    local id = DB.InsertProp(owner, coords.x, coords.y, coords.z, heading)
-    if not id then
-        Bridge.AddItem(src, L.item)
-        return false, 'Could not place laptop'
-    end
-    local p = { id = id, owner = owner, x = coords.x, y = coords.y, z = coords.z, h = heading }
-    Props.list[id] = p
-    TriggerClientEvent('nz_trading:props:add', -1, view(p))
-    return true
-end)
-
-lib.callback.register('nz_trading:props:use', function(src, id)
+function Props.canUse(src, id)
     local p = Props.list[id]
     if not p then return false, 'Laptop not found' end
-    if not near(src, p, 3.0) then return false, 'Too far away' end
+    if not Security.near(src, coordsOf(p), 3.0) then return false, 'You are too far away' end
     local user = Props.inUse[id]
     if user and user ~= src and GetPlayerPing(user) > 0 then return false, 'Someone is using this laptop' end
-    if not L.anyoneCanUse and p.owner ~= Bridge.GetIdentifier(src) then return false, 'This laptop is locked' end
-    Props.inUse[id] = src
+    if not LAPTOP.anyoneCanUse and p.owner ~= Bridge.getIdentifier(src) then return false, 'This laptop is locked' end
+    return true
+end
+
+lib.callback.register('trading:props:list', function(src)
+    local out = {}
+    for _, p in pairs(Props.list) do out[#out + 1] = p end
+    return out, Bridge.getIdentifier(src)
+end)
+
+local function finite(v) return type(v) == 'number' and v == v and math.abs(v) < 1e5 end
+
+lib.callback.register('trading:props:place', function(src, d)
+    if not Security.allow(src, 'write') or type(d) ~= 'table' then return false, 'Slow down' end
+    for _, key in ipairs({ 'x', 'y', 'z', 'rx', 'ry', 'rz' }) do if not finite(d[key]) then return false, 'Invalid position' end end
+    local owner = Bridge.getIdentifier(src)
+    if not owner then return false, 'Character not loaded' end
+    if not Security.near(src, coordsOf(d), LAPTOP.placeDistance + 1.5) then return false, 'Too far away' end
+    local count = 0
+    for _, p in pairs(Props.list) do if p.owner == owner then count = count + 1 end end
+    if count >= LAPTOP.maxPerPlayer then return false, ('You can place %d laptops at most'):format(LAPTOP.maxPerPlayer) end
+    if not Bridge.removeItem(src, LAPTOP.item) then return false, 'You need a trading laptop' end
+
+    local p = { owner = owner, x = d.x, y = d.y, z = d.z, rx = d.rx, ry = d.ry, rz = d.rz }
+    p.id = Database.addProp(owner, p)
+    if not p.id then
+        Bridge.addItem(src, LAPTOP.item)
+        return false, 'Could not place the laptop'
+    end
+    Props.list[p.id] = p
+    TriggerClientEvent('trading:props:add', -1, p)
     return true
 end)
 
-RegisterNetEvent('nz_trading:props:release', function(id)
-    if Props.inUse[id] == source then Props.inUse[id] = nil end
-end)
-
-lib.callback.register('nz_trading:props:pickup', function(src, id)
+lib.callback.register('trading:props:pickup', function(src, id)
     local p = Props.list[id]
     if not p then return false, 'Laptop not found' end
-    if not near(src, p, 3.0) then return false, 'Too far away' end
+    if not Security.near(src, coordsOf(p), 3.0) then return false, 'You are too far away' end
     if Props.inUse[id] and Props.inUse[id] ~= src then return false, 'Someone is using this laptop' end
-    if not L.anyoneCanPickup and p.owner ~= Bridge.GetIdentifier(src) then return false, 'This is not your laptop' end
-    if not Bridge.AddItem(src, L.item) then return false, 'Your inventory is full' end
-
-    Props.list[id], Props.inUse[id] = nil, nil
-    DB.DeleteProp(id)
-    TriggerClientEvent('nz_trading:props:remove', -1, id)
+    if not LAPTOP.anyoneCanPickup and p.owner ~= Bridge.getIdentifier(src) then return false, 'This is not your laptop' end
+    Props.list[id], Props.inUse[id] = nil, nil   -- removed first so it can never be picked up twice
+    if not Bridge.addItem(src, LAPTOP.item) then
+        Props.list[id] = p
+        return false, 'Your inventory is full'
+    end
+    Database.deleteProp(id)
+    TriggerClientEvent('trading:props:remove', -1, id)
     return true
 end)
 
-Bridge.RegisterUsable(L.item, function(src)
-    TriggerClientEvent('nz_trading:client:placeLaptop', src)
+-- People standing near a laptop get a light ticker strip for its screen.
+RegisterNetEvent('trading:strip', function(on)
+    Props.watchers[source] = on == true or nil
+    if on == true and MarketEngine.ready then TriggerClientEvent('trading:strip', source, MarketEngine.tickerStrip()) end
 end)
 
-Bridge.RegisterUsable(Config.Tablet.item, function(src)
-    TriggerClientEvent('nz_trading:client:useTablet', src)
-end)
+function Props.pushStrip()
+    if not next(Props.watchers) then return end
+    local strip = MarketEngine.tickerStrip()
+    for src in pairs(Props.watchers) do TriggerClientEvent('trading:strip', src, strip) end
+end
 
-lib.callback.register('nz_trading:hasItem', function(src, item)
-    if item ~= L.item and item ~= Config.Tablet.item then return false end
-    return Bridge.HasItem(src, item)
-end)
-
-lib.callback.register('nz_trading:me', function(src)
-    return Bridge.GetIdentifier(src)
-end)
+Bridge.registerUsable(LAPTOP.item, function(src) TriggerClientEvent('trading:useLaptopItem', src) end)
+Bridge.registerUsable(Config.Tablet.item, function(src) TriggerClientEvent('trading:useTablet', src) end)

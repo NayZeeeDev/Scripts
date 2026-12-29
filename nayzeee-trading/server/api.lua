@@ -1,352 +1,434 @@
-local Ready = false
-local Profiles = {}   -- owner -> profile
-local Owners = {}     -- src -> owner
-local LastCall = {}   -- src -> GetGameTimer()
-local Leaderboard = {}
+-- One callback for the terminal. Every handler re-resolves the player, their
+-- account and live prices; nothing the client sends is trusted as a value.
 
-local WALLPAPERS = { teal = true, graphite = true, grid = true, aurora = true }
-local DEFAULT_WATCH = { 'FRUT', 'MAZE', 'WHIZ', 'LIFE', 'SHRK', 'BKC', 'ETRM' }
+local profiles = {}      -- owner -> profile
+local owners = {}        -- src -> owner
+local boards = {}        -- leaderboard cache
+local DEFAULT_LISTS = {
+    { name = 'Main', symbols = { 'GLB', 'FRUT', 'MAZE', 'SHRK', 'CRUDE', 'GOLD', 'EURLSD', 'BKC', 'ETRM' } },
+    { name = 'Movers', symbols = { 'LIFE', 'MNDO', 'TNK', 'DGEN' } },
+}
+local BOARD_KINDS = { paper = true, cash = true, margin = true, evaluation = true }
 
-local function OK(data) return { ok = true, data = data } end
-local function ERR(msg) return { ok = false, err = msg } end
+local function ok(data) return { ok = true, data = data == nil and true or data } end
+local function fail(message) return { ok = false, err = message or 'Something went wrong' } end
+local function result(value, err) if value then return ok(value) end return fail(err) end
 
 local function publicConfig()
     return {
-        ui = Config.UI,
-        leverage = Config.Trading.leverage,
-        maintenance = Config.Trading.maintenance,
-        allowShort = Config.Trading.allowShort,
-        cryptoDecimals = Config.Trading.cryptoDecimals,
-        fees = Config.Fees,
-        practice = Config.Practice,
-        live = { enabled = Config.Live.enabled, minDeposit = Config.Live.minDeposit, maxDeposit = Config.Live.maxDeposit },
-        maxAlerts = Config.MaxAlerts,
-        hours = Config.Market.hours,
+        ui = Config.Ui, keys = Config.Keys, sessions = Config.Sessions, accounts = Config.Accounts, margin = Config.Margin,
+        classes = Config.Classes, bank = Config.Bank, evaluations = Config.Evaluations, minPayout = Config.EvaluationMinPayout,
+        gameDay = Config.GameDayMinutes, maxTargets = Config.Trading.maxTargets, maxAlerts = Config.MaxAlerts,
+        funded = Bridge.framework ~= 'standalone', fundingHours = Config.Market.fundingHours, sway = Config.Camera.sway,
     }
 end
 
-local function account(owner, kind)
-    local set = Broker.owners[owner]
-    if not set then return nil end
-    if kind == 'live' then
-        return Config.Live.enabled and set.live or nil
+local function accountViews(owner)
+    local out = {}
+    for _, a in pairs(Broker.byOwner[owner] or {}) do
+        if a.status ~= 'closed' then out[#out + 1] = Broker.snapshot(a) end
     end
-    return set.practice
+    table.sort(out, function(x, y) return x.id < y.id end)
+    return out
 end
 
 local function forget(src)
-    local owner = Owners[src]
-    if not owner then return end
-    Owners[src] = nil
-    if Broker.online[owner] == src then Broker.online[owner] = nil end
-    Broker.Unload(owner)
-    Alerts.Unload(owner)
-    Profiles[owner] = nil
+    local owner = owners[src]
+    owners[src] = nil
+    if not owner or Broker.online[owner] ~= src then return end
+    Broker.online[owner], profiles[owner] = nil, nil
+    Broker.unload(owner)
+    Alerts.unload(owner)
+end
+
+local function signIn(src, owner)
+    if owners[src] and owners[src] ~= owner then forget(src) end
+    local profile = profiles[owner] or Database.getProfile(owner)
+    if not profile then return nil end
+    profiles[owner], owners[src], Broker.online[owner] = profile, owner, src
+    Broker.loadOwner(owner)
+    Alerts.load(owner)
+    return profile
+end
+
+local function openAccountOf(owner, kind)
+    for _, a in pairs(Broker.byOwner[owner]) do if a.kind == kind and a.status == 'active' then return a end end
 end
 
 -- ── handlers ────────────────────────────────────────────────────
 
-local H = {}
+local handlers = {}
 
-function H.boot(src, owner)
-    if Owners[src] and Owners[src] ~= owner then forget(src) end
-
-    local profile = Profiles[owner] or DB.GetProfile(owner)
-    Profiles[owner] = profile
-
+function handlers.boot(src, owner)
+    local profile = signIn(src, owner)
     local data = {
-        player = { name = Bridge.GetName(src) },
-        cfg = publicConfig(),
-        market = Market.Meta(),
-        quotes = Market.Quotes(),
-        session = Market.SessionInfo(),
-        news = Market.news,
-        calendar = Market.calendar,
-        t = os.time(),
-        profile = profile,
+        player = Bridge.getName(src), cfg = publicConfig(), market = MarketEngine.meta(), session = MarketEngine.sessionInfo(),
+        news = MarketEngine.news, calendar = MarketEngine.calendar, t = os.time(), profile = profile,
     }
+    if profile then data.accounts, data.alerts = accountViews(owner), Alerts.view(owner) end
+    return ok(data)
+end
 
-    if profile then
-        Owners[src] = owner
-        Broker.online[owner] = src
-        local set = Broker.LoadOwner(owner)
-        if not set or not set.practice then
-            Broker.CreateAccounts(owner)
-            set = Broker.LoadOwner(owner)
+function handlers.createProfile(src, owner, d)
+    if profiles[owner] or Database.getProfile(owner) then return fail('You already have a profile') end
+    local name = Security.cleanText(d.name, 24)
+    if not name or #name < 3 then return fail('Use a display name of 3 to 24 characters') end
+    local kind = d.kind == 'cash' and 'cash' or d.kind == 'margin' and 'margin' or 'paper'
+    if kind ~= 'paper' and Bridge.framework == 'standalone' then kind = 'paper' end
+    Database.createProfile(owner, name, DEFAULT_LISTS)
+    signIn(src, owner)
+    local paper = openAccountOf(owner, 'paper') or Broker.openAccount(owner, 'paper', Config.Accounts.paper.startingBalance)
+    local chosen = kind ~= 'paper' and Broker.openAccount(owner, kind, 0) or paper
+    if chosen then
+        profiles[owner].activeAccount = chosen.id
+        Database.saveProfile(owner, 'activeAccount', chosen.id)
+    end
+    return handlers.boot(src, owner)
+end
+
+function handlers.candles(_, _, d)
+    local ring = MarketEngine.candles(d.symbol, d.tf)
+    return ring and ok(ring) or fail('No data')
+end
+
+function handlers.replay(_, _, d)
+    if not MarketEngine.bySymbol[d.symbol] or not TradeMath.TIMEFRAMES[d.tf] then return fail('No data') end
+    local before = tonumber(d.before) or os.time()
+    return ok(Database.candlesBefore(d.symbol, d.tf, math.floor(before), math.min(math.floor(tonumber(d.limit) or 500), 1000)))
+end
+
+function handlers.watch(src, _, d)
+    local watched, count = {}, 0
+    for _, symbol in ipairs(type(d.symbols) == 'table' and d.symbols or {}) do
+        if MarketEngine.bySymbol[symbol] and count < 4 then watched[symbol], count = true, count + 1 end
+    end
+    if MarketEngine.viewers[src] then MarketEngine.viewers[src] = watched end
+    return ok()
+end
+
+function handlers.order(_, _, d, a)
+    local o, err = Broker.place(a, d)
+    if not o then return fail(err) end
+    if o.status == 'rejected' or (o.status == 'cancelled' and o.filled == 0) then return fail(o.reason) end
+    return ok({ id = o.id, status = o.status, filled = o.filled, price = o.avgFill })
+end
+
+function handlers.modify(_, _, d, a)
+    local o, err = Broker.modify(a, d)
+    return o and ok({ id = o.id, status = o.status }) or fail(err)
+end
+
+function handlers.cancel(_, _, d, a)
+    local o = a.orders[tonumber(d.id)]
+    if not o then return fail('Order is no longer working') end
+    Broker.finish(a, o, 'cancelled', 'Cancelled')
+    return ok()
+end
+
+function handlers.cancelAll(_, _, d, a) return ok(Broker.cancelAll(a, d.symbol, d.keepExits == true)) end
+
+function handlers.flatten(_, _, d, a)
+    local closed, problem = Broker.flatten(a, d.symbol)
+    if closed == 0 and problem then return fail(problem) end
+    return ok(closed)
+end
+
+function handlers.reduce(_, _, d, a)
+    local fraction = tonumber(d.fraction)
+    if not fraction or fraction <= 0 or fraction > 1 then return fail('Invalid size') end
+    local o, err = Broker.reduce(a, d.symbol, fraction)
+    return o and ok() or fail(err)
+end
+
+function handlers.reverse(_, _, d, a)
+    local o, err = Broker.reverse(a, d.symbol)
+    if not o then return fail(err) end
+    if o.status == 'rejected' then return fail(o.reason) end
+    return ok()
+end
+
+function handlers.protect(_, _, d, a) return result(Broker.protect(a, d)) end
+
+function handlers.risk(_, _, d, a) return result(Broker.setRisk(a, type(d.risk) == 'table' and d.risk or {})) end
+
+function handlers.history(_, _, _, a)
+    Database.settle()
+    return ok(Database.history(a.id))
+end
+
+function handlers.journal(_, _, _, a)
+    Database.settle()
+    return ok(Database.journal(a.id))
+end
+
+function handlers.snapshot(_, _, d, a) return ok(Database.journalSnapshot(a.id, tonumber(d.id) or 0)) end
+
+function handlers.tagTrade(_, _, d, a)
+    Database.tagJournal(a.id, tonumber(d.id) or 0, Security.cleanText(d.setup, 24) or '', Security.cleanText(d.emotion, 24) or '', Security.cleanText(d.notes, 1000) or '')
+    return ok()
+end
+
+function handlers.bank(src) return ok(Bridge.getMoney(src, Config.Bank.account)) end
+function handlers.deposit(src, _, d, a) return result(Broker.deposit(a, src, d.amount)) end
+function handlers.withdraw(src, _, d, a) return result(Broker.withdraw(a, src, d.amount)) end
+function handlers.resetPaper(_, _, _, a) return result(Broker.resetPaper(a)) end
+function handlers.payout(src, _, _, a) return result(Broker.payout(a, src)) end
+
+function handlers.openAccount(_, owner, d)
+    if d.kind ~= 'cash' and d.kind ~= 'margin' then return fail('Unknown account type') end
+    if Bridge.framework == 'standalone' then return fail('This server only offers paper trading') end
+    if openAccountOf(owner, d.kind) then return fail('You already have this account') end
+    local a = Broker.openAccount(owner, d.kind, 0)
+    return a and ok(a.id) or fail('Could not open the account')
+end
+
+function handlers.startEvaluation(src, owner, d)
+    local a, err = Broker.startEvaluation(owner, src, d.plan)
+    return a and ok(a.id) or fail(err)
+end
+
+function handlers.closeAccount(_, _, _, a)
+    if a.kind == 'paper' then return fail('The paper account cannot be closed') end
+    if next(a.positions) or next(a.orders) then return fail('Close your positions and orders first') end
+    if a.kind ~= 'evaluation' and a.balance >= 1 then return fail('Withdraw your balance first') end
+    a.status = 'closed'
+    Database.commit({ Database.accountStatement(a) })
+    Broker.accounts[a.id], Broker.byOwner[a.owner][a.id] = nil, nil
+    return ok(accountViews(a.owner))
+end
+
+function handlers.selectAccount(_, owner, _, a)
+    profiles[owner].activeAccount = a.id
+    Database.saveProfile(owner, 'activeAccount', a.id)
+    return ok()
+end
+
+function handlers.alertAdd(_, owner, d)
+    local created, err = Alerts.create(owner, d)
+    return created and ok(Alerts.view(owner)) or fail(err)
+end
+
+function handlers.alertRemove(_, owner, d)
+    Alerts.remove(owner, d.id)
+    return ok(Alerts.view(owner))
+end
+
+function handlers.drawings(_, owner, d)
+    if not MarketEngine.bySymbol[d.symbol] then return fail('Unknown symbol') end
+    return ok(Database.drawings(owner, d.symbol))
+end
+
+function handlers.saveDrawings(_, owner, d)
+    if not MarketEngine.bySymbol[d.symbol] or type(d.list) ~= 'table' or #d.list > Config.MaxDrawings then return fail('Too many drawings on this chart') end
+    if not Security.fitsIn(d.list, 120000) then return fail('Those drawings are too large to save') end
+    Database.saveDrawings(owner, d.symbol, d.list)
+    return ok()
+end
+
+local function saveField(field, limit)
+    return function(_, owner, d)
+        if not Security.fitsIn(d.value, limit) then return fail('Too much to save') end
+        profiles[owner][field] = d.value
+        Database.saveProfile(owner, field, d.value)
+        return ok()
+    end
+end
+handlers.saveSettings = saveField('settings', 4000)
+handlers.saveWorkspace = saveField('workspace', 24000)
+
+function handlers.saveWatchlists(_, owner, d)
+    if type(d.value) ~= 'table' then return fail('Invalid list') end
+    local lists = {}
+    for i, list in ipairs(d.value) do
+        if i > Config.MaxWatchlists then break end
+        local symbols, seen = {}, {}
+        for _, symbol in ipairs(type(list.symbols) == 'table' and list.symbols or {}) do
+            if MarketEngine.bySymbol[symbol] and not seen[symbol] then symbols[#symbols + 1], seen[symbol] = symbol, true end
         end
-        data.accounts = {
-            practice = Broker.Snapshot(set.practice),
-            live = Config.Live.enabled and Broker.Snapshot(set.live) or nil,
-        }
-        Alerts.Load(owner)
-        data.alerts = Alerts.List(owner)
+        lists[i] = { name = Security.cleanText(list.name, 20) or ('List ' .. i), symbols = symbols }
     end
-    return OK(data)
+    if #lists == 0 then return fail('Keep at least one list') end
+    profiles[owner].watchlists = lists
+    Database.saveProfile(owner, 'watchlists', lists)
+    return ok(lists)
 end
 
-function H.createProfile(src, owner, d)
-    if Profiles[owner] or DB.GetProfile(owner) then return ERR('You already have an account') end
-    local name = type(d.name) == 'string' and d.name:gsub('^%s+', ''):gsub('%s+$', '') or ''
-    if #name < 3 or #name > 24 or not name:match("^[%w%s%._%-']+$") then
-        return ERR('Display name must be 3–24 letters or numbers')
+function handlers.leaderboard(_, _, d)
+    local kind = BOARD_KINDS[d.kind] and d.kind or 'paper'
+    local board = boards[kind]
+    if not board or os.time() - board.at > 60 then
+        board = { at = os.time(), rows = Database.leaderboard(kind) }
+        boards[kind] = board
     end
-    local watch = {}
-    for _, sym in ipairs(DEFAULT_WATCH) do
-        if Market.by[sym] then watch[#watch + 1] = sym end
-    end
-    DB.CreateProfile(owner, name, watch)
-    Broker.CreateAccounts(owner)
-    return H.boot(src, owner)
+    return ok(board.rows)
 end
 
-function H.candles(_, _, d)
-    local c = Market.Candles(d.symbol, tonumber(d.tf))
-    if not c then return ERR('No data') end
-    return OK(c)
-end
+-- ── routing ─────────────────────────────────────────────────────
 
-function H.order(_, owner, d)
-    local a = account(owner, d.account)
-    if not a then return ERR('Account unavailable') end
-    local o, err = Broker.Place(a, d)
-    Broker.Flush()
-    if not o then return ERR(err) end
-    return OK({ id = o.id, status = o.status, price = o.fillPrice })
-end
-
-function H.cancel(_, owner, d)
-    local a = account(owner, d.account)
-    local o = a and a.orders[tonumber(d.id)]
-    if not o then return ERR('Order not found') end
-    Broker.Cancel(a, o, 'cancelled', 'Cancelled')
-    Broker.Flush()
-    return OK(true)
-end
-
-function H.cancelAll(_, owner, d)
-    local a = account(owner, d.account)
-    if not a then return ERR('Account unavailable') end
-    local n = 0
-    for _, o in pairs(a.orders) do
-        if not d.symbol or o.sym == d.symbol then
-            Broker.Cancel(a, o, 'cancelled', 'Cancelled')
-            n = n + 1
-        end
-    end
-    Broker.Flush()
-    return OK(n)
-end
-
-function H.flatten(_, owner, d)
-    local a = account(owner, d.account)
-    if not a then return ERR('Account unavailable') end
-    local n, err = Broker.Flatten(a, d.symbol)
-    Broker.Flush()
-    if n == 0 and err then return ERR(err) end
-    return OK(n)
-end
-
-function H.history(_, owner, d)
-    local a = account(owner, d.account)
-    if not a then return ERR('Account unavailable') end
-    local orders, fills, ledger = DB.History(a.id)
-    local o, f, l = {}, {}, {}
-    for i, r in ipairs(orders) do
-        o[i] = { id = r.id, sym = r.symbol, side = r.side, type = r.type, qty = tonumber(r.qty), limit = tonumber(r.limit_price),
-            stop = tonumber(r.stop_price), status = r.status, price = tonumber(r.fill_price), reason = r.reason, time = r.updated }
-    end
-    for i, r in ipairs(fills) do
-        f[i] = { id = r.id, order = r.order_id, sym = r.symbol, side = r.side, qty = tonumber(r.qty), price = tonumber(r.price),
-            fee = tonumber(r.fee), realized = tonumber(r.realized), time = r.time }
-    end
-    for i, r in ipairs(ledger) do
-        l[i] = { type = r.type, amount = tonumber(r.amount), time = r.time }
-    end
-    return OK({ orders = o, fills = f, ledger = l })
-end
-
-function H.bank(src)
-    if not Config.Live.enabled then return ERR('Live trading is disabled') end
-    return OK(Bridge.GetMoney(src, Config.Live.moneyAccount))
-end
-
-function H.deposit(src, owner, d)
-    local a = account(owner, 'live')
-    if not a then return ERR('Live trading is disabled') end
-    local amount = math.floor(tonumber(d.amount) or 0)
-    if amount < Config.Live.minDeposit then return ERR(('Minimum deposit is $%s'):format(Config.Live.minDeposit)) end
-    if amount > Config.Live.maxDeposit then return ERR('Deposit exceeds the maximum') end
-    if not Bridge.RemoveMoney(src, Config.Live.moneyAccount, amount, 'Brokerage deposit') then
-        return ERR('Insufficient bank funds')
-    end
-    a.cash, a.dayStart = a.cash + amount, a.dayStart + amount
-    DB.SaveAccount(a)
-    DB.InsertLedger(a.id, 'deposit', amount)
-    Broker.MarkDirty(a)
-    Broker.Flush()
-    return OK(Bridge.GetMoney(src, Config.Live.moneyAccount))
-end
-
-function H.withdraw(src, owner, d)
-    local a = account(owner, 'live')
-    if not a then return ERR('Live trading is disabled') end
-    local amount = math.floor(tonumber(d.amount) or 0)
-    if amount <= 0 then return ERR('Enter an amount') end
-    if amount > math.floor(Broker.Withdrawable(a)) then return ERR('Amount exceeds withdrawable cash') end
-    a.cash, a.dayStart = a.cash - amount, a.dayStart - amount
-    DB.SaveAccount(a)
-    if not Bridge.AddMoney(src, Config.Live.moneyAccount, amount, 'Brokerage withdrawal') then
-        a.cash, a.dayStart = a.cash + amount, a.dayStart + amount
-        DB.SaveAccount(a)
-        return ERR('Transfer failed')
-    end
-    DB.InsertLedger(a.id, 'withdraw', amount)
-    Broker.MarkDirty(a)
-    Broker.Flush()
-    return OK(Bridge.GetMoney(src, Config.Live.moneyAccount))
-end
-
-function H.reset(_, owner)
-    local a = account(owner, 'practice')
-    if not a then return ERR('Account unavailable') end
-    local wait = a.resetAt + Config.Practice.resetCooldown * 60 - os.time()
-    if wait > 0 then return ERR(('Reset available in %d min'):format(math.ceil(wait / 60))) end
-    Broker.Reset(a)
-    Broker.Flush()
-    return OK(true)
-end
-
-function H.alertAdd(_, owner, d)
-    local s = Market.by[d.symbol]
-    local price = tonumber(d.price)
-    if not s or not price or price <= 0 or (d.cond ~= 'above' and d.cond ~= 'below') then return ERR('Invalid alert') end
-    local id, err = Alerts.Add(owner, s.sym, d.cond, price)
-    if not id then return ERR(err) end
-    return OK(Alerts.List(owner))
-end
-
-function H.alertDel(_, owner, d)
-    Alerts.Remove(owner, tonumber(d.id))
-    return OK(Alerts.List(owner))
-end
-
-function H.settings(_, owner, d)
-    local p = Profiles[owner]
-    if not p then return ERR('No profile') end
-    local s = type(d.settings) == 'table' and d.settings or {}
-    local clean = {
-        volume = math.max(0, math.min(1, tonumber(s.volume) or 0.6)),
-        sounds = s.sounds ~= false,
-        keySounds = s.keySounds ~= false,
-        confirm = s.confirm == true,
-        hotkeys = s.hotkeys ~= false,
-        compact = s.compact == true,
-        wallpaper = WALLPAPERS[s.wallpaper] and s.wallpaper or 'teal',
-    }
-    p.settings = clean
-    DB.SaveProfileField(owner, 'settings', clean)
-    return OK(clean)
-end
-
-function H.watchlist(_, owner, d)
-    local p = Profiles[owner]
-    if not p or type(d.list) ~= 'table' then return ERR('Invalid') end
-    local list, seen = {}, {}
-    for _, sym in ipairs(d.list) do
-        if Market.by[sym] and not seen[sym] and #list < 30 then
-            seen[sym] = true
-            list[#list + 1] = sym
-        end
-    end
-    p.watchlist = list
-    DB.SaveProfileField(owner, 'watchlist', list)
-    return OK(list)
-end
-
-function H.active(_, owner, d)
-    local p = Profiles[owner]
-    if not p then return ERR('No profile') end
-    p.active = (d.account == 'live' and Config.Live.enabled) and 'live' or 'practice'
-    DB.SaveProfileField(owner, 'active', p.active)
-    return OK(p.active)
-end
-
-function H.leaderboard(_, _, d)
-    local kind = d.type == 'live' and 'live' or 'practice'
-    local cached = Leaderboard[kind]
-    if cached and os.time() - cached.at < 60 then return OK(cached.rows) end
-    local rows = {}
-    for i, r in ipairs(DB.Leaderboard(kind)) do
-        rows[i] = { name = r.name, net = tonumber(r.realized) - tonumber(r.fees), trades = r.trades }
-    end
-    table.sort(rows, function(a, b) return a.net > b.net end)
-    Leaderboard[kind] = { at = os.time(), rows = rows }
-    return OK(rows)
-end
-
-local NEEDS_PROFILE = {
-    order = true, cancel = true, cancelAll = true, flatten = true, history = true, deposit = true, withdraw = true,
-    reset = true, alertAdd = true, alertDel = true, settings = true, watchlist = true, active = true,
+-- limit: rate-limit group. account: needs one of the caller's accounts. trade: also needs a live device session.
+local RULES = {
+    boot = { 'read', open = true }, createProfile = { 'write', open = true },
+    candles = { 'read' }, replay = { 'read' }, watch = { 'read' }, history = { 'read', account = true },
+    journal = { 'read', account = true }, snapshot = { 'read', account = true }, bank = { 'read' },
+    drawings = { 'read' }, leaderboard = { 'read' },
+    order = { 'order', account = true, trade = true }, modify = { 'order', account = true, trade = true },
+    cancel = { 'order', account = true, trade = true }, cancelAll = { 'order', account = true, trade = true },
+    flatten = { 'order', account = true, trade = true }, reduce = { 'order', account = true, trade = true },
+    reverse = { 'order', account = true, trade = true }, protect = { 'order', account = true, trade = true },
+    risk = { 'write', account = true }, tagTrade = { 'write', account = true }, selectAccount = { 'write', account = true },
+    deposit = { 'write', account = true, trade = true }, withdraw = { 'write', account = true, trade = true },
+    resetPaper = { 'write', account = true, trade = true }, payout = { 'write', account = true, trade = true },
+    closeAccount = { 'write', account = true, trade = true }, openAccount = { 'write', trade = true }, startEvaluation = { 'write', trade = true },
+    alertAdd = { 'write' }, alertRemove = { 'write' }, saveDrawings = { 'write' }, saveSettings = { 'write' },
+    saveWorkspace = { 'write' }, saveWatchlists = { 'write' },
 }
 
-lib.callback.register('nz_trading:api', function(src, action, data)
-    if not Ready then return ERR('Market is starting up') end
-    local handler = H[action]
-    if not handler then return ERR('Unknown action') end
+local busy = {}   -- src -> true while a money or account change is running
 
-    if action ~= 'candles' then
-        local now = GetGameTimer()
-        local calls = LastCall[src] or {}
-        LastCall[src] = calls
-        if now - (calls[action] or 0) < 75 then return ERR('Slow down') end
-        calls[action] = now
+lib.callback.register('trading:api', function(src, action, d)
+    local rule, handler = RULES[action], handlers[action]
+    if not rule or not handler then return fail('Unknown request') end
+    if not MarketEngine.ready then return fail('The market is starting up') end
+    if not Security.allow(src, rule[1]) then return fail('Slow down') end
+    d = type(d) == 'table' and d or {}
+
+    local owner = Bridge.getIdentifier(src)
+    if not owner then return fail('Character not loaded') end
+    if not rule.open and owners[src] ~= owner then return fail('Session expired. Reopen the terminal') end
+
+    local account
+    if rule.account then
+        account = Broker.byOwner[owner] and Broker.byOwner[owner][tonumber(d.account)]
+        if not account then return fail('Account not available') end
+    end
+    if rule.trade then
+        local allowed, why = Security.hasSession(src)
+        if not allowed then return fail(why) end
     end
 
-    local owner = Bridge.GetIdentifier(src)
-    if not owner then return ERR('Character not loaded') end
-    if NEEDS_PROFILE[action] and Owners[src] ~= owner then return ERR('Session expired, reopen the app') end
-
-    local ok, res = pcall(handler, src, owner, type(data) == 'table' and data or {})
-    if not ok then
-        print(('[nayzeee-trading] %s failed: %s'):format(action, res))
-        return ERR('Server error')
+    local exclusive = rule[1] == 'write'
+    if exclusive then
+        if busy[src] then return fail('Still working on your last request') end
+        busy[src] = true
     end
-    return res
+    local success, response = pcall(handler, src, owner, d, account)
+    if exclusive then busy[src] = nil end
+    Broker.flush()
+    if not success then
+        print(('[trading] %s failed: %s'):format(action, response))
+        return fail('Server error')
+    end
+    return response
 end)
 
-RegisterNetEvent('nz_trading:server:view', function(state)
-    Market.viewers[source] = state == true or nil
+lib.callback.register('trading:open', function(src, device, propId)
+    if not MarketEngine.ready then return false, 'The market is starting up' end
+    local allowed, why = Security.openSession(src, device, propId)
+    if not allowed then return false, why end
+    MarketEngine.viewers[src] = {}
+    return true
+end)
+
+RegisterNetEvent('trading:closed', function()
+    MarketEngine.viewers[source] = nil
+    Security.closeSession(source)
 end)
 
 AddEventHandler('playerDropped', function()
     local src = source
-    Market.viewers[src] = nil
-    LastCall[src] = nil
-    Props.Release(src)
+    MarketEngine.viewers[src], Props.watchers[src], busy[src] = nil, nil, nil
+    Security.forget(src)
     forget(src)
 end)
 
-AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() and Ready then Market.Save() end
-end)
+-- Loads the profile when a character joins, so alerts and fills reach players who never opened a device.
+local function characterReady(src)
+    if not MarketEngine.ready then return end
+    local owner = Bridge.getIdentifier(src)
+    if owner then signIn(src, owner) end
+end
+AddEventHandler('esx:playerLoaded', function(src) characterReady(src) end)
+AddEventHandler('QBCore:Server:PlayerLoaded', function(p) characterReady(p.PlayerData.source) end)
+RegisterNetEvent('trading:hello', function() characterReady(source) end)
 
--- ── main loop ───────────────────────────────────────────────────
+-- ── admin console ───────────────────────────────────────────────
 
-MySQL.ready(function()
-    CreateThread(function()
-        DB.Init()
-        Market.Init()
-        Broker.Init()
-        Props.Init()
-        Ready = true
+local function reply(src, message)
+    if src == 0 then return print('[trading] ' .. message) end
+    TriggerClientEvent('trading:notice', src, { kind = 'info', title = 'Market admin', text = message })
+end
 
-        local wait = Config.Market.tickMs
-        while true do
-            local now = os.time()
-            Market.Step(now)
-            Broker.Tick(now)
-            Market.SendQuotes(now)
-            Wait(wait)
+local ADMIN = {
+    news = function(src, args)
+        local impact = tonumber(args[3])
+        if not impact then return reply(src, 'news <symbol|sector|class|all> <percent> [headline]') end
+        local text = #args > 3 and table.concat(args, ' ', 4) or ('Breaking: heavy %s flow in %s'):format(impact >= 0 and 'buying' or 'selling', args[2])
+        reply(src, MarketEngine.marketEvent(args[2], impact / 100, text) and 'News sent' or 'Unknown target')
+    end,
+    halt = function(src, args)
+        local s = MarketEngine.bySymbol[args[2]]
+        if not s then return reply(src, 'halt <symbol> [seconds]') end
+        MarketEngine.halt(s, tonumber(args[3]))
+        reply(src, s.sym .. ' halted')
+    end,
+    regime = function(src, args)
+        local s = MarketEngine.bySymbol[args[2]]
+        if not s or not MarketEngine.setRegime(s, args[3]) then return reply(src, 'regime <symbol> <TREND_UP|TREND_DOWN|RANGE_CHOP|VOLATILITY_EXPANSION|LIQUIDITY_SWEEP>') end
+        reply(src, ('%s is now %s'):format(s.sym, s.regime))
+    end,
+    margincall = function(src, args)
+        local owner = owners[tonumber(args[2]) or -1]
+        if not owner then return reply(src, 'margincall <player id> (they need a profile and open positions)') end
+        local hit = 0
+        for _, a in pairs(Broker.byOwner[owner]) do
+            local maintenance = Broker.maintenance(a)
+            if maintenance > 0 and a.kind == 'paper' then
+                -- paper only: drops the balance just under maintenance so the real call flow runs
+                a.balance = a.balance - (Broker.equity(a) - maintenance * 0.95)
+                hit = hit + 1
+            end
         end
-    end)
+        reply(src, hit > 0 and 'Margin call triggered on the paper account' or 'No open paper positions')
+    end,
+}
+
+RegisterCommand('tradingadmin', function(src, args)
+    local action = ADMIN[args[1]]
+    if not action then return reply(src, 'Usage: tradingadmin news | halt | regime | margincall') end
+    action(src, args)
+end, true)
+
+-- ── lifecycle ───────────────────────────────────────────────────
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() or not MarketEngine.ready then return end
+    Database.flushNow()
+    MarketEngine.saveState(true)
 end)
+
+local function run()
+    Database.migrate()
+    MarketEngine.init()
+    Broker.init()
+    Props.init()
+    for _, src in ipairs(GetPlayers()) do characterReady(tonumber(src)) end
+
+    local tick, push = Config.Market.tickMs, Config.Market.pushMs
+    local nextPush, nextSecond, nextSave, nextPrune = 0, 0, os.time() + 60, os.time() + 300
+    while true do
+        local started, now = GetGameTimer(), os.time()
+        local fine, err = pcall(function()
+            MarketEngine.step(now)
+            Broker.tick(now)
+            Broker.flush()
+            if started >= nextPush then nextPush = started + push MarketEngine.push(now) end
+            if now >= nextSecond then nextSecond = now + 1 Alerts.check() Props.pushStrip() end
+            if now >= nextSave then nextSave = now + 60 MarketEngine.saveState(false) end
+            if now >= nextPrune then nextPrune = now + 6 * 3600 Database.pruneCandles() end
+        end)
+        if not fine then print('[trading] tick failed: ' .. tostring(err)) end
+        Wait(math.max(0, tick - (GetGameTimer() - started)))
+    end
+end
+
+MySQL.ready(function() CreateThread(run) end)

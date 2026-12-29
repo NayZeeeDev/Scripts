@@ -1,570 +1,1073 @@
+-- Accounts, margin, order matching, brackets, liquidation, risk limits and journaling.
+-- Prices always come from the live book; the client only ever sends intent.
+
 Broker = {
     accounts = {},   -- id -> account
-    owners = {},     -- owner -> { practice = account, live = account }
+    byOwner = {},    -- owner -> { [id] = account }
     online = {},     -- owner -> src
-    orders = {},     -- id -> working order
-    bySym = {},      -- symbol -> { [id] = order }
+    working = {},    -- symbol -> { [id] = order }
     dirty = {},
-    nextId = 0,
+    nextOrderId = 0,
 }
 
-Alerts = { byOwner = {}, bySym = {} }
+local TRADING, MARGIN = Config.Trading, Config.Margin
+local GAME_DAY = Config.GameDayMinutes * 60
+local TYPES = { market = true, limit = true, stop = true, stop_limit = true, trail = true }
+local TIFS = { day = true, gtc = true, ioc = true, fok = true }
+local SNAPSHOT_BARS = 70
 
-local T = Config.Trading
-local ORDER_TYPES = { market = true, limit = true, stop = true, trail = true }
+local abs, min, max, floor = math.abs, math.min, math.max, math.floor
+local roundTo, floorTo, cents, notional = TradeMath.roundTo, TradeMath.floorTo, TradeMath.cents, TradeMath.notional
 
 -- ── helpers ─────────────────────────────────────────────────────
 
-local function round2(v) return math.floor(v * 100 + 0.5) / 100 end
-
-local function num(v)
+local function positive(v)
     v = tonumber(v)
     if not v or v ~= v or v <= 0 or v == math.huge then return nil end
     return v
 end
 
-local function isCrypto(sym)
-    local s = Market.by[sym]
-    return s ~= nil and s.type == 'crypto'
-end
+local function market(symbol) return MarketEngine.bySymbol[symbol] end
+local function mark(s) return (s.bid + s.ask) / 2 end
+local function signOf(side) return side == 'buy' and 1 or -1 end
+local function opposite(side) return side == 'buy' and 'sell' or 'buy' end
+local function remaining(o) return o.qty - o.filled end
 
-function Broker.RoundQty(sym, q)
-    local m = isCrypto(sym) and 10 ^ T.cryptoDecimals or 1
-    return math.floor(q * m + 0.5) / m
-end
-
-local function mark(sym)
-    local s = Market.by[sym]
-    return s and s.price or 0
-end
-
-local function notify(owner, event, payload)
+local function send(owner, event, payload)
     local src = Broker.online[owner]
     if src then TriggerClientEvent(event, src, payload) end
 end
 
--- ── account math ────────────────────────────────────────────────
-
-function Broker.Equity(a)
-    local e = a.cash
-    for sym, p in pairs(a.positions) do e = e + p.qty * mark(sym) end
-    return e
+local function notifyAway(owner, title, message)
+    local src = Broker.online[owner]
+    if src then Config.PhoneHook(src, title, message) end
 end
 
-function Broker.Exposure(a)
-    local x = 0
-    for sym, p in pairs(a.positions) do x = x + math.abs(p.qty) * mark(sym) end
-    return x
-end
+local function touch(a) Broker.dirty[a.id] = a end
 
-function Broker.Withdrawable(a)
-    return math.max(0, math.min(a.cash, Broker.Equity(a) - Broker.Exposure(a) / T.leverage))
-end
+-- ── account maths ───────────────────────────────────────────────
 
-function Broker.Fee(sym, qty, price)
-    if isCrypto(sym) then return round2(qty * price * Config.Fees.crypto.pct) end
-    local f = Config.Fees.stock
-    return round2(math.min(math.max(f.min, qty * f.perShare), qty * price * f.maxPct))
-end
-
-function Broker.Affordable(a, sym, signed, price)
-    local pos = a.positions[sym]
-    local cur = pos and pos.qty or 0
-    local grow = (math.abs(cur + signed) - math.abs(cur)) * price
-    if grow <= 0 then return true end
-    local fee = Broker.Fee(sym, math.abs(signed), price)
-    return Broker.Exposure(a) + grow <= (Broker.Equity(a) - fee) * T.leverage + 1e-6
-end
-
-local function marketPrice(s, side, qty)
-    local p = side == 'buy' and s.ask or s.bid
-    if T.slippage and s.vpt > 0 then
-        local over = qty / (s.vpt * 30)
-        if over > 1 then
-            local slip = math.min(0.02, (over - 1) * 0.0008) * p
-            p = Market.Round(p + (side == 'buy' and slip or -slip))
-        end
+function Broker.unrealized(a)
+    local total = 0
+    for symbol, pos in pairs(a.positions) do
+        local s = market(symbol)
+        total = total + TradeMath.pnl(s.inst, pos.avg, mark(s), pos.qty)
     end
-    return p
+    return total
 end
 
-function Broker.Tradable(s, otype)
-    if s.haltUntil > 0 then return false, s.sym .. ' is halted' end
-    if s.type == 'crypto' then return true end
-    local ses = Market.session
-    if ses == 'open' then return true end
-    if ses == 'closed' then return false, 'Market is closed' end
-    if otype == 'limit' then return true end
-    return false, 'Only limit orders trade in extended hours'
+function Broker.equity(a) return a.balance + Broker.unrealized(a) end
+
+function Broker.leverage(a, class)
+    if a.kind == 'cash' then return 1 end
+    if a.kind == 'margin' and a.balance < Config.Accounts.margin.minEquity then return 1 end
+    return class.leverage
 end
 
-function Broker.TouchDay(a)
-    if a.dayKey ~= Market.dayKey then
-        a.dayStart, a.dayKey = Broker.Equity(a), Market.dayKey
-        DB.SaveAccount(a)
+local function costBasis(a)
+    local total = 0
+    for symbol, pos in pairs(a.positions) do total = total + notional(market(symbol).inst, pos.qty, pos.avg) end
+    return total
+end
+
+function Broker.marginUsed(a)
+    if a.kind == 'cash' then return costBasis(a) end
+    local total = 0
+    for symbol, pos in pairs(a.positions) do
+        local s = market(symbol)
+        total = total + TradeMath.initialMargin(s.class, s.inst, pos.qty, mark(s), Broker.leverage(a, s.class))
     end
+    return total
+end
+
+function Broker.maintenance(a)
+    if a.kind == 'cash' then return 0 end
+    local total = 0
+    for symbol, pos in pairs(a.positions) do
+        local s = market(symbol)
+        total = total + TradeMath.maintenanceMargin(s.class, s.inst, pos.qty, mark(s))
+    end
+    return total
+end
+
+local function unsettled(a, now)
+    local list, total = a.meta.unsettled, 0
+    if not list then return 0 end
+    for i = #list, 1, -1 do
+        if list[i][2] <= now then table.remove(list, i) else total = total + list[i][1] end
+    end
+    return total
+end
+
+-- Money available for new positions.
+function Broker.available(a)
+    if a.kind ~= 'cash' then return Broker.equity(a) - Broker.marginUsed(a) end
+    local free, now = a.balance - costBasis(a), os.time()
+    if (a.meta.restrictedUntil or 0) > now then free = free - unsettled(a, now) end
+    return free
+end
+
+function Broker.withdrawable(a)
+    if a.kind == 'cash' then return max(0, a.balance - costBasis(a) - unsettled(a, os.time())) end
+    return max(0, min(a.balance, Broker.available(a)))
+end
+
+local function growth(a, s, signed)
+    local pos = a.positions[s.sym]
+    local current = pos and pos.qty or 0
+    return abs(current + signed) - abs(current), current
+end
+
+local function reduces(a, symbol, signed)
+    local pos = a.positions[symbol]
+    return pos ~= nil and pos.qty * signed < 0 and abs(signed) <= abs(pos.qty) + 1e-9
+end
+
+function Broker.canAfford(a, s, signed, price)
+    local grows, current = growth(a, s, signed)
+    if grows <= 1e-9 then return true end
+    -- flipping frees the margin of the old side first
+    local opens = current * signed < 0 and abs(current + signed) or abs(signed)
+    local freed = current * signed < 0 and notional(s.inst, current, price) or 0
+    local leverage = Broker.leverage(a, s.class)
+    local need = (notional(s.inst, opens, price) - freed) / leverage + max(0, TradeMath.fee(s.class, s.inst, signed, price, false))
+    return need <= Broker.available(a) + 1e-6
+end
+
+-- ── risk limits ─────────────────────────────────────────────────
+
+local function entryBlock(a, now)
+    if a.status == 'failed' then return 'This account has been closed' end
+    if a.meta.lockedDay and a.meta.lockedDay == MarketEngine.dayKey then return 'Daily loss limit reached. Entries unlock next session' end
+    if (a.meta.cooldownUntil or 0) > now then
+        return ('Cooldown after losses: %d min left'):format(math.ceil((a.meta.cooldownUntil - now) / 60))
+    end
+    return nil
+end
+
+local function guardrails(a, s, signed, reference, stopLoss)
+    local risk = a.meta.risk or {}
+    local pos = a.positions[s.sym]
+    local size = notional(s.inst, (pos and pos.qty or 0) + signed, reference)
+    if risk.maxPosition and size > risk.maxPosition then return ('Above your position limit of $%d'):format(risk.maxPosition) end
+    if risk.maxRisk then
+        if not stopLoss then return 'Your risk rules require a stop loss on every entry' end
+        local loss = abs(TradeMath.pnl(s.inst, reference, stopLoss, signed))
+        if loss > risk.maxRisk + 0.01 then return ('This trade risks $%.0f, above your limit of $%d'):format(loss, risk.maxRisk) end
+    end
+    return nil
+end
+
+function Broker.setRisk(a, input)
+    if a.meta.lockedDay == MarketEngine.dayKey then return false, 'Limits cannot be changed while you are locked out' end
+    local risk = {}
+    for _, key in ipairs({ 'maxDailyLoss', 'maxPosition', 'maxRisk', 'lossStreak', 'cooldownMinutes' }) do
+        local value = positive(input[key])
+        if value then risk[key] = floor(min(value, 1e9)) end
+    end
+    if risk.lossStreak and not risk.cooldownMinutes then risk.cooldownMinutes = 15 end
+    a.meta.risk = risk
+    Database.commit({ Database.accountStatement(a) })
+    touch(a)
+    return true
 end
 
 -- ── loading ─────────────────────────────────────────────────────
 
 local function track(o)
-    local a = Broker.accounts[o.acc]
-    Broker.orders[o.id] = o
+    local a = Broker.accounts[o.accountId]
     a.orders[o.id] = o
-    local set = Broker.bySym[o.sym]
-    if not set then set = {} Broker.bySym[o.sym] = set end
-    set[o.id] = o
+    Broker.working[o.sym] = Broker.working[o.sym] or {}
+    Broker.working[o.sym][o.id] = o
 end
 
 local function untrack(o)
-    Broker.orders[o.id] = nil
-    local a = Broker.accounts[o.acc]
+    local a = Broker.accounts[o.accountId]
     if a then a.orders[o.id] = nil end
-    local set = Broker.bySym[o.sym]
-    if set then set[o.id] = nil end
+    if Broker.working[o.sym] then Broker.working[o.sym][o.id] = nil end
 end
 
-local function hydrate(row)
-    if Broker.accounts[row.id] then return Broker.accounts[row.id] end
-    local a = {
-        id = row.id, owner = row.owner, type = row.type,
-        cash = tonumber(row.cash), realized = tonumber(row.realized), fees = tonumber(row.fees),
-        trades = row.trades, dayStart = tonumber(row.day_start), dayKey = row.day_key, resetAt = row.reset_at,
-        positions = {}, orders = {},
-    }
+local function touchDay(a)
+    if a.dayKey == MarketEngine.dayKey then return end
+    a.dayStart, a.dayKey = Broker.equity(a), MarketEngine.dayKey
+    Database.commit({ Database.accountStatement(a) })
+end
+
+local function hydrate(a)
+    if Broker.accounts[a.id] then return Broker.accounts[a.id] end
     Broker.accounts[a.id] = a
-
-    for _, p in ipairs(DB.GetPositions(a.id)) do
-        if Market.by[p.symbol] then
-            a.positions[p.symbol] = { qty = tonumber(p.qty), avg = tonumber(p.avg_price) }
-        end
+    for symbol, pos in pairs(Database.positionsOf(a.id)) do
+        if market(symbol) then a.positions[symbol] = pos end
     end
-    for _, r in ipairs(DB.GetWorkingOrders(a.id)) do
-        if Market.by[r.symbol] then
-            track({
-                id = r.id, acc = a.id, sym = r.symbol, side = r.side, type = r.type, qty = tonumber(r.qty),
-                limit = tonumber(r.limit_price), stop = tonumber(r.stop_price), trail = tonumber(r.trail),
-                tif = r.tif, tp = tonumber(r.tp), sl = tonumber(r.sl), oco = r.oco, reduce = r.reduce == 1,
-                status = 'working', created = r.created, updated = r.updated,
-            })
-        end
+    for _, o in ipairs(Database.workingOrders(a.id)) do
+        if market(o.sym) then track(o) end
     end
-
-    local set = Broker.owners[a.owner] or {}
-    set[a.type] = a
-    Broker.owners[a.owner] = set
+    touchDay(a)
     return a
 end
 
-function Broker.Init()
-    Broker.nextId = DB.MaxOrderId()
-    for _, row in ipairs(DB.ActiveAccountIds()) do
-        local r = DB.GetAccount(row.account_id)
-        if r then hydrate(r) end
+function Broker.init()
+    Broker.nextOrderId = Database.maxOrderId()
+    for _, a in ipairs(Database.exposedAccounts()) do hydrate(a) end
+end
+
+function Broker.loadOwner(owner)
+    if Broker.byOwner[owner] then return Broker.byOwner[owner] end
+    local set = {}
+    for _, a in ipairs(Database.accountsOf(owner)) do
+        local loaded = hydrate(a)
+        set[loaded.id] = loaded
     end
+    Broker.byOwner[owner] = set
+    return set
 end
 
-function Broker.LoadOwner(owner)
-    local set = Broker.owners[owner]
-    if set and set.practice and set.live then return set end
-    for _, row in ipairs(DB.GetAccounts(owner)) do hydrate(row) end
-    return Broker.owners[owner]
-end
-
-function Broker.Unload(owner)
-    local set = Broker.owners[owner]
+function Broker.unload(owner)
+    local set = Broker.byOwner[owner]
     if not set then return end
-    for _, a in pairs(set) do
-        if next(a.positions) or next(a.orders) then return end
+    Broker.byOwner[owner] = nil
+    for id, a in pairs(set) do
+        if not next(a.positions) and not next(a.orders) then Broker.accounts[id] = nil end
     end
-    for _, a in pairs(set) do Broker.accounts[a.id] = nil end
-    Broker.owners[owner] = nil
 end
 
-function Broker.CreateAccounts(owner)
-    MySQL.insert.await('INSERT IGNORE INTO nz_trading_accounts (owner, type, cash, day_start) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', {
-        owner, 'practice', Config.Practice.startingCash, Config.Practice.startingCash,
-        owner, 'live', 0, 0,
-    })
+function Broker.openAccount(owner, kind, balance, meta)
+    local a = Database.createAccount(owner, kind, balance, meta)
+    if not a then return nil end
+    a.dayKey = MarketEngine.dayKey
+    Broker.accounts[a.id] = a
+    Broker.byOwner[owner][a.id] = a
+    touch(a)
+    return a
 end
 
 -- ── snapshots ───────────────────────────────────────────────────
 
+local ORDER_FIELDS = { 'id', 'sym', 'side', 'type', 'qty', 'filled', 'limit', 'stop', 'trail', 'trailPct', 'tif', 'role', 'group', 'sl', 'tps', 'triggered', 'created' }
+
 local function orderView(o)
-    return {
-        id = o.id, sym = o.sym, side = o.side, type = o.type, qty = o.qty,
-        limit = o.limit, stop = o.stop, trail = o.trail, tif = o.tif,
-        tp = o.tp, sl = o.sl, oco = o.oco, reduce = o.reduce, created = o.created,
-    }
+    local out = {}
+    for _, key in ipairs(ORDER_FIELDS) do out[key] = o[key] end
+    return out
 end
 
-function Broker.Snapshot(a)
-    if not a then return nil end
-    Broker.TouchDay(a)
-    local positions, orders = {}, {}
-    for sym, p in pairs(a.positions) do positions[#positions + 1] = { sym = sym, qty = p.qty, avg = p.avg } end
+local function planOf(a)
+    for _, plan in ipairs(Config.Evaluations) do if plan.id == a.meta.plan then return plan end end
+end
+
+local function evaluationView(a)
+    local plan = planOf(a)
+    if not plan then return nil end
+    local days, best, total = 0, 0, 0
+    for _, pnl in pairs(a.meta.days or {}) do
+        days, best, total = days + 1, max(best, pnl), total + pnl
+    end
+    return { plan = plan, funded = a.meta.funded or false, days = days, bestDay = best, dayTotal = total,
+        floor = a.meta.funded and min(a.startBalance, a.peak - plan.trailing) or a.peak - plan.trailing,
+        dailyFloor = a.dayStart - plan.maxDaily, paid = a.meta.paid or 0, failReason = a.meta.failReason }
+end
+
+function Broker.snapshot(a)
+    touchDay(a)
+    local positions, orders, now = {}, {}, os.time()
+    for symbol, pos in pairs(a.positions) do
+        positions[#positions + 1] = { sym = symbol, qty = pos.qty, avg = pos.avg, opened = pos.trade and pos.trade.opened, unsettledUntil = pos.trade and pos.trade.unsettledUntil }
+    end
     for _, o in pairs(a.orders) do orders[#orders + 1] = orderView(o) end
+    table.sort(positions, function(x, y) return x.sym < y.sym end)
     table.sort(orders, function(x, y) return x.id > y.id end)
     return {
-        id = a.id, type = a.type, cash = a.cash, realized = a.realized, fees = a.fees, trades = a.trades,
-        dayStart = a.dayStart, resetAt = a.resetAt, positions = positions, orders = orders,
+        id = a.id, kind = a.kind, status = a.status, balance = a.balance, startBalance = a.startBalance,
+        realized = a.realized, fees = a.fees, trades = a.trades, dayStart = a.dayStart, peak = a.peak,
+        unsettled = unsettled(a, now), violations = a.meta.violations or 0, restrictedUntil = a.meta.restrictedUntil,
+        washes = a.meta.washes or 0, risk = a.meta.risk or {}, streak = a.meta.streak or 0, cooldownUntil = a.meta.cooldownUntil,
+        locked = a.meta.lockedDay == MarketEngine.dayKey, marginCallAt = a.marginCallAt, resetAt = a.meta.resetAt or 0,
+        evaluation = evaluationView(a), positions = positions, orders = orders,
     }
 end
 
-function Broker.MarkDirty(a) Broker.dirty[a.id] = a end
-
-function Broker.Flush()
+function Broker.flush()
     for id, a in pairs(Broker.dirty) do
         Broker.dirty[id] = nil
-        notify(a.owner, 'nz_trading:client:account', Broker.Snapshot(a))
+        if Broker.accounts[id] then send(a.owner, 'trading:account', Broker.snapshot(a)) end
     end
 end
 
--- ── orders ──────────────────────────────────────────────────────
+-- ── order lifecycle ─────────────────────────────────────────────
 
-local function newOrder(a, t)
-    Broker.nextId = Broker.nextId + 1
-    local ts = os.time()
-    return {
-        id = Broker.nextId, acc = a.id, sym = t.sym, side = t.side, type = t.type, qty = t.qty,
-        limit = t.limit, stop = t.stop, trail = t.trail, tif = t.tif or 'gtc', tp = t.tp, sl = t.sl,
-        oco = t.oco, reduce = t.reduce or false, status = 'working', created = ts, updated = ts, isNew = true,
-    }
+local function newOrder(a, spec)
+    Broker.nextOrderId = Broker.nextOrderId + 1
+    local now = os.time()
+    spec.id, spec.accountId, spec.filled, spec.status = Broker.nextOrderId, a.id, 0, 'working'
+    spec.created, spec.updated, spec.tif = now, now, spec.tif or 'gtc'
+    return spec
 end
 
-local function persist(o)
-    if o.isNew then
-        o.isNew = nil
-        DB.InsertOrder(o)
-    else
-        DB.UpdateOrder(o)
-    end
+local function announce(a, o, kind, reason)
+    send(a.owner, 'trading:order', { account = a.id, kind = kind, id = o.id, sym = o.sym, side = o.side, type = o.type, qty = o.qty, filled = o.filled, role = o.role, reason = reason })
 end
 
-function Broker.Cancel(a, o, status, reason)
-    o.status, o.reason, o.updated = status or 'cancelled', reason, os.time()
+function Broker.finish(a, o, status, reason, quiet)
+    o.status, o.reason, o.updated = status, reason, os.time()
     untrack(o)
-    persist(o)
-    notify(a.owner, 'nz_trading:client:order', { acc = a.type, kind = o.status, id = o.id, sym = o.sym, side = o.side, type = o.type, qty = o.qty, reason = reason })
-    Broker.MarkDirty(a)
+    Database.commit({ Database.orderStatement(o) })
+    if not quiet then announce(a, o, status, reason) end
+    touch(a)
 end
 
-local function exitOrder(a, parent, t)
-    local o = newOrder(a, {
-        sym = parent.sym, side = parent.side == 'buy' and 'sell' or 'buy', qty = parent.qty,
-        type = t.type, limit = t.limit, stop = t.stop, oco = parent.id, reduce = true, tif = 'gtc',
-    })
+local function eachInGroup(a, group, fn)
+    local list = {}
+    for _, o in pairs(a.orders) do if o.group == group then list[#list + 1] = o end end
+    table.sort(list, function(x, y) return x.id < y.id end)
+    for _, o in ipairs(list) do fn(o) end
+end
+
+local function addExit(a, parent, spec)
+    spec.sym, spec.side, spec.group, spec.tif = parent.sym, opposite(parent.side), parent.id, 'gtc'
+    local o = newOrder(a, spec)
     track(o)
-    persist(o)
+    return o
 end
 
-function Broker.Fill(a, o, px)
-    local signed = o.side == 'buy' and o.qty or -o.qty
-    local fee = Broker.Fee(o.sym, o.qty, px)
-    local pos = a.positions[o.sym] or { qty = 0, avg = 0 }
-    local cur, realized = pos.qty, 0
+-- Keeps the attached stop and targets equal to what the entry has filled so far.
+local function syncBracket(a, entry, added, unit)
+    if not entry.sl and not entry.tps then return end
+    local s, stop, targets = market(entry.sym), nil, {}
+    eachInGroup(a, entry.id, function(o)
+        if o.role == 'sl' then stop = o elseif o.role == 'tp' then targets[o.pct .. ':' .. (o.limit or 0)] = o end
+    end)
+    if entry.sl then
+        if stop then stop.qty = stop.qty + added else stop = addExit(a, entry, { type = 'stop', role = 'sl', stop = entry.sl, qty = added }) end
+        unit[#unit + 1] = Database.orderStatement(stop)
+    end
+    local assigned = 0
+    for i, target in ipairs(entry.tps or {}) do
+        local qty = i == #entry.tps and entry.filled - assigned or floorTo(entry.filled * target.pct, s.inst.qtyStep)
+        assigned = assigned + qty
+        local o = targets[target.pct .. ':' .. target.price]
+        if o then o.qty = qty elseif qty > 0 then o = addExit(a, entry, { type = 'limit', role = 'tp', limit = target.price, pct = target.pct, qty = qty }) end
+        if o then unit[#unit + 1] = Database.orderStatement(o) end
+    end
+end
 
-    if cur == 0 or (cur > 0) == (signed > 0) then
-        local nq = Broker.RoundQty(o.sym, cur + signed)
-        pos.avg = (math.abs(cur) * pos.avg + o.qty * px) / math.abs(nq)
-        pos.qty = nq
-    else
-        local closing = math.min(math.abs(cur), o.qty)
-        realized = round2(closing * (px - pos.avg) * (cur > 0 and 1 or -1))
-        local nq = Broker.RoundQty(o.sym, cur + signed)
-        if nq ~= 0 and (nq > 0) ~= (cur > 0) then pos.avg = px end
-        pos.qty = nq
+local function takeSnapshot(s, trade)
+    local ring, bars = s.candles['1m'], {}
+    local from = max(1, #ring - SNAPSHOT_BARS + 1)
+    for i = from, #ring do
+        if ring[i][1] >= trade.opened - 1800 then
+            local c = ring[i]
+            bars[#bars + 1] = { c[1], c[2], c[3], c[4], c[5] }
+        end
+    end
+    return { tf = '1m', bars = bars, entryBars = trade.entryBars }
+end
+
+local function closeTrade(a, s, trade, now, unit)
+    trade.closed, trade.snapshot = now, takeSnapshot(s, trade)
+    trade.realized, trade.fees = cents(trade.realized), cents(trade.fees)
+    unit[#unit + 1] = Database.journalStatement(a.id, s.sym, trade)
+
+    local net, risk = trade.realized - trade.fees, a.meta.risk or {}
+    a.meta.streak = net < 0 and (a.meta.streak or 0) + 1 or 0
+    if risk.lossStreak and a.meta.streak >= risk.lossStreak then
+        a.meta.cooldownUntil, a.meta.streak = now + risk.cooldownMinutes * 60, 0
+        send(a.owner, 'trading:notice', { kind = 'warning', title = 'Cooldown started', text = ('%d losses in a row. New entries pause for %d minutes.'):format(risk.lossStreak, risk.cooldownMinutes) })
+    end
+    if a.kind == 'evaluation' then
+        a.meta.days = a.meta.days or {}
+        a.meta.days[MarketEngine.dayKey] = cents((a.meta.days[MarketEngine.dayKey] or 0) + net)
+    end
+end
+
+local function newTrade(s, side, now)
+    local ring, bars = s.candles['1m'], {}
+    for i = max(1, #ring - 29), #ring do bars[#bars + 1] = { ring[i][1], ring[i][2], ring[i][3], ring[i][4], ring[i][5] } end
+    return { side = side, opened = now, entryQty = 0, entryCost = 0, exitQty = 0, exitCost = 0, maxQty = 0, realized = 0, fees = 0, mfe = 0, mae = 0, entryBars = bars }
+end
+
+-- Settlement and good-faith rules for cash accounts.
+local function settleCash(a, pos, closing, cost, proceeds, now)
+    if closing then
+        a.meta.unsettled = a.meta.unsettled or {}
+        table.insert(a.meta.unsettled, { cents(proceeds), now + Config.Accounts.cash.settlementGameDays * GAME_DAY })
+        if pos.trade.unsettledUntil and pos.trade.unsettledUntil > now then
+            a.meta.violations = (a.meta.violations or 0) + 1
+            pos.trade.unsettledUntil = nil
+            local limit = Config.Accounts.cash.maxViolations
+            local text = ('You sold shares bought with unsettled funds (%d of %d).'):format(a.meta.violations, limit)
+            if a.meta.violations >= limit then
+                a.meta.restrictedUntil, a.meta.violations = now + Config.Accounts.cash.restrictGameDays * GAME_DAY, 0
+                text = 'Too many violations. You can only trade settled cash for a while.'
+            end
+            send(a.owner, 'trading:notice', { kind = 'warning', title = 'Good-faith violation', text = text })
+        end
+        return
+    end
+    local settled = a.balance - costBasis(a) - unsettled(a, now)
+    if cost > settled + 0.01 then
+        local latest = now
+        for _, item in ipairs(a.meta.unsettled or {}) do latest = max(latest, item[2]) end
+        pos.trade.unsettledUntil = latest
+    end
+end
+
+-- Books one execution. Everything it changes is committed in a single transaction.
+function Broker.applyFill(a, o, qty, price, isMaker)
+    local s, now, unit = market(o.sym), os.time(), {}
+    local inst, direction = s.inst, signOf(o.side)
+    local left, feeTotal, realizedTotal = qty, 0, 0
+    local flips = false
+
+    while left > 1e-9 do
+        local pos = a.positions[o.sym]
+        local closing = pos ~= nil and pos.qty * direction < 0
+        local part = closing and min(left, abs(pos.qty)) or left
+        local fee = TradeMath.fee(s.class, inst, part, price, isMaker)
+        local realized = 0
+
+        if closing then
+            realized = TradeMath.pnl(inst, pos.avg, price, -direction * part)
+            local trade = pos.trade
+            trade.exitQty, trade.exitCost = trade.exitQty + part, trade.exitCost + part * price
+            trade.realized, trade.fees = trade.realized + realized, trade.fees + fee
+            if a.kind == 'cash' then settleCash(a, pos, true, 0, notional(inst, part, pos.avg) + realized - fee, now) end
+            if realized < 0 then
+                a.meta.lossAt = a.meta.lossAt or {}
+                a.meta.lossAt[o.sym] = { now, cents(-realized) }
+            end
+            pos.qty = roundTo(pos.qty + direction * part, inst.qtyStep)
+            if pos.qty == 0 then
+                a.positions[o.sym] = nil
+                closeTrade(a, s, trade, now, unit)
+                flips = left - part > 1e-9
+            end
+        else
+            if not pos then pos = { qty = 0, avg = price, trade = newTrade(s, direction > 0 and 'long' or 'short', now) } end
+            if a.kind == 'cash' then settleCash(a, pos, false, notional(inst, part, price) + fee, 0, now) end
+            local held = abs(pos.qty)
+            pos.avg = (held * pos.avg + part * price) / (held + part)
+            pos.qty = roundTo(pos.qty + direction * part, inst.qtyStep)
+            a.positions[o.sym] = pos
+            local trade = pos.trade
+            trade.entryQty, trade.entryCost, trade.fees = trade.entryQty + part, trade.entryCost + part * price, trade.fees + fee
+            trade.maxQty = max(trade.maxQty, abs(pos.qty))
+            local loss = a.meta.lossAt and a.meta.lossAt[o.sym]
+            if loss and now - loss[1] <= Config.WashSaleGameDays * GAME_DAY then
+                a.meta.washes, trade.wash = cents((a.meta.washes or 0) + loss[2]), true
+                a.meta.lossAt[o.sym] = nil
+            end
+        end
+
+        a.balance, a.realized, a.fees = a.balance + realized - fee, a.realized + realized, a.fees + fee
+        feeTotal, realizedTotal, left = feeTotal + fee, realizedTotal + realized, left - part
     end
 
-    a.positions[o.sym] = pos.qty ~= 0 and pos or nil
-    a.cash = a.cash - signed * px - fee
-    a.realized = a.realized + realized
-    a.fees = a.fees + fee
     a.trades = a.trades + 1
+    o.avgFill = ((o.avgFill or 0) * o.filled + price * qty) / (o.filled + qty)
+    o.filled, o.updated = roundTo(o.filled + qty, inst.qtyStep), now
 
-    o.status, o.fillPrice, o.updated = 'filled', px, os.time()
-    untrack(o)
-    persist(o)
-    DB.InsertFill({ acc = a.id, order = o.id, sym = o.sym, side = o.side, qty = o.qty, price = px, fee = fee, realized = realized, time = o.updated })
-    DB.SavePosition(a.id, o.sym, a.positions[o.sym])
-    DB.SaveAccount(a)
+    local done = remaining(o) <= inst.qtyStep * 0.5
+    if done then o.status = 'filled' untrack(o) end
 
-    local s = Market.by[o.sym]
-    if s then s.volume = s.volume + o.qty end
-
-    if o.oco then
+    if not o.role then
+        syncBracket(a, o, qty, unit)
+    elseif o.role == 'tp' then
+        eachInGroup(a, o.group, function(other)
+            if other.role ~= 'sl' then return end
+            other.qty = roundTo(other.qty - qty, inst.qtyStep)
+            if remaining(other) <= 0 then Broker.finish(a, other, 'cancelled', 'Targets filled', true)
+            else unit[#unit + 1] = Database.orderStatement(other) end
+        end)
+    end
+    if not a.positions[o.sym] or flips then
+        -- flat: exit orders have nothing left to protect
         for _, other in pairs(a.orders) do
-            if other.oco == o.oco then Broker.Cancel(a, other, 'cancelled', 'OCO: other leg filled') end
+            if other.sym == o.sym and other.role and other.id ~= o.id and other.group ~= o.id then Broker.finish(a, other, 'cancelled', 'Position closed', true) end
         end
     end
 
-    if not o.reduce and (o.tp or o.sl) then
-        if o.tp then exitOrder(a, o, { type = 'limit', limit = o.tp }) end
-        if o.sl then exitOrder(a, o, { type = 'stop', stop = o.sl }) end
-    end
+    unit[#unit + 1] = Database.accountStatement(a)
+    unit[#unit + 1] = Database.positionStatement(a.id, o.sym, a.positions[o.sym])
+    unit[#unit + 1] = Database.orderStatement(o)
+    unit[#unit + 1] = Database.fillStatement({ accountId = a.id, orderId = o.id, sym = o.sym, side = o.side, qty = qty, price = price, fee = feeTotal, realized = realizedTotal, maker = isMaker, time = now })
+    Database.commit(unit)
 
-    notify(a.owner, 'nz_trading:client:fill', {
-        acc = a.type, id = o.id, sym = o.sym, side = o.side, type = o.type, qty = o.qty,
-        price = px, fee = fee, realized = realized, time = o.updated,
+    send(a.owner, 'trading:fill', {
+        account = a.id, id = o.id, sym = o.sym, side = o.side, type = o.type, role = o.role, qty = qty, price = price,
+        fee = feeTotal, realized = realizedTotal, maker = isMaker, done = done, left = done and 0 or remaining(o), time = now,
+        flat = a.positions[o.sym] == nil,
     })
-    Broker.MarkDirty(a)
+    if o.role == 'sl' and done then notifyAway(a.owner, 'Stopped out', ('%s closed at %s'):format(o.sym, price)) end
+    touch(a)
 end
 
-function Broker.Place(a, d)
-    local sym = type(d.symbol) == 'string' and d.symbol or ''
-    local s = Market.by[sym]
-    if not s or not s.tradable then return nil, 'This symbol is not tradable' end
+-- ── matching ────────────────────────────────────────────────────
 
-    local side = (d.side == 'buy' or d.side == 'sell') and d.side or nil
-    local otype = ORDER_TYPES[d.type] and d.type or nil
-    if not side or not otype then return nil, 'Invalid order' end
+local function queueAhead(s, o)
+    local levels = o.side == 'buy' and s.bids or s.asks
+    for _, level in ipairs(levels) do
+        if abs(level[1] - o.limit) < s.tick * 0.5 then return level[2] end
+    end
+    local better = (o.limit - levels[1][1]) * signOf(o.side) > 0
+    return better and 0 or levels[#levels][2]
+end
 
-    local qty = Broker.RoundQty(sym, num(d.qty) or 0)
+local function liquidityWithin(s, side, limit)
+    local levels, direction, total = side == 'buy' and s.asks or s.bids, signOf(side), 0
+    for _, level in ipairs(levels) do
+        if not limit or (limit - level[1]) * direction >= -1e-9 then total = total + level[2] end
+    end
+    return total
+end
+
+-- Exit orders can never open or flip a position. Returns false when the order is gone.
+local function clampExit(a, o)
+    if not o.role then return true end
+    local pos = a.positions[o.sym]
+    if not pos or pos.qty * signOf(o.side) >= 0 then
+        Broker.finish(a, o, 'cancelled', 'Position closed', true)
+        return false
+    end
+    if remaining(o) > abs(pos.qty) then o.qty = o.filled + abs(pos.qty) end
+    return true
+end
+
+local function guardFill(a, s, o, qty, price)
+    if o.role or reduces(a, o.sym, signOf(o.side) * qty) then return true end
+    if Broker.canAfford(a, s, signOf(o.side) * qty, price) then return true end
+    Broker.finish(a, o, 'rejected', 'Insufficient buying power')
+    return false
+end
+
+-- Takes liquidity now. Used by market orders and marketable limits.
+local function take(a, s, o, limit)
+    if not guardFill(a, s, o, remaining(o), o.side == 'buy' and s.ask or s.bid) then return end
+    local filled, average = MarketEngine.consume(s, o.side, remaining(o), limit)
+    if filled > 0 then Broker.applyFill(a, o, filled, average, false) end
+end
+
+local function crosses(s, o) return o.side == 'buy' and s.ask <= o.limit or o.side == 'sell' and s.bid >= o.limit end
+
+-- A resting limit order trades when the market comes to it or eats through its queue.
+local function rest(a, s, o)
+    local buying = o.side == 'buy'
+    local best = buying and s.bid or s.ask
+    local flow = buying and s.soldVolume or s.boughtVolume
+    local qty = 0
+    if crosses(s, o) then
+        qty = min(remaining(o), liquidityWithin(s, o.side, o.limit))
+    elseif abs(o.limit - best) < s.tick * 0.5 then
+        o.queue = (o.queue or queueAhead(s, o)) - flow
+        if o.queue < 0 then qty, o.queue = min(remaining(o), -o.queue), 0 end
+    elseif (o.limit - best) * signOf(o.side) > 0 then
+        qty = min(remaining(o), flow)
+    end
+    qty = floorTo(qty, s.inst.qtyStep)
+    if qty <= 0 or not guardFill(a, s, o, qty, o.limit) then return end
+    Broker.applyFill(a, o, qty, o.limit, true)
+end
+
+local function updateTrail(a, s, o)
+    local distance = o.trailPct and s.last * o.trailPct / 100 or o.trail
+    local level = roundTo(s.last + signOf(o.side) * distance, s.tick)
+    if not o.stop or (o.stop - level) * signOf(o.side) > 0 then
+        o.stop = level
+        touch(a)
+    end
+end
+
+local function triggered(s, o)
+    if o.side == 'buy' then return s.last >= o.stop - 1e-9 end
+    return s.last <= o.stop + 1e-9
+end
+
+local function process(a, s, o, isNew)
+    if not MarketEngine.isTrading(s) or not clampExit(a, o) then return end
+
+    if (o.type == 'stop' or o.type == 'stop_limit' or o.type == 'trail') and not o.triggered then
+        if o.type == 'trail' then updateTrail(a, s, o) end
+        if not triggered(s, o) then return end
+        o.triggered = true
+        if o.role == 'sl' then
+            eachInGroup(a, o.group, function(other)
+                if other.role == 'tp' then Broker.finish(a, other, 'cancelled', 'Stop triggered', true) end
+            end)
+        end
+        announce(a, o, 'triggered')
+        isNew = true
+    end
+
+    if o.type == 'limit' or o.type == 'stop_limit' then
+        if isNew and crosses(s, o) then
+            if o.tif == 'fok' and liquidityWithin(s, o.side, o.limit) < remaining(o) then
+                return Broker.finish(a, o, 'cancelled', 'Could not fill completely')
+            end
+            take(a, s, o, o.limit)
+        elseif not isNew then
+            rest(a, s, o)
+        end
+        if o.status ~= 'working' then return end
+        if isNew and (o.tif == 'ioc' or o.tif == 'fok') then return Broker.finish(a, o, 'cancelled', o.filled > 0 and 'Rest cancelled (IOC)' or 'Not marketable') end
+        if isNew then o.queue = queueAhead(s, o) end
+        return
+    end
+
+    if o.tif == 'fok' and isNew and liquidityWithin(s, o.side) < remaining(o) then
+        return Broker.finish(a, o, 'cancelled', 'Could not fill completely')
+    end
+    take(a, s, o)
+    if o.status == 'working' and o.tif == 'ioc' then Broker.finish(a, o, 'cancelled', 'Rest cancelled (IOC)') end
+end
+
+-- ── placing & managing orders ───────────────────────────────────
+
+local function readTargets(s, input, side, reference)
+    if type(input) ~= 'table' or #input == 0 then return nil end
+    if #input > TRADING.maxTargets then return nil, 'Too many targets' end
+    local out, sum = {}, 0
+    for i, t in ipairs(input) do
+        local price, pct = positive(type(t) == 'table' and t.price), positive(type(t) == 'table' and t.pct)
+        if not price or not pct then return nil, 'Check your targets' end
+        price = roundTo(price, s.tick)
+        if (price - reference) * signOf(side) <= 0 then return nil, 'Take profit is on the wrong side of the entry' end
+        out[i], sum = { price = price, pct = pct }, sum + pct
+    end
+    for _, t in ipairs(out) do t.pct = t.pct / sum end
+    table.sort(out, function(x, y) return (y.price - x.price) * signOf(side) > 0 end)
+    return out
+end
+
+local function readStop(s, input, side, reference)
+    local stop = positive(input)
+    if not stop then return nil end
+    stop = roundTo(stop, s.tick)
+    if (reference - stop) * signOf(side) <= 0 then return nil, 'Stop loss is on the wrong side of the entry' end
+    return stop
+end
+
+function Broker.place(a, d)
+    local s = type(d.symbol) == 'string' and market(d.symbol)
+    if not s then return nil, 'Unknown symbol' end
+    if (d.side ~= 'buy' and d.side ~= 'sell') or not TYPES[d.type] then return nil, 'Invalid order' end
+    if a.kind == 'cash' and not Config.Accounts.cash.classes[s.classId] then return nil, s.class.label .. ' need a margin account' end
+
+    local qty = floorTo(positive(d.qty) or 0, s.inst.qtyStep)
     if qty <= 0 then return nil, 'Enter a quantity' end
-    if qty * s.price > T.maxNotional then return nil, 'Order exceeds the maximum order value' end
+    local signed = signOf(d.side) * qty
 
-    local limit, stop, trail = num(d.limit), num(d.stop), num(d.trail)
-    if otype == 'limit' and not limit then return nil, 'Enter a limit price' end
-    if otype == 'stop' and not stop then return nil, 'Enter a stop price' end
-    if otype == 'trail' and not trail then return nil, 'Enter a trail amount' end
-    limit = limit and Market.Round(limit)
-    stop = stop and Market.Round(stop)
+    local limit, stop = positive(d.limit), positive(d.stop)
+    local trail, trailPct = positive(d.trail), positive(d.trailPct)
+    if d.join == true then limit = d.side == 'buy' and s.bid or s.ask end
+    if (d.type == 'limit' or d.type == 'stop_limit') and not limit then return nil, 'Enter a limit price' end
+    if (d.type == 'stop' or d.type == 'stop_limit') and not stop then return nil, 'Enter a stop price' end
+    if d.type == 'trail' and not trail and not (trailPct and trailPct < 50) then return nil, 'Enter a trail amount' end
+    limit, stop = limit and roundTo(limit, s.tick), stop and roundTo(stop, s.tick)
+    if limit and limit <= 0 or stop and stop <= 0 then return nil, 'Invalid price' end
 
-    local tp, sl = num(d.tp), num(d.sl)
-    tp, sl = tp and Market.Round(tp), sl and Market.Round(sl)
-    if tp or sl then
-        local ref = limit or stop or (side == 'buy' and s.ask or s.bid)
-        local up = side == 'buy'
-        if tp and (up and tp <= ref or not up and tp >= ref) then return nil, 'Take profit is on the wrong side of entry' end
-        if sl and (up and sl >= ref or not up and sl <= ref) then return nil, 'Stop loss is on the wrong side of entry' end
+    local trading, why = MarketEngine.isTrading(s)
+    if d.type == 'market' and not trading then return nil, why end
+    if (d.type == 'stop' or d.type == 'stop_limit') and triggered(s, { side = d.side, stop = stop }) then
+        return nil, d.side == 'buy' and 'A buy stop must be above the market' or 'A sell stop must be below the market'
     end
 
-    local pos = a.positions[sym]
-    local cur = pos and pos.qty or 0
-    local signed = side == 'buy' and qty or -qty
-    if cur + signed < 0 and (not T.allowShort or (s.type == 'crypto' and not T.shortCrypto)) then
-        return nil, 'Short selling is not available for ' .. sym
-    end
+    local reference = limit or stop or (d.side == 'buy' and s.ask or s.bid)
+    if notional(s.inst, qty, reference) > TRADING.maxNotional then return nil, 'Order is above the maximum order value' end
 
-    local spec = {
-        sym = sym, side = side, type = otype, qty = qty, limit = limit, stop = stop, trail = trail,
-        tif = d.tif == 'day' and 'day' or 'gtc', tp = tp, sl = sl,
-    }
-
-    if otype == 'market' then
-        local ok, why = Broker.Tradable(s, 'market')
-        if not ok then return nil, why end
-        local px = marketPrice(s, side, qty)
-        if not Broker.Affordable(a, sym, signed, px) then return nil, 'Insufficient buying power' end
-        local o = newOrder(a, spec)
-        Broker.Fill(a, o, px)
-        return o
+    local isExit = reduces(a, s.sym, signed)
+    local sl, tps
+    if not isExit then
+        local blocked = entryBlock(a, os.time())
+        if blocked then return nil, blocked end
+        local pos = a.positions[s.sym]
+        if (pos and pos.qty or 0) + signed < 0 and (a.kind == 'cash' or not s.class.short) then return nil, 'Short selling needs a margin account' end
+        local err
+        sl, err = readStop(s, d.sl, d.side, reference)
+        if err then return nil, err end
+        tps, err = readTargets(s, d.tps, d.side, reference)
+        if err then return nil, err end
+        err = guardrails(a, s, signed, reference, sl)
+        if err then return nil, err end
+        if not Broker.canAfford(a, s, signed, reference) then return nil, 'Insufficient buying power' end
     end
 
     local count = 0
     for _ in pairs(a.orders) do count = count + 1 end
-    if count >= T.maxWorking then return nil, 'Too many working orders' end
+    if count >= TRADING.maxWorking then return nil, 'Too many working orders' end
 
-    local ref = limit or stop or s.price
-    if not Broker.Affordable(a, sym, signed, ref) then return nil, 'Insufficient buying power' end
-
-    if otype == 'trail' then
-        spec.stop = Market.Round(side == 'sell' and s.bid - trail or s.ask + trail)
-    end
-
-    local o = newOrder(a, spec)
+    local o = newOrder(a, {
+        sym = s.sym, side = d.side, type = d.type, qty = qty, limit = limit, stop = stop,
+        trail = trail and roundTo(trail, s.tick), trailPct = not trail and trailPct or nil,
+        tif = TIFS[d.tif] and d.tif or 'day', sl = sl, tps = tps,
+    })
     track(o)
-    persist(o)
-    notify(a.owner, 'nz_trading:client:order', { acc = a.type, kind = 'working', id = o.id, sym = sym, side = side, type = otype, qty = qty })
-    Broker.MarkDirty(a)
+    if d.type == 'trail' then updateTrail(a, s, o) end
+    process(a, s, o, true)
+    if o.status == 'working' then
+        Database.commit({ Database.orderStatement(o) })
+        announce(a, o, 'working')
+    end
+    touch(a)
     return o
 end
 
-local function evaluate(a, o, s, now)
-    if not Broker.Tradable(s, o.type) then return end
-    local px
-    if o.type == 'limit' then
-        if o.side == 'buy' and s.ask <= o.limit then px = math.min(o.limit, s.ask)
-        elseif o.side == 'sell' and s.bid >= o.limit then px = math.max(o.limit, s.bid) end
-    elseif o.type == 'stop' then
-        if (o.side == 'buy' and s.ask >= o.stop) or (o.side == 'sell' and s.bid <= o.stop) then
-            px = marketPrice(s, o.side, o.qty)
-        end
-    elseif o.type == 'trail' then
-        local moved
-        if o.side == 'sell' then
-            local ns = Market.Round(s.bid - o.trail)
-            if ns > o.stop then o.stop, moved = ns, true end
-            if s.bid <= o.stop then px = marketPrice(s, 'sell', o.qty) end
-        else
-            local ns = Market.Round(s.ask + o.trail)
-            if ns < o.stop then o.stop, moved = ns, true end
-            if s.ask >= o.stop then px = marketPrice(s, 'buy', o.qty) end
-        end
-        if moved and not px then
-            Broker.MarkDirty(a)
-            if now - (o.savedAt or 0) >= 10 then
-                o.savedAt, o.updated = now, now
-                DB.UpdateOrder(o)
-            end
-        end
-    end
-    if not px then return end
+-- Drag-to-modify from the chart, or edits from the order list.
+function Broker.modify(a, d)
+    local o = a.orders[tonumber(d.id)]
+    if not o then return nil, 'Order is no longer working' end
+    local s = market(o.sym)
+    local limit, stop, qty = positive(d.limit), positive(d.stop), positive(d.qty)
 
-    if o.reduce then
-        local pos = a.positions[o.sym]
-        local cur = pos and pos.qty or 0
-        local closes = (o.side == 'sell' and cur > 0) or (o.side == 'buy' and cur < 0)
-        if not closes then return Broker.Cancel(a, o, 'cancelled', 'Position already closed') end
-        o.qty = math.min(o.qty, math.abs(cur))
+    if limit and (o.type == 'limit' or o.type == 'stop_limit') then o.limit, o.queue = roundTo(limit, s.tick), nil end
+    if stop and o.type ~= 'limit' and o.type ~= 'market' and not o.triggered then
+        stop = roundTo(stop, s.tick)
+        if triggered(s, { side = o.side, stop = stop }) then return nil, 'That stop would trigger immediately' end
+        o.stop = stop
+        if o.type == 'trail' then o.trail, o.trailPct = roundTo(abs(s.last - stop), s.tick), nil end
     end
-
-    local signed = o.side == 'buy' and o.qty or -o.qty
-    if not Broker.Affordable(a, o.sym, signed, px) then
-        return Broker.Cancel(a, o, 'rejected', 'Insufficient buying power')
+    if qty and not o.role then
+        qty = floorTo(qty, s.inst.qtyStep)
+        if qty <= o.filled then return nil, 'Quantity is below what already filled' end
+        if not reduces(a, o.sym, signOf(o.side) * (qty - o.filled)) and not Broker.canAfford(a, s, signOf(o.side) * (qty - o.filled), o.limit or o.stop) then
+            return nil, 'Insufficient buying power'
+        end
+        o.qty = qty
     end
-    Broker.Fill(a, o, px)
+    -- brackets that are still waiting for their entry
+    if not o.role and (d.sl or d.tps) then
+        local reference = o.limit or o.stop
+        local sl, err = readStop(s, d.sl, o.side, reference)
+        if err then return nil, err end
+        local tps
+        tps, err = readTargets(s, d.tps, o.side, reference)
+        if err then return nil, err end
+        o.sl, o.tps = sl or o.sl, tps or o.tps
+    end
+    o.updated = os.time()
+    process(a, s, o, o.type == 'limit')
+    if o.status == 'working' then Database.commit({ Database.orderStatement(o) }) end
+    touch(a)
+    return o
 end
 
-function Broker.Flatten(a, sym, force)
+-- Attaches a stop and targets to a position that is already open.
+function Broker.protect(a, d)
+    local pos = a.positions[d.symbol]
+    if not pos then return nil, 'No open position' end
+    local s, side = market(d.symbol), pos.qty > 0 and 'buy' or 'sell'
+    local sl, err = readStop(s, d.sl, side, mark(s))
+    if err then return nil, err end
+    local tps
+    tps, err = readTargets(s, d.tps, side, mark(s))
+    if err then return nil, err end
     for _, o in pairs(a.orders) do
-        if not sym or o.sym == sym then Broker.Cancel(a, o, 'cancelled', 'Flatten') end
+        if o.sym == d.symbol and o.role then Broker.finish(a, o, 'cancelled', 'Replaced', true) end
     end
-    local closed, err = 0, nil
-    for psym, p in pairs(a.positions) do
-        if not sym or psym == sym then
-            local s = Market.by[psym]
-            local ok, why = Broker.Tradable(s, 'market')
-            if ok or force then
-                local side = p.qty > 0 and 'sell' or 'buy'
-                local qty = math.abs(p.qty)
-                local o = newOrder(a, { sym = psym, side = side, type = 'market', qty = qty, reduce = true })
-                Broker.Fill(a, o, ok and marketPrice(s, side, qty) or s.price)
-                closed = closed + 1
-            else
-                err = why
-            end
+    if not sl and not tps then return true end
+    local unit = {}
+    Broker.nextOrderId = Broker.nextOrderId + 1
+    local parent = { id = Broker.nextOrderId, sym = d.symbol, side = side, filled = abs(pos.qty), sl = sl, tps = tps }
+    syncBracket(a, parent, abs(pos.qty), unit)
+    Database.commit(unit)
+    touch(a)
+    return true
+end
+
+function Broker.cancelAll(a, symbol, keepExits)
+    local count = 0
+    for _, o in pairs(a.orders) do
+        if (not symbol or o.sym == symbol) and not (keepExits and o.role) then
+            Broker.finish(a, o, 'cancelled', 'Cancelled', true)
+            count = count + 1
         end
     end
-    return closed, err
+    return count
 end
 
-function Broker.Reset(a)
-    for _, o in pairs(a.orders) do Broker.Cancel(a, o, 'cancelled', 'Account reset') end
-    a.positions = {}
-    DB.ClearPositions(a.id)
-    a.cash, a.realized, a.fees, a.trades = Config.Practice.startingCash, 0, 0, 0
-    a.dayStart, a.dayKey, a.resetAt = a.cash, Market.dayKey, os.time()
-    DB.SaveAccount(a)
-    DB.InsertLedger(a.id, 'reset', a.cash)
-    Broker.MarkDirty(a)
+local function marketOrder(a, symbol, side, qty, role)
+    local o = newOrder(a, { sym = symbol, side = side, type = 'market', qty = qty, role = role, tif = 'gtc' })
+    track(o)
+    process(a, market(symbol), o, true)
+    if o.status == 'working' then Database.commit({ Database.orderStatement(o) }) end
+    return o
 end
 
-function Broker.OnRollover()
+function Broker.reduce(a, symbol, fraction)
+    local pos = a.positions[symbol]
+    if not pos then return nil, 'No open position' end
+    local s = market(symbol)
+    local trading, why = MarketEngine.isTrading(s)
+    if not trading then return nil, why end
+    local qty = fraction >= 1 and abs(pos.qty) or max(s.inst.qtyStep, floorTo(abs(pos.qty) * fraction, s.inst.qtyStep))
+    return marketOrder(a, symbol, pos.qty > 0 and 'sell' or 'buy', min(qty, abs(pos.qty)), 'exit')
+end
+
+function Broker.flatten(a, symbol)
+    local closed, problem = 0, nil
+    Broker.cancelAll(a, symbol)
+    local symbols = {}
+    for sym in pairs(a.positions) do if not symbol or sym == symbol then symbols[#symbols + 1] = sym end end
+    for _, sym in ipairs(symbols) do
+        local ok, err = Broker.reduce(a, sym, 1)
+        if ok then closed = closed + 1 else problem = err end
+    end
+    return closed, problem
+end
+
+function Broker.reverse(a, symbol)
+    local pos = a.positions[symbol]
+    if not pos then return nil, 'No open position' end
+    if a.kind == 'cash' and pos.qty > 0 then return nil, 'Short selling needs a margin account' end
+    local blocked = entryBlock(a, os.time())
+    if blocked then return nil, blocked end
+    local s, qty = market(symbol), abs(pos.qty)
+    local trading, why = MarketEngine.isTrading(s)
+    if not trading then return nil, why end
+    local side = pos.qty > 0 and 'sell' or 'buy'
+    local err = guardrails(a, s, -pos.qty, mark(s), nil)
+    if err and (a.meta.risk or {}).maxRisk then return nil, err end
+    Broker.cancelAll(a, symbol)
+    return marketOrder(a, symbol, side, qty * 2, nil)
+end
+
+-- Player limit orders shown in the depth ladder: price -> size.
+function Broker.restingAt(symbol)
+    local out = {}
+    for _, o in pairs(Broker.working[symbol] or {}) do
+        if o.type == 'limit' or (o.type == 'stop_limit' and o.triggered) then out[o.limit] = (out[o.limit] or 0) + remaining(o) end
+    end
+    return out
+end
+
+-- ── evaluations ─────────────────────────────────────────────────
+
+local function failEvaluation(a, reason)
+    Broker.flatten(a)
+    a.status, a.meta.failReason = 'failed', reason
+    Database.commit({ Database.accountStatement(a) })
+    send(a.owner, 'trading:notice', { kind = 'error', title = a.meta.funded and 'Funded account closed' or 'Challenge failed', text = reason })
+    touch(a)
+end
+
+local function checkEvaluation(a, equity)
+    local plan = planOf(a)
+    if not plan or a.status == 'failed' then return end
+    if equity > a.peak then a.peak = equity end
+    local view = evaluationView(a)
+    if equity <= view.dailyFloor then return failEvaluation(a, 'Daily drawdown limit reached') end
+    if equity <= view.floor then return failEvaluation(a, 'Trailing drawdown limit reached') end
+    if a.meta.funded or next(a.positions) or next(a.orders) then return end
+    local profit = a.balance - a.startBalance
+    if profit < plan.target or view.days < plan.minDays or view.bestDay > profit * plan.consistency then return end
+    a.meta.funded, a.meta.days = true, {}
+    a.balance, a.peak, a.dayStart = a.startBalance, a.startBalance, a.startBalance
+    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'passed', 0, plan.label) })
+    send(a.owner, 'trading:notice', { kind = 'success', title = 'Challenge passed', text = ('You now trade a funded %s account with a %d%% profit split.'):format(plan.label, floor(plan.split * 100)) })
+    touch(a)
+end
+
+function Broker.startEvaluation(owner, src, planId)
+    local plan
+    for _, p in ipairs(Config.Evaluations) do if p.id == planId then plan = p end end
+    if not plan then return nil, 'Unknown challenge' end
+    for _, a in pairs(Broker.byOwner[owner]) do
+        if a.kind == 'evaluation' and a.status == 'active' then return nil, 'You already have an active challenge' end
+    end
+    if not Bridge.removeMoney(src, Config.Bank.account, plan.fee, 'Trading challenge fee') then return nil, 'You cannot afford the entry fee' end
+    local a = Broker.openAccount(owner, 'evaluation', plan.size, { plan = plan.id, days = {} })
+    if not a then
+        Bridge.addMoney(src, Config.Bank.account, plan.fee, 'Trading challenge refund')
+        return nil, 'Could not open the account'
+    end
+    return a
+end
+
+function Broker.payout(a, src)
+    local plan = planOf(a)
+    if not plan or not a.meta.funded or a.status ~= 'active' then return nil, 'Only funded accounts can request payouts' end
+    if next(a.positions) or next(a.orders) then return nil, 'Close your positions and orders first' end
+    local profit = floor(a.balance - a.startBalance)
+    if profit < Config.EvaluationMinPayout then return nil, ('You need at least $%d in profit'):format(Config.EvaluationMinPayout) end
+    local view = evaluationView(a)
+    if view.bestDay > profit * plan.consistency and view.days > 1 then return nil, 'Your best day is too large a share of your profit' end
+    local paid = floor(profit * plan.split)
+    a.balance, a.peak, a.dayStart, a.meta.days = a.balance - profit, a.startBalance, a.startBalance, {}
+    a.meta.paid = (a.meta.paid or 0) + paid
+    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'payout', -paid, plan.label) })
+    Bridge.addMoney(src, Config.Bank.account, paid, 'Trading payout')
+    touch(a)
+    return paid
+end
+
+-- ── cash movement ───────────────────────────────────────────────
+
+function Broker.deposit(a, src, amount)
+    if a.kind ~= 'cash' and a.kind ~= 'margin' then return nil, 'This account cannot be funded from your bank' end
+    amount = floor(positive(amount) or 0)
+    if amount < Config.Bank.minDeposit then return nil, ('The minimum deposit is $%d'):format(Config.Bank.minDeposit) end
+    if amount > Config.Bank.maxDeposit then return nil, 'Above the maximum deposit' end
+    if not Bridge.removeMoney(src, Config.Bank.account, amount, 'Brokerage deposit') then return nil, 'Not enough money in your bank' end
+    a.balance, a.dayStart, a.startBalance = a.balance + amount, a.dayStart + amount, a.startBalance + amount
+    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'deposit', amount) })
+    touch(a)
+    return amount
+end
+
+function Broker.withdraw(a, src, amount)
+    if a.kind ~= 'cash' and a.kind ~= 'margin' then return nil, 'This account cannot be withdrawn from' end
+    amount = floor(positive(amount) or 0)
+    if amount <= 0 then return nil, 'Enter an amount' end
+    if amount > Broker.withdrawable(a) then return nil, 'Above your withdrawable cash' end
+    a.balance, a.dayStart, a.startBalance = a.balance - amount, a.dayStart - amount, a.startBalance - amount
+    if not Bridge.addMoney(src, Config.Bank.account, amount, 'Brokerage withdrawal') then
+        a.balance, a.dayStart, a.startBalance = a.balance + amount, a.dayStart + amount, a.startBalance + amount
+        return nil, 'Your bank rejected the transfer'
+    end
+    Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'withdraw', -amount) })
+    touch(a)
+    return amount
+end
+
+function Broker.resetPaper(a)
+    if a.kind ~= 'paper' then return nil, 'Only the paper account can be reset' end
+    local wait = (a.meta.resetAt or 0) + Config.Accounts.paper.resetCooldown * 60 - os.time()
+    if wait > 0 then return nil, ('Reset available in %d min'):format(math.ceil(wait / 60)) end
+    Broker.cancelAll(a)
+    local unit = {}
+    for symbol in pairs(a.positions) do unit[#unit + 1] = Database.positionStatement(a.id, symbol, nil) end
+    local start = Config.Accounts.paper.startingBalance
+    a.positions, a.balance, a.startBalance, a.realized, a.fees, a.trades = {}, start, start, 0, 0, 0
+    a.dayStart, a.peak, a.marginCallAt = start, start, nil
+    a.meta = { risk = a.meta.risk, resetAt = os.time() }
+    unit[#unit + 1] = Database.accountStatement(a)
+    unit[#unit + 1] = Database.ledgerStatement(a.id, 'reset', start)
+    Database.commit(unit)
+    touch(a)
+    return true
+end
+
+-- ── margin calls ────────────────────────────────────────────────
+
+local function liquidate(a, s, why)
+    local symbol = s.sym
+    for _, o in pairs(a.orders) do if o.sym == symbol then Broker.finish(a, o, 'cancelled', 'Liquidation', true) end end
+    Broker.reduce(a, symbol, 1)
+    send(a.owner, 'trading:margin', { account = a.id, stage = 'liquidated', sym = symbol, reason = why })
+    notifyAway(a.owner, 'Position liquidated', ('%s was closed: %s'):format(symbol, why))
+end
+
+-- Closes the worst position first and stops as soon as the account is healthy again.
+function Broker.liquidateUntilHealthy(a, why)
+    Broker.cancelAll(a)
+    for _ = 1, 50 do
+        local maintenance = Broker.maintenance(a)
+        if maintenance <= 0 or Broker.equity(a) >= maintenance then break end
+        local worst, worstPnl
+        for symbol, pos in pairs(a.positions) do
+            local s = market(symbol)
+            local pnl = TradeMath.pnl(s.inst, pos.avg, mark(s), pos.qty)
+            if MarketEngine.isTrading(s) and (not worst or pnl < worstPnl) then worst, worstPnl = s, pnl end
+        end
+        if not worst then break end   -- everything left is halted or closed
+        local before = a.positions[worst.sym].qty
+        liquidate(a, worst, why)
+        local pos = a.positions[worst.sym]
+        if pos and pos.qty == before then break end
+    end
+end
+
+local function checkMargin(a, equity, now)
+    local maintenance = Broker.maintenance(a)
+    if maintenance <= 0 or equity >= maintenance then
+        if a.marginCallAt then
+            a.marginCallAt = nil
+            touch(a)
+        end
+        return
+    end
+    if equity < maintenance * MARGIN.instantRatio then
+        a.marginCallAt = nil
+        return Broker.liquidateUntilHealthy(a, 'equity fell far below maintenance')
+    end
+    if not a.marginCallAt then
+        a.marginCallAt = now + MARGIN.callSeconds
+        send(a.owner, 'trading:margin', { account = a.id, stage = 'call', at = a.marginCallAt, need = cents(maintenance - equity) })
+        notifyAway(a.owner, 'Margin call', ('Add $%.0f or reduce within %d seconds'):format(maintenance - equity, MARGIN.callSeconds))
+        touch(a)
+    elseif now >= a.marginCallAt then
+        a.marginCallAt = nil
+        Broker.liquidateUntilHealthy(a, 'margin call expired')
+        touch(a)
+    end
+end
+
+-- ── clock-driven work ───────────────────────────────────────────
+
+function Broker.chargeFunding(s, rate)
+    if rate == 0 then return end
+    for _, a in pairs(Broker.accounts) do
+        local pos = a.positions[s.sym]
+        if pos then
+            local cost = cents((pos.qty > 0 and 1 or -1) * notional(s.inst, pos.qty, mark(s)) * rate)
+            a.balance, a.fees, pos.trade.fees = a.balance - cost, a.fees + cost, pos.trade.fees + cost
+            Database.commit({ Database.accountStatement(a), Database.ledgerStatement(a.id, 'funding', -cost, s.sym) })
+            touch(a)
+        end
+    end
+end
+
+function Broker.onRollover()
+    local swap = Config.Market.swapAnnual
     for _, a in pairs(Broker.accounts) do
         for _, o in pairs(a.orders) do
-            if o.tif == 'day' then Broker.Cancel(a, o, 'expired', 'Day order expired') end
+            if o.tif == 'day' and not o.role then Broker.finish(a, o, 'expired', 'Day order expired', true) end
         end
-        Broker.TouchDay(a)
-        Broker.MarkDirty(a)
+        for symbol, pos in pairs(a.positions) do
+            local s = market(symbol)
+            if s.classId == 'fx' then
+                local cost = cents(notional(s.inst, pos.qty, mark(s)) * (swap[symbol] or swap.default) / 365)
+                a.balance, a.fees, pos.trade.fees = a.balance - cost, a.fees + cost, pos.trade.fees + cost
+                Database.commit({ Database.ledgerStatement(a.id, 'swap', -cost, symbol) })
+            end
+        end
+        touchDay(a)
+        touch(a)
     end
 end
 
-function Broker.Tick(now)
-    for sym, set in pairs(Broker.bySym) do
-        local s = Market.by[sym]
-        if s and next(set) then
-            local ids = {}
-            for id in pairs(set) do ids[#ids + 1] = id end
+local function trackExtremes(a)
+    for symbol, pos in pairs(a.positions) do
+        local s, trade = market(symbol), pos.trade
+        local pnl = trade.realized + TradeMath.pnl(s.inst, pos.avg, mark(s), pos.qty)
+        if pnl > trade.mfe then trade.mfe = cents(pnl) elseif pnl < trade.mae then trade.mae = cents(pnl) end
+    end
+end
+
+function Broker.tick(now)
+    for symbol, orders in pairs(Broker.working) do
+        if next(orders) then
+            local s, ids = market(symbol), {}
+            for id in pairs(orders) do ids[#ids + 1] = id end
             table.sort(ids)
             for _, id in ipairs(ids) do
-                local o = Broker.orders[id]
-                local a = o and Broker.accounts[o.acc]
-                if a then evaluate(a, o, s, now) end
+                local o = orders[id]
+                if o and o.status == 'working' then process(Broker.accounts[o.accountId], s, o, false) end
             end
         end
     end
 
     for _, a in pairs(Broker.accounts) do
         if next(a.positions) then
-            local ex = Broker.Exposure(a)
-            if ex > 0 and Broker.Equity(a) < ex * T.maintenance then
-                Broker.Flatten(a, nil, true)
-                notify(a.owner, 'nz_trading:client:margin', { acc = a.type })
+            trackExtremes(a)
+            local equity = Broker.equity(a)
+            checkMargin(a, equity, now)
+            local risk = a.meta.risk
+            if risk and risk.maxDailyLoss and a.meta.lockedDay ~= MarketEngine.dayKey and equity - a.dayStart <= -risk.maxDailyLoss then
+                a.meta.lockedDay = MarketEngine.dayKey
+                Broker.flatten(a)
+                Database.commit({ Database.accountStatement(a) })
+                send(a.owner, 'trading:notice', { kind = 'warning', title = 'Daily loss limit reached', text = 'Your positions were closed. New entries unlock next session.' })
             end
         end
-    end
-
-    Alerts.Check()
-    Broker.Flush()
-end
-
--- ── price alerts ────────────────────────────────────────────────
-
-local function addAlert(owner, id, sym, cond, price)
-    local al = { id = id, owner = owner, sym = sym, cond = cond, price = price }
-    Alerts.byOwner[owner] = Alerts.byOwner[owner] or {}
-    Alerts.byOwner[owner][id] = al
-    Alerts.bySym[sym] = Alerts.bySym[sym] or {}
-    Alerts.bySym[sym][id] = al
-end
-
-local function dropAlert(al)
-    if Alerts.byOwner[al.owner] then Alerts.byOwner[al.owner][al.id] = nil end
-    if Alerts.bySym[al.sym] then Alerts.bySym[al.sym][al.id] = nil end
-end
-
-function Alerts.Load(owner)
-    if Alerts.byOwner[owner] then return end
-    Alerts.byOwner[owner] = {}
-    for _, r in ipairs(DB.GetAlerts(owner)) do
-        if Market.by[r.symbol] then addAlert(owner, r.id, r.symbol, r.cond, tonumber(r.price)) end
-    end
-end
-
-function Alerts.Unload(owner)
-    for _, al in pairs(Alerts.byOwner[owner] or {}) do dropAlert(al) end
-    Alerts.byOwner[owner] = nil
-end
-
-function Alerts.List(owner)
-    local out = {}
-    for _, al in pairs(Alerts.byOwner[owner] or {}) do
-        out[#out + 1] = { id = al.id, sym = al.sym, cond = al.cond, price = al.price }
-    end
-    table.sort(out, function(x, y) return x.id < y.id end)
-    return out
-end
-
-function Alerts.Add(owner, sym, cond, price)
-    local n = 0
-    for _ in pairs(Alerts.byOwner[owner] or {}) do n = n + 1 end
-    if n >= Config.MaxAlerts then return nil, 'Alert limit reached' end
-    local id = DB.InsertAlert(owner, sym, cond, price)
-    if not id then return nil, 'Could not save alert' end
-    addAlert(owner, id, sym, cond, price)
-    return id
-end
-
-function Alerts.Remove(owner, id)
-    local al = Alerts.byOwner[owner] and Alerts.byOwner[owner][id]
-    if not al then return false end
-    dropAlert(al)
-    DB.DeleteAlert(id)
-    return true
-end
-
-function Alerts.Check()
-    for sym, set in pairs(Alerts.bySym) do
-        local s = Market.by[sym]
-        if s and next(set) then
-            for id, al in pairs(set) do
-                if (al.cond == 'above' and s.price >= al.price) or (al.cond == 'below' and s.price <= al.price) then
-                    dropAlert(al)
-                    DB.DeleteAlert(id)
-                    notify(al.owner, 'nz_trading:client:alert', { id = id, sym = sym, cond = al.cond, price = al.price, last = s.price })
-                end
-            end
-        end
+        if a.kind == 'evaluation' then checkEvaluation(a, Broker.equity(a)) end
     end
 end
