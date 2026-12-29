@@ -1,4 +1,4 @@
-# `nayzeee-moneywash` 2.1
+# `nayzeee-moneywash` 2.2
 
 Money laundering for FiveM in two parts:
 
@@ -47,6 +47,10 @@ Skills, detergent and clean bills raise the yield up to 98%. Heat above 55 °C, 
 - **Wear:** below 20% a machine refuses to start. A repair takes a parts kit and eleven steps by hand: +35%, +45% with a maintenance bench.
 - **Noise:** above 66 dB somebody outside may call the police. Baffles and mufflers help. The purge clears heat and evidence and destroys 35% of the dirty cash.
 - **Police** can force the door and seize dirty cash. The door camera warns the crew.
+
+### The laptop
+
+*Use laptop* glides the camera onto the screen. The idle laptop already shows the desktop with live numbers, so the page opens exactly where the picture was. Every page is an app: desktop icons, taskbar and alerts lead to them, *Close* goes back to the desktop, the power button or `Esc` leaves the laptop. *Help* explains each app, and *Getting started* on the desktop shows the next step of the tutorial. The ledger item opens the same desktop read-only.
 
 ### The cash counter
 
@@ -97,6 +101,10 @@ All cash is shown with props that are already in GTA V. The names are in `shared
 **New server callback:** `nzmw:ops` (one entry point; the requests behind it are in `server/ops/`). **New client events:** `nzmw:ops:doors`, `nzmw:ops:world`, `nzmw:ops:view`, `nzmw:ops:out`, `nzmw:ops:use`, `nzmw:ops:dock`, `nzmw:ops:closed`. `nayzeee-moneywash:interior` fires on this client when somebody goes in (true) or out (false).
 
 **New tables:** `nzmw_ops`, `nzmw_crates`, `nzmw_bricks`.
+
+## What version 2.2 changed
+
+**Changed:** `web/{ops.js,index.html,screen.html,style.css,mock.js}`, `client/ops/{laptop,world}.lua`, `client/nui.lua` (sends the tutorial steps with the catalogue), `shared/catalog.lua` (one tutorial title). **Added:** `web/desktop.js`, JetBrains Mono in `web/fonts` (Open Font License). No new callbacks or events, every page keeps its buttons.
 
 ## What version 2.1 changed
 

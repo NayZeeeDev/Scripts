@@ -12,7 +12,8 @@ local function open(kind, data)
 end
 Laptop.Show = open
 
---- Straight in front of the screen, exactly as close as the window of the page is tall
+--- Straight in front of the screen, as close as the desktop of the page is large: the page then sits exactly on the
+--- glass, and the idle picture (web/screen.html) shows the same desktop until it appears
 local function sit(ms)
     local ent = World.LaptopEntity()
     if not ent then return false end
@@ -29,9 +30,9 @@ function Laptop.Open(computer)
     local d = Site.Try('open', { computer = computer })
     if not d then return end
     Site.open = 'laptop' -- nothing else may start during the glide
-    if not computer and sit(800) then
+    if not computer and sit(900) then
         Site.Anim('anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle')
-        Wait(560)
+        Wait(620)
         if Site.open ~= 'laptop' then return end
         SetEntityAlpha(PlayerPedId(), 0, false) -- the camera is where the head is
         d.seated = true
@@ -81,7 +82,7 @@ function Laptop.Close(quiet)
     if was == 'laptop' or was == 'ledger' then
         ResetEntityAlpha(PlayerPedId())
         StopAnimTask(PlayerPedId(), 'anim@heists@prison_heiststation@cop_reactions', 'cop_b_idle', 2.0)
-        Site.CameraOff(quiet and 0 or 600)
+        Site.CameraOff(quiet and 0 or 700)
         if not quiet then CreateThread(function() Site.Call('close') end) end
     end
 end

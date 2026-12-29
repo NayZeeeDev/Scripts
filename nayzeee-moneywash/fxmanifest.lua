@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nayzeee-moneywash'
 author 'nayzeee'
-version '2.1.0'
+version '2.2.0'
 description 'Money laundering: private facilities with washers, power, heat and crew, plus the street pipeline'
 
 shared_scripts {

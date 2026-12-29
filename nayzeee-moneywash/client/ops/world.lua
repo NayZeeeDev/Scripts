@@ -18,7 +18,7 @@ local function offset(e, v) return GetOffsetFromEntityInWorldCoords(e, v[1] + 0.
 local function screen(on)
     local L = C.Laptop
     if on and not dui then
-        dui = CreateDui(('nui://%s/web/screen.html'):format(NZ.Resource), 1024, 640)
+        dui = CreateDui(('nui://%s/web/screen.html'):format(NZ.Resource), 1440, 864)
         local txd = CreateRuntimeTxd('nzmw_live')
         CreateRuntimeTextureFromDuiHandle(txd, 'laptop', GetDuiHandle(dui))
         AddReplaceTexture(L.txd, L.txn, 'nzmw_live', 'laptop')
@@ -30,9 +30,10 @@ local function screen(on)
 end
 local function screenState(w)
     if not dui then return end
-    local run, all = 0, 0
-    for _, e in ipairs(w.equip) do if C.Items[e.item].cat == 'washer' then all = all + 1 if e.running then run = run + 1 end end end
-    SendDuiMessage(dui, json.encode({ label = Site.inside and Site.inside.label, temp = w.temp, powered = w.powered, fill = w.fill, run = run, all = all }))
+    local run, all, ready = 0, 0, 0
+    for _, e in ipairs(w.equip) do if C.Items[e.item].cat == 'washer' then all = all + 1 if e.running then run = run + 1 elseif e.done then ready = ready + 1 end end end
+    local i = Site.inside
+    SendDuiMessage(dui, json.encode({ label = i and i.label, sub = i and Config.Shells[i.shell].label, temp = w.temp, powered = w.powered, fill = w.fill, run = run, all = all, ready = ready, draw = w.draw, supply = w.supply }))
 end
 
 ---------------------------------------------------------------------------------------------------

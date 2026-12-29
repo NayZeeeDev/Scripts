@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<!-- The picture on the laptop when nobody sits at it. Flat colours, no glow, so it stays readable from every angle. -->
-<html><head><meta charset="utf-8"><style>
-@font-face { font-family: 'Lexend'; font-weight: 100 900; src: url('fonts/lexend-latin.woff2') format('woff2'); }
-* { margin: 0; box-sizing: border-box; } body { width: 100vw; height: 100vh; background: #07080A; color: #F4F6F8; font-family: 'Lexend'; font-variant-numeric: tabular-nums; padding: 6vh 5vw; display: flex; flex-direction: column; justify-content: space-between; }
-h1 { font-size: 7vh; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; display: flex; align-items: center; gap: 2vw; } h1::before { content: ''; width: 3.4vh; height: 3.4vh; background: #08afa2; border-radius: .6vh; }
-.g { display: grid; grid-template-columns: 1fr 1fr; gap: 3vh 2vw; } .g div { background: #16161b; border: 1px solid #2b2b31; border-radius: 1vh; padding: 3.4vh 2.2vw; } small { display: block; font-size: 3.4vh; color: #9a9ba1; } b { font-size: 9vh; font-weight: 700; line-height: 1.2; } p { font-size: 3.8vh; color: #9a9ba1; }
-</style></head><body><h1 id="n">Facility</h1><div class="g"><div><small>Washers running</small><b id="r">0 / 0</b></div><div><small>Temperature</small><b id="t">22.0 °C</b></div><div><small>Storage used</small><b id="s">0%</b></div><div><small>Power</small><b id="p">Stable</b></div></div><p>Sit down to sign in</p>
+<!-- The picture on the laptop when nobody sits at it: the same desktop the page opens with. Drawn at the shape of the glass (1620 x 972 units). -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="fontawesome.min.css"><link rel="stylesheet" href="style.css"><style>:root { --u: calc(100vw / 1620); } body { background: #090b0d; } .os { animation: none; border-radius: 0; }</style></head>
+<body><div id="os" class="os"></div><script src="desktop.js"></script>
 <script>
-addEventListener('message', (e) => { let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } } if (!d || d.temp == null) return; const s = (k, v) => { document.getElementById(k).textContent = v; }; s('n', d.label || 'Facility'); s('r', d.run + ' / ' + d.all); s('t', Number(d.temp).toFixed(1) + ' °C'); s('s', Math.round(d.fill * 100) + '%'); s('p', d.powered ? 'Stable' : 'Tripped'); document.getElementById('p').style.color = d.powered ? '#3dd68c' : '#f0b43c'; });
+let d = { label: 'Facility', sub: '', run: 0, all: 0, temp: 22, powered: true, fill: 0, draw: 0, supply: 0, ready: 0 };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const draw = () => {
+  const badges = { production: d.powered ? d.ready || 0 : '!' };
+  document.getElementById('os').innerHTML = desktopHtml({ badges, gadgets: clockGadget(esc(d.label), esc(d.sub)) + `<div class="gad">${gadgetRow('Washers running', `${d.run} / ${d.all}`)}${gadgetRow('Power', d.powered ? `${d.draw} of ${d.supply} PU` : 'Tripped', d.powered ? '' : 'amber')}${gadgetRow('Room', Number(d.temp).toFixed(1) + ' °C', d.temp >= 55 ? 'amber' : '')}${gadgetRow('Storage used', Math.round(d.fill * 100) + '%')}</div>` }) + taskbarHtml({ badges, page: '', tray: `<span class="tray">${deskIcon('bolt', d.powered ? 'mute' : 'amber')}<span class="n">${d.draw}/${d.supply} PU</span></span>` });
+};
+addEventListener('message', (e) => { let m = e.data; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (x) { return; } } if (!m || m.temp == null) return; d = Object.assign(d, m); draw(); });
+draw();
 </script></body></html>

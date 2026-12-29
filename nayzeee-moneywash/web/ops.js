@@ -7,11 +7,8 @@ ON.init = ((base) => (m) => { base(m); if (m.catalog) CAT = m.catalog; })(ON.ini
 
 let S = null; // { kind, v: data of the server, page, f: fields, cart, modal, busy }
 const PAGES = {
-  home: ['Home', 'house'], production: ['Production', 'soap'], storage: ['Storage', 'vault'], assets: ['Assets', 'boxes-stacked'], supply: ['Supply', 'cart-shopping'],
-  skills: ['Skills', 'diagram-project'], team: ['Team', 'users'], activity: ['Activity', 'clock-rotate-left'], facility: ['Facility', 'warehouse'],
   registry: ['Registry', 'table-list'], create: ['Create facility', 'plus'],
 };
-const GROUPS = [['Operations', ['home', 'production', 'storage', 'assets', 'supply']], ['Management', ['skills', 'team', 'activity', 'facility']]];
 
 /* ── small pieces ── */
 const chip = (text, tone = '', icon) => `<span class="chip ${tone}">${icon ? ic(icon) : ''}${text}</span>`;
@@ -282,16 +279,80 @@ W.door = () => {
     ${!d.sale && !d.role && !d.police ? '<p class="note">This door is locked.</p>' : ''}`;
 };
 
-/* ═══ frame ═══ */
+/* ═══ the laptop: desktop, windows, taskbar ═══ */
+/** What needs attention: [level, icon, text, page] */
+function alerts() {
+  const v = S.v, out = [], add = (l, i, t, p) => out.push([l, i, t, p]), used = v.dirtyTotal + v.clean, late = v.orders.filter((o) => o.ready <= nowS()).length;
+  if (!v.power.ok) add('bad', 'bolt', 'Power tripped, every washer is on hold', 'assets');
+  if (v.temp >= 55) add(v.temp >= 68 ? 'bad' : 'warn', 'temperature-high', `Room at ${v.temp.toFixed(1)} °C, the yield drops`, 'home');
+  if (v.flagged && nowS() - v.flagged < 1800) add('bad', 'shield-halved', 'Police know about this address', 'facility');
+  if (v.noise > CAT.rules.quiet) add('warn', 'volume-high', `${v.noise.toFixed(0)} dB, it can be heard outside`, 'facility');
+  for (const e of v.equip) { if (e.broken) add('bad', 'triangle-exclamation', `${e.name}: fault, repair it`, 'assets'); else if (e.cond < 20) add('warn', 'wrench', `${e.name}: ${e.cond}% condition, needs a repair`, 'assets'); else if (e.forecast != null && e.forecast <= 4 && !e.busy) add('info', 'wrench', `${e.name}: ${plural(e.forecast, 'cycle', 'cycles')} until it locks out`, 'assets'); }
+  for (const w of v.washers) if (w.batch && w.batch.done) add('info', 'soap', `${w.name}: empty the drum`, 'production');
+  if (v.trayTotal) add('info', 'money-bill-wave', `${money(v.trayTotal)} to count at the packing table`, 'storage');
+  if (v.room && used / v.room > 0.95) add('warn', 'vault', 'Storage is almost full', 'storage');
+  if (late) add('info', 'truck', `${plural(late, 'shipment waits', 'shipments wait')} at the dock`, 'orders');
+  if (v.contract && v.contract.due - nowS() < 1200) add('warn', 'clock', `${v.contract.label}: deadline is close`, 'storage');
+  if (v.motion.length && nowS() - v.motion[0].at < 300) add('info', 'video', `Movement at the door, ${ago(v.motion[0].at)}`, 'facility');
+  return out;
+}
+const LEVEL = { bad: 'red', warn: 'amber', info: 'mute' };
+const alertRow = (a) => `<button class="al" data-do="go" data-x="${a[3] === 'orders' ? 'supply' : a[3]}" data-y="${a[3] === 'orders' ? 'orders' : ''}">${deskIcon(a[1], LEVEL[a[0]])}<span>${esc(a[2])}</span></button>`;
+function badges() {
+  const v = S.v, bad = v.equip.some((e) => e.broken || e.cond < 20);
+  return { production: v.power.ok ? v.washers.filter((w) => w.batch && w.batch.done).length : '!', assets: bad ? '!' : 0, supply: v.orders.length, storage: v.contract ? 1 : 0, home: v.temp >= 55 ? '!' : 0, facility: v.noise > CAT.rules.quiet || (v.flagged && nowS() - v.flagged < 1800) ? '!' : 0 };
+}
+const STEP_APP = { supply: 'supply', fund: 'supply', order: 'supply', collect: 'supply', deposit: 'storage', wash: 'production', payout: 'storage' };
+const appOf = (id) => APPS.find((a) => a[0] === id);
+/** Getting started: what is done, the step that is on, what comes next */
+function guideGadget() {
+  const n = S.v.guide, all = CAT.guide || [];
+  if (!n || !all.length || S.v.readOnly) return '';
+  const from = clamp(n - 2, 0, Math.max(0, all.length - 4));
+  return `<div class="gad start"><div class="row-b"><span class="lab">Getting started</span><b class="n teal-t">${n - 1} of ${all.length}</b></div>${all.slice(from, from + 4).map((x, i) => { const k = from + i + 1, go = STEP_APP[x.id]; return k === n ? `<div class="gstep on"><i>${k}</i><div><b>${esc(x.title)}</b><span>${esc(x.text)}</span>${go ? `<button class="btn sm pri" data-do="go" data-x="${go}" data-y="${x.id === 'collect' ? 'orders' : ''}">Open ${appOf(go)[1]}</button>` : ''}</div></div>` : `<div class="gstep ${k < n ? 'done' : ''}"><i>${k < n ? ic('check') : k}</i><b>${esc(x.title)}</b></div>`; }).join('')}</div>`;
+}
+const roleName = () => (CAT.roles[S.v.me.role] || { label: S.v.me.role === 'owner' ? 'Owner' : 'Guest' }).label;
+function desk() {
+  const v = S.v, A = alerts(), run = v.washers.filter((w) => w.batch && !w.batch.done).length, used = v.dirtyTotal + v.clean, guide = guideGadget();
+  return desktopHtml({ badges: badges(), gadgets: `${guide}${clockGadget(esc(v.label), `Tier ${v.tier}, ${esc(v.shellLabel)}`)}
+    <div class="gad">${gadgetRow('Washers running', `${run} / ${v.washers.length}`)}${gadgetRow('Power', v.power.ok ? `${v.power.draw} of ${v.power.supply} PU` : 'Tripped', v.power.ok ? '' : 'amber')}${gadgetRow('Room', `${v.temp.toFixed(1)} °C`, v.temp >= 55 ? 'amber' : '')}${gadgetRow('Storage used', pct(v.room ? used / v.room : 0))}${gadgetRow('Wallet', money(v.wallet), 'teal-t')}</div>
+    <div class="gad list"><span class="lab">Alerts</span>${A.length ? A.slice(0, guide ? 3 : 7).map(alertRow).join('') : `<div class="al flat">${deskIcon('circle-check', 'teal-t')}<span>Everything is running as it should</span></div>`}</div>
+    ${guide ? '' : `<div class="gad me"><span class="av">${initials(v.me.name)}</span><div><b>${esc(v.me.name)}</b><small>${esc(roleName())}</small></div>${v.readOnly ? chip('Read-only', 'warn', 'lock') : `<small class="fw">${esc((v.framework || '').toUpperCase())}</small>`}</div>`}` });
+}
+function task() {
+  const v = S.v, A = alerts(), hot = A.some((a) => a[0] === 'bad');
+  return taskbarHtml({ badges: badges(), page: S.page, tray: `<button class="tray" data-do="go" data-x="assets" data-tip="Power in use">${deskIcon('bolt', v.power.ok ? 'mute' : 'red')}<span class="n">${v.power.draw}/${v.power.supply} PU</span></button>
+    <button class="tray" data-do="go" data-x="supply" data-tip="Facility wallet">${deskIcon('wallet', 'mute')}<span class="n">${money(v.wallet)}</span></button>
+    <button class="tray" data-do="go" data-x="" data-tip="${A.length ? plural(A.length, 'alert', 'alerts') : 'No alerts'}">${deskIcon('bell', A.length ? (hot ? 'red' : 'amber') : 'mute')}${A.length ? `<span class="n">${A.length}</span>` : ''}</button>` });
+}
+
+/* what a page is for, what to do there, what the words mean */
+const HELP = {
+  home: ['The state of your facility on one page.', ['Keep the room below 55 °C and the power below its limit.', 'The table shows every washer, what is in it and how long it still runs.', 'Something red or yellow? The alerts on the desktop lead to the right page.'], [['PU', 'power units. Washers and coolers use them, generators make them'], ['Tier', 'the level of the facility. Raise it under Skills to unlock better machines']]],
+  production: ['Plan and watch the washing.', ['Money is loaded by hand: stand at a washer and open its controls.', 'Save a shift preset with a method, a load and a detergent.', 'With Queued Loads unlocked, add a preset to the queue and the next load starts by itself.', 'Connect a drum of detergent for a better yield.'], [['Yield', 'how much clean money comes out of the dirty money'], ['On hold', 'the power tripped. The cycle goes on when it is back']]],
+  storage: ['All the cash inside the facility.', ['Deposit dirty cash at a rack, cage or safe.', 'Wash it, count it at the packing table, then collect it here.', 'Contracts pay a fee on top: deliver clean cash before the deadline.'], [['Dyed and torn', 'bad notes. Screen them at the packing table'], ['Reputation', 'better contracts open up as it grows']]],
+  assets: ['Every machine you own.', ['Move puts you into the room and lets you place the machine again.', 'Store packs it into a crate.', 'The clock shows its history and when it needs a repair. Repairs are done at the machine with a parts kit.'], [['Condition', 'below 20% a machine refuses to start']]],
+  supply: ['Buy machines and supplies.', ['Put clean money into the facility wallet first.', 'Choose what you need and create a shipment.', 'When it is packed, collect it at the dock, or give the job to a runner under Orders.'], [['Wallet', 'pays for orders and upgrades of the facility'], ['Parts kit', 'one repair']]],
+  skills: ['Permanent upgrades.', ['Pick a branch, then the next tier.', 'Everything is paid from the wallet.', 'Raise Facility first, it unlocks stronger machines.'], []],
+  team: ['Decide who works here.', ['The player has to be close by. Type the server ID, choose a role and press Add to team.', 'The pen changes role and permissions of a member.'], [['Runner', 'may collect shipments at the dock']]],
+  activity: ['Who did what.', ['Filter for money or wash cycles.', 'The right side shows what came in and what went out.'], []],
+  facility: ['Security and the building itself.', ['Watch the door through the camera.', 'Keep noise below the limit, or somebody calls the police.', 'The purge removes heat and evidence at once, but destroys part of the dirty cash.'], [['Evidence', 'what police find when they get in. It fades with time']]],
+};
+let helpSeen = null;
+const seenHelp = () => { if (!helpSeen) { try { helpSeen = JSON.parse(localStorage.getItem('nzmw_help') || '{}'); } catch { helpSeen = {}; } } return helpSeen; };
+const markHelp = (k) => { seenHelp()[k] = 1; try { localStorage.setItem('nzmw_help', JSON.stringify(helpSeen)); } catch { /* storage is off */ } };
+const tipBar = (k) => (seenHelp()[k] || S.help ? '' : `<div class="tipbar">${deskIcon('lightbulb', 'teal-t')}<span class="grow">${HELP[k][0]}</span><button class="btn sm pri" data-do="help">Show me how</button><button class="btn sm" data-do="helpOk">Got it</button></div>`);
+const helpPane = (k) => `<aside class="helppane"><header><b>${appOf(k)[1]}</b><button class="btn sm" data-do="help">Close help</button></header><div class="scroll"><p>${HELP[k][0]}</p><span class="lab">What to do</span><ol>${HELP[k][1].map((x) => `<li>${x}</li>`).join('')}</ol>${HELP[k][2].length ? `<span class="lab">Words</span><dl>${HELP[k][2].map((w) => `<dt>${w[0]}</dt><dd>${w[1]}</dd>`).join('')}</dl>` : ''}</div></aside>`;
+
+function laptop() {
+  const v = S.v, a = S.page && appOf(S.page);
+  return `<div class="os">${desk()}${a ? `<section class="owin${S.pop ? ' pop' : ''}"><header class="o-head"><span class="ico">${ic(a[2])}</span><h1>${a[1]}</h1><div class="end"><span class="mute">${esc(v.label)}</span>${v.readOnly ? chip('Read-only', 'warn', 'lock') : ''}<button class="btn sm helpbtn${S.help ? ' on' : ''}" data-do="help">${ic('circle-question')}Help</button><button class="close" data-do="go" data-x="">Close</button></div></header>${tipBar(S.page)}<main class="page" id="page">${P[S.page]()}</main>${S.help ? helpPane(S.page) : ''}</section>` : ''}${task()}${modal()}</div>`;
+}
+
+/* ═══ frame of the registry ═══ */
 function side() {
-  const v = S.v;
   const nav = (id, extra) => `<button class="${S.page === id ? 'on' : ''}" data-do="go" data-x="${id}">${ic(PAGES[id][1])}<span>${PAGES[id][0]}</span>${extra || ''}</button>`;
-  if (S.kind === 'admin') return `<nav class="side"><div class="grp">Admin<em>2</em></div>${nav('registry', `<em>${v.list.length}</em>`)}${nav('create')}</nav>`;
-  const ready = v.washers.filter((w) => w.batch && w.batch.done).length, count = { production: ready, supply: v.orders.length };
-  return `<nav class="side"><div class="site"><b>${esc(v.label)}</b><small>${esc(v.shellLabel)}</small><div class="chips">${chip(`Tier ${v.tier}`)}${v.readOnly ? chip('Read-only', 'warn', 'lock') : ''}${chip(v.power.ok ? (v.washers.some((w) => w.batch && !w.batch.done) ? 'Running' : 'Idle') : 'No power', v.power.ok ? 'good' : 'warn')}</div></div>
-    ${GROUPS.map((g) => `<div class="grp">${g[0]}<em>${g[1].length}</em></div>${g[1].map((p) => nav(p, count[p] ? `<em class="hot">${count[p]}</em>` : '')).join('')}`).join('')}
-    <div class="feet"><div class="mini"><span>${ic('bolt')}${v.power.draw}/${v.power.supply} PU</span><span class="${tempTone(v.temp)}">${ic('temperature-half')}${v.temp.toFixed(1)}°C</span></div>
-    <div class="me"><span class="av">${initials(v.me.name)}</span><div><b>${esc(v.me.name)}</b><small>${esc((CAT.roles[v.me.role] || { label: v.me.role === 'owner' ? 'Owner' : 'Guest' }).label)}</small></div><small class="fw">${esc((v.framework || '').toUpperCase())}</small></div></div></nav>`;
+  return `<nav class="side"><div class="grp">Admin<em>2</em></div>${nav('registry', `<em>${S.v.list.length}</em>`)}${nav('create')}</nav>`;
 }
 function modal() {
   const m = S.modal;
@@ -302,17 +363,18 @@ function modal() {
 let lastHtml = '';
 function draw_ops() {
   if (!S) return;
-  const big = S.kind === 'laptop' || S.kind === 'ledger' || S.kind === 'admin';
+  const os = S.kind === 'laptop' || S.kind === 'ledger', big = os || S.kind === 'admin';
   const el = document.activeElement, focus = el && el.id && $ops.contains(el) ? [el.id, el.selectionStart, el.selectionEnd] : null;
   const scrolls = [...$ops.querySelectorAll('.scroll')].map((x) => x.scrollTop);
   const page = S.page, keep = S.drawn === page + (S.f.tab || '') + (S.f.cat || '');
   const html = S.away ? `<div class="cam"><div class="cam-top">${chip('Door camera', '', 'video')}<span>${new Date(nowS() * 1000).toLocaleTimeString()}</span></div>${btn('Back to the laptop', 'camOff', { cls: 'pri' })}</div>`
-    : big ? `<div class="win app"><header class="w-head"><span class="mark"></span><h1>${PAGES[page][0]}</h1>${S.v.version ? `<span class="ver">v${esc(S.v.version)}</span>` : ''}<button class="close" data-do="close">Close</button></header><div class="w-body">${side()}<main class="page" id="page">${P[page]()}</main></div>${modal()}</div>`
+    : os ? laptop() : big ? `<div class="win app"><header class="w-head"><span class="mark"></span><h1>${PAGES[page][0]}</h1>${S.v.version ? `<span class="ver">v${esc(S.v.version)}</span>` : ''}<button class="close" data-do="close">Close</button></header><div class="w-body">${side()}<main class="page" id="page">${P[page]()}</main></div>${modal()}</div>`
       : `<div class="win small"><header class="w-head"><span class="mark"></span><h1>${{ washer: 'Washer', storage: 'Storage', table: 'Packing', door: 'Facility' }[S.kind]}</h1><button class="close" data-do="close">Close</button></header><main class="page">${W[S.kind]()}</main>${modal()}</div>`;
   if (html === lastHtml && $ops.firstChild) return;
   lastHtml = html;
   $ops.innerHTML = html;
-  $ops.className = `on${big ? '' : ' aside'}${S.away ? ' away' : ''}`;
+  S.pop = false;
+  $ops.className = `on${os ? ' desk-on' : big ? '' : ' aside'}${S.away ? ' away' : ''}`;
   $ops.firstChild.classList.toggle('still', !!S.shown);
   S.shown = true;
   if (keep) [...$ops.querySelectorAll('.scroll')].forEach((x, i) => { if (scrolls[i]) x.scrollTop = scrolls[i]; });
@@ -323,8 +385,7 @@ function draw_ops() {
 ON.ops = (m) => {
   const v = m.data;
   syncClock(v.now);
-  const big = m.kind === 'laptop' || m.kind === 'ledger';
-  S = { kind: m.kind, v, page: m.kind === 'admin' ? (v.create ? 'create' : 'registry') : big ? 'home' : null, f: {}, cart: {} };
+  S = { kind: m.kind, v, page: m.kind === 'admin' ? (v.create ? 'create' : 'registry') : null, f: {}, cart: {} };
   if (m.kind === 'washer') { S.f.method = v.methods[0].id; S.f.load = String(clamp(Math.min(v.methods[0].max, v.input), v.min, v.methods[0].max)); }
   if (m.kind === 'storage') setMax();
   lastHtml = '';
@@ -357,7 +418,8 @@ const washerOf = (id) => S.v.washers.find((e) => e.id === Number(id));
 
 const DO = {
   close: () => { post('ops:close'); if (window.Mock) ON.opsClose(); },
-  go: (x, y) => { S.page = x; if (x === 'supply') { S.f.tab = 'equipment'; S.f.cat = y || 'all'; } if (x === 'skills' && y) S.f.skill = y; if (S.kind === 'laptop') post('ops:call', { name: 'page', args: { page: x } }); draw_ops(); },
+  go: (x, y) => { S.pop = !!x && S.page !== x; S.page = x || null; S.help = false; if (x === 'supply') { S.f.tab = y === 'orders' ? 'orders' : 'equipment'; S.f.cat = y && y !== 'orders' ? y : 'all'; } if (x === 'skills' && y) S.f.skill = y; if (S.kind === 'laptop' && x) post('ops:call', { name: 'page', args: { page: x } }); draw_ops(); },
+  help: () => { S.help = !S.help; markHelp(S.page); draw_ops(); }, helpOk: () => { markHelp(S.page); draw_ops(); },
   fill: (x, y) => { S.f[x] = String(y); draw_ops(); },
   mClose: () => { S.modal = null; draw_ops(); },
   mYes: async () => { const run = S.modal.run; S.modal = null; await run(); draw_ops(); },
@@ -448,5 +510,6 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (S.modal) return DO.mClose();
   if (S.away) return DO.camOff();
+  if (S.help) return DO.help();
   DO.close();
 });

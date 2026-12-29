@@ -17,7 +17,7 @@ local allowed = {
 
 function UI.init()
     local C = Catalog
-    SendNUIMessage({ action = 'init', theme = Config.UI, labels = Config.ItemLabels, catalog = { items = C.Items, order = C.Order, categories = C.Categories, supplies = C.Supplies, supplyOrder = C.SupplyOrder,
+    SendNUIMessage({ action = 'init', theme = Config.UI, labels = Config.ItemLabels, catalog = { guide = C.Guide, items = C.Items, order = C.Order, categories = C.Categories, supplies = C.Supplies, supplyOrder = C.SupplyOrder,
         methods = C.Methods, methodOrder = C.MethodOrder, skills = C.Skills, perms = C.Perms, roles = C.Roles, roleOrder = C.RoleOrder, rules = { quiet = Config.Ops.noise.quiet } } })
 end
 

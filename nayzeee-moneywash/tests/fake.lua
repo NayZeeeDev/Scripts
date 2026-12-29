@@ -53,7 +53,7 @@ vector3, vector4 = vec3, vec4
 os.time = function() return T.time end
 function GetGameTimer() return T.ms end
 function GetCurrentResourceName() return 'nayzeee-moneywash' end
-function GetResourceMetadata() return '2.1.0' end
+function GetResourceMetadata() return '2.2.0' end
 function GetResourceState(r) return (r == 'qb-core' or r == 'ox_inventory') and 'started' or 'missing' end
 function GetPlayers() local o = {} for id in pairs(T.players) do o[#o + 1] = tostring(id) end return o end
 function GetPlayerName(s) return T.players[s] and T.players[s].name end

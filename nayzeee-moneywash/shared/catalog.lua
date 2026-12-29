@@ -95,7 +95,7 @@ Catalog.RoleOrder = { 'manager', 'operator', 'technician', 'runner' }
 Catalog.Guide = {
     { id = 'laptop',   tag = 'Setup',  title = 'Place the laptop',      text = 'Use the laptop from your inventory and set it on the desk.' },
     { id = 'open',     tag = 'Setup',  title = 'Open the laptop',       text = 'Sit down at the desk and use the laptop.' },
-    { id = 'supply',   tag = 'Build',  title = 'Open Procurement',      text = 'Open Supply. The room starts without machines.' },
+    { id = 'supply',   tag = 'Build',  title = 'Open Supply',           text = 'Open the Supply app. The room starts without machines.' },
     { id = 'fund',     tag = 'Build',  title = 'Fund the wallet',       text = 'Move clean money into the facility wallet.' },
     { id = 'order',    tag = 'Build',  title = 'Create a shipment',     text = 'Order a washer, a generator, storage and a packing table.' },
     { id = 'collect',  tag = 'Build',  title = 'Collect the crates',    text = 'Drive to the dock once the order is packed.' },
