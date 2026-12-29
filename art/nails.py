@@ -7,6 +7,7 @@ Y is mirrored on the right hand, which client/nails.lua takes care of.
 
     nz_salon_set_<width><length><shape>_<colour>    polish, one model per colour
     nz_salon_art_<width><shape>_<design>            nail art, laid over a medium set
+    nz_salon_own_<set><nail><shape>                 a player's own design: medium length, four sets, nail 0-9
 """
 from kit import *
 WIDTH = {'t': .0074, 'm': .0058, 's': .0048}       # half widths: thumb, three middle fingers, little finger
@@ -48,4 +49,7 @@ def register(prop, PROPS):
         for k in range(5):
             for n, L in enumerate(LENGTH): prop(f'set_{w}{n + 1}{k + 1}', 12, None)(lambda hw=hw, L=L, k=k: plate('nail', hw, L, k))
             for d in DESIGNS: prop(f'art_{w}{k + 1}_{d}', 12, None)(lambda hw=hw, k=k, d=d: plate('art_' + d, hw, LENGTH[1], k, .00010, True))
+    for s in range(1, 5):
+        for i in range(10):
+            for k in range(5): prop(f'own_{s}{i}{k + 1}', 12, None)(lambda s=s, hw=WIDTH['tmmms'[i % 5]], k=k: plate(f'own{s}', hw, LENGTH[1], k))
     for n in set(PROPS) - known: PROPS[n].update(dict='nz_salon_tex_n', single=True)

@@ -51,6 +51,7 @@ server_scripts {
     'server/shift.lua',
     'server/service.lua',
     'server/bookings.lua',
+    'server/designs.lua',
     'server/kiosk.lua',
     'server/vacuum.lua',
     'server/main.lua',

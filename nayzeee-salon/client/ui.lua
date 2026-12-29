@@ -139,7 +139,7 @@ UI.on('ready', function()
     local function list(from) local out = {}; for i, v in ipairs(from) do out[i] = { name = v.name, hex = v.rgb and UI.hex(v.rgb), price = v.price, size = v.size } end; return out end
     return { catalog = {
         dyes = list(Config.Dyes), polishes = list(Config.Polishes), cuts = list(Config.Cuts), shapes = list(Config.Shapes), designs = list(Config.Designs),
-        plain = Config.Kiosk.plain, design = Config.Kiosk.design, dyePrice = Config.Stock.dyePrice, polishPrice = Config.Stock.polishPrice, maxOrder = Config.Stock.maxOrder,
+        plain = Config.Kiosk.plain, design = Config.Kiosk.design, custom = Config.Custom.enabled and Config.Custom.price or 0, pictureHosts = Config.Custom.pictureHosts, dyePrice = Config.Stock.dyePrice, polishPrice = Config.Stock.polishPrice, maxOrder = Config.Stock.maxOrder,
         commission = { Config.Staff.minPercent, Config.Staff.maxPercent }, noteLength = Config.Staff.noteLength, keys = Config.Keys,
     } }
 end)

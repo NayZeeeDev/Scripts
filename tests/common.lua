@@ -2,8 +2,12 @@
 function check(cond, what) if not cond then error('CHECK FAILED: ' .. what, 2) end print('ok  ' .. what) end
 function eq(a, b, what) if a ~= b then error(('CHECK FAILED: %s (got %s, wanted %s)'):format(what, tostring(a), tostring(b)), 2) end print('ok  ' .. what) end
 function untilTrue(fn, limit, what) if not Sim.untilTrue(fn, limit) then error(('TIMED OUT: %s. %s'):format(what, Sim.errors[1] or ''), 2) end end
+-- Custom nail sheets: the start of real files, which is all the server measures.
+SHEET = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAAAHgCAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+SHEET_JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAHgAyADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDJooorwT92CiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoo'
+SHEET_BIG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAATiAAAE4gCAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
 --- The nail models fixed to someone's fingers: how many, and one of them.
-function nailsOn(ped) local n, any = 0, nil; for _, e in pairs(Sim.ents) do if e.on and e.on.ped == ped and tostring(e.model):find('^nz_salon_[sa][er]t_') then n = n + 1; any = e end end return n, any end
+function nailsOn(ped) local n, any = 0, nil; for _, e in pairs(Sim.ents) do if e.on and e.on.ped == ped and tostring(e.model):find('^nz_salon_[sao][erw][tn]_') then n = n + 1; any = e end end return n, any end
 function idle(ms) Sim.untilTrue(function() return false end, ms) end
 
 function bankOf(src) return Sim.sql('scalar', 'SELECT bank FROM nzsalon_wallet WHERE identifier = ?', { 'license:' .. src }) end

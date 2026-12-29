@@ -127,6 +127,15 @@ admin('salonreset', function(src, args)
     reply(src, 'Stations are back to config/salons.lua.')
 end)
 
+admin('nailclear', function(src, args)
+    local target = tonumber(args[1])
+    local id = target and S.ids[target]
+    if not id then return reply(src, 'Use /nailclear <player id>.') end
+    S.saveLook(id, { nails = false })
+    Player(target).state:set('nzNails', nil, true)
+    reply(src, ('%s no longer has any nails on.'):format(S.names[target]))
+end)
+
 for _, cmd in ipairs({ 'salonsetup', 'salonexport', 'salonprops', 'salonattach', 'nailfit' }) do
     admin(cmd, function(src, args)
         if src == 0 then return print('[nayzeee-salon] Run this in game.') end

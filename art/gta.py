@@ -19,13 +19,14 @@ v3 = lambda v: f'x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}"'
 FLAT = ('nz_tint', 'nz_hair', 'nz_nail')   # one flat colour per variant, from the palette
 def shader_of(mat):
     if mat in FLAT: return 'spec', 'nz_palette'
+    if mat[:6] == 'nz_own': return 'spec', mat
     s = bpy.data.materials[mat]['shader'][:-4]
     return (s if s in SHADERS else 'emissive' if s.startswith('emissive') else s), mat
 
 def shader_xml(mat):
     s, tex = shader_of(mat); bucket, params, _ = SHADERS[s]; o = ''
     for n, d in params:
-        if mat == 'nz_nail': d = {'SpecSampler': '!nz_gloss_s', 'specularIntensityMult': (.75,), 'specularFalloffMult': (240,)}.get(n, d)      # wet-look polish
+        if mat == 'nz_nail' or mat[:6] == 'nz_own': d = {'SpecSampler': '!nz_gloss_s', 'specularIntensityMult': (.75,), 'specularFalloffMult': (240,)}.get(n, d)      # wet-look polish
         if isinstance(d, str): o += f'<Item name="{n}" type="Texture"><Name>{d[1:] if d[:1] == '!' else tex + d}</Name></Item>'
         else:
             if n == 'emissiveMultiplier': d = (GLOW.get(mat, 4),)

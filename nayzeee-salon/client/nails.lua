@@ -105,10 +105,12 @@ end
 -- thin one over it for nail art.
 local worn = {}   -- ped -> { key, n, want, objects = { nail -> { models } }, drawn }
 
-local function models(n, finger)
+local function models(n, i, slot)
+    local finger = (i - 1) % 5 + 1
     local _, shape = Logic.find(Config.Shapes, n.s)
     local _, colour = Logic.find(Config.Polishes, n.c)
     if not shape or not colour then return end
+    if slot then return ('nz_salon_own_%d%d%d'):format(slot, i - 1, shape) end
     local length, best = 2, 1e9
     if not n.d then for i, mm in ipairs(Config.Nails.lengths) do local off = math.abs(mm - (n.l or 17)); if off < best then length, best = i, off end end end   -- art comes in the medium length
     local size = SIZE[finger]
@@ -121,10 +123,62 @@ local function fix(o, ped, i)
     AttachEntityToEntity(o, ped, GetPedBoneIndex(ped, bone), x, s * y, z, s > 0 and 0.0 or 180.0, 0.0, -s * tilt, false, false, false, false, 2, true)
 end
 
+-- Designs people drew themselves -------------------------------------------------------
+-- Their models come in four sets, each with a texture of its own that is swapped for
+-- the picture of whoever is wearing that set.
+local DICT, SETS = 'nz_salon_tex_n', math.min(4, Config.Custom.shown)
+local slots, sheets, pictures, order = {}, nil, {}, {}
+
+--- Keep a picture we already have. Only the last few stay in memory.
+function Nails.know(id, image)
+    if not pictures[id] then
+        order[#order + 1] = id
+        if #order > 10 then pictures[table.remove(order, 1)] = nil end
+    end
+    pictures[id] = image
+end
+
+--- Swap our textures in. The dictionary stays loaded, so that the swap is never undone.
+local function prepare()
+    if sheets then return true end
+    RequestStreamedTextureDict(DICT, false)
+    local start = GetGameTimer()
+    while not HasStreamedTextureDictLoaded(DICT) do
+        if GetGameTimer() - start > 5000 then return false end
+        Wait(50)
+    end
+    if sheets then return true end
+    sheets = {}
+    local txd = CreateRuntimeTxd('nz_salon_own')
+    for i = 1, SETS do
+        sheets[i] = CreateRuntimeTexture(txd, 'sheet' .. i, 800, 480)
+        AddReplaceTexture(DICT, 'nz_own' .. i, 'nz_salon_own', 'sheet' .. i)
+    end
+    return true
+end
+
+local function freeSlot() for i = 1, SETS do if not slots[i] then return i end end end
+
+--- Claim a set for this person and put their picture on it. Without one they show plain polish.
+local function dress(ped, w)
+    local i = freeSlot()
+    if not i or not IsModelInCdimage(joaat('nz_salon_own_101')) then return end
+    slots[i], w.slot = ped, i
+    local id = w.n.own
+    if not pictures[id] then
+        local image = Call('nails:design', { id = id }, true)
+        if image then Nails.know(id, image) end
+    end
+    if worn[ped] ~= w then return end      -- taken off while it was on its way, which freed the set
+    if pictures[id] and prepare() and worn[ped] == w and SetRuntimeTextureImage(sheets[i], pictures[id]) then Wait(150); return end
+    if worn[ped] == w then slots[i], w.slot, w.failed = nil, nil, GetGameTimer() end
+end
+
 local function strip(ped)
     local w = worn[ped]
     if not w then return end
     worn[ped] = nil
+    if w.slot then slots[w.slot] = nil end
     for _, list in pairs(w.objects) do for _, o in ipairs(list) do DeleteEntity(o) end end
 end
 
@@ -145,21 +199,26 @@ end
 
 --- Put the first `count` nails of a set on someone. Safe to call as often as you like.
 function Nails.wear(ped, n, count)
-    local key = json.encode({ n.s, n.c, n.d or 0, n.l })
+    local key = json.encode({ n.s, n.c, n.d or 0, n.l, n.own or 0 })
     local w = worn[ped]
     if w and w.key ~= key then strip(ped); w = nil end
+    -- Showing plain polish because no set was free, and now one is.
+    if w and n.own and not w.busy and not w.drawn and not w.slot and freeSlot() and GetGameTimer() - (w.failed or -1e9) > 30000 then
+        strip(ped); w = nil
+    end
     if not w then w = { key = key, n = n, want = 0, objects = {} }; worn[ped] = w end
     w.want = math.max(w.want, count or 10)
     if w.busy or w.drawn then return end
     if not IsModelInCdimage(joaat(models(n, 1) or '')) then w.drawn = true; return drawLoop() end
     w.busy = true
     CreateThread(function()
+        if n.own and not w.slot and next(w.objects) == nil then dress(ped, w) end
         local i = 1
         while worn[ped] == w and i <= w.want and DoesEntityExist(ped) do
             if not w.objects[i] then
                 local list, at = {}, GetEntityCoords(ped)
                 w.objects[i] = list
-                for _, name in ipairs({ models(n, (i - 1) % 5 + 1) }) do
+                for _, name in ipairs({ models(n, i, w.slot) }) do
                     local o = Props.model(name, at)
                     if o and worn[ped] ~= w then DeleteEntity(o); break end      -- taken off while it loaded
                     if o then SetEntityCollision(o, false, false); fix(o, ped, i); list[#list + 1] = o end
@@ -213,4 +272,4 @@ AddStateBagChangeHandler('nzNails', nil, function(bag, _, v)
 end)
 AddStateBagChangeHandler('nzNailFit', 'global', function() CreateThread(Nails.refit) end)
 CreateThread(function() while true do scan(); Wait(1000) end end)
-AddEventHandler('onResourceStop', function(name) if name == GetCurrentResourceName() then for ped in pairs(worn) do strip(ped) end end end)
+AddEventHandler('onResourceStop', function(name) if name == GetCurrentResourceName() then for ped in pairs(worn) do strip(ped) end; if sheets then for i = 1, SETS do RemoveReplaceTexture(DICT, 'nz_own' .. i) end end end end)

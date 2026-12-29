@@ -50,7 +50,7 @@ DICTS = {}   # texture dictionary -> textures its drawables need
 def use(mats, d):
     for m in mats:
         s, tex = gta.shader_of(m); DICTS.setdefault(d, set()).update(tex + k for _, k in gta.SHADERS[s][1] if isinstance(k, str))
-        if m == 'nz_nail': DICTS[d].add('nz_gloss_s')
+        if m == 'nz_nail' or m[:6] == 'nz_own': DICTS[d].add('nz_gloss_s'); DICTS[d].discard(m + '_s')
 for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
     name = root.name; kids = {c.name[len(name) + 1:]: c for c in root.children}
     lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low')) if k in kids}

@@ -23,7 +23,7 @@ function Call(name, data, quiet)
     seq = seq + 1
     local id, p = seq, promise.new()
     waiting[id] = p
-    if name == 'staff:apply' then TriggerLatentServerEvent('nz_salon:rpc', 200000, id, name, data or {})   -- carries a photo
+    if name == 'staff:apply' or data and data.own then TriggerLatentServerEvent('nz_salon:rpc', 200000, id, name, data or {})   -- carries a picture
     else TriggerServerEvent('nz_salon:rpc', id, name, data or {}) end
     SetTimeout(8000, function()
         if waiting[id] then waiting[id] = nil; p:resolve({ err = 'The server did not answer. Try again.' }) end

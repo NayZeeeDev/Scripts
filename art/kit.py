@@ -1,5 +1,5 @@
 """Shared by build_props.py and build_mlo.py: textures, materials, modelling helpers, assembly."""
-import bpy, bmesh, json, math, pathlib, random, struct
+import bpy, bmesh, json, math, pathlib, random, re, struct
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -86,6 +86,8 @@ MATS = {
 DESIGNS = ['french', 'glitter', 'hearts', 'starry', 'daisies', 'butterfly', 'cherries', 'smiley', 'polka', 'leopard', 'checkerboard', 'swirl']
 MATS['nail'] = ('normal_spec_tnt.sps', (.86, .30, .34), 'smooth', 64, .06, 0, 1, 0)
 for _d in DESIGNS: MATS['art_' + _d] = ('normal_spec_alpha.sps', (1, 1, 1), f'img:../nayzeee-salon/web/img/nails/{_d}.png', 256, .08, 0, .999, 0)
+
+for _i in range(1, 5): MATS[f'own{_i}'] = ('spec.sps', (.95, .85, .80), 'smooth', 64, .06, 0, 1, 0)      # swapped in game for a player's own design
 
 def noise(n, cells, seed):
     """Tileable value noise."""
@@ -276,6 +278,10 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
         fs = [f for f in out.faces if mats[f.material_index] == m]; p = [l.vert.co for f in fs for l in f.loops]; x0, x1, w = min(q.x for q in p), max(q.x for q in p), max(abs(q.z) for q in p)
         for f in fs:
             for l in f.loops: l[uv].uv = (.5 + l.vert.co.z / (2 * w), (l.vert.co.x - x0) / (x1 - x0))
+    for m in [m for m in mats if re.fullmatch(r'own\d', m)]:      # one cell of the printed sheet: five fingers across, left hand above right
+        i = int(name[5]); p = [v.co for v in out.verts]; x0, x1, w = min(q.x for q in p), max(q.x for q in p), max(abs(q.z) for q in p); inset = lambda t: .015 + .97 * t
+        for f in out.faces:
+            for l in f.loops: l[uv].uv = ((i % 5 + inset(.5 + l.vert.co.z / (2 * w))) / 5, (1 - i // 5 + inset((l.vert.co.x - x0) / (x1 - x0))) / 2)
     for m in WRAP & set(mats):   # labels: angle round the bottle, unwrapped face by face so the join at the back never folds
         fs = [f for f in out.faces if mats[f.material_index] == m]; mid = lambda f: math.atan2(f.calc_center_median().x, f.calc_center_median().y); w = SPAN[m]
         zs = [l.vert.co.z for f in fs for l in f.loops]; z0, z1 = min(zs), max(zs)

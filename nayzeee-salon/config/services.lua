@@ -171,6 +171,18 @@ Config.Designs = {
     { id = 'checkerboard', name = 'Checkerboard' },
     { id = 'swirl',        name = 'Swirl' },
 }
+-- "Design your own" on the Nail Art Studio machine. Players draw each nail, and
+-- everyone nearby sees the result.
+Config.Custom = {
+    enabled = true,
+    price = 400,
+    -- Sites that pictures may be linked from. Everyone nearby will see what a player
+    -- links, so use {} to allow only drawing, stickers and patterns. A site also has
+    -- to let other pages read its pictures, or the link will not open.
+    pictureHosts = { 'i.imgur.com', 'cdn.discordapp.com', 'media.discordapp.net', 'r2.fivemanage.com' },
+    maxKB = 420,      -- largest finished design a player can send
+    shown = 4,        -- people whose custom nails are shown at once, 4 at most. Others show their polish
+}
 Config.Kiosk = { plain = 150, design = 250, ownerShare = 0.5, length = 17, secondsPerNail = 0.8 }
 
 -- Shortest believable time per stage, in seconds. Faster submissions are refused.

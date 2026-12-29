@@ -43,6 +43,12 @@ nayzeee-salon-map/
 - Run only one copy of this building. The console warns you if `nz-salon`, `nz-salon-map` or anything with `nailstu` in its name is running.
 - After an update, clear the server's `cache` folder so players get the new files.
 
+### Custom nail designs
+
+**Design your own** on the Nail Art Studio machine lets a player draw each of their ten nails: brush, fine pen, eraser, colour picker, about 130 stickers and letters, 16 patterns, and pictures from a link. Their last design is remembered on their own computer.
+
+`Config.Custom` in `config/services.lua` sets the price, how many people's designs show at once and which sites pictures may come from. **Everyone nearby sees what a player links.** Set `pictureHosts = {}` to allow drawing, stickers and patterns only. Links are saved in `nzsalon_designs`, and `/nailclear` removes a design.
+
 Version 3 uses new tables (`nzsalon_*`). Data from earlier versions (`nz_salon_*`) is left alone and not imported.
 
 ## Adding a salon
@@ -65,6 +71,7 @@ Furniture appears where you place the stations. If the interior already has some
 | `/salonreset [salon]` | Admin | Puts the stations back to `config/salons.lua` |
 | `/salonexport [salon]` | Admin | Prints the layout to the F8 console |
 | `/salonprops` | Admin | Shows which model each prop uses |
+| `/nailclear <player id>` | Admin | Takes a player's nails off and deletes their design |
 | `/salonattach <prop>` | Admin | Adjusts how a prop sits in the hand |
 | `/nailfit` | Admin | Adjusts how nails sit on the fingers and saves it for everyone. Do it once per character model. `/nailfit reset` undoes it |
 

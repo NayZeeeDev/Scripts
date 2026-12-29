@@ -43,7 +43,7 @@ stock = {5,3,4,2,0,5,4,3,3,2,4,1,5, 4,5,3,1,4,2,5,0,3,4,2,5}
 | close | screen | Release focus. A successful reply hides the view. |
 | accept, decline | none | Resolve the pending client and open the next screen. |
 | requestService | service, style, dye, shape, length, shade, design | Use the relevant fields for the requested service. |
-| printNails | shape, shade, design | Validate choices, calculate $150 for colour or $250 with art, charge and apply. |
+| printNails | shape, shade, design, own | Validate choices, calculate $150 for colour or $250 with art, charge and apply. |
 | addPigment, swapBottle | id | Return updated stock and bowl. |
 | clearBowl, whisk, strandTest, applyColour, restock | none | Update bowl, stock or results. Clear the last test after changing a mix. |
 | takePortrait | none | Capture a portrait and return data.portrait. Keep the portrait associated with the player. |
@@ -92,5 +92,7 @@ The front end displays the state your resource sends. Implement gameplay, permis
 | clock, report, cancelBooking | none |
 | acceptBooking, fire | id |
 | tip | amount |
+
+`own` on `printNails` is `{image, links}`, sent only for a custom design: a PNG or JPEG data URL of 800x480 with ten nails of 160x240, thumb to pinky, left hand above right, tips up, polish already underneath. `links` lists web pictures used in it. `studio.js` is the designer and `nailart.js` its stickers and patterns. The catalog fields `custom` (price, 0 hides the button) and `pictureHosts` control it.
 
 `tab` 6 is the Front Desk. Emergency Restock buys one empty bottle, the target shade first. Swap Bottle closes the tray while the player walks the empty to the bin and brings a fresh one.

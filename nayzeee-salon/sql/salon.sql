@@ -94,6 +94,18 @@ CREATE TABLE IF NOT EXISTS `nzsalon_looks` (
     PRIMARY KEY (`identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Nails players designed themselves: one picture of all ten. Only what someone is
+-- wearing is kept. `links` lists any web pictures used in it.
+CREATE TABLE IF NOT EXISTS `nzsalon_designs` (
+    `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `identifier` VARCHAR(80) NOT NULL,
+    `image` MEDIUMTEXT NOT NULL,
+    `links` TEXT DEFAULT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `wearer` (`identifier`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Deliveries that have been paid for but not unpacked yet
 CREATE TABLE IF NOT EXISTS `nzsalon_orders` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

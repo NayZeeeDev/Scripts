@@ -60,7 +60,7 @@ RegisterNetEvent('nz_salon:rpc', function(id, name, data)
         print(('^1[nayzeee-salon] %s failed: %s^0'):format(name, res))
         res, err = nil, 'Something went wrong. Try again.'
     end
-    if name == 'desk:open' then   -- carries portraits, so it is streamed instead of sent in one go
+    if name == 'desk:open' or name == 'nails:design' then   -- carries pictures, so it is streamed instead of sent in one go
         TriggerLatentClientEvent('nz_salon:rpc', src, 400000, id, res, err)
     else
         TriggerClientEvent('nz_salon:rpc', src, id, res, err)

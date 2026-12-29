@@ -187,6 +187,12 @@ function Sim.client(src)
     env.GetPlayerPed = function(p) return Sim.players[p] and Sim.players[p].ped or 0 end
     env.GetActivePlayers = function() local o = {}; for k in pairs(Sim.players) do o[#o + 1] = k end; return o end
     env.LocalPlayer = env.Player(src)
+    -- Textures swapped at run time: which name now shows what.
+    env.sheets, env.swaps = {}, {}
+    env.HasStreamedTextureDictLoaded = function() return true end
+    env.CreateRuntimeTexture = function(_, name) env.sheets[name] = false; return name end
+    env.SetRuntimeTextureImage = function(t, image) env.sheets[t] = image; return true end
+    env.AddReplaceTexture = function(_, from, _, to) env.swaps[from] = to end
     env.TriggerServerEvent = function(n, ...) Sim.toServer(src, n, ...) end
     env.TriggerLatentServerEvent = function(n, _, ...) Sim.toServer(src, n, ...) end
     env.NetworkIsSessionStarted = function() return true end

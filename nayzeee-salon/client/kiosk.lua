@@ -49,8 +49,9 @@ UI.on('printNails', function(d)
     local _, req = UI.choice({ shape = d.shape, shade = d.shade })
     local design = Logic.num(d.design) and d.design >= 0 and Config.Designs[d.design + 1] or nil
     if Logic.num(d.design) and d.design >= 0 and not design then return nil, 'Unknown design.' end
-    local r, err = Call('kiosk:print', { shape = req.shape, polish = req.polish, design = design and design.id }, true)
+    local r, err = Call('kiosk:print', { shape = req.shape, polish = req.polish, design = design and design.id, own = d.own or nil }, true)
     if not r then return nil, err end
+    if r.nails.own then Nails.know(r.nails.own, d.own.image) end   -- we already have the picture
     CreateThread(function() Wait(400); printing(r) end)
     return true
 end)

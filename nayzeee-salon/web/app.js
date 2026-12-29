@@ -107,6 +107,8 @@
     shapes: [210, 215, 230, 240, 250],
     plain: 150,
     design: 250,
+    custom: 400,
+    pictureHosts: ['i.imgur.com'],
     dyePrice: 45,
     polishPrice: 25,
     maxOrder: 60,
@@ -126,7 +128,7 @@
   const moods = ['Excited', 'Happy', 'Normal', 'Annoyed', 'Angry'];
   const sides = ['Left', 'Middle', 'Right'];
   const names = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
-  const initial = { shape: 2, shade: 0, design: -1, length: 1, style: 0, dye: 2 };
+  const initial = { shape: 2, shade: 0, design: -1, length: 1, style: 0, dye: 2, own: false };
   const sample = {
     shift: { clean: 86, served: 12, rating: 4.8, revenue: 1840, seconds: 1122, running: true },
     request: { ...initial, service: 0, mood: 0, client: 'Camille Brooks' },
@@ -381,10 +383,10 @@
     'L1 46L9 1H41L49 46L49 63',
     'L1 44L25 0L49 44L49 63',
   ];
-  function nail(shape, hex, design = -1) {
+  function nail(shape, hex, design = -1, own = '') {
     const path = 'M1 63' + tips[shape] + 'C49 97 1 97 1 63Z',
       id = 'tip' + ++uid;
-    return `<svg class="tip" viewBox="0 0 50 90" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="${id}"><path d="${path}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="50" height="90" fill="${hex}"/>${motif(design)}<path d="${path}" fill="url(#gloss)" stroke="#391211" stroke-opacity=".24"/><path d="M9 42Q8 53 10 64" fill="none" stroke="white" stroke-opacity=".55" stroke-width="2.8" stroke-linecap="round"/></g></svg>`;
+    return `<svg class="tip" viewBox="0 0 50 90" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="${id}"><path d="${path}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="50" height="90" fill="${hex}"/>${own ? `<image href="${own}" width="50" height="90" preserveAspectRatio="none"/>` : motif(design)}<path d="${path}" fill="url(#gloss)" stroke="#391211" stroke-opacity=".24"/><path d="M9 42Q8 53 10 64" fill="none" stroke="white" stroke-opacity=".55" stroke-width="2.8" stroke-linecap="round"/></g></svg>`;
   }
   // Nail anchors in the source 1024px hand, measured at the centre of each cuticle.
   const anchors = [
@@ -398,7 +400,7 @@
     return `<div class="hand-photo ${mirror ? 'mirror' : ''}">${anchors
       .map(([x, y, w, r], i) => {
         const height = w * ([1.65, 1.99, 2.32][s.length] + [0, 0, 0.22, 0.1, 0.4][s.shape]);
-        return `<div class="overlay" style="left:${x / 10.24}%;top:${y / 10.24}%;width:${w / 10.24}%;height:${height / 10.24}%;transform:translate(-50%,-100%) rotate(${r}deg)">${nail(s.shape, marks ? gradeColor(marks[i]) : polish[s.shade], s.design)}${marks ? `<b title="${names[i]}">${marks[i]}</b>` : ''}</div>`;
+        return `<div class="overlay" style="left:${x / 10.24}%;top:${y / 10.24}%;width:${w / 10.24}%;height:${height / 10.24}%;transform:translate(-50%,-100%) rotate(${r}deg)">${nail(s.shape, marks ? gradeColor(marks[i]) : polish[s.shade], s.design, s.own && !marks ? Studio.thumb(i) : '')}${marks ? `<b title="${names[i]}">${marks[i]}</b>` : ''}</div>`;
       })
       .join('')}</div>`;
   }
@@ -408,7 +410,7 @@
   const shadeGrid = () =>
     `<div class="shades">${polish.map((hex, i) => btn('shade', `<i style="background-color:${hex}">${selection.shade === i ? icon('check') : ''}</i>`, active(i, selection.shade), i, shades[i])).join('')}</div>`;
   function kiosk() {
-    const { shape, shade, design } = selection;
+    const { shape, shade, design, own } = selection;
     const bases = [
       '#efbcb2',
       '#dda644',
@@ -432,11 +434,11 @@
  <div class="choices">
  <div>${heading('Nail shape', shapes[shape])}${shapeGrid()}</div>
  <div>${heading('Polish colour', shades[shade])}${shadeGrid()}</div>
- <div>${heading('Nail art', design < 0 ? 'Optional &nbsp; · &nbsp; +' + money(prices.design - prices.plain) : btn('clearArt', 'Remove design ' + icon('close'), 'remove'))}
+ <div><div class="row sub"><div class="artHead"><h2>Nail art</h2>${prices.custom ? btn('studio', icon('sparkle') + (own ? 'Edit your design' : 'Design your own'), 'ownArt ' + active(own, true)) : ''}</div><span>${design < 0 && !own ? 'Optional &nbsp; · &nbsp; +' + money(prices.design - prices.plain) : btn('clearArt', 'Remove design ' + icon('close'), 'remove')}</span></div>
  <div class="designs">${art.map((name, i) => btn('design', nail(1, bases[i], i) + name, active(i, design), i)).join('')}</div></div>
  </div></div>
- <footer class="row"><div class="summary">${icon('sparkle')}<span>${shapes[shape]} <em>·</em> ${shades[shade]} <em>·</em> ${art[design] || 'Colour only'}</span></div>
- <div class="row"><span>Total</span><strong>${money(design < 0 ? prices.plain : prices.design)}</strong>${btn('print', icon('print') + 'Print Nails', 'primary')}</div></footer>
+ <footer class="row"><div class="summary">${icon('sparkle')}<span>${shapes[shape]} <em>·</em> ${shades[shade]} <em>·</em> ${own ? 'Your own design' : art[design] || 'Colour only'}</span></div>
+ <div class="row"><span>Total</span><strong>${money(own ? prices.custom : design < 0 ? prices.plain : prices.design)}</strong>${btn('print', icon('print') + 'Print Nails', 'primary')}</div></footer>
  </section>`;
   }
   function timeText() {
@@ -834,6 +836,7 @@
     const limits = { shape: 4, shade: 11, style: 6, length: 2, dye: 12, service: 2, mood: 4 };
     fields(state.request, data.request, limits);
     fields(selection, data.selection, limits);
+    if (data.selection) selection.own = false;
     if (data.selection?.design != null) selection.design = Math.round(clamp(data.selection.design, -1, 11));
     if (data.request?.client != null) state.request.client = String(data.request.client).slice(0, 50);
     fields(state.mani, data.mani, { step: 7, count: 10 });
@@ -912,6 +915,33 @@
     }
   });
 
+  /** The custom designer draws over this screen and hands back ten nails. */
+  function designer() {
+    const { shape, shade } = selection,
+      again = () => screen === 'kiosk' && render();
+    Studio.open({
+      outline: 'M1 63' + tips[shape] + 'C49 97 1 97 1 63Z', colour: polish[shade], hosts: prices.pictureHosts, pictures: prices.pictureHosts.length > 0,
+      nail: (picture) => nail(shape, polish[shade], -1, picture), late: again,
+      closed: (ok) => {
+        if (ok) Object.assign(selection, { own: Studio.any(), design: -1 });
+        again();
+      },
+    });
+  }
+  let packing = false;
+  async function printNails() {
+    if (packing) return;
+    const { shape, shade, design, own } = selection, version = epoch;
+    packing = true;
+    try {
+      const sheet = own ? await Studio.sheet(polish[shade]) : undefined;
+      if (version === epoch) await send('printNails', { shape, shade, design, own: sheet }, 'Hands in. Printing now.');
+    } catch (e) {
+      if (version === epoch) toast(e.message);
+    } finally {
+      packing = false;
+    }
+  }
   function closeView() {
     if (cart) {
       cart = false;
@@ -946,6 +976,7 @@
     if (busy) return;
     if (Object.prototype.hasOwnProperty.call(initial, a)) {
       selection[a] = a === 'design' && selection.design === i ? -1 : i;
+      if (a === 'design') selection.own = false;
       return render();
     }
     switch (a) {
@@ -997,16 +1028,15 @@
         break;
       case 'clearArt':
         selection.design = -1;
+        selection.own = false;
         break;
+      case 'studio':
+        return designer();
       case 'zoom':
         zoom = !zoom;
         break;
       case 'print':
-        return send(
-          'printNails',
-          { shape: selection.shape, shade: selection.shade, design: selection.design },
-          'Hands in. Printing now.',
-        );
+        return printNails();
       case 'accept':
         return send('accept', {}, '', () => show(['manicure', 'cut', 'colour'][r.service]));
       case 'decline':
@@ -1149,6 +1179,8 @@
     fill(shapes, names(c.shapes));
     fill(art, names(c.designs));
     for (const [to, from] of [['cuts', c.cuts], ['dyes', c.dyes], ['shapes', c.shapes]]) fill(prices[to], from.map((x) => x.price));
+    prices.custom = c.custom || 0;
+    prices.pictureHosts = Array.isArray(c.pictureHosts) ? c.pictureHosts : [];
     for (const k of ['plain', 'design', 'dyePrice', 'polishPrice', 'maxOrder', 'commission', 'noteLength']) prices[k] = c[k];
   }
   async function hello() {

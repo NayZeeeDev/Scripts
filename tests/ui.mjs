@@ -10,7 +10,7 @@ const b = await chromium.launch();
 const page = async (o) => { const p = await b.newPage(o); p.setDefaultTimeout(4000); return p; };
 const SHOW = {
   shift: [], consult: ['service:1', 'service:2'], manicure: ['nextStep', 'count'], mix: ['add:2', 'swap:4', 'add:4', 'whisk', 'test'], cut: ['trim:0', 'nextCut'],
-  results: ['result:1', 'result:2'], kiosk: ['shape:4', 'shade:9', 'design:5'], colour: ['brush'],
+  results: ['result:1', 'result:2'], kiosk: ['shape:4', 'shade:9', 'design:5', 'studio'], colour: ['brush'],
   desk: ['tab:6', 'tab:1', 'tab:2', 'tab:3', 'tab:4', 'hireTab:1', 'hireTab:2', 'tab:5', 'pick:4', 'low', 'cart'],
 };
 const overflow = () => {   // text or a control poking out of its card, or a card out of the window
@@ -51,6 +51,11 @@ await Promise.all([[1920, 1080], [1280, 720], [2560, 1080], [1440, 1080]].map(as
       await at(`[data-action="${act}"]${val ? `[data-val="${val}"]` : ''}`).click();
       if (await p.locator('.devMenu').count()) await at('[data-action="menu"]').click();
       await look(`${s} ${a}`);
+      if (act === 'studio') {
+        for (const t of ['brush', 'pen', 'eraser', 'pick', 'back', 'sticker']) { await at(`#studio [data-v="${t}"]`).click(); await look(`designer ${t}`); }
+        await at('#studio [data-v="Letters"]').click(); await look('designer letters');
+        await p.keyboard.press('Escape'); must((await p.locator('.designer').count()) === 0 && (await p.locator('.kiosk').count()) === 1, 'Escape closes only the designer');
+      }
     }
   }
   await p.close();
@@ -100,6 +105,36 @@ await clickOn('acceptBooking'); must((await last('acceptBooking')).id === 7, 'ta
 await clickOn('tab', 4); await clickOn('hire'); must((await last('hire')).id === 51, 'hiring names the applicant'); await clickOn('hireTab', 2); await last('report');
 await clickOn('tab', 5); await clickOn('pick', 0); await clickOn('pick', 0); await clickOn('pick', 24); await clickOn('cart'); must((await text()).includes('$115'), 'order total'); await clickOn('order'); const o = (await last('orderSupply')).quantities; must(o.length === 25 && o[0] === 2 && o[24] === 1, 'order lists quantities');
 await send({ action: 'open', screen: 'kiosk', data: { selection: { shape: 2, shade: 0, design: -1 } } }); await clickOn('design', 11); must((await text()).includes('$250'), 'design price'); await clickOn('print'); must((await last('printNails')).design === 11, 'print sends the design');
+// The custom designer, worked the way a player would
+await send({ action: 'open', screen: 'kiosk', data: { selection: { shape: 2, shade: 0, design: -1 } } });
+const D = (d, v) => p.locator(`#studio [data-do="${d}"]${v == null ? '' : `[data-v="${v}"]`}`).first().click();
+const spot = async (x, y) => { const r = await p.locator('#studio canvas').boundingBox(); return [r.x + r.width * x, r.y + r.height * y]; };
+const pixel = (x, y) => p.evaluate(([x, y]) => { const c = document.querySelector('#studio canvas'); return [...c.getContext('2d').getImageData(c.width * x, c.height * y, 1, 1).data]; }, [x, y]);
+const near = (a, b, t = 45) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) < t), settle = () => p.waitForTimeout(160);
+const stroke = async (...pts) => { await p.mouse.move(...(await spot(...pts[0]))); await p.mouse.down(); for (const q of pts.slice(1)) await p.mouse.move(...(await spot(...q)), { steps: 6 }); await p.mouse.up(); await settle(); };
+await clickOn('studio'); await D('tool', 'brush'); await p.fill('#nhex', '#00ff00'); await settle(); const plain = await pixel(0.6, 0.5); must(plain[3] === 255 && near(plain, [200, 16, 46], 70), 'it opens on the chosen polish');
+await stroke([0.4, 0.5], [0.8, 0.5]); must(near(await pixel(0.6, 0.5), [0, 255, 0]), 'the brush paints its colour');
+await D('undo'); await settle(); must(near(await pixel(0.6, 0.5), plain, 6), 'undo takes it back'); await D('redo'); await settle(); must(near(await pixel(0.6, 0.5), [0, 255, 0]), 'redo puts it back');
+await D('tool', 'back'); await D('pattern', 10); await settle(); const under = await pixel(0.2, 0.75); must(near(await pixel(0.6, 0.5), [0, 255, 0]), 'paint lies over a pattern');
+await D('tool', 'eraser'); await stroke([0.5, 0.5], [0.7, 0.5]); must(!near(await pixel(0.6, 0.5), [0, 255, 0]) && near(await pixel(0.2, 0.75), under, 4), 'the eraser leaves the background');
+await D('finger', 9); await D('tool', 'sticker'); await D('kind', 'Symbols'); await p.fill('#nhex', '#0000ff'); await D('sticker', 'Symbols/10'); await stroke([0.5, 0.4]); must(near(await pixel(0.5, 0.4), [0, 0, 255], 60), 'a sticker lands where you click');
+await stroke([0.5, 0.4], [0.5, 0.7]); must(near(await pixel(0.5, 0.7), [0, 0, 255], 60) && !near(await pixel(0.5, 0.4), [0, 0, 255], 60), 'and moves when dragged');
+await p.fill('#nhex', '#ffff00'); await settle(); await settle(); must(near(await pixel(0.5, 0.7), [255, 255, 0], 60), 'and takes a new colour');
+await p.mouse.move(...(await spot(0.5, 0.7))); await p.mouse.wheel(0, -400); await settle(); must((await p.inputValue('#nsize')) > 170, 'the wheel resizes it');
+await p.locator('#studio canvas').focus().catch(() => {}); await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('Delete'); await settle(); must(!near(await pixel(0.5, 0.7), [255, 255, 0], 60), 'Delete removes it'); await D('undo'); await settle();
+await D('tool', 'back'); await p.fill('#nurl', 'https://evil.example/a.png'); await D('picture'); must((await text()).includes('Pictures can come from'), 'other sites are refused');
+await p.route('https://i.imgur.com/**', (r) => (r.request().url().includes('gone') ? r.abort() : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#f0f"/></svg>' })));
+await D('finger', 4); await p.fill('#nurl', 'https://i.imgur.com/gone.png'); await D('picture'); await settle(); must((await text()).includes('did not open'), 'a dead link says so');
+await p.fill('#nurl', 'https://i.imgur.com/ok.svg'); await D('picture'); await settle(); await settle(); must(near(await pixel(0.75, 0.5), [255, 0, 255], 60), 'a linked picture fills the nail');
+await D('finger', 1); await D('copyHand'); await D('finger', 6); await settle(); must(near(await pixel(0.2, 0.75), under, 60), 'a nail copies to the other hand');
+if (out) await p.screenshot({ path: `${out}/designer_live.png` });
+await D('done'); must((await text()).includes('$400') && (await text()).includes('Your own design'), 'a custom set shows its price');
+answer = { ok: true }; await clickOn('print'); await p.waitForTimeout(700); const made = await last('printNails'); must(/^data:image\/(png|jpeg);base64,/.test(made.own?.image) && made.own.image.length < 420 * 1024 && made.own.links[0] === 'https://i.imgur.com/ok.svg' && made.design === -1, 'printing sends the sheet and its links');
+const cell = await p.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); [c.width, c.height] = [i.width, i.height]; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const at = (n, x, y) => [...g.getImageData((n % 5) * 160 + 160 * x, Math.floor(n / 5) * 240 + 240 * y, 1, 1).data]; return { w: i.width, h: i.height, pinky: at(4, 0.5, 0.5), right: at(9, 0.5, 0.7), plain: at(2, 0.5, 0.5) }; }, made.own.image);
+must(cell.w === 800 && cell.h === 480 && near(cell.pinky, [255, 0, 255], 20) && near(cell.right, [255, 255, 0], 30), 'every nail is in its place on the sheet'); must(near(cell.plain, [200, 16, 46], 70), 'nails left alone keep the polish');
+await clickOn('clearArt'); await clickOn('print'); await p.waitForTimeout(100); must(!(await last('printNails')).own, 'removing the design goes back to polish');
+await clickOn('studio'); await D('finger', 1); await settle(); must(near(await pixel(0.2, 0.75), under, 60), 'the last design is kept for next time'); await send({ action: 'close' }); must((await p.locator('.designer').count()) === 0, 'the game can close it');
+await send({ action: 'open', screen: 'kiosk', data: { selection: { shape: 2, shade: 0, design: -1 } } });
 await p.keyboard.press('Escape'); must((await last('close')).screen === 'kiosk', 'Escape closes');
 await send({ action: 'guide', data: { title: 'Cut', hint: 'Now', value: 0.5, rows: [['Blades', '12 cm']] } }); await send({ action: 'prompt', data: { key: 'E', title: 'Door', sub: 'Open' } });
 must((await p.locator('#guide.show, #prompt.show').count()) === 2, 'guide and prompt show'); await send({ action: 'guide' }); await send({ action: 'prompt' }); must((await p.locator('#guide.show, #prompt.show').count()) === 0, 'and hide');
