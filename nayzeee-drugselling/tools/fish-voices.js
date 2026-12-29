@@ -11,7 +11,10 @@
  *   Windows cmd:         set FISH_API_KEY=your key   &&  node tools/fish-voices.js
  *   Linux / macOS:       FISH_API_KEY=your key node tools/fish-voices.js
  *
+ * Easiest on Windows: double-click tools/make-voices.bat and paste the key.
+ *
  * Options:
+ *   --check        before a release: is every line voiced? No API calls, nothing is changed
  *   --dry          list what would be generated, no API calls
  *   --only=vonny   only one fence (comma list allowed)
  *   --force        regenerate files that already exist
@@ -225,7 +228,20 @@ async function main() {
     }
 
     const todo = jobs.filter((j) => args.force || !fs.existsSync(j.file));
-    console.log(`${jobs.length} voiced lines, ${todo.length} to generate (model ${model})`);
+    const bytes = todo.reduce((a, j) => a + Buffer.byteLength(j.text), 0);
+    if (!args.check) console.log(`${jobs.length} voiced lines, ${todo.length} to generate, ${bytes.toLocaleString('en-US')} bytes of text (model ${model})`);
+    if (args.check) {
+        let have = [];
+        try { have = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')); } catch { /* none yet */ }
+        const listed = new Set(have);
+        const missing = jobs.filter((j) => !fs.existsSync(j.file) || fs.statSync(j.file).size < 200 || !listed.has(`voices/${j.id}/${path.basename(j.file)}`));
+        const by = {};
+        missing.forEach((j) => { by[j.id] = (by[j.id] || 0) + 1; });
+        Object.entries(by).forEach(([id, n]) => console.log(`  ${id}: ${n} missing`));
+        console.log(missing.length ? `NOT READY: ${missing.length} of ${jobs.length} lines have no voice. Run the tool before you zip the resource.` : `READY: all ${jobs.length} lines are voiced.`);
+        process.exitCode = missing.length ? 1 : 0;
+        return undefined;
+    }
     if (args.dry) { todo.forEach((j) => console.log(`  [${j.id}] ${path.relative(ROOT, j.file)}  "${j.text}"`)); return writeIndex(wanted, true); }
 
     const key = process.env.FISH_API_KEY;

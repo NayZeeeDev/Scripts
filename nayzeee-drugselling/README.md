@@ -58,14 +58,20 @@ Numbers are multipliers of an item's base value. Everyone except Big Purp also d
 - Hand props and weapons: `prop = { model, bone, pos, rot }`, `weapon = 'WEAPON_X'`, `actionMode = true` for a ready stance.
 
 ## Voices (Fish Audio)
-Every fence line can be spoken in a voice from [fish.audio](https://fish.audio). The MP3s are made once on your PC with the included tool. Nothing calls Fish while people play, and the API key never goes on the server.
-1. On fish.audio, open the voice you want and copy the id from its link (`fish.audio/m/<id>`) into that fence's `voice = { id = '...' }` in `config.lua`. `style` holds emotion tags that only Fish sees (`[low, calm, street]`); players don't see them.
-2. In a terminal in the nayzeee-drugselling folder (needs Node 18 or newer), set your key **in the terminal only**, then run the tool:
-   - PowerShell: `$env:FISH_API_KEY="your key"; node tools/fish-voices.js`
-   - cmd: `set FISH_API_KEY=your key && node tools/fish-voices.js`
-3. Restart the resource.
+Dealers speak their lines from MP3 files in `html/voices`. The files are made once and ship with the resource, so nothing contacts Fish Audio while people play and buyers don't need an account or a key.
 
-After you edit or add a line, run the tool again. It only makes the missing clips and deletes the old ones. `--dry` lists what it would do, `--only=vonny` does one fence, and `--force` remakes everything. Volume, speed and the Fish model are set in `Config.Voices`. Lines with a price or seconds tacked on still play the voice for the line itself.
+**Make the voices**
+1. Install [Node.js](https://nodejs.org) 18 or newer.
+2. Pick a voice for each dealer on [fish.audio](https://fish.audio). Copy the id from its link (`fish.audio/m/<id>`) into that dealer's `voice = { id = '...' }` in `config.lua`. `style` holds emotion tags that only Fish sees.
+3. On Windows, double-click `tools/make-voices.bat` and paste your API key. It is used for that run only and is not saved.
+   On Linux or macOS: `FISH_API_KEY=your-key node tools/fish-voices.js`
+4. Restart the resource.
+
+**Good to know**
+- After you change a line, run it again. It makes the missing clips and deletes the old ones. An edited line is silent until then.
+- `node tools/fish-voices.js --check` says READY or lists what is missing. `--dry` shows the text it would send, `--only=vonny` does one dealer, `--force` remakes everything.
+- After changing a voice id, remake that dealer: `node tools/fish-voices.js --only=vonny --force`
+- Never put the API key in `config.lua` or any other file in this folder.
 
 ## NaySung burner phone
 Use the `burner_phone` item, or `/burner` with the item in your inventory. Each phone gets its own SIM number on first use.

@@ -158,7 +158,7 @@ Config.Burner = {
 Config.Voices = {
     enabled = true,
     volume  = 0.85,           -- 0.0 - 1.0
-    model   = 's3-pro-free',  -- Fish model: 's3-pro', 's3-pro-free' (free, fair-use limits), 's2-pro'
+    model   = 's3-pro',       -- Fish model: 's3-pro' (paid), 's3-pro-free' (for testing, don't sell clips made with it), 's2-pro'
     speed   = 1.0,            -- 0.5 - 2.0
 }
 

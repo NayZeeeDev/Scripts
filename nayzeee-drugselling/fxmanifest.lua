@@ -58,6 +58,16 @@ files {
     'html/voices/**/*.mp3',
 }
 
+-- Tebex escrow: buyers can open and edit these
+escrow_ignore {
+    'config.lua',
+    'install/*',
+    'install/**/*',
+    'tools/*',
+    'html/voices/index.json',
+    'html/voices/**/*.mp3',
+}
+
 dependencies {
     'ox_lib',
     'oxmysql',
