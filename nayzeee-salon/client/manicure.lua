@@ -278,6 +278,9 @@ function Manicure.run(s)
     Svc.goTo(stand, ('Meet %s at nail table %d'):format(s.name, s.station))
     Svc.waitFor()
     Svc.place('hands', seat)
+    st.ped = Svc.ped()
+    Nails.bare[st.ped] = true      -- whatever they came in with is off while you work
+    Nails.scan()
     Wait(600)
     tableView()
 
@@ -315,7 +318,7 @@ function Manicure.run(s)
 end
 
 function Manicure.cleanup()
-    if st then st.walking = false end
+    if st then st.walking = false; if st.ped then Nails.bare[st.ped] = nil; Nails.scan() end end
     if lampObj then DeleteEntity(lampObj); lampObj = nil end
     if trayObj then DeleteEntity(trayObj); trayObj = nil end
     st = nil

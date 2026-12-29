@@ -2,6 +2,8 @@
 function check(cond, what) if not cond then error('CHECK FAILED: ' .. what, 2) end print('ok  ' .. what) end
 function eq(a, b, what) if a ~= b then error(('CHECK FAILED: %s (got %s, wanted %s)'):format(what, tostring(a), tostring(b)), 2) end print('ok  ' .. what) end
 function untilTrue(fn, limit, what) if not Sim.untilTrue(fn, limit) then error(('TIMED OUT: %s. %s'):format(what, Sim.errors[1] or ''), 2) end end
+--- The nail models fixed to someone's fingers: how many, and one of them.
+function nailsOn(ped) local n, any = 0, nil; for _, e in pairs(Sim.ents) do if e.on and e.on.ped == ped and tostring(e.model):find('^nz_salon_[sa][er]t_') then n = n + 1; any = e end end return n, any end
 function idle(ms) Sim.untilTrue(function() return false end, ms) end
 
 function bankOf(src) return Sim.sql('scalar', 'SELECT bank FROM nzsalon_wallet WHERE identifier = ?', { 'license:' .. src }) end

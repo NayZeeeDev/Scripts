@@ -54,7 +54,12 @@ bpy.ops.wm.open_mainfile(filepath=str(ART / 'nz_salon_props.blend')); inside = {
 for me in [m for m in bpy.data.meshes if m.name.endswith('_high')]:
     vs = [v.co.copy() for v in me.vertices]; t = BVHTree.FromPolygons(vs, [p.vertices[:] for p in me.polygons]); names = [m.name if m else '' for m in me.materials]
     lo, hi = [Vector([f(v[a] for v in vs) for a in range(3)]) for f in (min, max)]; c, r = (lo + hi) / 2, (hi - lo).length; back = collections.Counter(); seen = 0
-    for _ in range(1500):
+    sheet = '_art_' in me.name      # nail art is one open layer lying on a nail: only its front is ever seen
+    if sheet:
+        if any(p.normal.y <= 0 for p in me.polygons if p.area > 1e-10): inside[me.name] = ('faces the finger',)
+        continue
+    for k in range(12000):
+        if k >= 1500 and seen >= 1500: break      # slim props are missed by most lines, and a few hundred hits is only noise
         o = c + Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() * r; q = Vector([R.uniform(a, b) for a, b in zip(lo, hi)]); d = (q - o).normalized()
         hit, n, i, _d = t.ray_cast(o, d)
         if hit is None: continue

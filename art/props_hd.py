@@ -306,4 +306,4 @@ def register(prop, PROPS):
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); up = [f for f in bm.faces if abs(f.normal.z) > .8]; (up and up[0].normal.z < 0) and bmesh.ops.reverse_faces(bm, faces=bm.faces); add(bm, 'tape')
         def sticker(mat, x, z, w, h, s): y = s * (D + .0036); bm = bmesh.new(); f = bm.faces.new([bm.verts.new(p) for p in ((x - w / 2, y, z - h / 2), (x + w / 2, y, z - h / 2), (x + w / 2, y, z + h / 2), (x - w / 2, y, z + h / 2))]); f.normal_update(); (f.normal.y * s < 0) and f.normal_flip(); add(bm, mat)
         sticker('crate_icons', .118, -.030, .150, .075, 1); sticker('crate_label', -.098, .012, .165, .110, 1)
-    for n in set(PROPS) - known: PROPS[n]['hd'] = True
+    for n in set(PROPS) - known: PROPS[n]['dict'] = 'nz_salon_tex_p'

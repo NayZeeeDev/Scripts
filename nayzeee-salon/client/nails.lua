@@ -1,13 +1,13 @@
--- Nails drawn onto real finger bones. No streamed files are needed, and it
--- works on any ped, so walk-ins and nearby players all show their nails.
-Nails = { active = {} }
+-- Nails. Finished sets are real models fixed to the fingertip bones, so they move
+-- with the hand and catch the light. While a manicure is under way the nails are
+-- drawn instead, because their length, shape and paint change under the tool.
+Nails = { active = {}, bare = {} }
 
--- hand, index knuckle, little knuckle, then { middle joint, last joint } thumb to little
-local BONES = {
-    { 18905, 26611, 26614, { { 4089, 4090 }, { 4169, 4170 }, { 4185, 4186 }, { 4137, 4138 }, { 4153, 4154 } }, 1.0 },
-    { 57005, 58867, 58870, { { 64016, 64017 }, { 64096, 64097 }, { 64112, 64113 }, { 64064, 64065 }, { 64080, 64081 } }, -1.0 },
-}
-local HALF = { 0.0064, 0.0055, 0.0058, 0.0055, 0.0045 }   -- half width per finger, metres
+-- Fingertip bones, thumb to little finger. On these X runs to the tip and Y goes
+-- through the finger: out of its back on the left hand, out of the palm on the right.
+local TIPS = { { 4090, 4170, 4186, 4138, 4154 }, { 64017, 64097, 64113, 64065, 64081 } }
+local HALF = { 0.0074, 0.0058, 0.0058, 0.0058, 0.0048 }   -- half width per finger, as modelled
+local SIZE = { 't', 'm', 'm', 'm', 's' }
 local TXD = 'nz_salon_nails'
 
 CreateThread(function()
@@ -19,26 +19,31 @@ CreateThread(function()
 end)
 Nails.TXD = TXD
 
-local function bone(ped, id) return GetPedBoneCoords(ped, id, 0.0, 0.0, 0.0) end
+-- Fit ----------------------------------------------------------------------------------
+Nails.trial = nil   -- values being tried out in /nailfit
+function Nails.sex(ped) return GetEntityModel(ped) == joaat('mp_m_freemode_01') and 'm' or 'f' end
+function Nails.fit(ped)
+    local saved, sex = Nails.trial or GlobalState.nzNailFit, Nails.sex(ped)
+    return saved and saved[sex] or Config.Nails.fit[sex]
+end
 
---- Position and axes of all ten nail beds: 1-5 left thumb to little, 6-10 right.
---- Everything comes from joint positions, so no bone-axis conventions matter.
+--- Nail i (1-5 left thumb to little, 6-10 right): bone, side, and its fit in metres.
+local function seat(fit, i)
+    local hand, finger = i <= 5 and 1 or 2, (i - 1) % 5 + 1
+    local v = fit[finger]
+    return TIPS[hand][finger], hand == 1 and 1.0 or -1.0, v[1] / 1000, v[2] / 1000, v[3] / 1000, v[4] + 0.0, finger
+end
+
+--- Position and axes of all ten nails, read straight off the bones.
 function Nails.frames(ped)
-    local out = {}
-    for h, B in ipairs(BONES) do
-        local wrist, index, little = bone(ped, B[1]), bone(ped, B[2]), bone(ped, B[3])
-        local up = V.norm(V.cross(index - wrist, little - wrist)) * B[5]   -- out of the back of the hand
-        local radial = V.norm(index - little)
-        for i, j in ipairs(B[4]) do
-            local a, b = bone(ped, j[1]), bone(ped, j[2])
-            local dir = V.norm(b - a)
-            local nor = i == 1 and up * 0.7 + radial * 0.7 or up             -- a thumb nail faces partly sideways
-            nor = V.norm(nor - dir * V.dot(nor, dir))
-            out[(h - 1) * 5 + i] = {
-                p = b + dir * Config.Nails.setback + nor * Config.Nails.lift,
-                dir = dir, nor = nor, right = V.cross(dir, nor), hw = HALF[i],
-            }
-        end
+    local out, fit = {}, Nails.fit(ped)
+    for i = 1, 10 do
+        local bone, s, x, y, z, tilt, finger = seat(fit, i)
+        local c, n = math.cos(math.rad(tilt)) * 0.02, math.sin(math.rad(tilt)) * 0.02
+        local p = GetPedBoneCoords(ped, bone, x, s * y, z)
+        local dir = V.norm(GetPedBoneCoords(ped, bone, x + c, s * (y - n), z) - p)
+        local nor = V.norm(GetPedBoneCoords(ped, bone, x + n, s * (y + c), z) - p)
+        out[i] = { p = p, dir = dir, nor = nor, right = V.cross(dir, nor), hw = HALF[finger] }
     end
     return out
 end
@@ -85,61 +90,127 @@ function Nails.plate(f, o)
     end
 end
 
---- A finished set: { s = shape, c = colour, d = design, l = mm }.
-function Nails.set(ped, n, count)
+--- A finished set drawn flat, for when the models are not installed.
+local function drawSet(ped, n)
     local colour = Logic.find(Config.Polishes, n.c)
     if not colour then return end
-    local profile, order = Logic.nailProfile[n.s], count or 10
-    for i, f in ipairs(Nails.frames(ped)) do
-        if i <= order then
-            Nails.plate(f, { len = n.l, profile = profile, rgb = colour.rgb })
-            if n.d then Nails.plate(f, { len = n.l, profile = profile, rgb = colour.rgb, design = n.d, lift = 0.0004 }) end
-        end
+    for _, f in ipairs(Nails.frames(ped)) do
+        Nails.plate(f, { len = n.l, profile = Logic.nailProfile[n.s], rgb = colour.rgb })
+        if n.d then Nails.plate(f, { len = n.l, profile = Logic.nailProfile[n.s], rgb = colour.rgb, design = n.d, lift = 0.0004 }) end
     end
 end
 
--- Everyone's saved nails -----------------------------------------------------------
--- A slow scan decides who is close enough; the per-frame loop only exists while
--- somebody is.
-local close, drawing = {}, false
-local function loop()
+-- Finished sets --------------------------------------------------------------------------
+-- n = { s = shape, c = colour, d = design, l = mm }. One model per nail, and a second
+-- thin one over it for nail art.
+local worn = {}   -- ped -> { key, n, want, objects = { nail -> { models } }, drawn }
+
+local function models(n, finger)
+    local _, shape = Logic.find(Config.Shapes, n.s)
+    local _, colour = Logic.find(Config.Polishes, n.c)
+    if not shape or not colour then return end
+    local length, best = 2, 1e9
+    if not n.d then for i, mm in ipairs(Config.Nails.lengths) do local off = math.abs(mm - (n.l or 17)); if off < best then length, best = i, off end end end   -- art comes in the medium length
+    local size = SIZE[finger]
+    return ('nz_salon_set_%s%d%d_%02d'):format(size, length, shape, colour - 1), n.d and ('nz_salon_art_%s%d_%s'):format(size, shape, n.d) or nil
+end
+
+local function fix(o, ped, i)
+    local bone, s, x, y, z, tilt = seat(Nails.fit(ped), i)
+    -- The right hand's bones are mirrored, so the nail is rolled over to face out again.
+    AttachEntityToEntity(o, ped, GetPedBoneIndex(ped, bone), x, s * y, z, s > 0 and 0.0 or 180.0, 0.0, -s * tilt, false, false, false, false, 2, true)
+end
+
+local function strip(ped)
+    local w = worn[ped]
+    if not w then return end
+    worn[ped] = nil
+    for _, list in pairs(w.objects) do for _, o in ipairs(list) do DeleteEntity(o) end end
+end
+
+local drawing = false
+local function drawLoop()
     if drawing then return end
     drawing = true
     CreateThread(function()
-        while next(close) do
-            for ped, n in pairs(close) do if DoesEntityExist(ped) then Nails.set(ped, n) end end
+        local any = true
+        while any do
+            any = false
+            for ped, w in pairs(worn) do if w.drawn then any = true; if DoesEntityExist(ped) then drawSet(ped, w.n) end end end
             Wait(0)
         end
         drawing = false
     end)
 end
 
-AddStateBagChangeHandler('nzNails', nil, function(bag, _, v) Nails.active[bag] = v or nil end)
-
-CreateThread(function()
-    while true do
-        -- Players already wearing nails when we joined never fire a change.
-        for _, p in ipairs(GetActivePlayers()) do
-            local id = GetPlayerServerId(p)
-            local n = Player(id).state.nzNails
-            if n then Nails.active['player:' .. id] = n end
-        end
-        close = {}
-        local found = {}
-        if next(Nails.active) then
-            local cam = GetFinalRenderedCamCoord()
-            for bag, n in pairs(Nails.active) do
-                local net, src, ped = tonumber(bag:match('^entity:(%d+)')), tonumber(bag:match('^player:(%d+)')), nil
-                if net then ped = NetworkDoesNetworkIdExist(net) and NetworkGetEntityFromNetworkId(net) or nil; if not ped then Nails.active[bag] = nil end
-                elseif src then local p = GetPlayerFromServerId(src); ped = p ~= -1 and GetPlayerPed(p) or nil; if not ped then Nails.active[bag] = nil end end
-                local d = ped and ped ~= 0 and #(GetEntityCoords(ped) - cam) or 1e9
-                if d < Config.Nails.drawDistance then found[#found + 1] = { ped, n, d } end
+--- Put the first `count` nails of a set on someone. Safe to call as often as you like.
+function Nails.wear(ped, n, count)
+    local key = json.encode({ n.s, n.c, n.d or 0, n.l })
+    local w = worn[ped]
+    if w and w.key ~= key then strip(ped); w = nil end
+    if not w then w = { key = key, n = n, want = 0, objects = {} }; worn[ped] = w end
+    w.want = math.max(w.want, count or 10)
+    if w.busy or w.drawn then return end
+    if not IsModelInCdimage(joaat(models(n, 1) or '')) then w.drawn = true; return drawLoop() end
+    w.busy = true
+    CreateThread(function()
+        local i = 1
+        while worn[ped] == w and i <= w.want and DoesEntityExist(ped) do
+            if not w.objects[i] then
+                local list, at = {}, GetEntityCoords(ped)
+                w.objects[i] = list
+                for _, name in ipairs({ models(n, (i - 1) % 5 + 1) }) do
+                    local o = Props.model(name, at)
+                    if o and worn[ped] ~= w then DeleteEntity(o); break end      -- taken off while it loaded
+                    if o then SetEntityCollision(o, false, false); fix(o, ped, i); list[#list + 1] = o end
+                end
             end
-            -- Every nail is drawn by hand each frame, so a crowd is kept within budget.
-            table.sort(found, function(a, b) return a[3] < b[3] end)
-            for i = 1, math.min(#found, Config.Nails.maxDrawn) do close[found[i][1]] = found[i][2] end
-            if next(close) then loop() end
+            i = i + 1
         end
-        Wait(1000)
+        w.busy = false
+    end)
+end
+
+--- Move everything that is on to the current fit.
+function Nails.refit()
+    for ped, w in pairs(worn) do for i, list in pairs(w.objects) do for _, o in ipairs(list) do if DoesEntityExist(o) then fix(o, ped, i) end end end end
+end
+
+-- Who is close enough to bother -------------------------------------------------------------
+Nails.preview = nil   -- { ped, n, count } while the machine prints or a fit is being tried
+local function scan()
+    for _, p in ipairs(GetActivePlayers()) do   -- players already wearing nails when we joined never fire a change
+        local id = GetPlayerServerId(p)
+        local n = Player(id).state.nzNails
+        if n then Nails.active['player:' .. id] = n end
     end
+    local cam, found, keep = GetFinalRenderedCamCoord(), {}, {}
+    local pre = Nails.preview
+    if pre then keep[pre[1]] = true; Nails.wear(pre[1], pre[2], pre[3]) end
+    for bag, n in pairs(Nails.active) do
+        local net, src, ped = tonumber(bag:match('^entity:(%d+)')), tonumber(bag:match('^player:(%d+)')), nil
+        if net then ped = NetworkDoesNetworkIdExist(net) and NetworkGetEntityFromNetworkId(net) or nil
+        elseif src then local p = GetPlayerFromServerId(src); ped = p ~= -1 and GetPlayerPed(p) or nil end
+        if not ped then Nails.active[bag] = nil end
+        local d = ped and ped ~= 0 and #(GetEntityCoords(ped) - cam) or 1e9
+        if d < Config.Nails.drawDistance and not keep[ped] and not Nails.bare[ped] then found[#found + 1] = { ped, n, d } end
+    end
+    table.sort(found, function(a, b) return a[3] < b[3] end)
+    for i = 1, math.min(#found, Config.Nails.maxDrawn) do keep[found[i][1]] = true; Nails.wear(found[i][1], found[i][2], 10) end
+    for ped, w in pairs(worn) do
+        if not keep[ped] or not DoesEntityExist(ped) then strip(ped)
+        else
+            local seen = IsEntityVisible(ped)
+            if seen ~= w.seen then w.seen = seen; for _, list in pairs(w.objects) do for _, o in ipairs(list) do SetEntityVisible(o, seen, false) end end end
+        end
+    end
+end
+Nails.scan = scan
+
+AddStateBagChangeHandler('nzNails', nil, function(bag, _, v)
+    Nails.active[bag] = v or nil
+    CreateThread(scan)
 end)
+AddStateBagChangeHandler('nzNailFit', 'global', function() CreateThread(Nails.refit) end)
+CreateThread(function() while true do scan(); Wait(1000) end end)
+AddEventHandler('onResourceStop', function(name) if name == GetCurrentResourceName() then for ped in pairs(worn) do strip(ped) end end end)

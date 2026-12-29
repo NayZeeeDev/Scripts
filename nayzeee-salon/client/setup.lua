@@ -120,5 +120,6 @@ RegisterNetEvent('nz_salon:admin', function(cmd, arg)
     if cmd == 'salonsetup' then setup(arg)
     elseif cmd == 'salonexport' then export(arg)
     elseif cmd == 'salonprops' then Props.report()
-    elseif cmd == 'salonattach' then attach(arg) end
+    elseif cmd == 'salonattach' then attach(arg)
+    elseif cmd == 'nailfit' then Nails.tune() end
 end)

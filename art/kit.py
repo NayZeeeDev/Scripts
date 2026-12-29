@@ -82,6 +82,11 @@ MATS = {
     'screen':        ('emissive.sps', (0.965, 0.855, 0.708), 'screen', 512, .2, 0, 1, 1.2),
 }
 
+# Worn nails: polish in one flat colour per variant, and the nail art as a clear layer over it
+DESIGNS = ['french', 'glitter', 'hearts', 'starry', 'daisies', 'butterfly', 'cherries', 'smiley', 'polka', 'leopard', 'checkerboard', 'swirl']
+MATS['nail'] = ('normal_spec_tnt.sps', (.86, .30, .34), 'smooth', 64, .06, 0, 1, 0)
+for _d in DESIGNS: MATS['art_' + _d] = ('normal_spec_alpha.sps', (1, 1, 1), f'img:../nayzeee-salon/web/img/nails/{_d}.png', 256, .08, 0, .999, 0)
+
 def noise(n, cells, seed):
     """Tileable value noise."""
     g = np.random.default_rng(seed).random((cells, cells))
@@ -171,16 +176,17 @@ def srgb(v): return np.where(v <= .0031308, v * 12.92, 1.055 * np.power(np.maxim
 
 def material(name):
     shader, col, kind, size, rough, metal, alpha, glow = MATS[name]
+    clear = None
     if kind.startswith('img:'):
         im = bpy.data.images.load(str(HERE / kind[4:])); im.scale(size, size); h = np.zeros((64, 64))   # any shape of picture, stretched back over its face
-        alb = np.array(im.pixels[:]).reshape(im.size[1], im.size[0], -1)[::-1, :, :3] * 255
+        px = np.array(im.pixels[:]).reshape(im.size[1], im.size[0], -1)[::-1]; alb = px[..., :3] * 255; clear = px[..., 3] * 255 if name.startswith('art_') else None
     else:
         h, k = surface(kind, size)
         alb = np.clip(srgb(np.array(col)[None, None] * k[..., None]), 0, 1) * 255
     dx, dy = np.roll(h, 1, 1) - np.roll(h, -1, 1), np.roll(h, 1, 0) - np.roll(h, -1, 0)
     nrm = np.stack([dx * 1.6, dy * 1.6, np.ones_like(h)], 2); nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
     gloss = np.clip((1 - rough) * (.85 + .3 * h), 0, 1) * 255; spec = np.clip(.25 + .6 * metal + .25 * (1 - rough), 0, 1) * 255 * np.ones_like(h)
-    dds(TEX / f'nz_{name}.dds', alb, np.full_like(h, alpha * 255) if alpha < 1 else None)
+    dds(TEX / f'nz_{name}.dds', alb, clear if name.startswith('art_') else np.full_like(h, alpha * 255) if alpha < 1 else None)
     def less(t, to):      # the colour map carries the sharpness, so surface maps are kept small to save video memory
         while t.shape[0] > to: t = t.reshape(t.shape[0] // 2, 2, t.shape[0] // 2, 2, 3).mean((1, 3))
         return t
@@ -190,6 +196,7 @@ def material(name):
     nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     img = nt.nodes.new('ShaderNodeTexImage'); img.image = bpy.data.images.load(str(TEX / f'nz_{name}.dds')); img.image.filepath = f'//textures/nz_{name}.dds'
     nt.links.new(img.outputs['Color'], b.inputs['Base Color'])
+    if clear is not None: nt.links.new(img.outputs['Alpha'], b.inputs['Alpha'])
     nm = nt.nodes.new('ShaderNodeTexImage'); nm.image = bpy.data.images.load(str(TEX / f'nz_{name}_n.dds')); nm.image.colorspace_settings.name = 'Non-Color'; nm.image.filepath = f'//textures/nz_{name}_n.dds'
     nn = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(nm.outputs['Color'], nn.inputs['Color']); nt.links.new(nn.outputs['Normal'], b.inputs['Normal'])
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value, b.inputs['Alpha'].default_value = rough, metal, alpha
@@ -265,6 +272,10 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
         pts = [l.vert.co for f in fs for l in f.loops]; lo = [min(p[k] for p in pts) for k in (i, j)]; hi = [max(p[k] for p in pts) for k in (i, j)]
         for f in fs:
             for l in f.loops: u = (l.vert.co[i] - lo[0]) / (hi[0] - lo[0]); l[uv].uv = (u if flip > 0 else 1 - u, (l.vert.co[j] - lo[1]) / (hi[1] - lo[1]))
+    for m in [m for m in mats if m.startswith('art_')]:      # nail art: once over the nail, tip at the top of the picture
+        fs = [f for f in out.faces if mats[f.material_index] == m]; p = [l.vert.co for f in fs for l in f.loops]; x0, x1, w = min(q.x for q in p), max(q.x for q in p), max(abs(q.z) for q in p)
+        for f in fs:
+            for l in f.loops: l[uv].uv = (.5 + l.vert.co.z / (2 * w), (l.vert.co.x - x0) / (x1 - x0))
     for m in WRAP & set(mats):   # labels: angle round the bottle, unwrapped face by face so the join at the back never folds
         fs = [f for f in out.faces if mats[f.material_index] == m]; mid = lambda f: math.atan2(f.calc_center_median().x, f.calc_center_median().y); w = SPAN[m]
         zs = [l.vert.co.z for f in fs for l in f.loops]; z0, z1 = min(zs), max(zs)
@@ -283,7 +294,7 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
         ao[v.index] = 1 - .75 * hit / max(n, 1)
     cl = out.loops.layers.color.new('Color 1')
     for f in out.faces:
-        t = 1.0 if mats[f.material_index] in ('tint', 'hair') else 0.0
+        t = 1.0 if mats[f.material_index] in ('tint', 'hair', 'nail') else 0.0
         for l in f.loops: a = ao[l.vert.index]; l[cl] = (a, a, t, 1)
     me = bpy.data.meshes.new(f'{prefix}{name}_high'); 
     for m in mats: me.materials.append(MAT[m])   # slots first, or the indices are lost again
@@ -293,10 +304,10 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
     me.set_sharp_from_angle(angle=math.radians(38))
     root = bpy.data.objects.new(f'{prefix}{name}', None); root.empty_display_size = .05; bpy.context.scene.collection.objects.link(root); root.location = slot
     for k in ('lod', 'flags'): root[k] = spec[k]
-    root['hd'] = bool(spec.get('hd'))
+    root['dict'] = spec.get('dict', 'nz_salon_props')
     hi = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(hi); hi.parent = root
     tris = {'high': sum(len(p.vertices) - 2 for p in me.polygons)}
-    for lod, ratio in () if mlo else (('med', .45), ('low', .16)):
+    for lod, ratio in () if mlo else (('med', .45), ('low', .16)) if not spec.get('single') else ():
         o = hi.copy(); o.data = me.copy(); o.name = o.data.name = f'{prefix}{name}_{lod}'; bpy.context.scene.collection.objects.link(o)
         d = o.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; dg = bpy.context.evaluated_depsgraph_get(); low = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); low.name = o.name; o.data = low; o.parent = root; o.hide_render = True; o.hide_set(True)
         tris[lod] = sum(len(p.vertices) - 2 for p in low.polygons)

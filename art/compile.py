@@ -34,8 +34,9 @@ def raw_dds(path, im, mips):
     for _ in range(mips): data += np.dstack([m[..., 2], m[..., 1], m[..., 0], np.full(m.shape[:2], 255, np.uint8)]).tobytes(); m = m[::2, ::2]
     path.write_bytes(b'DDS ' + struct.pack('<7I', 124, 0x2100F, n, n, n * 4, 0, mips) + b'\0' * 44 + struct.pack('<2I4s5I', 32, 0x41, b'\0' * 4, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + struct.pack('<5I', 0x401008, 0, 0, 0, 0) + data)
 raw_dds(TEX / 'nz_palette.dds', img, 3)
+raw_dds(TEX / 'nz_gloss_s.dds', np.full((16, 16, 3), (205, 236, 0), np.uint8), 1)
 raw_dds(TEX / 'nz_palette_s.dds', np.full((16, 16, 3), (90, 150, 0), np.uint8), 1)
-for n in ('tint', 'hair'):
+for n in ('tint', 'hair', 'nail'):
     for k in ('', '_n', '_s'): (TEX / f'nz_{n}{k}.dds').unlink(missing_ok=True)
 def uv_cell(i): return ((i % 8 * 16 + 8) / 128, (i // 8 * 16 + 8) / 128)
 
@@ -49,13 +50,15 @@ DICTS = {}   # texture dictionary -> textures its drawables need
 def use(mats, d):
     for m in mats:
         s, tex = gta.shader_of(m); DICTS.setdefault(d, set()).update(tex + k for _, k in gta.SHADERS[s][1] if isinstance(k, str))
+        if m == 'nz_nail': DICTS[d].add('nz_gloss_s')
 for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
     name = root.name; kids = {c.name[len(name) + 1:]: c for c in root.children}
-    lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low'))}
+    lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low')) if k in kids}
     mats = list(lods['High']); lods = {t: {m: d for m, d in l.items() if m in mats} for t, l in lods.items()}
     boxes = [(co.min(0), co.max(0)) for co in (np.array([v.co for v in kids[k].data.vertices]) for k in sorted(kids) if k.startswith('col'))]
-    kind = 'dye' if '_dye_' in name or name.endswith('_tint_brush') else 'polish' if name.endswith(('_polish', '_polish_brush')) else 'hair' if '_hair_' in name else 'retail' if name.endswith('_retail') else None
-    far = root['lod']; use(mats, 'nz_salon_tex_p' if root.get('hd') else 'nz_salon_props')
+    if len(lods) < 3: lods = {'High': lods['High']}
+    kind = 'dye' if '_dye_' in name or name.endswith('_tint_brush') else 'polish' if name.endswith(('_polish', '_polish_brush')) or name.startswith('nz_salon_set_') else 'hair' if '_hair_' in name else 'retail' if name.endswith('_retail') else None
+    far = root['lod']; use(mats, root['dict'])
     if root['flags'] == 'door': boxes = boxes[0]
     for i in range(len(pal[kind]) if kind else 1):
         n = f'{name}_{i:02d}' if kind else name; cell = START[kind] + i if kind else 0

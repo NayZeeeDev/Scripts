@@ -97,11 +97,13 @@ def _():
 
 import props_hd   # bottles, tools, hair and the crate
 props_hd.register(prop, PROPS)
+import nails          # the finished nails people wear
+nails.register(prop, PROPS)
 
 info = []; x = y = row = 0.0
 order = sorted(PROPS, key=lambda n: (PROPS[n]['flags'] != 'furniture', n))
 for n in order:
-    r = build(n, PROPS[n], (0, 0, 0)); r['hd'] = bool(PROPS[n].get('hd')); w = r['hi'][0] - r['lo'][0]; furn = r['furn']; info.append(r)
+    r = build(n, PROPS[n], (0, 0, 0)); r['dict'] = PROPS[n].get('dict', 'nz_salon_props'); w = r['hi'][0] - r['lo'][0]; furn = r['furn']; info.append(r)
 
 def vec(t, v): return f'<{t} x="{v[0]:.5f}" y="{v[1]:.5f}" z="{v[2]:.5f}"/>'
 items = ''
@@ -117,7 +119,7 @@ for r in info:
       <bsRadius value="{r['r']:.5f}"/>
       <hdTextureDist value="{min(15, r['lod'] / 2):.1f}"/>
       <name>{r['name']}</name>
-      <textureDictionary>{'nz_salon_tex_p' if r['hd'] else 'nz_salon_props'}</textureDictionary>
+      <textureDictionary>{r['dict']}</textureDictionary>
       <clipDictionary/>
       <drawableDictionary/>
       <physicsDictionary>{r['name'] if r['col'] else ''}</physicsDictionary>
@@ -138,7 +140,9 @@ for r in info:
 ''')
 
 lines = ['| Prop | Tris high / med / low | LOD distance | Collision boxes | Shaders |', '|---|---|---|---|---|']
-for r in info: lines.append(f"| `{r['name']}` | {r['tris']['high']} / {r['tris']['med']} / {r['tris']['low']} | {r['lod']} m | {r['col'] or 'none'} | {', '.join(sorted({m[:-4] for m in r['mats']}))} |")
+for r in info:
+    if r['dict'] == 'nz_salon_tex_n' and r['name'] not in ('nz_salon_set_m21', 'nz_salon_art_m1_french'): continue      # 45 nail shapes and 180 pieces of nail art: one of each will do
+    lines.append(f"| `{r['name']}` | {' / '.join(str(r['tris'][k]) for k in ('high', 'med', 'low') if k in r['tris'])} | {r['lod']} m | {r['col'] or 'none'} | {', '.join(sorted({m[:-4] for m in r['mats']}))} |")
 (HERE / 'PROPS.md').write_text('# Props\n\nWritten by `build_props.py`.\n\n' + '\n'.join(lines) + '\n')
 
 def lay_out(names, width, gap, z=0):

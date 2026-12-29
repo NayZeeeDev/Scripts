@@ -122,6 +122,9 @@ function Sim.server()
     env.GetPlayerPed = function(src) return Sim.players[src] and Sim.players[src].ped or 0 end
     env.GetPlayerName = function(src) return Sim.players[src].name end
     env.GetPlayerIdentifierByType = function(src) return Sim.players[src].license end
+    env.SetResourceKvp = function(k, v) Sim.kvp = Sim.kvp or {}; Sim.kvp[k] = v end
+    env.GetResourceKvpString = function(k) return Sim.kvp and Sim.kvp[k] end
+    env.DeleteResourceKvp = function(k) if Sim.kvp then Sim.kvp[k] = nil end end
     env.IsPedAPlayer = function(e) return Sim.ents[e].player == true end
     env.TriggerClientEvent = function(n, src, ...)
         local c = Sim.clients[src]
@@ -232,13 +235,19 @@ function Sim.client(src)
     env.TaskVehicleDriveToCoord = function(_, v, x, y, z) spawn(function() Sim.wait(3000); move(v, x, y, z) end) end
     env.TaskStartScenarioAtPosition = function(e, _, x, y, z, h) move(e, x, y, z + 0.5); env.SetEntityHeading(e, h) end
     env.GetEntityForwardVector = function(e) local r = math.rad(Sim.ents[e].h); return vec(-math.sin(r), math.cos(r), 0) end
-    env.GetPedBoneCoords = function(e, b)
+    -- On the real skeleton X runs along the finger and Y goes through it: out of the back on the left, the palm on the right.
+    local LEFT, RIGHT = { [4090] = 1, [4170] = 1, [4186] = 1, [4138] = 1, [4154] = 1 }, { [64017] = 1, [64097] = 1, [64113] = 1, [64065] = 1, [64081] = 1 }
+    env.GetPedBoneCoords = function(e, b, ox, oy, oz)
         local q, en = BONES[b], Sim.ents[e]
         assert(q, 'no such bone in the simulator: ' .. tostring(b))
         local r = math.rad(en.h); local s, c = math.sin(r), math.cos(r)
-        return en.p + vec(q[1] * c - q[2] * s, q[1] * s + q[2] * c, q[3])
+        local x, y, z = q[1], q[2], q[3]
+        if LEFT[b] then x, y, z = x + (oz or 0), y + (ox or 0), z + (oy or 0) elseif RIGHT[b] then x, y, z = x + (oz or 0), y + (ox or 0), z - (oy or 0) end
+        return en.p + vec(x * c - y * s, x * s + y * c, z)
     end
     env.GetPedBoneIndex = function(_, b) return b end
+    env.AttachEntityToEntity = function(o, ped, b, x, y, z, rx, ry, rz) if Sim.ents[o] then Sim.ents[o].on = { ped = ped, bone = b, x = x, y = y, z = z, rx = rx, ry = ry, rz = rz } end end
+    env.IsEntityVisible = function() return true end
     env.SetPedComponentVariation = function(e, c, d) if Sim.ents[e] then Sim.ents[e].comp[c] = d end end
     env.GetPedDrawableVariation = function(e, c) return Sim.ents[e].comp[c] or 0 end
     env.GetPedTextureVariation = function() return 0 end
@@ -274,7 +283,7 @@ function Sim.client(src)
     end
     env.GetFrameTime = function() return 0.016 end
     env.GetDisabledControlNormal = function(_, c) return c == 239 and env.bot.x or env.bot.y end
-    env.IsDisabledControlPressed = function(_, c) return c == 24 and env.bot.held end
+    env.IsDisabledControlPressed = function(_, c) return c == 24 and env.bot.held or env.bot.hold == c end
     env.IsDisabledControlJustPressed = function(_, c)
         local b = env.bot
         if c == 24 and b.click then b.click = false; return true end

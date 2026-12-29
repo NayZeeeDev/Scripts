@@ -66,6 +66,7 @@ Furniture appears where you place the stations. If the interior already has some
 | `/salonexport [salon]` | Admin | Prints the layout to the F8 console |
 | `/salonprops` | Admin | Shows which model each prop uses |
 | `/salonattach <prop>` | Admin | Adjusts how a prop sits in the hand |
+| `/nailfit` | Admin | Adjusts how nails sit on the fingers and saves it for everyone. Do it once per character model. `/nailfit reset` undoes it |
 
 Without a salon key they use the one you are standing in.
 
@@ -84,6 +85,7 @@ A score of 0 pays 60% of the price and 100 pays all of it. The stylist gets thei
 - **The interior.** Check that you can't fall through the floor, that rooms don't vanish from any angle, and that the lighting suits you. Mirrors are lit glass and do not reflect.
 - **Poses.** If a client floats or sinks in a seat, adjust `Config.Pose` and `Config.SeatHeight`.
 - **Grips.** If a tool sits wrong in the hand, use `/salonattach`.
+- **Nails.** Their position comes from the real finger bones, but how thick the fingertips are is estimated. Check them with `/checknails` and correct them with `/nailfit`, once as a woman and once as a man. Nail art always shows at medium length.
 - **Shop sign.** Beyond about 200 metres the game shows its own simple version of the building, old sign included.
 - **Truck sign.** Vanity Salon Supply is drawn on the sides of the box, where the script measures the panels to be. `truckSign = false` turns it off.
 - **Hair styles.** `Config.Cuts` maps the seven cuts to base-game hair numbers (`f` and `m`), which only roughly match the photos. Point them at your own hair pack for a closer match.

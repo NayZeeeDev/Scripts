@@ -45,4 +45,13 @@ eq(strip(), nil, 'the strip is gone'); check(r.score >= 95, 'careful work scores
 eq(bankOf(1), before - 50 + sv.Logic.gross(230, r.score) + r.tip, 'the owner is paid in full, into the bank'); eq(sal.shift.served, 1, 'one served')
 eq(count("nzsalon_ledger WHERE kind = 'service' AND paid = 1 AND salon = 'davis'"), 1, 'in the ledger'); check(Sim.sql('scalar', 'SELECT manicure FROM nzsalon_staff') > 30, 'manicure skill rose')
 refused(1, 'svc:finish', nil, 'being paid twice'); page(1, 'close', { screen = 'results' }); eq(c.page.screen, 'shift', 'back to the shift bar')
+untilTrue(function() return (nailsOn(cl.net)) == 10 end, 5000, 'no 3D nails'); local _, one = nailsOn(cl.net); check(tostring(one.model):find('^nz_salon_set_[tms]23_05$'), 'the client leaves in real nails: ' .. one.model)
+local bones = {}; for _, e in pairs(Sim.ents) do if e.on and e.on.ped == cl.net and tostring(e.model):find('^nz_salon_set_') then bones[e.on.bone] = e.on end end
+for l, r in pairs({ [4090] = 64017, [4170] = 64097, [4186] = 64113, [4138] = 64065, [4154] = 64081 }) do assert(bones[l] and bones[r], 'a fingertip has no nail'); assert(bones[l].y > 0 and bones[r].y < 0 and bones[l].rx == 0 and bones[r].rx == 180, 'right hand is not mirrored') end; print('ok  one on each fingertip bone, mirrored on the right hand')
+-- fitting them
+Sim.spawn(c.commands.nailfit or function() sv.commands.nailfit(1, {}) end); untilTrue(function() return c.page.guide and c.page.guide.title == 'Index nail' end, 5000, 'no fitting tool'); untilTrue(function() return (nailsOn(Sim.players[1].ped)) == 10 end, 5000, 'nothing to fit')
+local function index() for _, e in pairs(Sim.ents) do if e.on and e.on.ped == Sim.players[1].ped and e.on.bone == 4170 then return e.on end end end
+local was = index().y; c.bot.hold = 10; idle(400); c.bot.hold = nil; check(index().y > was + 0.001, 'raising the nail moves it at once'); c.bot.press[191] = true; untilTrue(function() return not c.C.busy end, 5000, 'tool did not close')
+untilTrue(function() return sv.GlobalState.nzNailFit end, 5000, 'fit not saved'); check(sv.GlobalState.nzNailFit.f[2][2] > 6 and Sim.json.decode(Sim.kvp.nailfit).f[2][2] > 6, 'saved for everyone, and for the next restart'); eq(sv.GlobalState.nzNailFit.m[2][2], 6.8, 'the other character model keeps its own'); idle(2500); eq((nailsOn(Sim.players[1].ped)), 0, 'the test set comes off')
+sv.commands.nailfit(1, { 'reset' }); idle(100); check(not sv.GlobalState.nzNailFit, '/nailfit reset')
 check(Sim.untilTrue(function() return Sim.ents[cl.net] == nil end, 90000, 50), 'client walks out and is removed'); check(c.drawn > 1000, 'nails were drawn')

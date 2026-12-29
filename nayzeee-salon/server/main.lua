@@ -25,6 +25,8 @@ function S.start()
     if Config.AutoInstallSQL then installTables() end
     for _, id in ipairs(Logic.salonIds) do S.loadSalon(id, Config.Salons[id]) end
     S.refundUnfinished()
+    local fit = GetResourceKvpString('nailfit')
+    if fit then GlobalState.nzNailFit = json.decode(fit) end
     S.ready = true
     for _, id in ipairs(Logic.salonIds) do
         local sal = S.salons[id]
@@ -125,10 +127,15 @@ admin('salonreset', function(src, args)
     reply(src, 'Stations are back to config/salons.lua.')
 end)
 
-for _, cmd in ipairs({ 'salonsetup', 'salonexport', 'salonprops', 'salonattach' }) do
+for _, cmd in ipairs({ 'salonsetup', 'salonexport', 'salonprops', 'salonattach', 'nailfit' }) do
     admin(cmd, function(src, args)
         if src == 0 then return print('[nayzeee-salon] Run this in game.') end
         local arg = args[1]
+        if cmd == 'nailfit' and arg == 'reset' then
+            DeleteResourceKvp('nailfit')
+            GlobalState.nzNailFit = nil
+            return reply(src, 'Nails are back to the fit in config/services.lua.')
+        end
         if cmd == 'salonsetup' or cmd == 'salonexport' then
             local sal = named(src, arg)
             if not sal then return reply(src, 'Which salon? Use one of: ' .. table.concat(Logic.salonIds, ', ')) end
@@ -156,6 +163,27 @@ RPC.on('setup:save', { anywhere = true }, function(src, d)
     MySQL.update('UPDATE nzsalon_salons SET layout = ? WHERE id = ?', { json.encode(sal.saved), sal.id })
     S.applyLayout(sal)
     return { live = sal.live, missing = sal.missing }
+end)
+
+--- The nail fit found with /nailfit, kept for every restart.
+RPC.on('nails:fit', { anywhere = true }, function(src, d)
+    if not S.isAdmin(src) then return nil, 'You do not have permission to do that.' end
+    local clean = {}
+    for _, sex in ipairs({ 'f', 'm' }) do
+        clean[sex] = {}
+        for i = 1, 5 do
+            local v = type(d.fit) == 'table' and type(d.fit[sex]) == 'table' and d.fit[sex][i]
+            if type(v) ~= 'table' then return nil, 'That fit is not complete.' end
+            clean[sex][i] = {}
+            for k = 1, 4 do
+                if not Logic.num(v[k]) or math.abs(v[k]) > 60 then return nil, 'That is too far off the finger.' end
+                clean[sex][i][k] = Logic.round(v[k] * 100) / 100
+            end
+        end
+    end
+    SetResourceKvp('nailfit', json.encode(clean))
+    GlobalState.nzNailFit = clean
+    return true
 end)
 
 if MySQL and MySQL.ready then MySQL.ready(S.start) end

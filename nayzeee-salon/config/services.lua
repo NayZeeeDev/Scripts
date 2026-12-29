@@ -146,8 +146,14 @@ Config.Nails = {
     angleTolerance = 4.0, pointsPerDegree = 4,
     wrongShade = 0.6,               -- multiplies the final score
     holdPrep = 0.8, holdGlue = 0.6, holdPaint = 1.0, holdFile = 1.0, cure = 5.0,  -- seconds
-    lift = 0.0065, setback = 0.010, -- metres from the finger joint to the nail bed
-    drawDistance = 7.0, maxDrawn = 6,   -- metres, and how many people's nails are drawn at once
+    -- Where each nail sits on its fingertip bone, thumb to little finger: millimetres
+    -- along the finger, millimetres out of its back, millimetres across, degrees of
+    -- tilt. /nailfit adjusts this in game for everyone, and its values win over these.
+    fit = {
+        f = { { 15.8, 7.3, 0, 8 }, { 12.5, 5.9, 0, 8 }, { 13.4, 6.2, 0, 8 }, { 13.4, 5.9, 0, 8 }, { 11.5, 5.1, 0, 8 } },
+        m = { { 15.8, 8.2, 0, 8 }, { 12.5, 6.8, 0, 8 }, { 13.4, 7.1, 0, 8 }, { 13.4, 6.8, 0, 8 }, { 11.5, 5.8, 0, 8 } },
+    },
+    drawDistance = 7.0, maxDrawn = 6,   -- metres, and how many people's nails are shown at once
 }
 
 --[[ NAIL ART STUDIO ------------------------------------------------------------ ]]
@@ -165,7 +171,7 @@ Config.Designs = {
     { id = 'checkerboard', name = 'Checkerboard' },
     { id = 'swirl',        name = 'Swirl' },
 }
-Config.Kiosk = { plain = 150, design = 250, ownerShare = 0.5, length = 16, secondsPerNail = 0.8 }
+Config.Kiosk = { plain = 150, design = 250, ownerShare = 0.5, length = 17, secondsPerNail = 0.8 }
 
 -- Shortest believable time per stage, in seconds. Faster submissions are refused.
 Config.MinTime = {

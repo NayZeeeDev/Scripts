@@ -7,6 +7,7 @@ Written by `build_props.py`.
 | `nz_salon_basin` | 2056 / 924 / 326 | 45 m | 3 | normal_spec |
 | `nz_salon_kiosk` | 1864 / 836 / 294 | 60 m | 3 | emissive, emissivestrong, normal_spec |
 | `nz_salon_ring_light` | 2040 / 916 / 324 | 45 m | 3 | emissivestrong, normal_spec |
+| `nz_salon_art_m1_french` | 280 | 12 m | none | normal_spec_alpha |
 | `nz_salon_blow_dryer` | 1160 / 521 / 182 | 20 m | 1 | normal_spec |
 | `nz_salon_bowl` | 4526 / 2036 / 724 | 20 m | 1 | normal_spec |
 | `nz_salon_box` | 1282 / 563 / 188 | 40 m | 1 | normal_spec |
@@ -35,6 +36,7 @@ Written by `build_props.py`.
 | `nz_salon_round_brush` | 1104 / 472 / 228 | 15 m | 1 | normal_spec |
 | `nz_salon_scale` | 240 / 104 / 34 | 15 m | 1 | emissive, emissivestrong, normal_spec |
 | `nz_salon_scissors` | 3488 / 1566 / 557 | 20 m | 1 | normal_spec |
+| `nz_salon_set_m21` | 656 | 12 m | none | normal_spec_tnt |
 | `nz_salon_shelf` | 672 / 302 / 106 | 40 m | 1 | emissivestrong, normal_spec |
 | `nz_salon_sign` | 592 / 266 / 94 | 40 m | 1 | normal_spec |
 | `nz_salon_sprayer` | 7003 / 3150 / 1120 | 20 m | 1 | normal_spec |

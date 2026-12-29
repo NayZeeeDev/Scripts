@@ -25,16 +25,19 @@ local function printing(r)
     Wait(500)
     Stage.at('kiosk', k, { 0.55, 0.80, 1.60 }, { 0.0, 0.25, 1.0 }, 48.0)
     local start, bar = GetGameTimer(), V.of(Logic.offset(k, 0.0, 0.28, 1.05))
+    local shown = 0
     while GetGameTimer() - start < r.time do
         local t = (GetGameTimer() - start) / r.time
         local finger = math.floor(t * 10) + 1
-        Nails.set(me, r.nails, finger)
+        if finger ~= shown then shown = finger; Nails.preview = { me, r.nails, finger }; Nails.scan() end
         Guide({ title = 'Printing', hint = ('Finger %d of 10'):format(finger), value = math.floor(t * 20) / 20 })
         local sweep = V.heading(k.w - 90.0) * (math.sin(t * 10 * math.pi * 2) * 0.12)
         DrawLightWithRange(bar.x + sweep.x, bar.y + sweep.y, bar.z, 216, 169, 103, 0.7, 6.0)
         DisableAllControlActions(0)
         Wait(0)
     end
+    Nails.preview = { me, r.nails, 10 }
+    SetTimeout(1500, function() Nails.preview = nil end)   -- by then everyone has been told
     StopAnim(me, 'print')
     Guide(nil)
     Stage.close()

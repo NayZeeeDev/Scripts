@@ -38,6 +38,7 @@ client_scripts {
     'client/delivery.lua',
     'client/doors.lua',
     'client/setup.lua',
+    'client/nailfit.lua',
 }
 
 server_scripts {

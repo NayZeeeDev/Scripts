@@ -16,15 +16,17 @@ GLOW = {'nz_screen': 1, 'nz_uv_timer': 1.5, 'nz_front_sign': 2, 'nz_front_glow':
 f6 = lambda x: f'{x:.6f}'
 v3 = lambda v: f'x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}"'
 
+FLAT = ('nz_tint', 'nz_hair', 'nz_nail')   # one flat colour per variant, from the palette
 def shader_of(mat):
-    if mat in ('nz_tint', 'nz_hair'): return 'spec', 'nz_palette'
+    if mat in FLAT: return 'spec', 'nz_palette'
     s = bpy.data.materials[mat]['shader'][:-4]
     return (s if s in SHADERS else 'emissive' if s.startswith('emissive') else s), mat
 
 def shader_xml(mat):
     s, tex = shader_of(mat); bucket, params, _ = SHADERS[s]; o = ''
     for n, d in params:
-        if isinstance(d, str): o += f'<Item name="{n}" type="Texture"><Name>{tex}{d}</Name></Item>'
+        if mat == 'nz_nail': d = {'SpecSampler': '!nz_gloss_s', 'specularIntensityMult': (.75,), 'specularFalloffMult': (240,)}.get(n, d)      # wet-look polish
+        if isinstance(d, str): o += f'<Item name="{n}" type="Texture"><Name>{d[1:] if d[:1] == '!' else tex + d}</Name></Item>'
         else:
             if n == 'emissiveMultiplier': d = (GLOW.get(mat, 4),)
             v = (*d, 0, 0, 0)[:4]; o += f'<Item name="{n}" type="Vector" x="{v[0]:g}" y="{v[1]:g}" z="{v[2]:g}" w="{v[3]:g}"/>'
@@ -47,7 +49,7 @@ def read(obj):
 def model_xml(tag, data, mats, cell):
     o = ''; u, w = uv_cell(cell)
     for m, (vs, ix) in data.items():
-        flat = m in ('nz_tint', 'nz_hair'); tan = SHADERS[shader_of(m)[0]][2]; lo, hi = vs[:, :3].min(0), vs[:, :3].max(0)
+        flat = m in FLAT; tan = SHADERS[shader_of(m)[0]][2]; lo, hi = vs[:, :3].min(0), vs[:, :3].max(0)
         rows = '\n'.join(' '.join(f6(x) for x in r[:6]) + f' {int(r[6])} {int(r[6])} {int(r[6])} 255 ' + (f'{f6(u)} {f6(w)}' if flat else f'{f6(r[7])} {f6(r[8])}') + (' ' + ' '.join(f6(x) for x in r[9:13]) if tan else '') for r in vs)
         o += (f'<Item><ShaderIndex value="{mats.index(m)}"/><BoundingBoxMin {v3(lo)} w="0"/><BoundingBoxMax {v3(hi)} w="0"/><VertexBuffer><Flags value="0"/><Layout type="GTAV1"><Position/><Normal/><Colour0/><TexCoord0/>{"<Tangent/>" if tan else ""}</Layout><Data>\n{rows}\n</Data></VertexBuffer>'
               f'<IndexBuffer><Data>{" ".join(map(str, ix))}</Data></IndexBuffer></Item>')
