@@ -90,6 +90,8 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+let SITE_NAME = '';   // the machine's bank, once it has told us
+
 /** Same accent contract as the main UI, so one config repaints both. */
 function applyTheme(ui) {
   if (!ui) return;
@@ -105,6 +107,9 @@ function applyTheme(ui) {
   root.setProperty('--glow', `rgba(${r},${g},${b},.32)`);
 
   if (ui.danger) {
+    // on a red bank's machine a red Exit key would look like every other key: it goes grey
+    const near = Math.hypot(...hexToRgb(ui.danger).map((v, i) => v - [r, g, b][i])) < 60;
+    if (near) ui = Object.assign({}, ui, { danger: '#c3c9d2' });
     const [dr, dg, db] = hexToRgb(ui.danger);
     // red is only the Exit / Cancel key; warnings stay amber
     root.setProperty('--danger', ui.danger);
@@ -135,6 +140,9 @@ function applyTheme(ui) {
   if (ui.name) { setTitle(el('bootName'), ui.name); el('stripName').textContent = String(ui.name).toUpperCase(); }
   const logo = el('bootLogo');
   const mark = el('bootMark');
+  // the bank that runs this machine (Config.ATMSites): its own mark and name
+  SITE_NAME = ui.badge ? ui.name : '';
+  if (ui.badge && typeof bankMark === 'function') mark.innerHTML = bankMark(ui.badge);
   const badge = ui.mark || ui.logo;
   if (badge && String(badge).trim() !== '') {
     logo.src = badge;
@@ -263,7 +271,7 @@ function renderPin(length, error) {
 }
 
 function renderHome(d) {
-  setTitle(el('homeBrand'), d.serverName || 'Banking');
+  setTitle(el('homeBrand'), SITE_NAME || d.serverName || 'Banking');
   el('homeBalance').textContent = money(d.balance);
   el('homeCash').textContent = money(d.cash);
 

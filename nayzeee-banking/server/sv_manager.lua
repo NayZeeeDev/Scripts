@@ -528,8 +528,9 @@ staff('export', function()
     if NZManager.overrides['Banks'] then
         lines[#lines + 1] = 'Config.Banks = {'
         for _, b in ipairs(NZManager.banksPlain()) do
-            lines[#lines + 1] = ('    { label = %q, coords = vector4(%.2f, %.2f, %.2f, %.2f), ped = %q },')
-                :format(b.label, b.x, b.y, b.z, b.w, b.ped)
+            lines[#lines + 1] = ('    { label = %q, site = %q, coords = vector4(%.2f, %.2f, %.2f, %.2f), ped = %q%s%s },')
+                :format(b.label, b.site or '', b.x, b.y, b.z, b.w, b.ped, b.voice and (', voice = %q'):format(b.voice) or '',
+                    b.banker and (', banker = %q'):format(b.banker) or '')
         end
         lines[#lines + 1] = '}'
     end
@@ -556,7 +557,8 @@ local function branchesPayload()
         out[i] = b
     end
     local T = Config.Teller or {}
-    return { rows = out, edited = NZManager.overrides['Banks'] ~= nil,
+    return { rows = out, edited = NZManager.overrides['Banks'] ~= nil, sites = NZSites.list(),
+             voices = (Config.Banker and Config.Banker.voices) or {},
              default = { machine = NZManager.plain(T.machine), machineHeading = T.machineHeading,
                          counter = NZManager.plain(T.counter) } }
 end
@@ -599,6 +601,9 @@ staff('branchSave', function(src, index, row, want)
     local clean = {
         label = Bank.cut(tostring(row.label or 'Bank'):match('^%s*(.-)%s*$'), 40),
         ped   = tostring(row.ped or 'ig_bankman'):match('^[%w_]+$') or 'ig_bankman',
+        site  = NZSites.valid(row.site) or NZSites.guess(row.label),
+        voice = row.voice and tostring(row.voice):match('^[%w_-]+$') or nil,   -- nil: the site's own
+        banker = row.banker and Bank.cut(tostring(row.banker), 24) or nil,
         x = num(row.x, -10000, 10000), y = num(row.y, -10000, 10000),
         z = num(row.z, -500, 3000), w = num(row.w, -360, 360),
     }

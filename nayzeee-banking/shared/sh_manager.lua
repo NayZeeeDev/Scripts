@@ -27,10 +27,10 @@ local KVP = 'nz_manager:settings'
 NZManager.groups = {
     { id = 'general', label = 'General', items = {
         { p = 'ServerName',         t = 'text',   l = 'City name',         h = 'The ATM screen, the PIN pad and papers' },
-        { p = 'UI.name',            t = 'text',   l = 'Bank name',         h = 'The ATM screen and the phone app' },
+        { p = 'UI.name',            t = 'text',   l = 'Bank name',         h = 'The phone app and papers; each bank site has its own' },
         { p = 'Currency',           t = 'text',   l = 'Currency symbol',   max = 3 },
         { p = 'CurrencyRight',      t = 'bool',   l = 'Symbol after the amount', h = '1 500$ instead of $1 500' },
-        { p = 'UI.accent',          t = 'color',  l = 'Accent colour',     h = 'Buttons, highlights and charts' },
+        { p = 'UI.accent',          t = 'color',  l = 'Accent colour',     h = 'The phone app and this panel; bank sites use Config.Sites' },
         { p = 'UI.accentLight',     t = 'color',  l = 'Accent hover' },
         { p = 'UI.accentDark',      t = 'color',  l = 'Accent shadow' },
         { p = 'UI.danger',          t = 'color',  l = 'Danger colour',     h = 'Only the Close button and destructive actions' },
@@ -44,7 +44,14 @@ NZManager.groups = {
 
     { id = 'branches', label = 'Branches', items = {
         { p = 'SpawnPeds',          t = 'bool',   l = 'Tellers at branches', h = 'Off draws a marker instead of a teller' },
+        { p = 'Banker.enabled',     t = 'bool',   l = 'Bankers talk',      h = 'They greet the player and open the right page' },
+        { p = 'Banker.quickOpen',   t = 'bool',   l = '"Open banking" too', h = 'A second option that skips the conversation' },
+        { p = 'Banker.language',    t = 'select', l = 'Bankers speak',     h = 'auto follows the language file; each player can switch', o = { 'auto', 'en', 'fr' } },
+        { p = 'Banker.volume',      t = 'number', l = 'Voice volume',      min = 0, max = 1, step = 0.05 },
+        { p = 'SignIn.enabled',     t = 'bool',   l = 'Sign-in page',      h = 'Each bank signs the player in before its site opens' },
+        { p = 'SiteMode',           t = 'select', l = 'Sites open in',     h = 'Until a player picks for themselves', o = { 'dark', 'light' } },
         { p = 'Blip.enabled',       t = 'bool',   l = 'Map blips' },
+        { p = 'Blip.perBank',       t = 'bool',   l = 'Blips per bank',    h = 'Each bank keeps its own name and colour on the map' },
         { p = 'Blip.name',          t = 'text',   l = 'Blip name' },
         { p = 'Blip.sprite',        t = 'number', l = 'Blip sprite',       min = 0, max = 900 },
         { p = 'Blip.colour',        t = 'number', l = 'Blip colour',       min = 0, max = 85 },
@@ -308,12 +315,13 @@ function NZManager.coerce(item, v)
 end
 
 -- ── the branches, and each branch's counter ──────────────
---- Config.Banks as plain rows: { label, ped, x, y, z, w }
+--- Config.Banks as plain rows: { label, ped, site, voice, banker, x, y, z, w }
 function NZManager.banksPlain()
     local out = {}
     for _, b in ipairs(Config.Banks or {}) do
         local c = b.coords or vector4(0, 0, 0, 0)
-        out[#out + 1] = { label = b.label, ped = b.ped or 'ig_bankman', x = c.x, y = c.y, z = c.z, w = c.w or 0.0 }
+        out[#out + 1] = { label = b.label, ped = b.ped or 'ig_bankman', site = NZSites.ofBank(b), voice = b.voice,
+            banker = b.banker, x = c.x, y = c.y, z = c.z, w = c.w or 0.0 }
     end
     return out
 end
@@ -324,6 +332,9 @@ local function banksFrom(rows)
         out[#out + 1] = {
             label  = tostring(r.label or 'Bank'),
             ped    = tostring(r.ped or 'ig_bankman'),
+            site   = NZSites.valid(r.site),   -- nil is matched by the label
+            voice  = r.voice and tostring(r.voice) or nil,
+            banker = r.banker and tostring(r.banker) or nil,
             coords = vector4(tonumber(r.x) or 0.0, tonumber(r.y) or 0.0, tonumber(r.z) or 0.0, tonumber(r.w) or 0.0),
         }
     end

@@ -289,6 +289,7 @@ local function placeTeller(index, label, pedModel)
     end
 
     local row = { label = label or (cfg and cfg.label) or 'Bank', ped = pedModel or (cfg and cfg.ped) or 'ig_bankman',
+                  site = cfg and cfg.site, voice = cfg and cfg.voice, banker = cfg and cfg.banker,
                   x = x, y = y, z = z, w = w }
     local res = lib.callback.await('nz_bank:mgr:branchSave', false, index, row, expect(cfg))
     back('branches', res and res.ok and (index and 'Teller moved for everyone.' or 'Branch added.') or (res and res.msg or 'Not saved.'),

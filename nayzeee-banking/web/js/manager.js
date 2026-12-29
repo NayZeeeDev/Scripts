@@ -657,7 +657,7 @@ function branchList(custom) {
     ${mPanel('All branches', 'Each one has a teller, a blip and a money counter', `<div class="mlist">${rows.map(r => `
       <div class="row pick" data-branch="${r.i}">
         <div class="ic">${MI.pin}</div>
-        <div class="row-txt"><b>${r.i} · ${esc(r.label)}</b><span class="mono">${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(1)} · ${esc(r.ped)}</span></div>
+        <div class="row-txt"><b>${r.i} · ${esc(r.label)}</b><span class="mono">${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(1)} · ${esc(siteName(r.site))}</span></div>
         ${r.counter ? '<em class="chip">OWN COUNTER</em>' : ''}
         <span class="mini" style="min-width:calc(56 * var(--u));text-align:right">${fmtDist(distTo(r))}</span>
         <button class="btn-ghost" data-mact="gotoBranch" data-i="${r.i}">${MI.go}Go</button>
@@ -686,6 +686,12 @@ function counterPlan(c) {
   <div class="plan-key"><span><i class="k-mc"></i>Money counter</span><span><i class="k-cash"></i>Cash pickup</span><span><i class="k-tl"></i>Teller</span></div>`;
 }
 
+/** <option>s for a branch's bank site and its banker's voice. */
+const siteOptions = (now) => (MG.branches.sites || []).map(x => `<option value="${esc(x.id)}" ${x.id === now ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+const siteName = (id) => ((MG.branches.sites || []).find(x => x.id === id) || {}).name || id || '';
+const voiceOptions = (now) => `<option value="">The bank's own</option>` + (MG.branches.voices || []).map(v =>
+  `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(v.charAt(0).toUpperCase() + v.slice(1))}</option>`).join('');
+
 function branchDetail(r) {
   const c = r.counter || MG.branches.default || {};
   const v = (o) => o ? `${Number(o.x).toFixed(2)}, ${Number(o.y).toFixed(2)}` : '—';
@@ -694,6 +700,10 @@ function branchDetail(r) {
        <div class="field row2">
          <div class="field"><label>Name</label><input id="mgrBLabel" value="${esc(r.label)}" maxlength="40"></div>
          <div class="field"><label>Teller model</label><input id="mgrBPed" value="${esc(r.ped)}" maxlength="40"></div>
+       </div>
+       <div class="field row2">
+         <div class="field"><label>Bank site</label><select id="mgrBSite">${siteOptions(r.site)}</select></div>
+         <div class="field"><label>Banker's voice</label><select id="mgrBVoice">${voiceOptions(r.voice)}</select></div>
        </div>
        <div class="bd-grid">
          <div class="kvs two">
@@ -1146,7 +1156,8 @@ document.getElementById('mgrView').addEventListener('click', async (e) => {
     case 'branchSaveInfo': {
       const r = MG.branches.rows[MG.branch - 1];
       const label = document.getElementById('mgrBLabel').value, ped = document.getElementById('mgrBPed').value;
-      const res = await mPost('branchSave', r.i, { label, ped, x: r.x, y: r.y, z: r.z, w: r.w }, seen(r));
+      const site = document.getElementById('mgrBSite').value, voice = document.getElementById('mgrBVoice').value || null;
+      const res = await mPost('branchSave', r.i, { label, ped, site, voice, banker: r.banker, x: r.x, y: r.y, z: r.z, w: r.w }, seen(r));
       if (mSay(res, 'Not saved.') && res.data) { MG.branches = res.data; notify('Banking Manager', 'Branch saved for everyone.', 'success'); drawBranches(); }
       return;
     }
@@ -1157,7 +1168,7 @@ document.getElementById('mgrView').addEventListener('click', async (e) => {
       return openModal({ title: `Teller to your spot · ${r.label}`,
         text: 'The teller stands exactly where you are and faces the way you face, so stand behind the counter looking at the customers.',
         confirm: 'Move teller', onConfirm: async () => {
-          const res = await mPost('branchSave', r.i, { label: r.label, ped: r.ped, x: me.pos.x, y: me.pos.y, z: me.pos.z, w: me.pos.w }, seen(r));
+          const res = await mPost('branchSave', r.i, { label: r.label, ped: r.ped, site: r.site, voice: r.voice, banker: r.banker, x: me.pos.x, y: me.pos.y, z: me.pos.z, w: me.pos.w }, seen(r));
           if (mSay(res, 'Not saved.') && res.data) { closeModal(); MG.branches = res.data; notify('Banking Manager', 'Teller moved for everyone.', 'success'); drawBranches(); }
         } });
     }
@@ -1165,11 +1176,12 @@ document.getElementById('mgrView').addEventListener('click', async (e) => {
       return openModal({ title: 'New branch here',
         text: 'Stand where the teller should be, facing the customers. You can fine-tune it with the move tool straight after.',
         body: `<div class="field"><label>Name</label><input data-name="label" maxlength="40" value="Fleeca Bank"></div>
+               <div class="field"><label>Bank site</label><select data-name="site">${siteOptions('fleeca')}</select></div>
                <div class="field"><label>Teller model</label><input data-name="ped" maxlength="40" value="ig_bankman"></div>`,
         confirm: 'Add branch', onConfirm: async (v) => {
           const me = await mWorld('here');
           if (!me.ok) return;
-          const res = await mPost('branchSave', 0, { label: v.label, ped: v.ped, x: me.pos.x, y: me.pos.y, z: me.pos.z, w: me.pos.w });
+          const res = await mPost('branchSave', 0, { label: v.label, ped: v.ped, site: v.site, x: me.pos.x, y: me.pos.y, z: me.pos.z, w: me.pos.w });
           if (mSay(res, 'Not saved.') && res.data) {
             closeModal(); MG.branches = res.data; MG.branch = res.data.rows.length;
             notify('Banking Manager', 'Branch added. Its teller appears for everyone now.', 'success'); drawBranches();

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/manager.css">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/sites.css">
 <script>/* browser preview: outside the game there is no invokeNative, so load sample data */
 if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</script>
 </head>
@@ -30,24 +31,26 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
     </div>
   </div>
 
-  <header class="bar">
-    <div class="bar-title"><span class="sq"></span><h1 id="pageTitle">Dashboard</h1></div>
-    <div class="bar-right">
+  <!-- the browser the bank's site is shown in -->
+  <header class="web">
+    <div class="web-tabs">
+      <div class="web-tab"><span class="web-fav" data-sitemark></span><span id="pageTitle">Overview</span><span class="web-of" data-sitename></span></div>
       <span class="ver" id="version">v1.0.0</span>
       <button class="pill-close" id="btnClose">Close</button>
+    </div>
+    <div class="web-bar">
+      <button class="web-b" id="webBack" title="Back"><i class="fa-solid fa-arrow-left"></i></button>
+      <button class="web-b" id="webFwd" title="Forward"><i class="fa-solid fa-arrow-right"></i></button>
+      <button class="web-b" id="webReload" title="Reload"><i class="fa-solid fa-rotate-right"></i></button>
+      <button class="web-b" id="webHome" title="Home"><i class="fa-solid fa-house"></i></button>
+      <div class="web-url"><i class="fa-solid fa-lock"></i><span><b id="urlHost">www.bank.ls</b><em id="urlPath">/overview</em></span></div>
+      <button class="web-mode" id="modeBtn"></button>
     </div>
   </header>
 
   <div class="body">
     <nav class="side">
-      <div class="who">
-        <div class="who-av"><i class="fa-solid fa-user"></i></div>
-        <div class="av hidden" id="avatar">-</div>
-        <div class="who-txt">
-          <b id="playerName">-</b>
-          <span id="playerJob">-</span>
-        </div>
-      </div>
+      <button class="brand" id="siteBrand"><span class="brand-m" data-sitemark></span><b data-sitename>Bank</b></button>
 
       <div class="side-stats">
         <div class="ss-line"><span class="ss-dot" id="statusDot"></span><p id="statusLine">Signed in</p><b class="ss-clock" id="clock">00:00</b></div>
@@ -59,7 +62,7 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
         <button class="ss-pend hidden" id="barPending"><i class="fa-solid fa-hourglass-half"></i><span>Pending</span><b id="pendingAmt">$0</b></button>
       </div>
 
-      <button class="nav on" data-page="dashboard"><i class="fa-solid fa-gauge-high"></i><span class="nav-t">Dashboard</span></button>
+      <button class="nav on" data-page="dashboard"><i class="fa-solid fa-gauge-high"></i><span class="nav-t">Overview</span></button>
       <button class="nav" data-page="transactions"><i class="fa-solid fa-receipt"></i><span class="nav-t">Ledger</span></button>
 
       <div class="grp" data-group="accounts"><span>Accounts</span><em class="grp-n"></em></div>
@@ -83,9 +86,21 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
       <button class="nav" data-page="settings"><i class="fa-solid fa-gear"></i><span class="nav-t">Settings</span></button>
 
       <button class="side-atm" data-act="find-atm"><i class="fa-solid fa-location-dot"></i><span><b>Nearest ATM</b><small>Set a GPS waypoint</small></span><i class="fa-solid fa-chevron-right"></i></button>
+
+      <div class="who">
+        <div class="who-av"><i class="fa-solid fa-user"></i></div>
+        <div class="av hidden" id="avatar">-</div>
+        <div class="who-txt">
+          <b id="playerName">-</b>
+          <span id="playerJob">-</span>
+        </div>
+        <button class="who-out" id="btnLogout" title="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+      </div>
     </nav>
 
     <main class="main" id="view"></main>
+    <div class="site-top" id="siteTop"><small id="topLabel">Balance</small><b id="topBalance">$0</b></div>
+    <div class="signin" id="signin"></div>
   </div>
 </div>
 </div>
@@ -178,6 +193,10 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
 
 <div class="veil" id="veil"></div>
 
+<!-- the banker: what the player can ask for, and what he is saying -->
+<div class="talk" id="talk"></div>
+<div class="subs" id="subs"></div>
+
 <!-- in-menu toasts (the browser preview; in game notifications go through Config.Notify) -->
 <div class="toasts" id="toasts"></div>
 
@@ -187,8 +206,11 @@ if (!window.invokeNative) document.write('<script src="mock.js"><\/script>');</s
   <span class="paper-hint"><kbd>ESC</kbd>Put it away</span>
 </div></div>
 
+<script src="js/marks.js"></script>
 <script src="js/app.js"></script>
 <script src="js/vault.js"></script>
 <script src="js/manager.js"></script>
+<script src="js/sites.js"></script>
+<script src="js/banker.js"></script>
 </body>
 </html>

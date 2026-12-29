@@ -92,8 +92,8 @@ Config.CustomNotify = {                -- Only read when Notify = 'custom'
     export = nil,                      -- { resource = 'nayzeee-notify', method = 'notify' }
 }
 
--- Repaint the whole UI. Only the accent needs changing; the rest is
--- derived from it unless you set them.
+-- The house colours: the phone app, printed papers and the Banking Manager.
+-- The bank sites and the ATMs take theirs from Config.Sites further down.
 Config.UI = {
     accent      = '#08afa2',   -- Primary colour: active tabs, primary buttons, highlights, charts
     accentLight = '#0fd4c4',   -- Hover (ATM screen and phone)
@@ -102,7 +102,7 @@ Config.UI = {
     background  = '#07080A',   -- Page colour behind everything
     panel       = '#0C0C0F',   -- The main window (drawn at 92% so the game shows faintly through)
 
-    -- The bank's name, in the title bar, the intro and on the ATM
+    -- The bank's name in the phone app and on papers
     name = 'Fleeca Bank',
 
     -- YOUR LOGO
@@ -146,25 +146,111 @@ Config.MaxSavedTransactions = 250      -- Rows kept per account, 0 = keep everyt
 
 Config.SpawnPeds = true   -- false draws a marker instead of a teller
 
-Config.Blip   = { enabled = true, sprite = 108, colour = 2, scale = 0.7, name = 'Bank' }
+-- perBank: each bank's own name and colour on the map. Off uses `name` and `colour` for all
+Config.Blip   = { enabled = true, perBank = true, sprite = 108, colour = 2, scale = 0.7, name = 'Bank' }
 Config.Marker = { id = 2, scale = 0.5, color = { r = 8, g = 175, b = 162, a = 200 } }
 
 -- Branches close overnight, ATMs never do. openHour = 22 with
 -- closeHour = 6 works, the window just crosses midnight.
 Config.WorkingHours = { enabled = false, openHour = 6, closeHour = 22 }
 
+-- EACH BANK HAS ITS OWN SITE
+-- A branch opens the site named in its `site` (Config.Banks below): that
+-- bank's name, address, colours and logo. Add a bank by copying a block.
+--
+--   style    the logo mark, lettering and artwork: fleeca / pacific / blaine /
+--            maze / union. A bank you add can use any of them.
+--   logo     your own logo instead of the drawn one: a PNG in web/images/, or a URL
+--   accent   its colour on the dark site; accentDark is used on the light one
+--   blip     its colour on the map (https://docs.fivem.net/docs/game-references/blips/)
+--   voice    who greets you: marcus / george / walt / claire
+--   match    words that tie a branch with no `site` to this bank, by its label
+Config.Sites = {
+    fleeca = {
+        name = 'Fleeca', style = 'fleeca', domain = 'www.fleeca-online.ls', voice = 'marcus', blip = 2, match = { 'fleeca' },
+        accent = '#2fbf71', accentLight = '#4fdc8f', accentDark = '#10733f',
+        tagline = { en = 'Banking that keeps up with you', fr = 'La banque qui suit votre rythme' },
+        points  = { en = { 'Personal and shared accounts', 'Instant transfers', 'Cards ready the same day' },
+                    fr = { 'Comptes personnels et partagés', 'Virements instantanés', 'Cartes prêtes le jour même' } },
+    },
+    pacific = {
+        name = 'Pacific Standard', style = 'pacific', domain = 'www.pacificstandard.ls', voice = 'george', blip = 46, match = { 'pacific' },
+        accent = '#d6ab52', accentLight = '#ecc878', accentDark = '#8a6416',
+        tagline = { en = 'Private banking since the first gold bar', fr = 'La banque privée depuis le premier lingot' },
+        points  = { en = { 'Vault savings', 'Investment desk', 'A banker who knows your name' },
+                    fr = { 'Épargne au coffre', 'Service investissement', 'Un conseiller qui vous connaît' } },
+    },
+    blaine = {
+        name = 'Blaine County Savings', style = 'blaine', domain = 'www.blainecountysavings.ls', voice = 'walt', blip = 47,
+        match = { 'blaine', 'paleto', 'sandy', 'grapeseed' },
+        accent = '#e0834e', accentLight = '#f2a274', accentDark = '#a34e1e',
+        tagline = { en = 'Honest money, north of the city', fr = 'L\'argent honnête, au nord de la ville' },
+        points  = { en = { 'Farm and truck loans', 'Savings that stay put', 'No city nonsense' },
+                    fr = { 'Prêts agricoles et véhicules', 'Une épargne à l\'abri', 'Sans les manières de la ville' } },
+    },
+    maze = {
+        name = 'Maze Bank', style = 'maze', domain = 'www.mazebank-direct.ls', voice = 'marcus', blip = 1, match = { 'maze' },
+        accent = '#e8414f', accentLight = '#ff6b76', accentDark = '#b81f30',
+        tagline = { en = 'A machine on every corner', fr = 'Un distributeur à chaque coin de rue' },
+        points  = { en = { 'Cash day and night', 'Statements on the spot', 'Every card welcome' },
+                    fr = { 'Du liquide jour et nuit', 'Relevés sur place', 'Toutes les cartes acceptées' } },
+    },
+    -- no branch uses this one yet: give a branch site = 'union'
+    union = {
+        name = 'Union Depository', style = 'union', domain = 'www.uniondepository.ls', voice = 'claire', blip = 3, match = { 'union' },
+        accent = '#6c8cff', accentLight = '#93abff', accentDark = '#3350c4',
+        tagline = { en = 'Built to be kept', fr = 'Conçue pour durer' },
+        points  = { en = { 'Business and payroll accounts', 'Scheduled transfers', 'Reserves you can count on' },
+                    fr = { 'Comptes professionnels et paie', 'Virements programmés', 'Des réserves solides' } },
+    },
+}
+Config.DefaultSite = 'fleeca'   -- a branch that matches none of them
+Config.SiteMode    = 'dark'     -- dark / light until a player picks; their choice is remembered
+
+-- The street ATMs' bank, by machine. The screen on the machine and the window
+-- (Config.ATM.screen off) both wear its name and colours.
+Config.ATMSites = {
+    default = 'maze',
+    [`prop_fleeca_atm`] = 'fleeca',
+}
+
+-- Each site signs the player in before it opens. A click or any key skips it.
+Config.SignIn = { enabled = true, seconds = 2.4 }
+
+-- BANKERS WHO TALK
+-- "Talk to the banker" on the teller: the camera turns to them, they greet the
+-- player out loud, and the choice made opens the bank on that page.
+-- What they say, in every language, is in locales/bankers.lua.
+Config.Banker = {
+    enabled   = true,
+    language  = 'auto',      -- auto (Config.Locale) / en / fr. Players can switch with the button in the conversation
+    quickOpen = true,        -- keep "Open banking" on the teller as well, straight to the site
+    subtitles = true,
+    volume    = 0.8,         -- 0.0 to 1.0 (silent when Config.Sounds.enabled is false)
+    remember  = 180,         -- back within this many seconds: "Back already?"
+    options   = { 'account', 'card', 'loan', 'savings', 'bills' },   -- what they offer, in this order
+
+    voices      = { 'marcus', 'george', 'walt', 'claire' },   -- folders in web/sounds/voice/<language>/
+    femaleVoice = 'claire',                                   -- a female teller with no `voice` of her own
+    names       = { marcus = 'Marcus', george = 'George', walt = 'Walt', claire = 'Claire' },
+
+    -- metres from the banker's face. offset moves them left, clear of the choices
+    camera = { enabled = true, distance = 1.15, side = 0.18, up = 0.02, offset = 0.24, fov = 42.0 },
+}
+
 -- `coords` is where the teller stands and faces. The third-eye target sits
 -- on that ped, so the interaction point is always exactly the ped.
+-- `site` is the bank it belongs to. Also: voice = 'walt', banker = 'Mr. Hayes'.
 Config.Banks = {
-    { label = 'Fleeca Bank',  coords = vector4(149.43, -1042.33, 29.37, 341.65), ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(-1211.93, -331.92, 37.78, 28.03), ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(-2961.10, 482.95, 15.70, 89.70),  ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(313.82, -280.55, 54.16, 350.46),  ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(-351.39, -51.33, 49.04, 341.78),  ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(1174.94, 2708.28, 38.09, 187.29), ped = 'ig_bankman' },
-    { label = 'Fleeca Bank',  coords = vector4(-437.07, -1691.89, 20.92, 151.59),ped = 'ig_bankman' },
-    { label = 'Pacific Bank', coords = vector4(247.97, 224.72, 106.29, 162.74),  ped = 'ig_bankman' },
-    { label = 'Paleto Bank',  coords = vector4(-111.11, 6470.14, 31.63, 140.34), ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(149.43, -1042.33, 29.37, 341.65),  ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(-1211.93, -331.92, 37.78, 28.03),  ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(-2961.10, 482.95, 15.70, 89.70),   ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(313.82, -280.55, 54.16, 350.46),   ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(-351.39, -51.33, 49.04, 341.78),   ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(1174.94, 2708.28, 38.09, 187.29),  ped = 'ig_bankman' },
+    { label = 'Fleeca Bank',           site = 'fleeca',  coords = vector4(-437.07, -1691.89, 20.92, 151.59), ped = 'ig_bankman' },
+    { label = 'Pacific Standard',      site = 'pacific', coords = vector4(247.97, 224.72, 106.29, 162.74),   ped = 'ig_bankman' },
+    { label = 'Blaine County Savings', site = 'blaine',  coords = vector4(-111.11, 6470.14, 31.63, 140.34),  ped = 'ig_bankman' },
 }
 
 -- THE TELLER'S COUNTER

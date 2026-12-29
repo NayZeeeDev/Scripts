@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'nayzeee-banking'
 author 'NayZeee Development'
-description 'Immersive banking — personal, shared, society and savings accounts, cards, loans, bills, scheduled transfers'
-version '1.0.0'
+description 'Immersive banking — a site for every bank, bankers who talk, personal, shared, society and savings accounts, cards, loans, bills, scheduled transfers'
+version '1.3.0'
 
 shared_scripts {
     'lock.lua',
@@ -13,11 +13,13 @@ shared_scripts {
     'config.lua',
     'locales/*.lua',
     'shared/locale.lua',
+    'shared/sh_sites.lua',        -- which bank a branch belongs to
     'shared/sh_manager.lua'       -- what the Banking Manager changed, laid over config.lua
 }
 
 client_scripts {
     'client/cl_main.lua',
+    'client/cl_banker.lua',       -- bank sites, and the bankers who talk
     'client/cl_atm.lua',
     'client/cl_atm_dui.lua',
     'client/cl_atm_props.lua',
@@ -63,8 +65,12 @@ files {
     'web/js/vault.js',            -- tiers, the Vault, Pending, the dashboard
     'web/css/manager.css',
     'web/css/theme.css',          -- the template look, over style.css and manager.css
+    'web/css/sites.css',          -- the bank sites: window, sign-in, dark and light, the banker
     'web/mock.js',                -- browser preview only: does nothing in game
     'web/js/manager.js',
+    'web/js/marks.js',            -- each bank's logo mark and artwork
+    'web/js/sites.js',            -- colours, dark / light, address bar, sign-in
+    'web/js/banker.js',           -- the conversation: voice, subtitles, choices
 
     'web/atm.html',
     'web/css/atm.css',
@@ -82,6 +88,7 @@ files {
     'web/images/*.png',
     'web/images/cards/*.png',     -- the rendered cards the bank, phone and ATM show
 
+    'web/sounds/voice/**/*.ogg',  -- the bankers' lines, by language and voice
     'web/sounds/*.ogg'            -- your own sounds dropped in here are served too (Config.Sounds.files)
 }
 
@@ -105,5 +112,6 @@ escrow_ignore {
     'server/sv_multijob.lua',   -- multi-job adapters
     'server/sv_phone.lua',      -- phone contacts lookup
     'client/cl_phone.lua',      -- phone app registration
-    'web/images/*'              -- so server owners can drop their own logo in
+    'web/images/*',             -- so server owners can drop their own logo in
+    'web/sounds/**/*'           -- and record their own lines and sounds
 }

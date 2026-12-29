@@ -65,6 +65,8 @@ local ALLOWED = {
 local function withClientConfig(data)
     if type(data) == 'table' and type(data.config) == 'table' then
         data.config.sounds = (Config.Sounds and Config.Sounds.enabled) and true or false
+        -- which bank this is: its colours, logo and address (cl_banker.lua)
+        data.config.site = Bank.sitePayload(Bank.siteId)
     end
     return data
 end
@@ -80,7 +82,8 @@ RegisterNUICallback('request', function(data, cb)
     -- cash at a branch goes over the counter (cl_teller.lua): the bank steps
     -- aside so the player can watch the teller and pick the notes up
     if type(res) == 'table' and res.ok and type(res.teller) == 'table' and Bank.tellerScene then
-        Bank.close()
+        Bank.close(true)
+        Bank.bankerSay(Bank.branch, res.teller.kind == 'withdraw' and 'cash_out' or 'cash_in')
         CreateThread(function() Bank.tellerScene(res.teller) end)
     end
 end)
@@ -166,7 +169,9 @@ function Bank.branchOpen()
 end
 
 --- Returns true only when the UI actually opened.
-function Bank.openUI(context)
+--- opts: branch = place in Config.Banks, page = the page to land on.
+function Bank.openUI(context, opts)
+    opts = opts or {}
     if Bank.isOpen or Bank.managerOpen or Bank.placing then return false end
 
     if context ~= 'atm' and not Bank.branchOpen() then
@@ -189,16 +194,28 @@ function Bank.openUI(context)
 
     Bank.isOpen = true
     Bank.context = context or 'bank'
+    if Bank.context == 'atm' then
+        Bank.branch, Bank.siteId = nil, Bank.atmSite(Bank.atmModel)
+    else
+        Bank.branch = opts.branch or Bank.nearestBranch()
+        Bank.siteId = NZSites.ofBank(Config.Banks[Bank.branch or 0])
+    end
     SetNuiFocus(true, true)
-    SendNUIMessage({ action = 'open', data = withClientConfig(data) })
+    SendNUIMessage({ action = 'open', data = withClientConfig(data), page = opts.page })
     return true
 end
 
-function Bank.close()
+--- `quiet` skips the banker's goodbye (cash is about to go over the counter).
+function Bank.close(quiet)
     if not Bank.isOpen then return end
     Bank.isOpen = false
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
+
+    if Bank.talking then
+        if quiet ~= true and not IsEntityDead(PlayerPedId()) then Bank.bankerSay(Bank.branch, 'bye') end
+        Bank.endTalk()
+    end
 
     if Bank.context == 'atm' and Bank.leaveATM then
         Bank.leaveATM()
@@ -302,11 +319,15 @@ local function targetActive()
 end
 
 local function tellerOption(i) return 'nz_bank_teller_' .. i end
+local function talkOption(i) return 'nz_bank_talk_' .. i end
 
 --- Every option name this resource can have put on a teller.
 local function tellerOptions()
     local names = {}
-    for i = 1, #Config.Banks do names[#names + 1] = tellerOption(i) end
+    for i = 1, #Config.Banks do
+        names[#names + 1] = tellerOption(i)
+        names[#names + 1] = talkOption(i)
+    end
     return names
 end
 
@@ -317,22 +338,27 @@ local function addTargets()
 
     local label = L('target_open')
     local reach = Config.TargetDistance or 2.0
-    local open  = function() Bank.openUI('bank') end
+    local talks = Config.Banker and Config.Banker.enabled
+    local quick = not talks or Config.Banker.quickOpen ~= false
 
     for i, bank in ipairs(Config.Banks) do
+        local open  = function() Bank.openUI('bank', { branch = i }) end
+        local speak = function() Bank.talk(i) end
         local ped = Bank.peds[i]
         local hasPed = ped and DoesEntityExist(ped)
         local at = vector3(bank.coords.x, bank.coords.y, bank.coords.z)
 
         local ok, err = pcall(function()
             if Config.Target == 'ox_target' then
-                local options = {{
-                    name     = tellerOption(i),
-                    icon     = 'fa-solid fa-building-columns',
-                    label    = label,
-                    distance = reach,
-                    onSelect = open
-                }}
+                local options = {}
+                if hasPed and talks then
+                    options[1] = { name = talkOption(i), icon = 'fa-solid fa-comments', label = L('target_talk'),
+                                   distance = reach, onSelect = speak }
+                end
+                if quick or not hasPed then
+                    options[#options + 1] = { name = tellerOption(i), icon = 'fa-solid fa-building-columns', label = label,
+                                              distance = reach, onSelect = open }
+                end
                 if hasPed then
                     exports.ox_target:addLocalEntity(ped, options)
                 else
@@ -341,10 +367,14 @@ local function addTargets()
                     })
                 end
             else
-                local options = {
-                    options  = {{ icon = 'fa-solid fa-building-columns', label = label, action = open }},
-                    distance = reach
-                }
+                local list = {}
+                if hasPed and talks then
+                    list[1] = { icon = 'fa-solid fa-comments', label = L('target_talk'), action = speak }
+                end
+                if quick or not hasPed then
+                    list[#list + 1] = { icon = 'fa-solid fa-building-columns', label = label, action = open }
+                end
+                local options = { options = list, distance = reach }
                 if hasPed then
                     exports['qb-target']:AddTargetEntity(ped, options)
                 else
@@ -373,9 +403,9 @@ local function clearTargets()
             if DoesEntityExist(ped) then
                 pcall(function()
                     if Config.Target == 'ox_target' then
-                        exports.ox_target:removeLocalEntity(ped, { tellerOption(i) })
+                        exports.ox_target:removeLocalEntity(ped, { tellerOption(i), talkOption(i) })
                     else
-                        exports['qb-target']:RemoveTargetEntity(ped, { label })
+                        exports['qb-target']:RemoveTargetEntity(ped, { label, L('target_talk') })
                     end
                 end)
             end
@@ -420,11 +450,13 @@ function Bank.buildBranches()
         for _, bank in ipairs(Config.Banks) do
             local blip = AddBlipForCoord(bank.coords.x, bank.coords.y, bank.coords.z)
             SetBlipSprite(blip, Config.Blip.sprite)
-            SetBlipColour(blip, Config.Blip.colour)
+            -- each bank's own name and colour on the map, unless Config.Blip.perBank is off
+            local site = Config.Blip.perBank ~= false and Config.Sites and Config.Sites[NZSites.ofBank(bank)]
+            SetBlipColour(blip, site and site.blip or Config.Blip.colour)
             SetBlipScale(blip, Config.Blip.scale + 0.0)
             SetBlipAsShortRange(blip, true)
             BeginTextCommandSetBlipName('STRING')
-            AddTextComponentString(Config.Blip.name)
+            AddTextComponentString(site and site.name or Config.Blip.name)
             EndTextCommandSetBlipName(blip)
             blips[#blips + 1] = blip
         end
@@ -461,7 +493,8 @@ CreateThread(Bank.buildBranches)
 
 -- the Banking Manager changed something a branch is built from: build them again
 local REBUILD = { Banks = true, SpawnPeds = true, TargetDistance = true, ['Blip.enabled'] = true, ['Blip.name'] = true,
-    ['Blip.sprite'] = true, ['Blip.colour'] = true, ['Blip.scale'] = true, ['Teller.enabled'] = true }
+    ['Blip.sprite'] = true, ['Blip.colour'] = true, ['Blip.scale'] = true, ['Teller.enabled'] = true,
+    ['Banker.enabled'] = true, ['Banker.quickOpen'] = true, ['Blip.perBank'] = true }
 
 local rebuilding, rebuildWanted = false, false
 
@@ -480,7 +513,7 @@ AddEventHandler('nz_bank:settingsChanged', function(changed)
             while rebuildWanted do
                 rebuildWanted = false
                 -- a teller scene in progress keeps its teller; the rebuild waits for it
-                while Bank.tellerBusy or Bank.placing do Wait(250) end
+                while Bank.tellerBusy or Bank.placing or Bank.talking do Wait(250) end
                 Bank.clearBranches()
                 Bank.buildBranches()
             end
@@ -499,11 +532,11 @@ CreateThread(function()
         local sleep = 800
         local near = false
         -- the teller's own "Collect cash" owns E while cash is on the counter
-        local useKey = not targetActive() and not Bank.isOpen and not Bank.tellerBusy
+        local useKey = not targetActive() and not Bank.isOpen and not Bank.tellerBusy and not Bank.talking
             and not Bank.managerOpen and not Bank.placing
         local pos = GetEntityCoords(PlayerPedId())
 
-        for _, bank in ipairs(Config.Banks) do
+        for i, bank in ipairs(Config.Banks) do
             local dist = #(pos - vector3(bank.coords.x, bank.coords.y, bank.coords.z))
             if dist < 12.0 and not Config.SpawnPeds then
                 -- a marker has to be drawn every frame or it flickers
@@ -525,7 +558,7 @@ CreateThread(function()
                 if IsControlJustReleased(0, 38) then
                     lib.hideTextUI()
                     textShown = false
-                    Bank.openUI('bank')
+                    Bank.talk(i)   -- opens the bank straight away when the bankers do not talk
                 end
             elseif dist < 12.0 and sleep ~= 0 then
                 sleep = 250
@@ -604,7 +637,7 @@ function Bank.sweepTellers(radius)
                     pcall(function() exports.ox_target:removeLocalEntity(ped, names) end)
                 end
                 if GetResourceState('qb-target') == 'started' then
-                    pcall(function() exports['qb-target']:RemoveTargetEntity(ped, { label }) end)
+                    pcall(function() exports['qb-target']:RemoveTargetEntity(ped, { label, L('target_talk') }) end)
                 end
 
                 SetEntityAsMissionEntity(ped, true, true)

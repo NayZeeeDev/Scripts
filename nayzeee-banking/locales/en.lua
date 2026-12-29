@@ -49,6 +49,7 @@ Locales['en'] = {
     -- branches
     banking_title    = 'Banking',
     target_open      = 'Open banking',
+    target_talk      = 'Talk to the banker',
     textui_open      = '[%s]  Open banking',
     branch_closed    = 'Bank closed',
     branch_opens     = 'The branch opens at %02d:00.',

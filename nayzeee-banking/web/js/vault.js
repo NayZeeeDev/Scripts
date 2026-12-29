@@ -37,7 +37,42 @@ function playRings() {
   }));
 }
 
-/* ═══════════════ DASHBOARD ═══════════════ */
+/* ═══════════════ OVERVIEW ═══════════════ */
+/** The card on the overview: the first one, or an invitation to order. */
+function overviewCard() {
+  const cards = visibleCards();
+  const card = cards[0];
+  if (!card) {
+    return `<section class="panel ov-card">
+      <div class="p-head"><div><h2>My card</h2></div></div>
+      <div class="p-body tight"><div class="empty">${ICON.card}<b>No card yet</b><span>A card works at ATMs and terminals around the city.</span></div>
+        <button class="btn-teal wide" data-act="card-order">Order a card</button></div></section>`;
+  }
+  const live = card.status === 'active';
+  const status = live ? 'Active' : card.status === 'stolen' ? 'Reported' : 'Frozen';
+  const use = card.kind === 'debit' ? pctOf(card.spent, card.limit) : pctOf(card.balance, card.credit);
+  return `<section class="panel ov-card">
+    <div class="p-head"><div><h2>My card</h2></div>
+      <button class="btn-ghost" data-act="goto" data-page="cards">${cards.length > 1 ? `All ${cards.length}` : 'Manage'}</button></div>
+    <div class="p-body tight">
+      ${cardFace(card)}
+      <div class="cs-cells" style="--cols:3">
+        <div><small>Status</small><span class="${live ? 'ok' : 'warn'}">${status}</span></div>
+        <div><small>Type</small><span>${esc(cap(card.kind))}</span></div>
+        <div><small>${card.kind === 'debit' ? 'Left to spend' : 'Credit left'}</small><span>${short(card.kind === 'debit' ? Math.max(0, card.limit - card.spent) : card.available)}</span></div>
+      </div>
+      <div class="cs-bar thin"><i style="width:${use.toFixed(1)}%"></i></div>
+    </div></section>`;
+}
+
+/** One line of "Your account": a name, how full it is, and the page behind it. */
+function ovLine(icon, label, value, note, pct, page, tone) {
+  return `<button class="ov-line ${tone || ''}" ${page ? `data-act="goto" data-page="${page}"` : 'disabled'}>
+    <i class="fa-solid fa-${icon}"></i>
+    <span><small>${esc(label)}</small><b>${value}</b></span><em>${note}</em>
+    ${pct == null ? '' : `<u><s style="width:${pct.toFixed(1)}%"></s></u>`}</button>`;
+}
+
 function pageDashboard() {
   const d = S.data;
   const acc = account(d.primary) || { label: '—', balance: 0, number: '' };
@@ -45,76 +80,69 @@ function pageDashboard() {
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const first = (d.player.name || '').split(' ')[0];
   const t = tierOn() ? d.tier : null;
-
-  let ring;
-  if (t && t.checkingCap > 0) {
-    const p = pctOf(acc.balance, t.checkingCap);
-    ring = capRing(p, `${Math.round(p)}%`, 'of your cap', p >= 100 ? 'full' : p >= 85 ? 'amber' : '');
-  } else {
-    const inc = d.summary.income || 0, sp = d.summary.spending || 0;
-    const p = inc > 0 ? pctOf(sp, inc) : (sp > 0 ? 100 : 0);
-    ring = capRing(p, `${Math.round(p)}%`, 'spent of income', p >= 100 ? 'full' : '');
-  }
-
-  const pend = t ? (t.pendingTotal || 0) : 0;
-  const cells = [
-    t ? `<button class="dh-cell" data-act="goto" data-page="savings">${fa('vault')}<span><small>Vault</small><b>${money(t.vault)}</b></span></button>`
-      : `<div class="dh-cell">${fa('piggy-bank')}<span><small>Savings</small><b>${money(d.summary.savings)}</b></span></div>`,
-    t ? `<button class="dh-cell ${pend > 0 ? 'amber' : ''}" data-act="goto" data-page="pending">${fa('hourglass-half')}<span><small>Pending</small><b>${money(pend)}</b></span></button>`
-      : `<div class="dh-cell">${fa('money-bill-wave')}<span><small>Cash on hand</small><b>${money(d.player.cash)}</b></span></div>`,
-    `<div class="dh-cell">${fa('arrow-down')}<span><small>Income · month</small><b>${money(d.summary.income)}</b></span></div>`,
-    `<div class="dh-cell">${fa('arrow-up')}<span><small>Spending · month</small><b>${money(d.summary.spending)}</b></span></div>`
-  ];
-
   const atm = isATM();
+  const pend = t ? (t.pendingTotal || 0) : 0;
+
+  // against a week ago, from the same days the chart draws
+  const days = balanceDays();
+  const then = days.length > 7 ? days[days.length - 8].v : null;
+  const diff = then == null ? 0 : acc.balance - then;
+  const capPct = t && t.checkingCap > 0 ? pctOf(acc.balance, t.checkingCap) : null;
+
+  const lines = [];
+  if (capPct != null) lines.push(ovLine('gauge-high', 'Checking limit', money(t.checkingCap), `${Math.round(capPct)}% used`, capPct, 'tiers', capPct >= 85 ? 'amber' : ''));
+  lines.push(t ? ovLine('vault', 'Vault', money(t.vault), `of ${short(t.savingsCap)}`, pctOf(t.vault, t.savingsCap), 'savings')
+    : ovLine('piggy-bank', 'Savings', money(d.summary.savings), '', null, 'savings'));
+  if (t) lines.push(ovLine('crown', 'Membership', esc(t.label), t.next ? `${short(Math.max(0, t.next.unlockAt - t.vault))} to ${esc(t.next.label)}` : 'Top tier',
+    t.next ? pctOf(t.vault, t.next.unlockAt) : 100, atm ? null : 'tiers'));
+  if (pend > 0) lines.push(ovLine('hourglass-half', 'Waiting for room', money(pend), `${(t.pending || []).length} payment${(t.pending || []).length === 1 ? '' : 's'}`, null, 'pending', 'amber'));
+
   return `
-    <div class="head">
-      <div><span class="cs-eyebrow teal">${greet}</span><h1>${esc(first)}'s overview</h1>
-        <p>Checking, the Vault, money waiting and your cashflow in one place.</p></div>
-    </div>
+    <div class="head"><div><h1>Overview</h1><p>${greet}, ${esc(first)}. Here is where your money stands.</p></div></div>
 
-    <section class="panel dash-hero">
-      ${ring}
-      <div class="dh-main">
-        <span class="cs-eyebrow">Checking · ${esc(acc.label)}</span>
-        <div class="dh-num" ${S.quiet ? '' : `data-countup="${acc.balance}"`}>${money(acc.balance)}</div>
-        <div class="dh-sub">
-          ${t ? `<button class="cs-chip solid" data-act="goto" data-page="tiers">${fa('crown')}${esc(t.label)}</button>
-                 <span class="cs-chip">${fa('gauge-high')}Cap ${money(t.checkingCap)}</span>` : ''}
-          <button class="cs-chip" data-act="copy" data-value="${esc(acc.number)}">${fa('copy')}${esc(acc.number)}</button>
-          ${pend > 0 ? `<button class="cs-chip red" data-act="goto" data-page="pending">${fa('hourglass-half')}${money(pend)} waiting</button>` : ''}
-        </div>
-      </div>
-      <div class="dh-side">${cells.join('')}</div>
-    </section>
-
-    <div class="qa-row" style="grid-template-columns:repeat(${atm ? 3 : (t ? 5 : 4)},1fr)">
-      <button class="qa primary" data-act="deposit">${fa('arrow-down')}Deposit</button>
-      <button class="qa" data-act="withdraw">${fa('arrow-up')}Withdraw</button>
-      <button class="qa" data-act="transfer">${fa('paper-plane')}Transfer</button>
-      ${t && !atm ? `<button class="qa" data-act="goto" data-page="savings">${fa('lock')}Lock in Vault</button>` : ''}
-      ${atm ? '' : `<button class="qa" data-act="find-atm">${fa('location-dot')}Nearest ATM</button>`}
-    </div>
-
-    <div class="cols even">
-      <section class="panel">
-        <div class="p-head">
-          <div><h2>Cashflow</h2><p id="flowSub">${FLOW[flowKey()].sub}</p></div>
-          <div class="flow-seg">${Object.keys(FLOW).map(k => `<button class="${flowKey() === k ? 'on' : ''}" data-act="flow" data-flow="${k}">${FLOW[k].label}</button>`).join('')}</div>
-        </div>
-        <div class="p-body tight">
-          <div class="flow-top"><span class="cs-eyebrow">In vs out</span><div class="flow-tot" id="flowTot">${flowTotals()}</div></div>
+    <div class="ov">
+      <div class="stack">
+        <section class="panel ov-main">
+          <div class="ov-top">
+            <div class="ov-bal">
+              <span class="cs-eyebrow">Available balance</span>
+              <div class="dh-num" ${S.quiet ? '' : `data-countup="${acc.balance}"`}>${money(acc.balance)}</div>
+              <p>${diff ? `<b class="${diff > 0 ? 'up' : 'down'}">${fa(diff > 0 ? 'arrow-trend-up' : 'arrow-trend-down')}${diff > 0 ? '+' : ''}${money(diff)}</b> in 7 days` : 'No change in 7 days'}
+                <i></i> ${money(d.player.cash)} cash on you</p>
+            </div>
+            <div class="ov-acts">
+              <button class="primary" data-act="deposit">${fa('arrow-down')}Deposit</button>
+              <button data-act="withdraw">${fa('arrow-up')}Withdraw</button>
+              <button data-act="transfer">${fa('right-left')}Transfer</button>
+              ${t && !atm ? `<button data-act="goto" data-page="savings">${fa('lock')}Lock away</button>` : ''}
+            </div>
+          </div>
+          <div class="ov-flow">
+            <div><h2>Money over time</h2><p id="flowSub">${FLOW[flowKey()].sub}</p></div>
+            <div class="flow-tot" id="flowTot">${flowTotals()}</div>
+            <div class="flow-seg">${Object.keys(FLOW).map(k => `<button class="${flowKey() === k ? 'on' : ''}" data-act="flow" data-flow="${k}">${FLOW[k].label}</button>`).join('')}</div>
+          </div>
           <div class="chart ${S.quiet ? '' : 'anim'}" id="flowChart">${flowBars()}</div>
-        </div>
-      </section>
+        </section>
 
-      <section class="panel">
-        <div class="p-head">
-          <div><h2>Latest activity</h2><p>Across ${esc(acc.label)}</p></div>
-          <button class="btn-ghost" data-act="goto" data-page="transactions">${fa('receipt')} Ledger</button>
-        </div>
-        <div class="p-body" id="recent">${skeletonRows(3)}</div>
-      </section>
+        <section class="panel ov-recent">
+          <div class="p-head"><div><h2>Recent activity</h2></div>
+            <button class="btn-ghost" data-act="goto" data-page="transactions">View all</button></div>
+          <div class="p-body" id="recent">${skeletonRows(3)}</div>
+        </section>
+      </div>
+
+      <div class="stack">
+        ${atm ? '' : overviewCard()}
+        <section class="panel ov-acct">
+          <div class="p-head"><div><h2>Your account</h2></div></div>
+          <div class="p-body tight">
+            ${lines.join('')}
+            <div class="ov-mo"><div><small>In this month</small><b class="in">${money(d.summary.income)}</b></div><div><small>Out this month</small><b>${money(d.summary.spending)}</b></div></div>
+            <button class="ov-num" data-act="copy" data-value="${esc(acc.number)}" title="Copy">${esc(acc.number)}${fa('copy')}</button>
+          </div>
+        </section>
+      </div>
     </div>`;
 }
 

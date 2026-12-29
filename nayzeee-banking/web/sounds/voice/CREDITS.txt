@@ -1,0 +1,15 @@
+THE BANKERS' VOICES
+
+These recordings were generated for nayzeee-banking with a text-to-speech
+model. No real person was recorded for them.
+
+Kokoro-82M, by hexgrad - Apache License 2.0
+  https://huggingface.co/hexgrad/Kokoro-82M
+
+The French lines use the model's French voice, which was trained on the SIWIS
+French Speech Synthesis Database (J. Yamagishi, P.-E. Honnet, P. Garner,
+A. Lazaridis; University of Edinburgh / Idiap) - CC BY 4.0
+  https://doi.org/10.7488/ds/1705
+
+  english   marcus, george, walt, claire
+  french    marcus, george, walt, claire

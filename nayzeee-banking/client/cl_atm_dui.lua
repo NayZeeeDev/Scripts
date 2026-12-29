@@ -819,7 +819,7 @@ function Bank.useATMScreen(entity, model, card, data)
 
   send({
     action        = 'init',
-    ui            = data.config and data.config.ui,
+    ui            = Bank.siteUI(data.config and data.config.ui, Bank.atmSite(model)),   -- the bank that runs this machine
     serverName    = Config.ServerName,
     currency      = Config.Currency,
     currencyRight = Config.CurrencyRight,

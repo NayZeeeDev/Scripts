@@ -342,35 +342,86 @@ Perk names are free-form: add `perks = { gym = 0.5 }` to a tier and `GetDiscount
 
 ---
 
+## 🏦 Each bank has its own site
+
+The bank opens as a browser window on the site of the bank you are standing in:
+
+| Bank | Where | Voice |
+|---|---|---|
+| **Fleeca** | The seven Fleeca branches and Fleeca's own ATMs | Marcus |
+| **Pacific Standard** | The Pacific Standard branch downtown | George |
+| **Blaine County Savings** | Paleto Bay | Walt |
+| **Maze Bank** | Every street ATM | Marcus |
+| **Union Depository** | Not placed: give a branch `site = 'union'` | Claire |
+
+Each one has its own colours, lettering, logo, artwork, address and corners. Players choose **dark or light** with the button beside the address bar and their choice is remembered. Back, forward, reload and home work. The logos and artwork are drawn for this script.
+
+The account behind every site is the same one. Money, cards and loans do not differ from bank to bank.
+
+```lua
+Config.Sites.fleeca = {
+    name = 'Fleeca', style = 'fleeca', domain = 'www.fleeca-online.ls', voice = 'marcus', blip = 2, match = { 'fleeca' },
+    accent = '#2fbf71', accentLight = '#4fdc8f', accentDark = '#10733f',
+    tagline = { en = 'Banking that keeps up with you', fr = 'La banque qui suit votre rythme' },
+    points  = { en = { 'Personal and shared accounts', ... }, fr = { ... } },
+    -- logo = 'fleeca.png',      -- your own, in web/images/ or a URL
+}
+```
+
+**Add a bank:** copy a block in `Config.Sites`, change the name and colours, pick a `style` (`fleeca`, `pacific`, `blaine`, `maze`, `union`) and put its id in a branch's `site`. The same can be picked per branch in `/bankingmanager` → Branches.
+
+**ATMs:** `Config.ATMSites` says which bank runs which machine model. The screen on the machine wears that bank's name and colours too.
+
+**Sign-in page:** each site signs the player in before it opens. It types itself; nothing is asked for. A click or any key skips it, and `Config.SignIn.enabled = false` removes it.
+
+**Blips** carry each bank's name and colour. `Config.Blip.perBank = false` puts them back to one name and colour.
+
+---
+
+## 🗣️ Bankers who talk
+
+Target a teller and pick **Talk to the banker**. The camera turns to them, they greet the player out loud for the time of day, and the player picks what they came for: their account, a card, a loan, savings or a bill. The banker answers while the bank opens on that page, and says goodbye when it closes. They also speak while counting cash, and when the bank is closed.
+
+- **English and French**, with subtitles. `Config.Banker.language = 'auto'` follows `Config.Locale`; each player can switch in the conversation and it is remembered.
+- **Four voices:** Marcus, George, Walt and Claire. A branch can name its own: `voice = 'walt', banker = 'Mr. Hayes'`.
+- **Open banking** stays on the teller for players in a hurry (`Config.Banker.quickOpen = false` removes it).
+- **Keys:** `1` to `5` pick, `ESC` leaves.
+
+| Setting | |
+|---|---|
+| `Config.Banker.enabled` | Off opens the bank straight from the teller |
+| `Config.Banker.options` | What they offer, and in which order |
+| `Config.Banker.camera` | Where the camera stands, if a counter in your map gets in the way |
+| `Config.Banker.volume` | How loud they are |
+
+Everything they say is in `locales/bankers.lua`; the recordings are in `web/sounds/voice/<language>/<voice>/<line>.ogg`. Record over any of them with the same name. A line with no recording is shown as a subtitle only, so a new language works before it is recorded.
+
+`exports['nayzeee-banking']:talkToBanker()` starts the conversation with the banker nearest the player.
+
+`locales/fr.lua` translates notifications and prompts. The pages of the bank site itself are in English.
+
+{% hint style="info" %}
+The voices are computer generated with Kokoro-82M (Apache 2.0). Credits are in `web/sounds/voice/CREDITS.txt`; keep that file with the recordings.
+{% endhint %}
+
+---
+
 ## 🎨 The interface
 
-The bank and the Banking Manager open as one centred window in the style of a pause menu:
+- **Overview:** the balance and how it moved this week, a chart of the balance or of money in and out by day, week or month, the player's card, recent activity, and how full checking, the Vault and the next tier are.
+- **Sidebar:** the bank, cash, tier, credit and Pending money, then the pages in groups.
+- **Colour:** the bank's own colour marks the main action and the selected thing, green is money in, amber is a warning, and red is Close and destructive actions.
+- **The Banking Manager, the phone app and papers** keep the house colours from `Config.UI`.
 
-- **Header:** the page title, the version, and a red Close button.
-- **Left sidebar:** the player, their cash, tier, credit and Pending money, then the pages in groups (Accounts, Credit, Markets, You), each heading showing how many pages it holds.
-- **Bottom of the screen:** a key-hint pill (`D` Deposit, `W` Withdraw, `T` Transfer, `ESC` Close).
-- No boot screen, no footer, no watermark, nothing layered on top of the window.
-
-The look:
-
-- **Type and icons:** Lexend, uppercase headings and labels, tabular numbers, Font Awesome 6 solid icons.
-- **Colour:**
-  - one teal accent for the main action and the selected thing;
-  - green for money in;
-  - amber for every warning (overdue, overdrawn, money out on charts);
-  - red only on the Close button and destructive actions (freeze, cancel a bill, write off a loan, remove a branch, reset settings).
-- **Fonts and Font Awesome** are bundled in `web/assets/`, so nothing loads from the internet.
-
-The window is built on a 1920×1080 grid and scales as one piece, so it looks the same at 1280×720, 1920×1080 or 4K. The everyday pages fit without scrolling; only Loans scrolls.
-
-The PIN pad uses the same style. The in-world ATM screen and the phone app use the same colours, fonts, buttons and icons in their own layouts, and still show your server's logo and name.
-
-Files:
+The window is built on a 1920×1080 grid and scales as one piece. The everyday pages fit without scrolling; only Loans scrolls.
 
 | File | What it is |
 |---|---|
-| `web/css/theme.css` | The look: colours, type, header, sidebar, buttons, inputs, toasts, key hints. Loaded last, over `style.css` and `manager.css` (layout) |
-| `web/assets/` | Lexend (OFL) and Font Awesome 6 Free (solid), with their licences |
+| `web/css/sites.css`, `web/js/sites.js` | The bank sites: window, colours, dark and light, sign-in |
+| `web/js/marks.js` | The logos and artwork |
+| `web/js/banker.js`, `client/cl_banker.lua` | The conversation |
+| `web/css/theme.css` | The house look, under the sites and in the Banking Manager |
+| `web/assets/` | Fonts (OFL) and Font Awesome 6 Free, with their licences |
 | `web/mock.js` | Browser preview, below. Does nothing in game |
 
 ### Previewing in a browser
@@ -379,6 +430,11 @@ Open `web/index.html` straight from disk in Chrome or Edge. Outside FiveM, `mock
 
 | Add | Opens |
 |---|---|
+| `?talk` | The banker at the counter |
+| `?site=pacific` | Another bank: `fleeca`, `pacific`, `blaine`, `maze`, `union` |
+| `?light` | The light site |
+| `?lang=fr` | The banker in French |
+| `?nosignin` | Straight past the sign-in page |
 | `?manager` | The Banking Manager |
 | `?atm` | The bank as reached from an ATM (card verified, short menu) |
 | `?pin` | The ATM PIN pad |
@@ -391,7 +447,7 @@ In game `window.invokeNative` exists, so `mock.js` returns on its first line.
 
 ## 🎨 Appearance
 
-Server owners repaint the whole UI from one block. Only `accent` really needs changing: the tints, edges and glows are worked out from it in the UI.
+These are the house colours, used by the phone app, printed papers and the Banking Manager. The bank sites and ATMs take theirs from `Config.Sites`.
 
 ```lua
 Config.UI = {
@@ -413,9 +469,11 @@ Config.UI.logo = 'logo.png'           -- a file in web/images/
 Config.UI.logo = 'nui://my-assets/images/logo.png'
 ```
 
-The logo shows on the in-world ATM screen and in the phone app. The bank and Banking Manager windows carry no branding: the header shows the page you are on. If the image fails to load, the built-in mark comes back on its own rather than leaving a gap.
+This logo shows in the phone app and on papers. Each bank site and its ATMs show that bank's logo: set `logo` in its `Config.Sites` block to use your own. If an image fails to load, the drawn mark comes back on its own.
 
 ### Intro
+
+Off by default: the sign-in page has taken its place. If you turn it on, it shows instead of the sign-in.
 
 ```lua
 Config.Intro = {
@@ -892,7 +950,7 @@ Drop a PNG into **`web/images/`** and name it in `Config.UI.logo`:
 Config.UI.logo = 'logo.png'
 ```
 
-That is the whole job. It appears on the ATM screen and in the phone app; the bank and Banking Manager windows carry no branding. If the file is not there the built-in mark is used instead, so leaving it alone breaks nothing.
+That is the whole job. It appears in the phone app and on papers. For a bank's site and its ATMs, name the file in that bank's `Config.Sites` block instead. If the file is not there the built-in mark is used instead, so leaving it alone breaks nothing.
 
 | | |
 |---|---|

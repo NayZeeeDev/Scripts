@@ -162,7 +162,8 @@ local function pinGate(card, ui)
         action = 'pinpad',
         data = {
             card       = card,
-            ui         = ui,
+            ui         = Bank.siteUI(ui, Bank.atmSite(Bank.atmModel)),
+            site       = Bank.sitePayload(Bank.atmSite(Bank.atmModel)),
             serverName = Config.ServerName
         }
     })

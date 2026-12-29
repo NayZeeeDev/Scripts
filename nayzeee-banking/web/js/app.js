@@ -32,6 +32,7 @@ function hexToRgb(hex) {
 
 /** Server owners set one accent; the washes and edges come off it. */
 function applyTheme(ui) {
+  if (typeof clearSite === 'function') clearSite();   // the house look; a bank site is laid over it (sites.js)
   if (!ui) return;
   const root = document.documentElement.style;
   const [r, g, b] = hexToRgb(ui.accent);
@@ -118,6 +119,7 @@ async function post(name, ...args) {
 }
 
 function closeUI() {
+  endSignIn(true);
   document.body.classList.remove('up');
   fetch(`https://${RES}/close`, {
     method: 'POST',
@@ -163,7 +165,7 @@ window.addEventListener('message', (e) => {
   if (m.action === 'open') {
     S.data = m.data;
     S.accountId = m.data.primary;
-    S.page = 'dashboard';
+    S.page = m.page || 'dashboard';   // the banker opens it where the player asked
     S.cardIndex = 0;
     S.txResult = null;
     S.statement = null;
@@ -178,11 +180,14 @@ window.addEventListener('message', (e) => {
     if (stale) stale.innerHTML = '';
     S.tx = { page: 1, search: '', category: 'all' };
     applyTheme(m.data.config.ui);
+    applySite(m.data.config.site);
+    siteReset();
     document.body.classList.remove('locked');
     document.body.classList.add('up');
     boot();
   } else if (m.action === 'pinpad') {
     applyTheme(m.data && m.data.ui);
+    applySite(m.data && m.data.site);
     openPinPad(m.data);
   } else if (m.action === 'lock') {
     document.body.classList.add('locked');
@@ -193,6 +198,7 @@ window.addEventListener('message', (e) => {
     chrome();
     S.quiet = false;
   } else if (m.action === 'close') {
+    endSignIn(true);
     closeModal();
     document.body.classList.remove('up');
   } else if (m.action === 'paper') {
@@ -204,6 +210,8 @@ window.addEventListener('message', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (!document.body.classList.contains('up')) return;
+
+  if (document.body.classList.contains('signing')) return e.key === 'Escape' ? closeUI() : endSignIn();
 
   if (document.getElementById('paperVeil').classList.contains('up')) {
     if (e.key === 'Escape') closePaper();
@@ -739,12 +747,15 @@ function payeeDeleteModal(id) {
 /* ═══════════════ CHROME (title bar, sidebar) ═══════════════ */
 function chrome() {
   const d = S.data;
+  document.body.classList.toggle('at-atm', isATM());
   document.getElementById('playerName').textContent = d.player.name;
   const extraJobs = (d.player.jobs || []).length - 1;
   document.getElementById('playerJob').textContent =
     `${d.player.job}${d.player.grade ? ' · ' + d.player.grade : ''}${extraJobs > 0 ? ` (+${extraJobs})` : ''}`;
   document.getElementById('avatar').textContent = initials(d.player.name);
   document.getElementById('walletCash').textContent = money(d.player.cash);
+  const top = account(d.primary);
+  document.getElementById('topBalance').textContent = money(top ? top.balance : 0);
   document.getElementById('creditBand').textContent = d.credit.band;
   document.getElementById('version').textContent = 'v' + (d.config.version || '1.0.0');
   document.getElementById('statusLine').innerHTML = isATM()
@@ -853,11 +864,12 @@ window.showToast = showToast;
 
 /* ── the dashboard's cashflow: by day, week or month ── */
 const FLOW = {
+  balance: { label: 'Balance', sub: 'What checking held at the end of each day, over the last two weeks' },
   daily:   { label: 'Daily',   sub: 'Money in, day by day, over the last two weeks' },
   weekly:  { label: 'Weekly',  sub: 'Money in, week by week, over the last twelve weeks' },
   monthly: { label: 'Monthly', sub: 'Money in, month by month, over the last year' },
 };
-const flowKey = () => FLOW[S.flow] ? S.flow : 'monthly';
+const flowKey = () => FLOW[S.flow] ? S.flow : 'balance';
 
 /** The bars for the range picked (an older server sends one plain list of months). */
 function flowSeries() {
@@ -866,7 +878,42 @@ function flowSeries() {
   return cf[flowKey()] || cf.monthly || [];
 }
 
+/** Checking at the close of each of the last days: today's balance, walked back
+    through what came in and went out. */
+function balanceDays() {
+  const cf = (S.data && S.data.cashflow) || {};
+  const days = Array.isArray(cf) ? cf : (cf.daily || []);
+  const acc = account(S.data.primary);
+  let bal = acc ? acc.balance : 0;
+  const out = [];
+  for (let i = days.length - 1; i >= 0; i--) {
+    out.unshift({ label: days[i].label, full: days[i].full || days[i].label, v: bal });
+    bal -= (days[i].income || 0) - (days[i].spending || 0);
+  }
+  return out;
+}
+
+function balanceLine() {
+  const p = balanceDays();
+  if (p.length < 2) return `<div class="empty">${ICON.chart}<b>Nothing to draw yet</b></div>`;
+  const vs = p.map(x => x.v), lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max((hi - lo) * .16, hi * .02, 1);
+  const min = lo - pad, max = hi + pad;
+  const X = (i) => (i / (p.length - 1)) * 1000, Y = (v) => 200 - ((v - min) / (max - min)) * 200;
+  const line = p.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x.v).toFixed(1)}`).join(' ');
+  const every = Math.ceil(p.length / 7);
+  return `<div class="bl">
+    <div class="bl-plot"><svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+      <defs><linearGradient id="blFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(var(--a))" stop-opacity=".3"/><stop offset="1" stop-color="rgb(var(--a))" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line} L1000 200 L0 200z" fill="url(#blFill)"/><path d="${line}" class="bl-l"/></svg>
+      ${p.map((x, i) => `<div class="bl-p" style="left:${(X(i) / 10).toFixed(2)}%;width:${(100 / (p.length - 1)).toFixed(2)}%"><i style="top:${(Y(x.v) / 2).toFixed(2)}%"></i>
+        <div class="ctip ${i < 2 ? 'l' : i > p.length - 3 ? 'r' : ''}" style="bottom:calc(${(100 - Y(x.v) / 2).toFixed(2)}% + calc(12 * var(--u)))"><b>${esc(x.full)}</b><div>Balance<em>${money(x.v)}</em></div></div></div>`).join('')}
+    </div>
+    <div class="bl-x">${p.map((x, i) => (i % every === (p.length - 1) % every) ? `<span style="left:${(X(i) / 10).toFixed(2)}%" class="${i === p.length - 1 ? 'now' : i ? '' : 'first'}">${i === p.length - 1 ? 'Today' : esc(x.label)}</span>` : '').join('')}</div>
+  </div>`;
+}
+
 function flowBars() {
+  if (flowKey() === 'balance') return balanceLine();
   const series = flowSeries();
   const peak = Math.max(...series.map(m => m.income || 0), 1);
   return series.map((m, i) => {
@@ -886,6 +933,7 @@ function flowBars() {
 }
 
 function flowTotals() {
+  if (flowKey() === 'balance') return '';
   const series = flowSeries();
   const inn = series.reduce((a, m) => a + (m.income || 0), 0);
   const out = series.reduce((a, m) => a + (m.spending || 0), 0);
@@ -1293,7 +1341,7 @@ function donut(pct, centre, label, tone) {
   const on = Math.max(0, Math.min(100, pct));
   return `<div class="donut">
     <svg viewBox="0 0 190 190" preserveAspectRatio="xMidYMid meet">
-      <circle cx="95" cy="95" r="${R}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="17"/>
+      <circle cx="95" cy="95" r="${R}" fill="none" stroke="rgba(var(--w) / .08)" stroke-width="17"/>
       <circle cx="95" cy="95" r="${R}" fill="none" stroke="${tone === 'red' ? 'var(--red)' : 'var(--teal)'}"
         stroke-width="17" stroke-linecap="round"
         stroke-dasharray="${(C * on / 100).toFixed(1)} ${C.toFixed(1)}"/>
@@ -1702,7 +1750,7 @@ function sparkline(points, up) {
   const step = 80 / (points.length - 1);
   const d = points.map((v, i) => `${(i * step).toFixed(1)},${(22 - ((v - min) / span) * 20).toFixed(1)}`).join(' ');
   return `<svg viewBox="0 0 80 24" style="width:calc(80 * var(--u));height:calc(24 * var(--u));flex:none">
-    <polyline points="${d}" fill="none" stroke="${up ? 'var(--teal)' : 'var(--red)'}"
+    <polyline points="${d}" fill="none" stroke="${up ? 'var(--gain)' : 'var(--red)'}"
       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
@@ -1738,7 +1786,7 @@ function areaChart(points, up, m) {
   const x = (i) => (i / (points.length - 1)) * (W - padR);
   const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const line = points.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const tone = up ? 'var(--teal)' : 'var(--red)';
+  const tone = up ? 'var(--gain)' : 'var(--red)';
   const grid = [0, 1, 2, 3].map(k => {
     const v = lo + ((hi - lo) * (k + 0.5)) / 4;
     return `<line x1="0" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="gl"/>
@@ -1750,8 +1798,8 @@ function areaChart(points, up, m) {
   return `<div class="ichart" data-up="${up ? 1 : 0}">
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
       <defs><linearGradient id="ifill" x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0" stop-color="${up ? '#08afa2' : '#f0b43c'}" stop-opacity=".32"/>
-        <stop offset="1" stop-color="${up ? '#08afa2' : '#f0b43c'}" stop-opacity="0"/></linearGradient></defs>
+        <stop offset="0" stop-color="${up ? 'var(--gain)' : 'var(--red)'}" stop-opacity=".32"/>
+        <stop offset="1" stop-color="${up ? 'var(--gain)' : 'var(--red)'}" stop-opacity="0"/></linearGradient></defs>
       ${grid}
       <polygon points="0,${H - padB} ${line} ${x(points.length - 1)},${H - padB}" fill="url(#ifill)"/>
       <polyline points="${line}" fill="none" stroke="${tone}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
@@ -2176,6 +2224,7 @@ function render() {
   view.scrollTop = 0;
 
   setPageTitle(view);
+  siteVisit(S.page);
   if (typeof playRings === 'function') playRings();
   if (S.page === 'dashboard' && introSettled !== false) loadRecent();
   // behind the intro nothing is seen yet; boot() plays it once the bank slides in
@@ -2202,7 +2251,12 @@ async function boot() {
 
   // the dashboard fetches its own rows; wait for them so the bar means something
   if (showing) { await sleep(440); introStep('Fetching transactions', 84); }
-  if (S.page === 'dashboard') await loadRecent();
+  if (S.page === 'dashboard') loadRecent();
+
+  // each bank signs the player in before its site opens (not at a machine: the card did that)
+  if (!showing && !isATM()) await signIn();
+  else if (S.page === 'dashboard') await loadRecent();
+  if (!document.body.classList.contains('up')) return;   // closed meanwhile
 
   await finishIntro();
   if (S.page === 'dashboard') playChart();
@@ -2224,7 +2278,8 @@ async function loadRecent() {
   const res = await post('nz_bank:getTransactions', S.data.primary, 1, '', 'all');
   const box = document.getElementById('recent');
   if (!box) return;
-  const fit = Math.max(2, Math.floor((box.clientHeight - 8) / 60));
+  const u = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  const fit = Math.max(2, Math.floor((box.clientHeight - 8 * u) / (53 * u)));
   box.innerHTML = (res.rows && res.rows.length)
     ? res.rows.slice(0, fit).map(txRow).join('')
     : `<div class="empty">${ICON.none}<b>Nothing here yet</b><span>Your account activity will appear here.</span></div>`;
@@ -3149,7 +3204,7 @@ function creditChart(history, score, w = 300, h = 70) {
   const up = pts[pts.length - 1] >= pts[0];
   return `<svg class="cchart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
     <polygon points="0,${h} ${line} ${w},${h}" fill="${up ? 'rgba(8,175,162,.16)' : 'rgba(240,180,60,.14)'}"/>
-    <polyline points="${line}" fill="none" stroke="${up ? 'var(--teal)' : 'var(--red)'}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <polyline points="${line}" fill="none" stroke="${up ? 'var(--gain)' : 'var(--red)'}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
   </svg>`;
 }
 
