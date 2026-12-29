@@ -157,7 +157,7 @@ local function buildSchema()
             num('Street.refusals.snatch.chance', 'Snatch chance per buyer', 0, 1, 0.005), num('Street.refusals.snatch.perLevel', 'Less per street level', 0, 0.5, 0.001),
             int('Street.refusals.snatch.timeLimit', 'He gets away after (s)', 30, 3600), int('Street.refusals.snatch.searchTime', 'Body search (ms)', 0, 30000) } },
         { id = 'xpbar', label = 'XP bar', fields = { bool('XPBar.enabled', 'Show the XP bar'), int('XPBar.segments', 'Segments', 5, 40),
-            int('XPBar.duration', 'On screen (ms)', 1000, 30000), color('XPBar.colors.street', 'Street level color'), color('XPBar.colors.bag', 'Stash bag level color') } },
+            int('XPBar.duration', 'On screen (ms)', 1000, 30000), color('XPBar.colors.street', 'Street level color'), color('XPBar.colors.bag', 'Stash bag level color'), color('XPBar.colors.xp', 'XP text color') } },
     })
 
     group('crime', 'Turf, Credit & Drops', {

@@ -720,7 +720,7 @@ Config.XPBar = {
     enabled  = true,
     segments = 15,
     duration = 4500,                  -- ms on screen after the last XP
-    colors   = { street = '#ff454b', bag = '#ff454b' },   -- red
+    colors   = { street = '#08afa2', bag = '#08afa2', xp = '#ffd02e' },   -- teal level blocks, yellow XP text
 }
 
 --[[ ------------------------------------------------------------------------

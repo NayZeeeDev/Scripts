@@ -139,7 +139,7 @@ body.phone-open #bagbar, body.panel-open #bagbar { opacity: 0; }
 .bb-added b { margin-right: calc(6 * var(--u)); color: #2fd3c6; }
 @keyframes cell { 30% { transform: scaleY(2.2); } }
 
-/* ---------------- XP bar (its own look on purpose: original font, size and red) ---------------- */
+/* ---------------- XP bar (its own look on purpose: original font and size, teal blocks, yellow XP) ---------------- */
 @font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url('fonts/chakra-petch-600.woff2') format('woff2'); }
 @font-face { font-family: 'Chakra Petch'; font-weight: 700; src: url('fonts/chakra-petch-700.woff2') format('woff2'); }
 #xpbar { --u: calc(100vh / 1080); font-family: 'Chakra Petch', system-ui, sans-serif; position: fixed; left: 50%; bottom: calc(30 * var(--u)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center;
@@ -154,8 +154,8 @@ body.phone-open #xpbar { opacity: 0; }
 .xp-cells i { width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: calc(2 * var(--u)); background: rgba(255, 255, 255, .28); transition: background .2s, box-shadow .2s; }
 .xp-cells i.on { background: var(--xp); box-shadow: 0 0 calc(5 * var(--u)) color-mix(in srgb, var(--xp) 70%, transparent); }
 .xp-cells i.new { animation: xpPop .35s ease; }
-.xp-gain { position: absolute; left: 100%; bottom: calc(8 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; font-size: calc(10.5 * var(--u)); font-weight: 700; letter-spacing: .16em; color: rgba(255, 255, 255, .7); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
-.xp-gain.up { color: var(--xp); }
+.xp-gain { position: absolute; left: 100%; bottom: calc(8 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; font-size: calc(10.5 * var(--u)); font-weight: 700; letter-spacing: .16em; color: var(--gain, #ffd02e); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+.xp-gain.up { color: var(--gain, #ffd02e); }
 @keyframes xpIn { from { opacity: 0; transform: translate(-50%, calc(8 * var(--u))); } }
 @keyframes xpPop { 0% { transform: scale(1.6); filter: brightness(1.8); } 100% { transform: none; } }
 

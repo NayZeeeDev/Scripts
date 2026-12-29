@@ -116,6 +116,7 @@ window.HINTS = [
     [/^XPBar\.enabled$/, 'The level bar at the bottom of the screen after a sale.'],
     [/^XPBar\.segments$/, 'How many blocks the bar has.', 'n'],
     [/^XPBar\.duration$/, 'How long the bar stays up.', 'ms'],
+    [/^XPBar\.colors\.xp$/, 'Color of the "+50 XP" and "LEVEL UP" text.'],
     [/^XPBar\.colors/, 'Color of the filled blocks.'],
 
     [/^Territory\.enabled$/, 'Crews can own hood zones and take a cut from outsiders.'],

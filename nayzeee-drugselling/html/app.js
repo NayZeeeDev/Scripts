@@ -133,7 +133,8 @@ let xpTimer = null, xpStep = null;
 function xpBar(d) {
     const el = $('xpbar'), cells = $('xpCells');
     const n = d.segments || 15;
-    el.style.setProperty('--xp', d.color || '#ff454b');
+    el.style.setProperty('--xp', d.color || '#08afa2');
+    el.style.setProperty('--gain', d.xpColor || '#ffd02e');
     $('xpLabel').textContent = d.label || '';
     $('xpFrom').textContent = d.level;
     $('xpTo').textContent = d.nextLevel != null ? d.nextLevel : 'MAX';
