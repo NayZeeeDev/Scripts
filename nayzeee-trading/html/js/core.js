@@ -5,7 +5,7 @@ const S = T.state = {
   list: [], by: {}, t: 0, session: { code: 'open' }, news: [], calendar: [], unread: 0, books: {}, prints: {}, drawings: {},
   focus: 'FRUT', settings: {}, watchlists: [], workspace: {},
 };
-const DEFAULTS = { sound: true, keys: true, volume: 0.6, confirm: false, hotkeys: true, mini: false, sway: true, magnet: true, riskCash: 250 };
+const DEFAULTS = { sound: true, keys: true, volume: 0.6, confirm: false, hotkeys: true, wall: 'ridges', sway: true, magnet: true, riskCash: 250 };
 
 // ── DOM ─────────────────────────────────────────────────────────
 T.$ = (sel, root = document) => root.querySelector(sel);

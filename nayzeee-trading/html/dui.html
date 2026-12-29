@@ -3,25 +3,33 @@
 <head>
   <meta charset="utf-8">
   <title>Laptop screen preview</title>
+  <link rel="stylesheet" href="css/fontawesome.min.css">
   <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/terminal.css">
   <style>
-    :root { --u: 1px }
-    body { width: 1024px; height: 640px; padding: 30px 34px; background: #07080A; font-size: 26px }
-    #rows { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin-top: 22px }
-    .q { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 118px; padding: 0 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--solid) }
-    .q b { font-size: 32px; font-weight: 700 } .q span { text-align: right; font-weight: 600 } .q em { grid-column: 1/3; height: 6px; border-radius: 9px; background: currentColor; opacity: .7 }
-    .top { display: flex; align-items: center; gap: 14px } .top i { width: 16px; height: 16px; background: rgb(var(--a)) } .top time { margin-left: auto; color: var(--t2) }
+    /* the same desktop as the terminal, at the size of the prop's screen, with larger prices */
+    :root { --u: .628px }
+    body { width: 1024px; height: 640px; background: #07080A }
+    .window { height: 640px } .sbar { height: 24px }
+    #rows { display: grid; flex: 1; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 9px; padding: 11px }
+    .q { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; row-gap: 9px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; background: var(--solid) }
+    .q b { font-size: 27px; font-weight: 700; color: var(--t1) } .q span { text-align: right; font-size: 22px; font-weight: 600; line-height: 1.2 } .q em { grid-column: 1/3; height: 5px; border-radius: 9px; background: currentColor; opacity: .7 }
   </style>
 </head>
 <body>
-  <div class="top"><i></i><b>WATCHLIST</b><time id="time"></time></div>
-  <div id="rows"></div>
+  <section class="window">
+    <div class="wall ridges"></div>
+    <header class="sbar"><div class="grow"></div><i class="st fa-solid fa-wifi"></i><i class="st fa-solid fa-battery-full"></i><time id="time"></time></header>
+    <nav class="dock"><button><i class="fa-solid fa-house"></i></button><button class=on><i class="fa-solid fa-chart-line"></i></button><button><i class="fa-solid fa-briefcase"></i></button><button><i class="fa-solid fa-magnifying-glass-chart"></i></button><button><i class="fa-solid fa-newspaper"></i></button><button><i class="fa-solid fa-bell"></i></button><button><i class="fa-solid fa-calculator"></i></button><button><i class="fa-solid fa-clock-rotate-left"></i></button><button><i class="fa-solid fa-book"></i></button><button><i class="fa-solid fa-trophy"></i></button><button><i class="fa-solid fa-wallet"></i></button><button><i class="fa-solid fa-gear"></i></button><button class="close"><i class="fa-solid fa-arrow-right-from-bracket"></i></button></nav>
+    <main class="desk" style="bottom:8px"><section class="win on max" id="win" style="inset:0;display:none"><header class="wbar"><i class="sq"></i><h1>Watchlist</h1></header><div id="rows"></div></section></main>
+  </section>
   <script>
     const digits = (k) => { let d = 0; while (d < 6 && Math.abs(Math.round(k * 10 ** d) - k * 10 ** d) > 1e-9) d++; return k < 1 ? Math.max(2, d) : d; };
     addEventListener('message', (e) => {
       const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; if (!data || !data.rows) return;
       document.getElementById('time').textContent = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      document.getElementById('rows').innerHTML = data.rows.map((r) => `<div class="q ${r.c >= 0 ? 'up' : 'dn'}"><b style="color:var(--t1)">${r.s}</b><span>${r.p.toLocaleString('en-US', { minimumFractionDigits: digits(r.k), maximumFractionDigits: digits(r.k) })}<br>${r.c >= 0 ? '+' : ''}${r.c.toFixed(2)}%</span><em style="width:${Math.min(100, 12 + Math.abs(r.c) * 18)}%"></em></div>`).join('');
+      document.getElementById('win').style.display = '';
+      document.getElementById('rows').innerHTML = data.rows.map((r) => `<div class="q ${r.c >= 0 ? 'up' : 'dn'}"><b>${r.s}</b><span>${r.p.toLocaleString('en-US', { minimumFractionDigits: digits(r.k), maximumFractionDigits: digits(r.k) })}<br>${r.c >= 0 ? '+' : ''}${r.c.toFixed(2)}%</span><em style="width:${Math.min(100, 12 + Math.abs(r.c) * 18)}%"></em></div>`).join('');
     });
   </script>
 </body>

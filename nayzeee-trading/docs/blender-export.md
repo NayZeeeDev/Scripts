@@ -1,6 +1,17 @@
-# Laptop prop: Blender export checklist
+# Laptop prop
 
-The script looks for `prop_trading_laptop_01` and uses `prop_laptop_01a` until that model is streamed.
+The script ships with its own laptop, `prop_trading_laptop_01`, in `stream/`:
+
+| | |
+|---|---|
+| Size | 356 × 248 mm, lid open at 110° |
+| Detail | About 21,000 triangles up close, 5,000 from 5 m, 600 from 16 m |
+| Textures | 2048 colour, 1024 normal and specular, 2048 × 1024 key legends, 1024 × 640 `screen_display` |
+| Collision | One box for the base, one for the lid |
+
+If the model is missing, the script falls back to `prop_laptop_01a`.
+
+## Replacing it with your own model
 
 **Scene**
 - [ ] 1 unit = 1 metre, scale applied, rotation applied.
@@ -21,7 +32,7 @@ The script looks for `prop_trading_laptop_01` and uses `prop_laptop_01a` until t
 **Export (Sollumz)**
 - [ ] `prop_trading_laptop_01.ydr`, with embedded collision and textures, or a separate `prop_trading_laptop_01.ytd`.
 - [ ] `prop_trading_laptop_01.ytyp` with one archetype: asset type drawable, flag 32 (static), LOD distance 80.
-- [ ] Copy the files into `stream/` and uncomment the two lines at the bottom of `fxmanifest.lua`.
+- [ ] Replace the three files in `stream/`.
 
 **Tell the script where the screen is** — `Config.LaptopModels.prop_trading_laptop_01`
 

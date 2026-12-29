@@ -10,7 +10,7 @@ Config.Target    = 'auto'    -- 'auto' | 'ox' | 'qb' | 'none'
 Config.Notify    = 'ui'      -- 'ui' (built-in cards) | 'ox' (ox_lib)
 
 Config.Ui = {
-    version = '5.0.0',
+    version = '5.1.0',
     accent  = '#08afa2',
     danger  = '#e5484d',
 }
@@ -44,7 +44,7 @@ Config.Laptop = {
 -- the terminal frame are all derived from these numbers, so a new model only needs a new entry.
 Config.LaptopModels = {
     prop_trading_laptop_01 = {
-        screenCenterOffset = vec3(0.0, 0.118, 0.131),
+        screenCenterOffset = vec3(0.0, 0.1572, 0.1365),
         screenNormal       = vec3(0.0, -0.9397, 0.3420),
         screenWidth        = 0.344,
         screenHeight       = 0.215,

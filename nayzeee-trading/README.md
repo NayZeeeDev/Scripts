@@ -20,6 +20,14 @@ Standalone servers have no bank, so they only offer paper trading.
 | **Terminal keys** | `B` buy, `S` sell, `Shift+B` / `Shift+S` join bid / ask, `R` reverse, `Q` / `W` close 25% / 50%, `C` cancel entries, `X` flatten everything, `F` fullscreen on the laptop, `Esc` close |
 | **Chart** | Wheel zooms, drag pans, drag the price axis to scale, double-click resets, right-click for orders and alerts. Drag stop, target and limit lines to change them. Right-click a drawing tool for its variants |
 
+## The desktop
+
+- **Icon rail:** opens apps. Click the active app's icon to minimise it, the house for the desktop, and the red icon to leave the laptop.
+- **Windows:** drag the title bar to move, drag to the left or right edge to fill half the screen, and drag to the top or double-click to maximise. Sizes and positions are remembered.
+- **Trading keys** only work while the terminal is the active window.
+- **Wallpaper and window reset** are in Settings.
+- On the tablet, apps always fill the screen.
+
 ## Files
 
 | File | Job |
@@ -31,12 +39,14 @@ Standalone servers have no bank, so they only offer paper trading.
 | `server/security.lua` | Rate limits, device sessions, distance checks |
 | `server/alerts.lua`, `props.lua`, `database.lua`, `api.lua` | Alerts, placed laptops, SQL, request routing |
 | `client/prop_cam.lua`, `dui.lua`, `nui.lua`, `tablet.lua` | Placement and camera, live screen preview, terminal page, tablet |
+| `html/js/desktop.js` | Laptop desktop: icon rail, windows, status bar, home widgets |
+| `stream/` | The laptop model |
 
 ## Settings worth knowing
 
 - **`Config.Sessions`** — equity hours in your server's timezone (`utcOffset`). Futures, FX, commodities and coins always trade. Set `enabled = false` for equities around the clock.
 - **`Config.Market.volHorizonMinutes`** — lower it for faster markets.
-- **`Config.LaptopModels`** — where the screen sits on the prop. If the zoom looks off with the fallback laptop, adjust its entry. See [docs/blender-export.md](docs/blender-export.md) for the custom model.
+- **`Config.LaptopModels`** — where the screen sits on the prop. The included laptop is already set up. See [docs/blender-export.md](docs/blender-export.md) to use your own model.
 - **`Config.PhoneHook`** — forwards alerts, stop-outs and margin calls to a phone. lb-phone works as shipped.
 
 ## For other scripts

@@ -5,7 +5,7 @@
   const panel = (title, body, extra = '', cls = '') => `<section class="panel ${cls}"><div class="ph"><h2 class="grow">${title}</h2>${extra}</div>${body}</section>`;
   const seg = (attr, items, on) => `<div class="seg">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const symbols = (sel) => Object.entries(S.cfg.classes).map(([k, c]) => `<optgroup label="${c.label}">${S.list.filter((m) => m.c === k).map((m) => `<option value="${m.s}" ${m.s === sel ? 'selected' : ''}>${m.s} · ${esc(m.n)}</option>`).join('')}</optgroup>`).join('');
-  const trade = (sym) => { S.focus = sym; T.go('terminal'); };
+  const trade = (sym) => { S.focus = sym; T.go('terminal', true); };
   const setVal = (r, id, value, dir, sub) => { text(r[id], value); if (r[id]) r[id].className = dir === undefined ? '' : T.dir(dir); if (sub !== undefined) text(r[id + '_s'], sub); };
 
   // ── first visit ───────────────────────────────────────────────
@@ -20,7 +20,7 @@
     root.onclick = async (e) => {
       const k = e.target.closest('[data-k]'); if (k) { kind = k.dataset.k; $$('[data-k]', root).forEach((b) => b.classList.toggle('on', b === k)); }
       if (e.target.closest('[data-r=ag]')) { agree = !agree; r.ag.classList.toggle('on', agree); r.go.disabled = !agree; }
-      if (e.target.closest('[data-r=go]')) { r.go.disabled = true; const res = await T.api('createProfile', { name: r.n.value, kind }); if (!res.ok) { r.go.disabled = false; return T.toast({ kind: 'error', title: 'Not opened', text: res.err }); } T.load(res.data); Object.values(S.accounts).forEach(T.fixAccount); T.sound('fill'); T.toast({ kind: 'success', title: 'Account opened', text: `Welcome, ${S.profile.name}.` }); T.refresh(); T.go('terminal', true); }
+      if (e.target.closest('[data-r=go]')) { r.go.disabled = true; const res = await T.api('createProfile', { name: r.n.value, kind }); if (!res.ok) { r.go.disabled = false; return T.toast({ kind: 'error', title: 'Not opened', text: res.err }); } T.load(res.data); Object.values(S.accounts).forEach(T.fixAccount); T.sound('fill'); T.toast({ kind: 'success', title: 'Account opened', text: `Welcome, ${S.profile.name}.` }); T.refresh(); T.go('terminal'); }
     };
     return {};
   } };
@@ -231,11 +231,11 @@
   // ── settings ──────────────────────────────────────────────────
   T.pages.settings = { title: 'Settings', icon: 'gear', group: 'Setup', mount(root) {
     const o = (k, l, d) => `<div class="opt"><span><b>${l}</b>${d}</span><button class="sw ${S.settings[k] ? 'on' : ''}" data-k="${k}"><i></i></button></div>`, k = S.cfg.keys, name = (v) => v.replace('shift+', 'Shift ').toUpperCase();
-    root.innerHTML = `<div class="cols" style="grid-template-columns:1fr 1fr 1fr">${panel('Trading', `<div class="pb">${o('confirm', 'Confirm orders', 'Ask before sending an order or flattening')}${o('hotkeys', 'Hotkeys', 'Trade from the keyboard on the terminal page')}${o('magnet', 'Drawing magnet', 'Snap drawings to candle prices')}<div class="opt"><span><b>Risk per trade</b>Used by the position tool</span><input class="in" style="width:90px" data-r="risk" value="${S.settings.riskCash}"></div></div>`)}
+    root.innerHTML = `<div class="cols" style="grid-template-columns:1fr 1fr 1fr"><div class="stack">${panel('Trading', `<div class="pb">${o('confirm', 'Confirm orders', 'Ask before sending an order or flattening')}${o('hotkeys', 'Hotkeys', 'Trade from the keyboard on the terminal page')}${o('magnet', 'Drawing magnet', 'Snap drawings to candle prices')}<div class="opt"><span><b>Risk per trade</b>Used by the position tool</span><input class="in" style="width:90px" data-r="risk" value="${S.settings.riskCash}"></div></div>`)}${panel('Desktop', `<div class="pb"><div class="opt"><span><b>Wallpaper</b></span>${seg('wall', Object.entries(T.desk.WALLS), S.settings.wall)}</div><div class="opt"><span><b>Windows</b>Back to their default size and place</span><button class="btn sm" data-x="wins">Reset</button></div><div class="opt"><span><b>Version</b></span><span>${esc(S.cfg.ui.version)}</span></div></div>`)}</div>
       ${panel('Sound & camera', `<div class="pb">${o('sound', 'Sound effects', 'Fills, alerts and stop-outs')}${o('keys', 'Typing sounds', 'Keyboard clicks in text fields')}<div class="opt"><span><b>Volume</b><em data-r="vv" style="font-style:normal"></em></span><input type="range" min="0" max="1" step="0.05" value="${S.settings.volume}" data-r="vol"></div>${o('sway', 'Camera sway', 'Slight breathing motion at the laptop')}</div>`)}
       ${panel('Keyboard', `<div class="pb">${[['buyAsk', 'Buy at market'], ['sellBid', 'Sell at market'], ['joinBid', 'Join the bid'], ['joinAsk', 'Join the ask'], ['reverse', 'Reverse position'], ['scale25', 'Close a quarter'], ['scale50', 'Close half'], ['cancelAll', 'Cancel entries on this symbol'], ['panic', 'Flatten and cancel everything'], ['fullscreen', 'Fullscreen (laptop)']].map(([id, l]) => `<div class="kv"><span>${l}</span><b>${name(k[id])}</b></div>`).join('')}</div>`)}</div>`;
     const r = T.refs(root), vv = () => text(r.vv, Math.round(S.settings.volume * 100) + '%'); vv();
-    root.onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; T.setSettings({ [b.dataset.k]: !S.settings[b.dataset.k] }); b.classList.toggle('on', S.settings[b.dataset.k]); T.sound('tick'); };
+    root.onclick = (e) => { const wall = e.target.closest('[data-wall]'); if (wall) { T.setSettings({ wall: wall.dataset.wall }); $$('[data-wall]', root).forEach((x) => x.classList.toggle('on', x === wall)); return T.sound('tick'); } if (e.target.closest('[data-x=wins]')) return T.desk.resetWindows(); const b = e.target.closest('[data-k]'); if (!b) return; T.setSettings({ [b.dataset.k]: !S.settings[b.dataset.k] }); b.classList.toggle('on', S.settings[b.dataset.k]); T.sound('tick'); };
     r.vol.oninput = () => { T.setSettings({ volume: +r.vol.value }); vv(); }; r.vol.onchange = () => T.sound('fill'); r.risk.onchange = () => { const v = T.num(r.risk.value); if (v > 0) T.setSettings({ riskCash: v }); }; return {};
   } };
 })();

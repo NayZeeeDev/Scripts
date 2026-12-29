@@ -9,7 +9,7 @@
   const hour = (n) => (new Date().getUTCHours() + 24 + n) % 24;   // the preview always opens mid-session
   const CLASS = (label, always, leverage, maintenance, spreadBps, unit, taker, maker) => ({ label, always, leverage, maintenance, spreadBps, fees: { unit, taker, maker, min: 0 } });
   const cfg = {
-    ui: { version: '5.0.0' }, funded: true, gameDay: 48, maxTargets: 3, maxAlerts: 20, minPayout: 250, fundingHours: 4, sway: true,
+    ui: { version: '5.1.0' }, funded: true, gameDay: 48, maxTargets: 3, maxAlerts: 20, minPayout: 250, fundingHours: 4, sway: true,
     keys: { buyAsk: 'b', sellBid: 's', joinBid: 'shift+b', joinAsk: 'shift+s', reverse: 'r', scale25: 'q', scale50: 'w', cancelAll: 'c', panic: 'x', fullscreen: 'f' },
     sessions: { enabled: true, utcOffset: 0, dayStart: hour(-9), pre: hour(-7), open: hour(-4), close: hour(8), post: hour(10) }, margin: { warnRatio: 1.25, callSeconds: 45 },
     accounts: { paper: { label: 'Paper', startingBalance: 100000 }, cash: { label: 'Cash', classes: { equity: true, coin: true }, settlementGameDays: 1, maxViolations: 3 }, margin: { label: 'Margin', minEquity: 2000 } },

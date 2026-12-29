@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 description 'Day trading terminal on a placeable laptop or handheld tablet'
-version '5.0.0'
+version '5.1.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -39,11 +39,12 @@ files {
     'html/css/*.css',
     'html/js/*.js',
     'html/fonts/*.woff2',
+    'html/img/*.svg',
     'sql/migrations/*.sql',
 }
 
--- Custom laptop asset: drop prop_trading_laptop_01.ydr/.ytd/.ytyp into stream/ and uncomment.
--- files { 'stream/prop_trading_laptop_01.ytyp' }
--- data_file 'DLC_ITYP_REQUEST' 'stream/prop_trading_laptop_01.ytyp'
+-- The laptop prop. Its .ydr and .ytd are streamed from stream/ automatically.
+files { 'stream/prop_trading_laptop_01.ytyp' }
+data_file 'DLC_ITYP_REQUEST' 'stream/prop_trading_laptop_01.ytyp'
 
 dependencies { 'oxmysql', 'ox_lib' }
