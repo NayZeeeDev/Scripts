@@ -18,7 +18,7 @@ def block(f):
         m = o.modifiers.new('b', 'BEVEL'); m.width = min(size) * .15; m.segments = 3
 for f in M['furniture']: put(f['name'], f['x'], f['y'], f['z'], f['w']) if f['name'].startswith('nz_') else block(f)
 principled = lambda m: next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-principled(blk).inputs['Base Color'].default_value = (.30, .33, .35, 1)
+principled(blk).inputs['Base Color'].default_value = (.36, .30, .25, 1)
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 9; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.view_settings.view_transform = 'AgX'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 1
 w = bpy.data.worlds.new('w'); sc.world = w; w.node_tree or setattr(w, 'use_nodes', True); bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (.62, .76, .9, 1); bg.inputs[1].default_value = .8
 s = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); s.data.energy = 2.6; s.data.angle = .02; s.rotation_euler = (.85, 0, .5); sc.collection.objects.link(s)

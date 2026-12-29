@@ -12,38 +12,38 @@ FIT = set()   # pictures, not tiles
 
 # --- materials: name -> (shader, colour, kind, size, roughness, metallic, alpha, emission) ---
 MATS = {
-    'plastic_dark':  ('normal_spec.sps', (.035, .05, .055), 'grain', 512, .45, 0, 1, 0),
-    'plastic_white': ('normal_spec.sps', (.80, .82, .81), 'grain', 512, .35, 0, 1, 0),
-    'accent':        ('normal_spec.sps', (.0024, .43, .36), 'grain', 512, .35, 0, 1, 0),
+    'plastic_dark':  ('normal_spec.sps', (0.033, 0.018, 0.012), 'grain', 512, .45, 0, 1, 0),
+    'plastic_white': ('normal_spec.sps', (0.863, 0.776, 0.658), 'grain', 512, .35, 0, 1, 0),
+    'accent':        ('normal_spec.sps', (0.275, 0.068, 0.089), 'grain', 512, .35, 0, 1, 0),
     'metal':         ('normal_spec.sps', (.60, .62, .64), 'brushed', 512, .25, 1, 1, 0),
-    'wood':          ('normal_spec.sps', (.36, .19, .085), 'wood', 1024, .5, 0, 1, 0),
-    'leather':       ('normal_spec.sps', (.045, .058, .062), 'leather', 1024, .55, 0, 1, 0),
-    'stone':         ('normal_spec.sps', (.72, .71, .68), 'marble', 1024, .2, 0, 1, 0),
-    'ceramic':       ('normal_spec.sps', (.05, .06, .065), 'smooth', 512, .1, 0, 1, 0),
-    'rubber':        ('normal_spec.sps', (.02, .02, .022), 'grain', 512, .8, 0, 1, 0),
+    'wood':          ('normal_spec.sps', (0.195, 0.068, 0.027), 'wood', 1024, .5, 0, 1, 0),
+    'leather':       ('normal_spec.sps', (0.144, 0.056, 0.031), 'leather', 1024, .55, 0, 1, 0),
+    'stone':         ('normal_spec.sps', (0.815, 0.716, 0.584), 'marble', 1024, .2, 0, 1, 0),
+    'ceramic':       ('normal_spec.sps', (0.863, 0.784, 0.672), 'smooth', 512, .1, 0, 1, 0),
+    'rubber':        ('normal_spec.sps', (0.014, 0.009, 0.007), 'grain', 512, .8, 0, 1, 0),
     'cardboard':     ('normal_spec.sps', (.42, .27, .14), 'card', 512, .9, 0, 1, 0),
     'emery':         ('normal_spec.sps', (.40, .36, .33), 'emery', 512, .95, 0, 1, 0),
     'tint':          ('normal_spec_tnt.sps', (.86, .86, .86), 'smooth', 512, .2, 0, 1, 0),
     'hair':          ('normal_spec_tnt.sps', (.78, .78, .78), 'hair', 512, .4, 0, 1, 0),
-    'glass':         ('normal_spec_alpha.sps', (.80, .90, .90), 'smooth', 512, .05, 0, .25, 0),
+    'glass':         ('normal_spec_alpha.sps', (0.863, 0.815, 0.738), 'smooth', 512, .05, 0, .25, 0),
     'uv_glow':       ('emissivestrong.sps', (.42, .22, 1.0), 'smooth', 512, .4, 0, 1, 6),
-    'teal_glow':     ('emissivestrong.sps', (.03, .69, .63), 'smooth', 512, .4, 0, 1, 5),
-    'plaster':       ('normal_spec.sps', (.66, .645, .62), 'plaster', 1024, .85, 0, 1, 0),
-    'clay':          ('normal_spec.sps', (.40, .30, .245), 'plaster', 1024, .85, 0, 1, 0),
-    'oak':           ('normal_spec.sps', (.42, .26, .135), 'wood', 1024, .45, 0, 1, 0),
-    'walnut':        ('normal_spec.sps', (.145, .078, .042), 'wood', 1024, .42, 0, 1, 0),
-    'tile':          ('normal_spec.sps', (.10, .30, .285), 'tile', 1024, .12, 0, 1, 0),
-    'velvet':        ('normal_spec.sps', (.30, .20, .16), 'velvet', 512, .95, 0, 1, 0),
-    'charcoal':      ('normal_spec.sps', (.045, .048, .052), 'grain', 512, .7, 0, 1, 0),
-    'terrazzo':      ('normal_spec.sps', (.60, .58, .55), 'terrazzo', 2048, .18, 0, 1, 0),
-    'mirror':        ('normal_spec.sps', (.42, .50, .53), 'smooth', 512, .02, 1, 1, 0),
-    'rug':           ('normal_spec.sps', (.012, .16, .148), 'leather', 512, .98, 0, 1, 0),
+    'gold_glow':     ('emissivestrong.sps', (1.0, .56, .22), 'smooth', 512, .4, 0, 1, 4),
+    'plaster':       ('normal_spec.sps', (0.855, 0.791, 0.701), 'plaster', 1024, .85, 0, 1, 0),
+    'clay':          ('normal_spec.sps', (0.352, 0.254, 0.202), 'plaster', 1024, .85, 0, 1, 0),
+    'oak':           ('normal_spec.sps', (0.184, 0.095, 0.06), 'chevron', 1024, .45, 0, 1, 0),
+    'walnut':        ('normal_spec.sps', (0.102, 0.036, 0.018), 'wood', 1024, .42, 0, 1, 0),
+    'tile':          ('normal_spec.sps', (0.235, 0.117, 0.1), 'tile', 1024, .12, 0, 1, 0),
+    'velvet':        ('normal_spec.sps', (0.102, 0.023, 0.032), 'velvet', 512, .95, 0, 1, 0),
+    'charcoal':      ('normal_spec.sps', (0.04, 0.019, 0.012), 'grain', 512, .7, 0, 1, 0),
+    'terrazzo':      ('normal_spec.sps', (0.745, 0.665, 0.558), 'terrazzo', 2048, .18, 0, 1, 0),
+    'mirror':        ('normal_spec.sps', (0.485, 0.44, 0.371), 'smooth', 512, .02, 1, 1, 0),
+    'rug':           ('normal_spec.sps', (0.095, 0.019, 0.028), 'leather', 512, .98, 0, 1, 0),
     'leaf':          ('normal_spec.sps', (.035, .13, .045), 'grain', 512, .6, 0, 1, 0),
-    'pane':          ('normal_spec_alpha.sps', (.75, .88, .88), 'smooth', 512, .02, 0, .10, 0),
-    'gold':          ('normal_spec.sps', (.72, .52, .28), 'brushed', 512, .22, 1, 1, 0),
+    'pane':          ('normal_spec_alpha.sps', (0.847, 0.807, 0.738), 'smooth', 512, .02, 0, .10, 0),
+    'gold':          ('normal_spec.sps', (0.716, 0.423, 0.15), 'brushed', 512, .22, 1, 1, 0),
     'ring_glow':     ('emissivestrong.sps', (1.0, .97, .92), 'smooth', 512, .4, 0, 1, 4),
-    'warm_glow':     ('emissivestrong.sps', (1.0, .90, .76), 'smooth', 512, .4, 0, 1, 3),
-    'screen':        ('emissive.sps', (.75, .93, .91), 'screen', 512, .2, 0, 1, 1.2),
+    'warm_glow':     ('emissivestrong.sps', (1.0, .80, .56), 'smooth', 512, .4, 0, 1, 3),
+    'screen':        ('emissive.sps', (0.965, 0.855, 0.708), 'screen', 512, .2, 0, 1, 1.2),
 }
 
 def noise(n, cells, seed):
@@ -65,6 +65,11 @@ def surface(kind, n):
         ring = .5 + .5 * np.sin(2 * pi * (x * 9 + warp * 2)); fibre = np.repeat(noise(n, n // 4, 6)[:: 16], 16, 0)[:n]
         plank = (np.abs((x * 4) % 1 - .5) > .492)
         return np.where(plank, 0, .5 + ring * .12 + fibre * .2), np.where(plank, .45, .72 + .3 * ring + .25 * fibre)
+    if kind == 'chevron':   # four columns of angled boards to the metre, each its own tone, fine dark joints
+        u = x * 4; col = np.floor(u).astype(int) % 4; f = u % 1; v = y * 8 + np.where(col % 2, 1 - f, f) * 2; b = v % 1
+        tone = np.random.default_rng(41).random((4, 8))[col, np.floor(v).astype(int) % 8]; along = np.where(col % 2, 1 - f, f) * 6 + b * 2
+        grain = .5 + .5 * np.sin(2 * pi * (b * 5 + noise(n, 8, 42) * 2.2 + tone * 7)); fibre = noise(n, n // 4, 43); joint = (b < .035) | (np.minimum(f, 1 - f) < .012)
+        return np.where(joint, 0, .5 + grain * .06 + fibre * .12), np.where(joint, .42, .74 + .30 * tone + .10 * grain + .12 * fibre)
     if kind == 'leather':
         h = .6 * noise(n, 128, 7) + .4 * noise(n, 256, 13); return h * .35, .86 + .22 * h
     if kind == 'marble':

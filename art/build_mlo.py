@@ -110,10 +110,16 @@ def slats(axis, at, u0, u1, z0, z1, side, gap=.105, w=.07, d=.03, mat='walnut'):
     u = u0
     while u + w <= u1 + .001:
         lo, hi = sorted((at, at + side * d)); B(mat, *(((lo, u, z0), (hi, u + w, z1)) if axis == 'x' else ((u, lo, z0), (u + w, hi, z1))), .004); u += gap
+def panelling(axis, at, u0, u1, side, n, z0=.20, z1=1.05):
+    """Walnut wainscot on a wall: raised fields, a fine gold line and a cap rail."""
+    def b(mat, a, c, lo, hi, d, bevel=0): p, q = sorted((at, at + side * d)); B(mat, *(((p, a, lo), (q, c, hi)) if axis == 'x' else ((a, p, lo), (c, q, hi))), bevel)
+    b('walnut', u0, u1, z0, z1, .014); b('walnut', u0, u1, z1, z1 + .035, .036, .004); b('gold', u0, u1, z1 - .022, z1 - .014, .018)
+    w = (u1 - u0) / n
+    for i in range(n): b('walnut', u0 + i * w + .07, u0 + (i + 1) * w - .07, z0 + .07, z1 - .085, .026, .006)
 def arch(x, y, w, z0, z1, side):
     """A tall mirror with a round top on a wall facing +/-X, and a glowing halo behind it."""
     r = w / 2; o = [(-r, z0), (r, z0)] + [(r * math.cos(a), z1 - r + r * math.sin(a)) for a in np.linspace(0, pi, 21)]
-    for mat, grow, d0, d1 in (('warm_glow', .035, .012, .030), ('charcoal', .018, .030, .048), ('mirror', 0, .048, .053)):
+    for mat, grow, d0, d1 in (('warm_glow', .035, .012, .030), ('gold', .022, .030, .050), ('mirror', 0, .048, .053)):
         k = 1 + grow / r; bm = bmesh.new(); f = [[bm.verts.new((x + side * d, y + a * k, (z - (z0 + z1) / 2) * (1 + grow * 2 / (z1 - z0)) + (z0 + z1) / 2)) for a, z in o] for d in (d0, d1)]
         bm.faces.new(f[1]); bm.faces.new(f[0][::-1])
         for i in range(len(o)): j = (i + 1) % len(o); bm.faces.new((f[0][i], f[0][j], f[1][j], f[1][i]))
@@ -171,24 +177,25 @@ def fittings():
     soffit((F[0], F[1], F[2], 4.80), 3.72, HF, .45)
     B('warm_glow', (1.748, 7.45, 3.29), (1.768, 12.95, 3.33), 0)
     # retail: the studio's own counter and shelf, lit, with a slatted back
-    slats('x', F[0], .42, 4.0, 1.70, 2.75, 1); B('teal_glow', (F[0] + .032, .42, 2.75), (F[0] + .045, 4.0, 2.762), 0); B('warm_glow', (F[0] + .02, .45, 1.60), (F[0] + .04, 4.0, 1.612), 0)
+    slats('x', F[0], .42, 4.0, 1.70, 2.75, 1); B('gold_glow', (F[0] + .032, .42, 2.75), (F[0] + .045, 4.0, 2.762), 0); B('warm_glow', (F[0] + .02, .45, 1.60), (F[0] + .04, 4.0, 1.612), 0)
     for y in (1.3, 2.4, 3.5): tube('metal', [(-4.7, y, 3.72), (-4.7, y, 2.42)], .004, 6); lathe('gold', [(.012, .17), (.02, .16), (.02, .13), (.012, .12)], (-4.7, y, 2.28), n=14); lathe('warm_glow', [(0, 0), (.05, .012), (.072, .06), (.05, .11), (.014, .13), (0, .13)], (-4.7, y, 2.27), n=20)
     # nail machine corner and lounge
-    slats('x', H[0], 5.45, 6.75, .20, 2.55, 1); B('teal_glow', (H[0] + .02, 5.45, 2.55), (H[0] + .035, 6.75, 2.562), 0)
-    B('rug', (3.35, .55, .001), (5.8, 4.45, .012), .004); B('teal_glow', (1.80, 4.808, 3.36), (4.63, 4.818, 3.372), 0); B('teal_glow', (-2.49, 4.808, 3.36), (-1.17, 4.818, 3.372), 0)
+    slats('x', H[0], 5.45, 6.75, .20, 2.55, 1); B('gold_glow', (H[0] + .02, 5.45, 2.55), (H[0] + .035, 6.75, 2.562), 0)
+    B('rug', (3.35, .55, .001), (5.8, 4.45, .012), .004); B('gold_glow', (1.80, 4.808, 3.36), (4.63, 4.818, 3.372), 0); B('gold_glow', (-2.49, 4.808, 3.36), (-1.17, 4.818, 3.372), 0)
+    panelling('x', F[1], .45, 4.40, -1, 4); panelling('x', H[0], 12.25, 14.10, 1, 2)
     # styling counter: the studio's cabinets, with backlit mirrors, a tiled splashback and light under the uppers
-    B('tile', (5.375, 7.50, 1.025), (5.388, 13.03, 2.165), 0); B('warm_glow', (4.80, 7.52, 2.155), (4.82, 13.0, 2.167), 0); B('teal_glow', (4.700, 7.46, .902), (4.708, 13.02, .912), 0)
+    B('tile', (5.375, 7.50, 1.025), (5.388, 13.03, 2.165), 0); B('warm_glow', (4.80, 7.52, 2.155), (4.82, 13.0, 2.167), 0); B('gold_glow', (4.700, 7.46, .902), (4.708, 13.02, .912), 0)
     for i, c in enumerate(layout['chairs']): arch(5.373, c['y'], .94, 1.07, 2.10, -1)
     # reveal booth: curved velvet backdrop between two glowing edges, round stage
     n = 14; pts = [(4.665 - .28 * abs(math.cos(pi * i / n)) ** 3, 5.22 + 2.06 * i / n) for i in range(n + 1)]
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]): bm = bmesh.new(); bm.faces.new([bm.verts.new(p) for p in ((x0, y0, .02), (x0, y0, 2.9), (x1, y1, 2.9), (x1, y1, .02))]); bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True); bm.normal_update(); [f.normal_flip() for f in bm.faces if f.normal.x > 0]; add(bm, 'velvet')
     for y in (5.205, 7.295): B('warm_glow', (4.36, y - .012, .06), (4.39, y + .012, 2.85), 0)
     for y, s in ((5.22, 1), (7.28, -1)): B('charcoal', *sorted_box((4.40, y - s * .025, 0), (4.71, y, 2.9)), .003)
-    lathe('oak', [(0, .04), (.70, .04), (.72, .035), (.72, 0)], (3.80, 6.25, 0), n=44); lathe('teal_glow', [(.722, .010), (.726, .012), (.726, .018), (.722, .020)], (3.80, 6.25, 0), n=44)
+    lathe('oak', [(0, .04), (.70, .04), (.72, .035), (.72, 0)], (3.80, 6.25, 0), n=44); lathe('gold_glow', [(.722, .010), (.726, .012), (.726, .018), (.722, .020)], (3.80, 6.25, 0), n=44)
     # manicure side: slats behind the polish shelf
-    slats('x', H[0], 7.3, 12.1, .20, 2.55, 1); B('teal_glow', (H[0] + .02, 7.3, 2.55), (H[0] + .035, 12.07, 2.562), 0)
+    slats('x', H[0], 7.3, 12.1, .20, 2.55, 1); B('gold_glow', (H[0] + .02, 7.3, 2.55), (H[0] + .035, 12.07, 2.562), 0)
     # colour bar: counter below the pigment shelf, backlit clay panel around it
-    y = H[3]; B('clay', (-.46, y - .03, .20), (1.26, y, 2.75), .004); B('walnut', (-.40, y - .46, 0), (1.20, y - .03, .80), .008); B('stone', (-.43, y - .50, .80), (1.23, y - .03, .84), .006); B('teal_glow', (-.38, y - .482, .786), (1.18, y - .47, .794), 0)
+    y = H[3]; B('clay', (-.46, y - .03, .20), (1.26, y, 2.75), .004); B('walnut', (-.40, y - .46, 0), (1.20, y - .03, .80), .008); B('stone', (-.43, y - .50, .80), (1.23, y - .03, .84), .006); B('gold_glow', (-.38, y - .482, .786), (1.18, y - .47, .794), 0)
     for x in (-.44, 1.24): B('warm_glow', (x - .01, y - .038, .95), (x + .01, y - .03, 2.70), 0)
     lathe('metal', [(0, 0), (.12, 0), (.13, .012), (.125, .012), (.11, 0), (0, .004)], (.98, y - .27, .841), n=26)
     for r in (SUITE, WASH):   # lined openings in the back wall
@@ -214,7 +221,7 @@ def suite():
     soffit(T, 2.72, HT, .42); slats('y', T[3], T[0] + .1, T[1] - .1, .09, 1.45, -1); B('walnut', (T[0] + .1, T[3] - .16, 1.45), (T[1] - .1, T[3], 1.48), .004); B('warm_glow', (T[0] + .15, T[3] - .035, 1.484), (T[1] - .15, T[3] - .02, 1.496), 0)
     bottles((-3.6, T[3] - .08, 1.48), ('gold', 'plastic_white', 'accent'), .14, 0); bottles((-1.8, T[3] - .08, 1.48), ('accent', 'gold'), .14, 0); bottles((.1, T[3] - .08, 1.48), ('plastic_white', 'gold'), .14, 0)
     for b in layout['beds']: lamp(b['x'], 17.7, 2.93)
-    B('teal_glow', (T[0] + .003, 14.9, .11), (T[0] + .012, 18.8, .12), 0)
+    panelling('x', T[0], 14.45, 18.80, 1, 4, 0)
     B('stone', (T[1] - .50, 14.45, .82), (T[1], 15.55, .85), .005); B('walnut', (T[1] - .45, 14.45, .09), (T[1], 15.51, .82), .006); lathe('ceramic', [(0, .85), (.13, .851), (.17, .90), (.175, .95), (.165, .95), (.12, .875), (0, .87)], (T[1] - .25, 15.0, 0), n=28); tube('gold', [(T[1] - .06, 15.0, .85), (T[1] - .06, 15.0, 1.10), (T[1] - .11, 15.0, 1.13), (T[1] - .18, 15.0, 1.10)], .009, 10)
 def stock():
     room(K, HK, 'charcoal', ('plaster',) * 4, (), [STOCK])
@@ -264,11 +271,11 @@ door, *panes = studio.portals()
 sx, (y0, y1, z0, z1) = 4.65, STOCK
 portals = [dict(a=1, b=0, attach=['door'], c=door)] + [dict(a=1, b=0, attach=[], c=c) for c in panes] + [portal(SUITE, MID, 1, 2), portal(WASH, MID, 1, 4), dict(a=4, b=3, attach=[], c=[(sx, y0, z0), (sx, y1, z0), (sx, y1, z1), (sx, y0, z1)])]
 # x, y, z, strength, reach, colour
-WARM, COOL, TEAL = (255, 226, 194), (255, 244, 232), (40, 190, 176)
+WARM, SOFT, GLOW = (255, 214, 170), (255, 232, 206), (255, 178, 104)   # room light, light on hands and faces, accents
 lights = {'int_studio': [(x, y, 3.3, 3.8, 5.0, WARM) for x, y in ((-3.6, 1.7), (-3.6, 3.6), (0, 2.6), (3.6, 1.7), (3.6, 3.6), (.7, 6.0), (.7, 8.6), (.7, 11.4))] + [(x, y, 2.9, 3.0, 4.0, WARM) for x in (-1.6, 3.4) for y in (8.2, 10.2, 12.4)],
-          'int_fittings': [(5.0, c['y'], 1.75, 2.0, 2.0, COOL) for c in layout['chairs']] + [(.4, 13.7, 1.9, 2.0, 2.0, COOL), (2.6, 6.25, 1.7, 3.0, 3.0, COOL), (-2.2, 9.65, 1.9, 1.8, 2.2, COOL), (-2.1, 6.1, 2.3, 1.6, 2.2, TEAL), (-4.7, 2.4, 2.2, 2.2, 2.8, WARM)],
+          'int_fittings': [(5.0, c['y'], 1.75, 2.0, 2.0, SOFT) for c in layout['chairs']] + [(.4, 13.7, 1.9, 2.0, 2.0, SOFT), (2.6, 6.25, 1.7, 3.0, 3.0, SOFT), (-2.2, 9.65, 1.9, 1.8, 2.2, SOFT), (-2.1, 6.1, 2.3, 1.6, 2.2, GLOW), (-4.7, 2.4, 2.2, 2.2, 2.8, WARM)],
           'int_wash': [(x, 16.6, 2.5, 2.8, 3.6, WARM) for x in (1.9, 3.3)] + [(2.6, 18.6, 1.5, 1.2, 2.2, WARM)],
-          'int_suite': [(b['x'], 17.4, 2.5, 2.6, 3.6, WARM) for b in layout['beds']] + [(-3.9, 17.0, .4, .8, 1.8, TEAL)], 'int_stock': [(6.0, 16.8, 2.5, 3.2, 4.2, COOL), (8.1, 16.8, 2.5, 3.2, 4.2, COOL)]}
+          'int_suite': [(b['x'], 17.4, 2.5, 2.6, 3.6, WARM) for b in layout['beds']] + [(-3.9, 17.0, .4, .8, 1.8, GLOW)], 'int_stock': [(6.0, 16.8, 2.5, 3.2, 4.2, SOFT), (8.1, 16.8, 2.5, 3.2, 4.2, SOFT)]}
 PARTS = [('int_studio', original, 1), ('int_fittings', fittings, 1), ('int_suite', suite, 2), ('int_stock', stock, 3), ('int_wash', wash, 4)]
 
 if __name__ == '__main__':

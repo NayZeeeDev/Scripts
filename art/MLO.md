@@ -12,8 +12,8 @@ The attached nail studio, reworked in place. World position, shopfront and floor
 
 ## Changed
 
-- **Materials:** plaster walls and ceiling, oak and terrazzo floors with brass strips, walnut joinery, marble worktops, dark metal frames. The main surfaces are 1024 or 2048 diffuse with 1024 normal and specular maps; small trims and glowing strips are 512. The specular map's green channel is gloss, the inverse of roughness, which is how the game's shaders read it.
-- **Light:** warm cove light around the front ceiling and along the raised ceiling, light under the upper cabinets, thin accent lines on screens and counters
+- **Materials:** cream plaster walls and ceiling, chevron wood and cream terrazzo floors with gold strips, espresso walnut slats, joinery and wall panelling, cream marble worktops, dusty rose tiles, wine velvet and rug, dark espresso frames, gold mirror frames. The colours are in the `MATS` table in `kit.py`. The main surfaces are 1024 or 2048 diffuse with 1024 normal and specular maps; small trims and glowing strips are 512. The specular map's green channel is gloss, the inverse of roughness, which is how the game's shaders read it.
+- **Light:** warm cove light around the front ceiling and along the raised ceiling, light under the upper cabinets, thin amber lines on screens and counters
 - **Shading:** ambient occlusion baked into vertex colours
 - **Removed:** the pink band, wall lettering, framed prints and the fixed chairs, which could not be sat on by clients
 
