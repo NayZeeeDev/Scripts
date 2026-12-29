@@ -448,6 +448,12 @@ end
 
 -- ── main step ───────────────────────────────────────────────────
 
+local function dayLevels()
+    local levels = {}
+    for i, s in ipairs(MarketEngine.list) do levels[i] = { s.prevClose, s.prevHigh, s.prevLow, s.open } end
+    return levels
+end
+
 local function rollover(key)
     MarketEngine.dayKey = key
     for _, s in ipairs(MarketEngine.list) do
@@ -456,15 +462,18 @@ local function rollover(key)
         s.vwapPv, s.vwapVolume, s.vwap, s.dirty = 0, 0, s.last, true
     end
     Broker.onRollover()
-    local levels = {}
-    for i, s in ipairs(MarketEngine.list) do levels[i] = { s.prevClose, s.prevHigh, s.prevLow, s.open } end
-    MarketEngine.broadcast('trading:rollover', levels)
+    MarketEngine.broadcast('trading:rollover', dayLevels())
 end
 
 function MarketEngine.step(now)
     local session = MarketEngine.sessionAt(now)
     if session ~= MarketEngine.session then
         MarketEngine.session = session
+        if session == 'open' then
+            -- equities: the day's open is the first regular print, so gaps are measured from here
+            for _, s in ipairs(MarketEngine.list) do if not s.class.always then s.open = s.last end end
+            MarketEngine.broadcast('trading:rollover', dayLevels())
+        end
         MarketEngine.broadcast('trading:session', MarketEngine.sessionInfo())
     end
     local key = MarketEngine.dayKeyAt(now)
@@ -596,6 +605,11 @@ local function restoreDay(s, row, now)
         s.open, s.high, s.low, s.volume, s.delta = today[2], today[3], today[4], today[6], today[7]
         s.vwapPv, s.vwapVolume = (today[3] + today[4] + today[5]) / 3 * today[6], today[6]
         if previous then s.prevClose, s.prevHigh, s.prevLow = previous[5], previous[3], previous[4] end
+        if not s.class.always then
+            for _, c in ipairs(s.candles['5m']) do
+                if c[1] >= today[1] and MarketEngine.sessionAt(c[1]) == 'open' then s.open = c[2] break end
+            end
+        end
     elseif today then
         s.prevClose, s.prevHigh, s.prevLow = today[5], today[3], today[4]
         s.open, s.high, s.low = s.mid, s.mid, s.mid
@@ -675,26 +689,39 @@ function MarketEngine.depth(s)
     return { b = side(s.bids), a = side(s.asks) }
 end
 
--- Sends only what changed since the last push, plus depth and tape for watched symbols.
+local pushCount = 0
+
+-- Sends only what changed. Symbols on someone's chart update every push; the rest
+-- of the list once a second, which keeps an open terminal cheap on bandwidth.
 function MarketEngine.push(now)
+    pushCount = pushCount + 1
+    local everything = pushCount % math.max(1, floor(1000 / MARKET.pushMs)) == 0
+    local onScreen = {}
+    for _, watched in pairs(MarketEngine.viewers) do
+        for symbol in pairs(watched) do onScreen[symbol] = true end
+    end
+
     local quotes, changed = {}, false
     for i, s in ipairs(MarketEngine.list) do
-        if s.dirty then quotes[tostring(i)], changed = quoteRow(s), true end
+        if s.dirty and (everything or onScreen[s.sym]) then
+            quotes[tostring(i)], changed, s.dirty = quoteRow(s), true, false
+        end
     end
+
     local books = {}
+    for symbol in pairs(onScreen) do
+        local s = MarketEngine.bySymbol[symbol]
+        books[symbol] = { d = MarketEngine.depth(s), p = s.prints }
+    end
     for src, watched in pairs(MarketEngine.viewers) do
         local depth
         for symbol in pairs(watched) do
-            local s = MarketEngine.bySymbol[symbol]
-            if s then
-                books[symbol] = books[symbol] or { d = MarketEngine.depth(s), p = s.prints }
-                depth = depth or {}
-                depth[symbol] = books[symbol]
-            end
+            depth = depth or {}
+            depth[symbol] = books[symbol]
         end
         TriggerClientEvent('trading:tick', src, { t = now, q = changed and quotes or nil, b = depth })
     end
-    for _, s in ipairs(MarketEngine.list) do s.dirty, s.prints = false, {} end
+    for _, s in ipairs(MarketEngine.list) do s.prints = {} end
 end
 
 function MarketEngine.tickerStrip()

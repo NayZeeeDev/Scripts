@@ -17,7 +17,6 @@ Config.Ui = {
 
 Config.Command = 'trading'            -- opens the tablet; false to disable
 Config.CommandRequiresItem = true
-Config.AdminAce = 'command.tradingadmin'
 
 -- ═══════════════════════════════════════════════════════════════
 -- DEVICES

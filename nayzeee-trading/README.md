@@ -1,68 +1,62 @@
-# nayzeee-trading
+# Day trading
 
-Day trading for FiveM, played on a laptop you place in the world or on a handheld tablet.
-
-- **Laptop:** place it with a raycast (it follows your aim, **E** places it, **scroll** rotates it, hold **Shift** for fine rotation, **Backspace** or right-click cancels). When you use it, your character walks up and the camera zooms into the screen. Then the laptop boots and you log in.
-- **Tablet:** you hold it in hand, with a home screen, widgets and the same apps.
-- **Desk terminals:** optional fixed locations, set in `Config.Terminals`.
-
-## Features
-
-| | |
-|---|---|
-| **Accounts** | Practice (paper money, free resets) and Live (deposit and withdraw from your bank) |
-| **Orders** | Market, limit, stop and trailing stop. Bracket TP/SL with OCO, Day/GTC, shorting, 2× margin, maintenance-margin liquidation |
-| **Execution** | Fills at bid/ask, slippage on large orders, per-share/percentage commissions, price improvement on limits |
-| **Market** | 37 symbols: stocks, crypto (24/7) and indices that track their members. Correlated market factor, intraday trends, volatility halts, optional session hours (pre/regular/after) and daily rollover |
-| **News** | Company, macro and crypto headlines that gap prices and keep them drifting. Scheduled earnings with countdowns and beat/miss reactions |
-| **Tools** | Canvas candlestick chart (5s–15m, EMA 9/21, VWAP, volume, position/order/alert lines, zoom and pan, right-click to trade). Level 2 book, time & sales, screener with sector heatmap, position size calculator, price alerts, leaderboard |
-| **Sound** | Synthesized in the UI, no audio files: order filled, placed, cancelled, rejected, alerts, news, margin call, keyboard clicks, boot and shutdown |
-| **Hotkeys** | `B` buy at market · `S` sell at market · `F` flatten · `C` cancel orders · `↑↓` switch symbol · `1–5` timeframe · `Esc` close |
-
-## Performance
-
-- **Client:** idle at **0.00 ms**. There are no per-frame loops unless you are actively placing a laptop, or standing next to one without a target resource. Placed laptops stream in on a 1 s distance check. Quotes are only sent to players who have the app open.
-- **Server:** one tick per second. All accounts, orders and alerts are evaluated in memory, and database writes are async.
+A trading terminal for FiveM, played on a laptop you place on any desk or on a handheld tablet.
 
 ## Install
 
-1. Requires `ox_lib`, `oxmysql` and OneSync. Supports ESX, QBCore, Qbox and standalone (auto-detected). Standalone has practice trading only.
-2. Drop the `nayzeee-trading` folder into your resources and `ensure nayzeee-trading` after its dependencies.
-3. Tables are created automatically. `sql/install.sql` is there if you prefer to import them manually.
-4. Add the items:
+1. You need `ox_lib`, `oxmysql` and OneSync. ESX, QBCore, Qbox and standalone are detected automatically, as are ox_inventory, qb-inventory, ox_target and qb-target.
+2. Copy the folder into your resources and add `ensure nayzeee-trading` after those dependencies.
+3. Add the two items from [docs/items.md](docs/items.md).
+4. Start the server. The tables are created on first start from `sql/migrations`. The first start also builds two months of price history, which takes a few seconds.
 
-**ox_inventory** (`data/items.lua`)
+Standalone servers have no bank, so they only offer paper trading.
+
+## In game
+
+| | |
+|---|---|
+| **Laptop item** | Aim at a surface: `E` places, scroll rotates, `Shift` for fine rotation, `Backspace` cancels. It lies flat on sloped surfaces. Next to your own laptop, the item opens it instead |
+| **Tablet item** or `/trading` | Opens the terminal anywhere |
+| **Terminal keys** | `B` buy, `S` sell, `Shift+B` / `Shift+S` join bid / ask, `R` reverse, `Q` / `W` close 25% / 50%, `C` cancel entries, `X` flatten everything, `F` fullscreen on the laptop, `Esc` close |
+| **Chart** | Wheel zooms, drag pans, drag the price axis to scale, double-click resets, right-click for orders and alerts. Drag stop, target and limit lines to change them. Right-click a drawing tool for its variants |
+
+## Files
+
+| File | Job |
+|---|---|
+| `shared/config.lua` | Instruments, sessions, leverage, fees, challenges, laptop screen geometry, keys, news |
+| `shared/math.lua` | P&L, margin, liquidation price, book walking, indicators |
+| `server/market_engine.lua` | Prices, order book, tape, candles, halts, news and calendar |
+| `server/broker.lua` | Accounts, matching, brackets, margin calls, settlement, risk limits, journal |
+| `server/security.lua` | Rate limits, device sessions, distance checks |
+| `server/alerts.lua`, `props.lua`, `database.lua`, `api.lua` | Alerts, placed laptops, SQL, request routing |
+| `client/prop_cam.lua`, `dui.lua`, `nui.lua`, `tablet.lua` | Placement and camera, live screen preview, terminal page, tablet |
+
+## Settings worth knowing
+
+- **`Config.Sessions`** — equity hours in your server's timezone (`utcOffset`). Futures, FX, commodities and coins always trade. Set `enabled = false` for equities around the clock.
+- **`Config.Market.volHorizonMinutes`** — lower it for faster markets.
+- **`Config.LaptopModels`** — where the screen sits on the prop. If the zoom looks off with the fallback laptop, adjust its entry. See [docs/blender-export.md](docs/blender-export.md) for the custom model.
+- **`Config.PhoneHook`** — forwards alerts, stop-outs and margin calls to a phone. lb-phone works as shipped.
+
+## For other scripts
+
 ```lua
-['trading_laptop'] = { label = 'Trading Laptop', weight = 2000, stack = false, close = true, client = { export = 'nayzeee-trading.placeLaptop' } },
-['trading_tablet'] = { label = 'Trading Tablet', weight = 800,  stack = false, close = true, client = { export = 'nayzeee-trading.useTablet' } },
+-- target: a symbol, a sector ('energy'), a class ('coin') or 'all'
+exports['nayzeee-trading']:marketEvent('FLEE', -0.06, 'Fleeca branch robbed in broad daylight')
+```
+Client exports: `useLaptop`, `useTablet`.
+
+## Admin commands
+
+Console, or players with the `command.tradingadmin` ace:
+```
+tradingadmin news <symbol|sector|class|all> <percent> [headline]
+tradingadmin halt <symbol> [seconds]
+tradingadmin regime <symbol> <TREND_UP|TREND_DOWN|RANGE_CHOP|VOLATILITY_EXPANSION|LIQUIDITY_SWEEP>
+tradingadmin margincall <player id>     (paper account only)
 ```
 
-**qb-core** (`shared/items.lua`)
-```lua
-trading_laptop = { name = 'trading_laptop', label = 'Trading Laptop', weight = 2000, type = 'item', image = 'laptop.png', unique = true, useable = true, shouldClose = true },
-trading_tablet = { name = 'trading_tablet', label = 'Trading Tablet', weight = 800,  type = 'item', image = 'tablet.png', unique = true, useable = true, shouldClose = true },
-```
+## Previewing the interface
 
-**ESX:** add both items to your `items` table. They are registered as usable automatically.
-
-## Config highlights (`config.lua`)
-
-- `Config.Laptop.camera`: where the zoom camera sits relative to the laptop model. If you swap `model`, tune `offset` (camera position) and `target` (point it looks at) until the screen fills the view.
-- `Config.Market.horizonMinutes`: how fast a symbol plays out its daily volatility. Lower values make the market more active.
-- `Config.Market.hours`: enable real session hours (pre-market, regular, after hours, closed). Off by default, so the market runs 24/7.
-- `Config.Symbols`, `Config.News.templates`, `Config.Earnings`: add companies, headlines and earnings pacing.
-- `Config.Trading`, `Config.Fees`, `Config.Practice`, `Config.Live`: leverage, shorting, commissions, starting balance and deposit limits.
-
-## Designing the UI in a browser
-
-Open `html/index.html` directly in a browser. It runs a built-in market simulator, so every screen works without the game.
-- `?device=tablet` shows the tablet.
-- `?onboard=1` shows first-time account setup.
-- `?hint=1` shows the placement prompt.
-
-## Exports
-
-```lua
-exports['nayzeee-trading']:placeLaptop()
-exports['nayzeee-trading']:useTablet()
-```
+Open `html/index.html` in a browser. It runs on sample data. Add `?device=tablet`, `?device=terminal` or `?new=1`.
