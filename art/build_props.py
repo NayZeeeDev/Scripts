@@ -44,105 +44,14 @@ def _():
     box('plastic_white', (.66, .52, .03), (0, 0, 1.125), bevel=.012); box('plastic_white', (.66, .10, .24), (0, -.21, 1.0), bevel=.012); box('leather', (.54, .36, .02), (0, .04, .912), bevel=.006); box('gold_glow', (.50, .012, .008), (0, .20, 1.103), bevel=0)
     for s in (-1, 1): cushion('leather', (.15, .11, .03), (s * .13, .10, .93))
     box('plastic_white', (.62, .05, .46), (0, -.13, 1.40), (12, 0, 0), .02, 3); box('screen', (.56, .004, .38), (0, -.105, 1.405), (12, 0, 0), 0)
-@prop('efile', 15)
-def _():
-    lathe('plastic_white', [(0, -.07), (.009, -.068), (.011, -.05), (.0105, .02), (.008, .045), (0, .047)], n=18); lathe('metal', [(.008, .044), (.0072, .062), (.004, .072), (0, .073)], n=16); lathe('emery', [(0, .07), (.003, .071), (.0034, .088), (.0015, .094), (0, .095)], n=12); lathe('accent', [(.0112, -.012), (.0118, -.010), (.0118, .002), (.0112, .004)], n=18)
-    tube('rubber', [(0, 0, -.068), (.004, .01, -.11), (.0, .05, -.16), (.02, .12, -.18)], .0028, 8)
-@prop('glue', 15)
-def _():
-    lathe('tint', [(0, -.03), (.012, -.03), (.0135, -.027), (.0135, .012), (.007, .020), (0, .021)], n=18); lathe('accent', [(.0065, .018), (.0065, .03), (.002, .045), (0, .046)], n=14); lathe('plastic_white', [(.0134, -.0215), (.0139, -.021), (.0139, .005), (.0134, .0055)], n=18)   # the label wraps the bottle
-@prop('tip_tray', 15)
-def _():
-    box('plastic_white', (.15, .09, .006), (0, 0, .003), bevel=.003)
-    for x in (-.075, 0, .075): box('plastic_white', (.003, .09, .016), (x, 0, .010), bevel=.001)
-    for y in (-.045, 0, .045): box('plastic_white', (.15, .003, .016), (0, y, .010), bevel=.001)
-    rnd = random.Random(4)
-    for i in range(16): box('tint', (.009, .024, .0016), ((-.06 + (i % 2) * .075) + rnd.uniform(0, .045), rnd.uniform(-.026, .026), .008 + i * .0004), (rnd.uniform(-8, 8), rnd.uniform(-8, 8), rnd.uniform(-50, 50)), .0006, 1)
-@prop('uv_lamp', 25)
-def _():
-    box('plastic_white', (.40, .24, .012), (0, 0, .006), bevel=.004); box('plastic_white', (.40, .24, .022), (0, 0, .118), bevel=.01, seg=3)
-    for s in (-1, 1): box('plastic_white', (.022, .24, .11), (s * .189, 0, .062), bevel=.008)
-    # Open front and back: the client's wrists pass through as it slides over
-    for x in (-.11, 0, .11): box('uv_glow', (.07, .17, .003), (x, 0, .1055), bevel=0)
-    for s in (-1, 1): box('uv_glow', (.003, .17, .03), (s * .1765, 0, .06), bevel=0)
-    box('plastic_dark', (.09, .05, .004), (0, -.03, .130), bevel=.002); box('gold_glow', (.05, .02, .001), (0, -.03, .1325), bevel=0)
-@prop('nail_clipper', 15)
-def _():
-    for s in (-1, 1): tube('metal', [(s * .012, 0, -.055), (s * .014, 0, -.02), (s * .006, 0, .012), (s * .004, 0, .03)], [.0042, .0045, .004, .003], 10, .7); tube('accent', [(s * .0125, 0, -.056), (s * .0145, 0, -.02)], .0055, 10, .8)
-    cyl('metal', .0065, .010, (0, -.005, .012), (-90, 0, 0), 14); box('metal', (.020, .003, .012), (0, 0, .034), (0, 0, 0), .001); box('metal', (.003, .020, .010), (0, .010, .034), bevel=.001)
-@prop('polish', 20)
-def _():
-    lathe('tint', [(0, 0), (.0135, 0), (.0155, .002), (.016, .030), (.0125, .037), (.0065, .040), (.0065, .044), (0, .044)], n=20); lathe('glass', [(.0170, 0), (.0176, .003), (.0176, .032), (.0135, .0395), (.0075, .042)], n=20); lathe('plastic_dark', [(0, .042), (.0085, .042), (.0085, .044), (.007, .082), (.006, .084), (0, .084)], n=18)
-@prop('polish_brush', 15)
-def _():
-    lathe('plastic_dark', [(0, -.012), (.0075, -.012), (.0085, .0), (.0065, .036), (0, .038)], rot=(180, 0, 0), n=16); cyl('plastic_white', .0016, .030, (0, 0, .010), n=8); lathe('tint', [(.0018, .038), (.0030, .044), (.0032, .050), (.0014, .057), (0, .058)], n=12)
-@prop('nail_file', 15)
-def _():
-    o = [(.010 * math.cos(a), -.08 + .010 * math.sin(a)) for a in np.linspace(-pi, 0, 9)] + [(.010 * math.cos(a), .08 + .010 * math.sin(a)) for a in np.linspace(0, pi, 9)]
-    sheet('emery', o, .0012, (0, .0004, 0), (90, 0, 0)); sheet('accent', [(x * .99, y * .995) for x, y in o], .0016, (0, .0020, 0), (90, 0, 0)); sheet('emery', o, .0012, (0, .0032, 0), (90, 0, 0))
-@prop('sprayer', 20)
-def _():
-    lathe('metal', [(0, -.10), (.011, -.10), (.013, -.08), (.012, .02), (.015, .05), (.028, .075), (.031, .085), (.029, .092), (0, .092)], n=24); lathe('plastic_dark', [(0, .0925), (.026, .0925), (.026, .094), (0, .094)], n=24); box('accent', (.012, .008, .02), (0, .014, 0), bevel=.003)
-    for i in range(12): a = 2 * pi * i / 12; cyl('plastic_white', .0015, .002, (.018 * math.cos(a), .018 * math.sin(a), .0935), n=6)
-    tube('metal', [(0, 0, -.098), (0, -.01, -.15), (0, -.05, -.22), (.02, -.12, -.27), (.05, -.20, -.27)], .0065, 10)
-def dye(level):
-    def f():
-        lathe('glass', [(0, 0), (.029, 0), (.032, .003), (.032, .115), (.026, .130), (.013, .137), (.013, .142)], n=24)
-        if level: h = .006 + .021 * level; lathe('tint', [(0, .003), (.0275, .003), (.0295, .006), (.0295, h), (0, h + .0005)], n=24)
-        box('plastic_white', (.040, .003, .050), (0, .0312, .055), bevel=.001); box('tint', (.034, .0034, .012), (0, .0317, .070), bevel=.0008)
-        lathe('plastic_dark', [(0, .138), (.015, .138), (.015, .154), (.008, .160), (.0035, .182), (.002, .184), (0, .184)], n=18)
-    return f
-for lv in range(6): prop(f'dye_{lv}', 25)(dye(lv))
-@prop('bowl', 20)
-def _():
-    lathe('accent', [(0, -.012), (.035, -.012), (.045, -.006), (.065, .035), (.068, .040), (.066, .042), (.062, .037), (.044, .0), (0, -.006)], n=28); lathe('tint', [(.0, .016), (.0535, .016)], n=28); box('accent', (.03, .025, .006), (0, -.075, .038), bevel=.002)
-@prop('whisk', 15)
-def _():
-    cyl('plastic_dark', .0085, .11, (0, 0, -.055), n=16, bev=.003); lathe('metal', [(.0085, .054), (.006, .062), (0, .064)], n=14)
-    for i in range(4):
-        c, s = math.cos(pi * i / 4), math.sin(pi * i / 4); prof = [(.003, .06), (.013, .085), (.021, .115), (.018, .138), (.008, .150), (0, .152)]
-        tube('metal', [(r * c, r * s, z) for r, z in prof] + [(-r * c, -r * s, z) for r, z in prof[-2::-1]], .0011, 6)
-@prop('tint_brush', 15)
-def _():
-    tube('plastic_dark', [(0, 0, -.10), (0, 0, -.02), (0, 0, .04)], [.004, .0065, .008], 12, .6); box('plastic_dark', (.05, .010, .022), (0, 0, .050), bevel=.003); box('rubber', (.044, .007, .034), (0, 0, .077), bevel=.002); box('tint', (.045, .0075, .012), (0, 0, .090), bevel=.002)
-@prop('scissors', 20)
-def _():
-    for s in (-1, 1):
-        sheet('metal', [(-.0045, -.005), (.0045, -.005), (.0040, .045), (.0008, .088), (-.0012, .088), (-.0045, .045)], .0018, (0, s * .0011 + .0009, .03), (90, s * 7, 0)); tube('metal', [(0, s * .001, .028), (-s * .006, s * .001, .0), (-s * .014, s * .001, -.028)], [.0042, .0036, .0034], 10, .7)
-        ring = arc((-s * .020, s * .001, -.048), .013, 0, 360, 19, 'xz'); tube('accent', ring, .0032, 8)
-    cyl('accent', .0045, .008, (0, -.004, .030), (-90, 0, 0), 14); tube('metal', [(-.030, -.001, -.056), (-.038, -.001, -.066), (-.040, -.001, -.076)], [.0028, .002, .0012], 8)
-@prop('thinning_shears', 20)
-def _():
-    for s in (-1, 1):   # one comb blade, one plain
-        sheet('metal', [(-.0045, -.005), (.0045, -.005), (.0040, .045), (.0008, .084), (-.0012, .084), (-.0045, .045)], .0018, (0, s * .0011 + .0009, .03), (90, s * 6, 0)); tube('metal', [(0, s * .001, .028), (-s * .006, s * .001, .0), (-s * .014, s * .001, -.034)], .0032, 8)
-        tube('plastic_dark', arc((-s * .020, s * .001, -.048), .013, 0, 360, 19, 'xz'), .0032, 8)
-    for k in range(15): box('metal', (.0012, .0018, .008), (.0072 - k * .00022, .0010, .040 + k * .0044), (0, 0, 0), bevel=0)
-    cyl('gold', .0048, .008, (0, -.004, .030), (-90, 0, 0), 14)
 @prop('file_kit', 20)
 def _():   # zip case standing open enough to see two files and a buffer
     box('accent', (.085, .030, .12), (0, 0, .060), bevel=.006); box('plastic_white', (.055, .002, .040), (0, .0155, .058), bevel=.001); tube('gold', [(-.040, .0, .1205), (.040, .0, .1205)], .0016, 6)
     for x, m in ((-.022, 'emery'), (-.004, 'emery'), (.018, 'plastic_white')): box(m, (.013, .003, .045), (x, .004, .138), bevel=.001)
-def clump(seed, r, n):
-    def f():
-        rnd = random.Random(seed)
-        for _ in range(n):
-            a, d, h, q = rnd.uniform(0, 2 * pi), r * math.sqrt(rnd.random()), rnd.uniform(0, 2 * pi), rnd.uniform(-2.6, 2.6); x, y, z = d * math.cos(a), d * math.sin(a), rnd.uniform(.002, .016) * (1.4 - d / r); L = rnd.uniform(.05, .10); P = []
-            for k in range(6): P.append((x, y, max(.0015, z + .004 * math.sin(k * 1.3 + h)))); x += L / 5 * math.cos(h); y += L / 5 * math.sin(h); h += q / 5
-            tube('hair', P, [.0014, .0032, .0040, .0038, .0026, .0008], 5, .35)
-    return f
-prop('hair_floor', 20, None)(clump(3, .11, 60)); prop('hair_seat', 20, None)(clump(8, .08, 40))
-@prop('vac_body', 30)
-def _():
-    lathe('plastic_dark', [(0, -.10), (.040, -.10), (.045, -.09), (.045, .02), (.040, .03), (0, .03)], (0, .115, .055), (-90, 0, 0), 26); lathe('glass', [(.0, 0), (.034, 0), (.036, .004), (.036, .10), (0, .10)], (0, .135, .055), (-90, 0, 0), 24); lathe('metal', [(0, .0), (.013, .0), (.016, .075), (0, .08)], (0, .15, .055), (-90, 0, 0), 18); lathe('accent', [(.0455, -.055), (.0468, -.05), (.0468, -.040), (.0455, -.035)], (0, .115, .055), (-90, 0, 0), 26)
-    tube('plastic_dark', [(0, .03, .05), (0, .0, .045), (0, -.012, .0), (0, -.002, -.055), (0, .03, -.075)], [.017, .016, .0145, .015, .018], 14, .85); box('plastic_dark', (.055, .11, .038), (0, .035, -.09), bevel=.01, seg=3); box('accent', (.008, .012, .024), (0, .010, .012), bevel=.003); tube('plastic_dark', [(0, .26, .055), (0, .30, .055)], [.018, .022], 16)
 @prop('vac_ext', 30)
 def _():
     tube('metal', [(0, .30, .055), (0, .34, .02), (0, .52, -.62)], .0165, 16); lathe('accent', [(.018, 0), (.021, .004), (.021, .035), (.018, .04)], (0, .335, .03), (15, 0, 0), 18); tube('plastic_dark', [(0, .515, -.60), (0, .545, -.70), (0, .56, -.735)], [.020, .024, .022], 14)
     box('plastic_dark', (.27, .10, .045), (0, .58, -.755), bevel=.016, seg=3); lathe('tint', [(0, -.12), (.017, -.12), (.017, .12), (0, .12)], (0, .612, -.757), (0, 90, 0), 16); box('gold_glow', (.16, .004, .006), (0, .632, -.745), bevel=0)
-@prop('box', 40)
-def _():
-    box('cardboard', (.46, .34, .30), (0, 0, 0), bevel=.004); box('plastic_white', (.055, .343, .303), (0, 0, 0), bevel=.001); box('accent', (.18, .002, .10), (.12, .171, .02), bevel=0); box('plastic_white', (.12, .002, .07), (-.13, .171, -.04), bevel=0)
-
 # Styling, treatment, retail and photo pieces
 @prop('blow_dryer', 20)
 def _():
@@ -186,10 +95,13 @@ def _():
     box('charcoal', (w - .06, .044, .10), (w / 2 + .03, 0, h / 2 - .05), bevel=.005); box('charcoal', (w - .06, .044, .22), (w / 2 + .03, 0, -h / 2 + .11), bevel=.005); box('pane', (w - .13, .010, h - .30), (w / 2 + .03, 0, .06), bevel=0)
     for s in (-1, 1): tube('gold', [(w - .02, s * .024, -.38), (w - .02, s * .068, -.38), (w - .02, s * .068, .42), (w - .02, s * .024, .42)], .011, 12)
 
+import props_hd   # bottles, tools, hair and the crate
+props_hd.register(prop, PROPS)
+
 info = []; x = y = row = 0.0
 order = sorted(PROPS, key=lambda n: (PROPS[n]['flags'] != 'furniture', n))
 for n in order:
-    r = build(n, PROPS[n], (0, 0, 0)); w = r['hi'][0] - r['lo'][0]; furn = r['furn']; info.append(r)
+    r = build(n, PROPS[n], (0, 0, 0)); r['hd'] = bool(PROPS[n].get('hd')); w = r['hi'][0] - r['lo'][0]; furn = r['furn']; info.append(r)
 
 def vec(t, v): return f'<{t} x="{v[0]:.5f}" y="{v[1]:.5f}" z="{v[2]:.5f}"/>'
 items = ''
@@ -205,7 +117,7 @@ for r in info:
       <bsRadius value="{r['r']:.5f}"/>
       <hdTextureDist value="{min(15, r['lod'] / 2):.1f}"/>
       <name>{r['name']}</name>
-      <textureDictionary>nz_salon_props</textureDictionary>
+      <textureDictionary>{'nz_salon_tex_p' if r['hd'] else 'nz_salon_props'}</textureDictionary>
       <clipDictionary/>
       <drawableDictionary/>
       <physicsDictionary>{r['name'] if r['col'] else ''}</physicsDictionary>

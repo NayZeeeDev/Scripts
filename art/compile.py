@@ -36,7 +36,7 @@ def raw_dds(path, im, mips):
 raw_dds(TEX / 'nz_palette.dds', img, 3)
 raw_dds(TEX / 'nz_palette_s.dds', np.full((16, 16, 3), (90, 150, 0), np.uint8), 1)
 for n in ('tint', 'hair'):
-    for f in TEX.glob(f'nz_{n}*.dds'): f.unlink()
+    for k in ('', '_n', '_s'): (TEX / f'nz_{n}{k}.dds').unlink(missing_ok=True)
 def uv_cell(i): return ((i % 8 * 16 + 8) / 128, (i // 8 * 16 + 8) / 128)
 
 gta.uv_cell = uv_cell
@@ -54,8 +54,8 @@ for root in [o for o in bpy.data.objects if o.type == 'EMPTY']:
     lods = {t: read(kids[k]) for t, k in (('High', 'high'), ('Medium', 'med'), ('Low', 'low'))}
     mats = list(lods['High']); lods = {t: {m: d for m, d in l.items() if m in mats} for t, l in lods.items()}
     boxes = [(co.min(0), co.max(0)) for co in (np.array([v.co for v in kids[k].data.vertices]) for k in sorted(kids) if k.startswith('col'))]
-    kind = 'dye' if '_dye_' in name else 'polish' if name.endswith('_polish') else 'hair' if '_hair_' in name else 'retail' if name.endswith('_retail') else None
-    far = root['lod']; use(mats, 'nz_salon_props')
+    kind = 'dye' if '_dye_' in name or name.endswith('_tint_brush') else 'polish' if name.endswith(('_polish', '_polish_brush')) else 'hair' if '_hair_' in name else 'retail' if name.endswith('_retail') else None
+    far = root['lod']; use(mats, 'nz_salon_tex_p' if root.get('hd') else 'nz_salon_props')
     if root['flags'] == 'door': boxes = boxes[0]
     for i in range(len(pal[kind]) if kind else 1):
         n = f'{name}_{i:02d}' if kind else name; cell = START[kind] + i if kind else 0

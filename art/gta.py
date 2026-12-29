@@ -12,7 +12,7 @@ SHADERS = {
     'emissive': (0, [('DiffuseSampler', ''), ('matMaterialColorScale', (1, 0, 0, 1)), ('HardAlphaBlend', (1,)), ('useTessellation', (0,)), ('emissiveMultiplier', (1,)), *ANIM], False),
 }
 SHADERS['emissivenight'] = SHADERS['emissive']   # same settings, only lit at night
-GLOW = {'nz_screen': 1, 'nz_front_sign': 2, 'nz_front_glow': 3, 'nz_front_hair': 1.2, 'nz_front_nails': 1.2}   # everything else that glows: 4
+GLOW = {'nz_screen': 1, 'nz_uv_timer': 1.5, 'nz_front_sign': 2, 'nz_front_glow': 3, 'nz_front_hair': 1.2, 'nz_front_nails': 1.2}   # everything else that glows: 4
 f6 = lambda x: f'{x:.6f}'
 v3 = lambda v: f'x="{f6(v[0])}" y="{f6(v[1])}" z="{f6(v[2])}"'
 

@@ -60,8 +60,8 @@ local function step(n, title, hint)
 end
 
 --- Hold the button over each nail until its field fills up.
-local function fill(s, n, field, tool, seconds, quiet)
-    Stage.setTool(tool)
+local function fill(s, n, field, tool, seconds, quiet, colour)
+    Stage.setTool(tool, colour)
     Svc.loop(function(dt)
         local frames = Nails.frames(Svc.ped())
         followCursor(frames)
@@ -305,7 +305,8 @@ function Manicure.run(s)
 
     tableView()
     step(6, 'Paint them on', 'Hold left click and glide the brush over each nail')
-    fill(s, 6, 'paint', 'polish_brush', N.holdPaint); CallUntil('nails:step', { step = 6 })
+    local _, shade = Logic.find(Config.Polishes, s.polish)
+    fill(s, 6, 'paint', 'polish_brush', N.holdPaint, false, shade - 1); CallUntil('nails:step', { step = 6 })
     step(7, 'File to shape', 'Scroll to set the file angle, then hold left click on each nail')
     file(s); CallUntil('nails:step', { step = 7 })
     step(8, 'Finish', 'Click to show her the result')

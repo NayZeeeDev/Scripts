@@ -5,6 +5,9 @@ The compiled files are already in `nz-salon/stream/`. You only need this folder 
 | File | What it is |
 |---|---|
 | `build_props.py` | Models every prop, its LODs, collision and textures, and writes `nz_salon_props.blend` |
+| `props_hd.py` | The detailed bottles, hand tools, fallen hair and supply crate, used by `build_props.py` |
+| `labels.mjs`, `labels/` | Draws the printed parts: bottle labels, crate stickers, lamp timer, file grit |
+| `render_studio.py` | Studio shots of the props for `preview_props.jpg` |
 | `studio.py` | Reads the original studio: models, collision, portals and the author's props |
 | `build_mlo.py` | Reworks the studio: new materials and lighting, added rooms, furniture and the script's stations |
 | `MLO.md`, `COORDINATES.md` | Redesign notes, and every station in world coordinates |
@@ -20,7 +23,7 @@ blender -b -P ../tests/mlo_mesh.py   # flicker, gaps, inside-out models
 blender -b -P compile.py        # needs the .NET 8 SDK
 ```
 
-Coloured props get one model per colour, numbered from `00`: `nz_salon_dye_<level>_<colour>`, `nz_salon_polish_<colour>` and `nz_salon_hair_*_<colour>`. Everything else uses its plain name.
+Coloured props get one model per colour, numbered from `00`: `nz_salon_dye_<level>_<colour>`, `nz_salon_polish_<colour>`, `nz_salon_polish_brush_<colour>`, `nz_salon_tint_brush_<colour>` and `nz_salon_hair_*_<colour>`. Everything else uses its plain name.
 
 Hand-held props have their origin at the grip, with the tool pointing up Z. Furniture stands on its origin and faces +Y. To replace a prop with your own, keep the name and origin and drop your `.ydr` into `stream/`.
 

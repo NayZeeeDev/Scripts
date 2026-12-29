@@ -164,10 +164,11 @@ function Stage.close()
     C.busy = false
 end
 
-function Stage.setTool(name)
+--- colour counts from 0, for tools that carry a shade.
+function Stage.setTool(name, colour)
     if Stage.tool then DeleteEntity(Stage.tool); Stage.tool = nil end
     if name then
-        Stage.tool = Props.spawn(name, GetEntityCoords(PlayerPedId()))
+        Stage.tool = Props.spawn(name, GetEntityCoords(PlayerPedId()), nil, colour)
         if Stage.tool then SetEntityCollision(Stage.tool, false, false) end
     end
 end

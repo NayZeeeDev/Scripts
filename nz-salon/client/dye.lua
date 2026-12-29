@@ -227,7 +227,10 @@ local function paint(s)
     UI.open('colour', { request = UI.request('dye', s.req), progress = { label = 'Covered', value = 0 } })
     local chair, ped = Haircut.seat(s, ('Bring the bowl to %s'):format(s.name)), Svc.ped()
     Haircut.view(ped)
-    Stage.setTool('tint_brush')
+    -- The brush comes loaded in each shelf colour; the closest to this mix is used.
+    local shade, best = 0, 1e9
+    for i, d in ipairs(Config.Dyes) do local off = Logic.deltaE(d.rgb, s.result); if off < best then shade, best = i - 1, off end end
+    Stage.setTool('tint_brush', shade)
     Guide({ title = 'Paint it through', hint = 'Hold left click and brush. Go back to the bowl when the brush runs dry', rows = false })
     local COLS, ROWS, TOP, BOTTOM, HALF = 5, 6, -0.07, 0.24, 0.095
     local cw, ch = HALF * 2 / COLS, (BOTTOM - TOP) / ROWS

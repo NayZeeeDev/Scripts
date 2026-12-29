@@ -49,14 +49,14 @@ Config.Props = {
     uv_lamp        = { model = 'nz_salon_uv_lamp',      fallback = { 'prop_toaster_01', 'prop_micro_01' } },
     nail_clipper   = { model = 'nz_salon_nail_clipper', fallback = { 'prop_tool_pliers' } },
     polish_bottle  = { model = 'nz_salon_polish_%02d',  colours = 12, fallback = { 'prop_cs_pills' } },
-    polish_brush   = { model = 'nz_salon_polish_brush', fallback = { 'prop_paint_brush05', 'prop_pencil_01' } },
+    polish_brush   = { model = 'nz_salon_polish_brush_%02d', colours = 12, fallback = { 'prop_paint_brush05', 'prop_pencil_01' } },
     nail_file      = { model = 'nz_salon_nail_file',    fallback = { 'prop_pencil_01' } },
 
     sprayer        = { model = 'nz_salon_sprayer',      fallback = { 'prop_cs_spray_can' } },
     dye_bottle     = { model = 'nz_salon_dye_%d_%02d',  levels = 5, colours = 13, fallback = { 'prop_cs_script_bottle_01', 'prop_cs_script_bottle' } },
     bowl           = { model = 'nz_salon_bowl',         fallback = { 'prop_cs_bowl_01b', 'prop_cs_bowl_01' } },
     whisk          = { model = 'nz_salon_whisk',        fallback = { 'prop_whisk', 'prop_paint_brush01' } },
-    tint_brush     = { model = 'nz_salon_tint_brush',   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
+    tint_brush     = { model = 'nz_salon_tint_brush_%02d', colours = 13,   fallback = { 'prop_paint_brush03', 'prop_paint_brush01' } },
     scissors       = { model = 'nz_salon_scissors',     fallback = { 'p_cs_scissors_s', 'v_serv_bs_scissors' } },
     thinning_shears = { model = 'nz_salon_thinning_shears', fallback = { 'v_serv_bs_scissors', 'p_cs_scissors_s' } },
 

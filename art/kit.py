@@ -8,7 +8,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 TEX = HERE / 'textures'; TEX.mkdir(exist_ok=True)
 pi = math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
-FIT = {'front_sign', 'front_hair', 'front_nails'}   # pictures, not tiles
+SPAN = {'dye_label': (math.radians(-88), math.radians(40)), 'glue_label': (-1.5 * math.pi, .5 * math.pi)}   # from and to, radians from the front
+FIT = {'front_sign', 'front_hair', 'front_nails', 'crate_icons', 'crate_label', 'uv_timer', 'tray_numbers', 'file_grit'}   # pictures, not tiles
+WRAP = {'dye_label', 'glue_label'}   # pictures that go round a bottle
 
 # --- materials: name -> (shader, colour, kind, size, roughness, metallic, alpha, emission) ---
 MATS = {
@@ -43,6 +45,35 @@ MATS = {
     'gold':          ('normal_spec.sps', (0.716, 0.423, 0.15), 'brushed', 512, .22, 1, 1, 0),
     'ring_glow':     ('emissivestrong.sps', (1.0, .97, .92), 'smooth', 512, .4, 0, 1, 4),
     'warm_glow':     ('emissivestrong.sps', (1.0, .80, .56), 'smooth', 512, .4, 0, 1, 3),
+    # Detailed props
+    'frost':          ('normal_spec_alpha.sps', (0.839, 0.776, 0.672), 'smooth', 64, 0.42, 0, 0.34, 0),
+    'acrylic':        ('normal_spec_alpha.sps', (0.791, 0.855, 0.871), 'smooth', 64, 0.06, 0, 0.24, 0),
+    'steel':          ('normal_spec.sps', (0.552, 0.527, 0.491), 'brushed', 512, 0.24, 1, 1, 0),
+    'chrome':         ('normal_spec.sps', (0.672, 0.651, 0.617), 'smooth', 64, 0.1, 1, 1, 0),
+    'alu':            ('normal_spec.sps', (0.485, 0.456, 0.418), 'brushed', 512, 0.34, 1, 1, 0),
+    'gunmetal':       ('normal_spec.sps', (0.072, 0.06, 0.053), 'brushed', 512, 0.32, 1, 1, 0),
+    'soft_espresso':  ('normal_spec.sps', (0.042, 0.021, 0.013), 'grain', 256, 0.72, 0, 1, 0),
+    'soft_cream':     ('normal_spec.sps', (0.831, 0.745, 0.624), 'grain', 256, 0.62, 0, 1, 0),
+    'sil_rose':       ('normal_spec.sps', (0.397, 0.133, 0.144), 'grain', 256, 0.68, 0, 1, 0),
+    'sil_terracotta': ('normal_spec.sps', (0.434, 0.117, 0.068), 'grain', 256, 0.68, 0, 1, 0),
+    'sil_olive':      ('normal_spec.sps', (0.202, 0.188, 0.127), 'grain', 256, 0.68, 0, 1, 0),
+    'gloss_dark':     ('normal_spec.sps', (0.009, 0.006, 0.004), 'smooth', 64, 0.08, 0, 1, 0),
+    'tip_nat':        ('normal_spec.sps', (0.888, 0.791, 0.672), 'smooth', 64, 0.14, 0, 1, 0),
+    'dye_cream':      ('normal_spec.sps', (0.863, 0.738, 0.584), 'smooth', 64, 0.16, 0, 1, 0),
+    'bristle':        ('normal_spec.sps', (0.023, 0.012, 0.008), 'brushed', 512, 0.5, 0, 1, 0),
+    'diamond':        ('normal_spec.sps', (0.337, 0.296, 0.25), 'emery', 512, 0.4, 1, 1, 0),
+    'foam':           ('normal_spec.sps', (0.584, 0.254, 0.238), 'grain', 256, 0.9, 0, 1, 0),
+    'kraft':          ('normal_spec.sps', (0.456, 0.254, 0.112), 'kraft', 1024, 0.86, 0, 1, 0),
+    'flute':          ('normal_spec.sps', (0.381, 0.202, 0.08), 'flute', 256, 0.9, 0, 1, 0),
+    'tape':           ('normal_spec.sps', (0.392, 0.191, 0.068), 'smooth', 64, 0.22, 0, 1, 0),
+    'hair_dark':      ('normal_spec.sps', (0.044, 0.019, 0.01), 'hair', 512, 0.35, 0, 1, 0),
+    'dye_label':      ('normal_spec.sps', (1, 1, 1), 'img:labels/dye_label.png', 1024, 0.75, 0, 1, 0),
+    'glue_label':     ('normal_spec.sps', (1, 1, 1), 'img:labels/glue_label.png', 512, 0.7, 0, 1, 0),
+    'crate_icons':    ('normal_spec.sps', (1, 1, 1), 'img:labels/crate_icons.png', 512, 0.6, 0, 1, 0),
+    'crate_label':    ('normal_spec.sps', (1, 1, 1), 'img:labels/crate_label.png', 512, 0.6, 0, 1, 0),
+    'uv_timer':       ('emissive.sps', (1, 1, 1), 'img:labels/uv_timer.png', 256, 0.2, 0, 1, 1),
+    'tray_numbers':   ('normal_spec.sps', (1, 1, 1), 'img:labels/tray_numbers.png', 512, 0.6, 0, 1, 0),
+    'file_grit':      ('normal_spec.sps', (1, 1, 1), 'img:labels/file_grit.png', 512, 0.95, 0, 1, 0),
     # The shopfront. emissivenight is what GTA uses for neon: plain by day, lit after dark
     'front_sign':    ('emissivenight.sps', (1, 1, 1), 'img:signs/sign.png', 2048, .6, 0, 1, 0),
     'front_hair':    ('emissivenight.sps', (1, 1, 1), 'img:signs/poster_hair.png', 2048, .6, 0, 1, 0),
@@ -89,6 +120,11 @@ def surface(kind, n):
         a, b, c = noise(n, 64, 20), noise(n, 96, 21), noise(n, 48, 22); m = np.ones((n, n))
         m = np.where(a > .74, .62, m); m = np.where(b > .78, 1.25, m); m = np.where(c > .80, .42, m)
         g = (np.minimum(x, 1 - x) < .003) | (np.minimum(y, 1 - y) < .003); return np.where(g, 0, .1), np.where(g, .5, m * (.97 + .06 * fine))
+    if kind == 'kraft':   # flutes showing faintly through the liner, long fibres and flecks
+        h = .5 + .5 * np.sin(2 * pi * x * 120); fib = np.repeat(noise(n, n // 2, 50)[:, ::8], 8, 1)[:, :n]; fleck = noise(n, n // 3, 51)
+        return h * .05 + fine * .05, .90 + .035 * h + .10 * fib + .08 * noise(n, 6, 52) - .16 * (fleck > .86)
+    if kind == 'flute':   # the cut edge of corrugated board: a wave between two liners
+        w = .5 + .30 * np.sin(2 * pi * x * 16); on = (np.abs(y - w) < .10) | (y < .10) | (y > .90); return np.where(on, .5, 0), np.where(on, 1.15, .30)
     if kind == 'card': h = .5 + .5 * np.sin(2 * pi * x * 96); return h * .15 + fine * .1, .92 + .1 * noise(n, 64, 10) + .04 * h
     if kind == 'emery': r = np.random.default_rng(11).random((n, n)); return r, .7 + .5 * r
     if kind == 'hair': s = np.tile(np.random.default_rng(12).random(n)[None], (n, 1)); return s, .45 + .6 * s
@@ -156,6 +192,7 @@ def material(name):
     nn = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(nm.outputs['Color'], nn.inputs['Color']); nt.links.new(nn.outputs['Normal'], b.inputs['Normal'])
     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value, b.inputs['Alpha'].default_value = rough, metal, alpha
     if glow: b.inputs['Emission Color'].default_value = (*col, 1); b.inputs['Emission Strength'].default_value = glow
+    if glow and kind.startswith('img:'): nt.links.new(img.outputs['Color'], b.inputs['Emission Color'])
     return m
 MAT = {n: material(n) for n in MATS}
 
@@ -222,9 +259,16 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
         for l in f.loops: l[uv].uv = Vector((l.vert.co[i], l.vert.co[j])) * (1.0 if big else 5.0)
     for m in FIT & set(mats):   # pictures: stretch once over all their faces
         fs = [f for f in out.faces if mats[f.material_index] == m]; a = max(range(3), key=lambda i: abs(fs[0].normal[i])); i, j = ((1, 2), (0, 2), (0, 1))[a]
+        flip = -1 if (a == 1 and fs[0].normal[a] > 0) or (a == 0 and fs[0].normal[a] < 0) else 1   # so that it reads left to right from the front
         pts = [l.vert.co for f in fs for l in f.loops]; lo = [min(p[k] for p in pts) for k in (i, j)]; hi = [max(p[k] for p in pts) for k in (i, j)]
         for f in fs:
-            for l in f.loops: l[uv].uv = ((l.vert.co[i] - lo[0]) / (hi[0] - lo[0]), (l.vert.co[j] - lo[1]) / (hi[1] - lo[1]))
+            for l in f.loops: u = (l.vert.co[i] - lo[0]) / (hi[0] - lo[0]); l[uv].uv = (u if flip > 0 else 1 - u, (l.vert.co[j] - lo[1]) / (hi[1] - lo[1]))
+    for m in WRAP & set(mats):   # labels: angle round the bottle, unwrapped face by face so the join at the back never folds
+        fs = [f for f in out.faces if mats[f.material_index] == m]; mid = lambda f: math.atan2(f.calc_center_median().x, f.calc_center_median().y); w = SPAN[m]
+        zs = [l.vert.co.z for f in fs for l in f.loops]; z0, z1 = min(zs), max(zs)
+        for f in fs:
+            c = mid(f)
+            for l in f.loops: d = (math.atan2(l.vert.co.x, l.vert.co.y) - c + pi) % (2 * pi) - pi; l[uv].uv = (1 - (c + d - w[0]) / (w[1] - w[0]), (l.vert.co.z - z0) / (z1 - z0))
     # Vertex AO by casting rays over the hemisphere; red and green hold it, blue is the tint mask.
     tree, R = BVHTree.FromBMesh(out), random.Random(1); reach = reach or (.35 if big else .03)
     dirs = [Vector((R.gauss(0, 1), R.gauss(0, 1), R.gauss(0, 1))).normalized() for _ in range(28)]; ao = {}
@@ -247,6 +291,7 @@ def build(name, spec, slot, prefix='nz_salon_', reach=None, mlo=False):
     me.set_sharp_from_angle(angle=math.radians(38))
     root = bpy.data.objects.new(f'{prefix}{name}', None); root.empty_display_size = .05; bpy.context.scene.collection.objects.link(root); root.location = slot
     for k in ('lod', 'flags'): root[k] = spec[k]
+    root['hd'] = bool(spec.get('hd'))
     hi = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(hi); hi.parent = root
     tris = {'high': sum(len(p.vertices) - 2 for p in me.polygons)}
     for lod, ratio in () if mlo else (('med', .45), ('low', .16)):
