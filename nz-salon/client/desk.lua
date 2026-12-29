@@ -6,12 +6,15 @@ Interact.add(function()
         if not d then return end
         C.busy = true; Interact.refresh()
         d.stock = C.stock
+        C.deskOpen = true
         UI.send('desk', d)
         UI.focus(true)
     end } }
 end)
 
-UI.on('desk:close', function() C.busy = false; UI.focus(false) end)
+--- Bottles and boxes keep moving while the panel is open.
+Watch('stock', 'nzStock', function(v) if C.deskOpen then UI.send('stock', v) end end)
+UI.on('desk:close', function() C.deskOpen = false; C.busy = false; UI.focus(false) end)
 UI.on('desk:refresh', function()
     local d, err = Call('desk:open', nil, true)
     if d then d.stock = C.stock end
@@ -27,7 +30,7 @@ end)
 UI.on('queue:accept', function(d)
     local s, err = Call('client:accept', { id = d.id }, true)
     if not s then return { err = err } end
-    C.busy = false
+    C.deskOpen, C.busy = false, false
     UI.focus(false)
     CreateThread(function() Svc.start(s) end)
     return { ok = true }
@@ -36,7 +39,7 @@ end)
 UI.on('book:accept', function(d)
     local s, err = Call('book:accept', { id = d.id }, true)
     if not s then return { err = err } end
-    C.busy = false
+    C.deskOpen, C.busy = false, false
     UI.focus(false)
     CreateThread(function() Svc.start(s) end)
     return { ok = true }

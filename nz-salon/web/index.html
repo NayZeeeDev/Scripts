@@ -3,31 +3,43 @@
 <head>
 <meta charset="utf-8">
 <title>Salon</title>
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/panels.css">
-<link rel="stylesheet" href="css/kiosk.css">
+<link rel="stylesheet" href="styles/tokens.css">
+<link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/kiosk.css">
 </head>
 <body>
-<div id="hud">
-  <div id="shift" class="float" hidden></div>
+<div id="app">
+  <!-- Floats over the live camera -->
+  <div id="shift-left" class="float" hidden></div>
+  <div id="shift-right" class="float" hidden></div>
   <div id="pill" class="float" hidden></div>
-  <div id="card" class="float" hidden></div>
+  <div id="spec" class="float" hidden></div>
   <div id="strip" class="float" hidden></div>
   <div id="sweep" class="float" hidden></div>
   <div id="prompt" class="float" hidden></div>
   <div id="note" class="float" hidden></div>
+  <div id="formula" class="float" hidden></div>
+  <div id="bowl" hidden></div>
+  <div id="dock" class="float" hidden></div>
+  <div id="choose" class="float" hidden></div>
+  <div id="count" hidden></div>
+  <!-- One panel at a time -->
+  <div id="stage"></div>
+  <div id="toasts" role="status"></div>
 </div>
-<div id="stage"></div>
-<div id="mix" class="float" hidden></div>
-<div id="choose" class="float" hidden></div>
-<div id="count" hidden></div>
-<div id="toasts" role="status"></div>
+<script src="js/nui.js"></script>
 <script src="js/art.js"></script>
-<script src="js/core.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/desk.js"></script>
-<script src="js/mix.js"></script>
-<script src="js/results.js"></script>
-<script src="js/kiosk.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens/hud.js"></script>
+<script src="js/screens/service.js"></script>
+<script src="js/screens/mix.js"></script>
+<script src="js/screens/consult.js"></script>
+<script src="js/screens/results.js"></script>
+<script src="js/screens/desk.js"></script>
+<script src="js/screens/owner.js"></script>
+<script src="js/screens/booth.js"></script>
+<script src="js/screens/kiosk.js"></script>
+<script src="js/mock.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

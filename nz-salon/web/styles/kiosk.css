@@ -1,0 +1,40 @@
+/* Nail Art Studio: morning light on white lacquer. The only bright screen. */
+.kiosk { --k-canvas: #f6f7f8; --k-card: #fff; --k-ink: #11161b; --k-soft: #5b6773; --k-line: rgba(17, 22, 27, .08); --k-shadow: 0 0 0 1px var(--k-line), 0 .9rem 1.6rem -1.1rem rgba(17, 22, 27, .35); padding: .8rem; border-radius: 2.1rem; background: linear-gradient(#20272d, #0d1115); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), var(--lift-3); }
+.screen { display: grid; grid-template: 'top top' auto 'show pick' 1fr / 41% 1fr; gap: 1.3rem 2rem; width: min(98rem, 95vw); height: 55rem; padding: 1.6rem 1.9rem 1.8rem; border-radius: 1.4rem; color: var(--k-ink); background: radial-gradient(60% 60% at 0 0, #fff6e8, transparent), radial-gradient(60% 60% at 100% 100%, #e3f4f2, transparent), var(--k-canvas); }
+.screen > header { grid-area: top; display: flex; align-items: center; gap: 1.2rem; }
+.screen > header > div { flex: 1; }
+.screen > header p { color: var(--k-soft); }
+.wearing { padding: .45rem 1.1rem; border-radius: 2rem; font-size: .9rem; color: var(--k-soft); background: var(--k-card); box-shadow: var(--k-shadow); }
+.wearing b { color: var(--k-ink); }
+.kiosk .round { color: var(--k-soft); background: var(--k-card); box-shadow: var(--k-shadow); }
+.kiosk .round:hover { color: var(--k-ink); }
+
+.display { grid-area: show; position: relative; display: flex; flex-direction: column; min-height: 0; border-radius: 1.6rem; overflow: hidden; background: radial-gradient(circle at 32% 12%, #fffdf8, #fdf0e1 34%, #e2efee 92%); box-shadow: inset 0 0 0 1px #fff, var(--k-shadow); perspective: 80rem; }
+.model { flex: 1; min-height: 0; padding: 1.2rem 1rem 0; transition: transform var(--slow) var(--ease); filter: drop-shadow(0 1.4rem 1.2rem rgba(120, 84, 62, .28)); }
+.model .pic { height: 100%; }
+.display footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 1rem 1rem; padding: .9rem 1rem .9rem 1.4rem; border-radius: 1.2rem; background: rgba(255, 255, 255, .94); box-shadow: var(--k-shadow); }
+.display footer span { display: block; font-size: .86rem; color: var(--k-soft); }
+.display footer b { font-size: 2.3rem; line-height: 1.15; }
+.display footer .short { color: #c02626; }
+.print { padding: 1.05rem 2.1rem; border-radius: 1rem; font-size: 1.12rem; font-weight: 600; color: var(--accent-ink); background: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 1rem 1.8rem -.8rem rgba(8, 175, 162, .75); transition: transform var(--fast) var(--ease), background-color var(--fast); }
+.print:hover:not(:disabled) { background: var(--accent-hi); }
+
+.pickers { grid-area: pick; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.pickers section > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .7rem; }
+.pickers h2 { font-size: 1.12rem; }
+.pickers header span, .clear { font-size: .92rem; color: var(--k-soft); }
+.clear { text-decoration: underline; text-underline-offset: .2rem; }
+.shapes, .designs, .colours { display: grid; gap: .7rem; }
+.shapes { grid-template-columns: repeat(5, 1fr); }
+.colours { grid-template-columns: repeat(12, 1fr); gap: .8rem; padding: .2rem; }
+.designs { grid-template-columns: repeat(6, 1fr); }
+.pick { position: relative; padding: .8rem .3rem .7rem; border-radius: 1.1rem; text-align: center; font-size: .88rem; font-weight: 500; background: var(--k-card); box-shadow: var(--k-shadow); transition: transform var(--fast) var(--ease), box-shadow var(--fast); }
+.pick .pic { height: 5.3rem; margin-bottom: .45rem; }
+.designs .pick .pic { height: 6.2rem; }
+.pick:hover { transform: translateY(-.15rem); }
+.pick.on { box-shadow: 0 0 0 .16rem var(--accent), 0 1.1rem 1.8rem -1.1rem rgba(8, 175, 162, .7); }
+.kiosk .dot { box-shadow: 0 .6rem 1rem -.5rem rgba(17, 22, 27, .6); }
+.kiosk .dot.on { box-shadow: 0 0 0 .22rem var(--k-canvas), 0 0 0 .38rem var(--accent); }
+.undo { align-self: flex-end; padding: .5rem 1.1rem; border-radius: 2rem; font-size: .92rem; font-weight: 500; color: var(--k-soft); background: var(--k-card); box-shadow: var(--k-shadow); }
+.undo[data-armed] { color: #c02626; }
+.kiosk :focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent) !important; }

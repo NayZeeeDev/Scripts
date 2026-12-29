@@ -10,8 +10,8 @@ local function show(p)
     local key = p and (p.title .. '|' .. (p.sub or '') .. '|' .. (p.altText or '') .. '|' .. (p.backText or '')) or nil
     if key == shownKey then return end
     shownKey = key
-    UI.send('prompt', p and { tag = p.tag, title = p.title, sub = p.sub, key = p.use and Config.Keys.use or p.alt and Config.Keys.alt or Config.Keys.back,
-        alt = p.use and p.altText or nil, back = p.backText } or nil)
+    UI.send('prompt', p and { tag = p.tag, title = p.title, sub = p.sub, key = p.key or p.use and Config.Keys.use or p.alt and Config.Keys.alt or Config.Keys.back,
+        also = p.altText and { key = Config.Keys.alt, text = p.altText } or nil } or nil)
 end
 
 function Interact.refresh()

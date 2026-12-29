@@ -186,6 +186,14 @@ RPC.on('client:view', { staff = true }, function(_, d)
         price = S.itemsPrice(c.items), rate = Config.Shift.patienceWaiting }
 end)
 
+--- A polite no at the consultation. They leave without marking the salon down.
+RPC.on('client:decline', { staff = true }, function(_, d)
+    local c = S.clients[d.id]
+    if not c or c.status ~= 'waiting' then return nil, 'They have already left.' end
+    S.sendAway(c)
+    return true
+end)
+
 function S.rehost(gone)
     local lost = {}
     for _, c in pairs(S.clients) do

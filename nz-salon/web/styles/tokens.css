@@ -1,0 +1,65 @@
+/* Design tokens. Every colour, radius, shadow and duration used on screen comes from here. */
+@font-face { font-family: Outfit; src: url(../fonts/outfit.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Mono; src: url(../fonts/mono.woff2) format('woff2'); font-weight: 600; }
+
+:root {
+  /* Obsidian, three layers */
+  --canvas: #0b0e11;
+  --card: #11161b;
+  --tile: #161d24;
+  --hair: rgba(255, 255, 255, .08);
+  --hair-strong: rgba(255, 255, 255, .16);
+  --shine: rgba(255, 255, 255, .04);
+
+  /* Ink */
+  --text: #eef2f5;
+  --soft: #94a3b8;
+  --faint: #64717f;
+
+  /* The one accent */
+  --accent: #08afa2;
+  --accent-hi: #0cc4b6;
+  --accent-ink: #00201d;
+  --glow: rgba(8, 175, 162, .22);
+  --wash: rgba(8, 175, 162, .1);
+
+  /* State */
+  --good: #22c55e;
+  --idle: #94a3b8;
+  --warn: #f59e0b;
+  --bad: #ef4444;
+
+  /* Depth */
+  --lift-1: inset 0 1px 0 var(--shine), 0 .5rem 1.25rem -.75rem rgba(0, 0, 0, .7);
+  --lift-2: inset 0 1px 0 var(--shine), 0 1rem 2.25rem -1rem rgba(0, 0, 0, .85), 0 .25rem .75rem -.25rem rgba(0, 0, 0, .5);
+  --lift-3: inset 0 1px 0 var(--shine), 0 2.5rem 5rem -1.5rem rgba(0, 0, 0, .9), 0 1rem 2rem -1rem rgba(0, 0, 0, .6);
+
+  --r-s: .5rem;
+  --r-m: .8rem;
+  --r-l: 1.25rem;
+
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --fast: 180ms;
+  --base: 220ms;
+  --slow: 260ms;
+
+  /* 16 px at 1080p, and the same layout from 720p to 4K and from 4:3 to ultrawide */
+  font-size: min(1.4815vh, 1.1vw);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { font: 400 1rem/1.4 Outfit, 'Segoe UI', sans-serif; color: var(--text); user-select: none; -webkit-font-smoothing: antialiased; }
+#app { position: absolute; inset: 0; overflow: hidden; }
+svg { display: block; }
+i, em { font-style: normal; }
+button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { border: 0; padding: 0; background: none; text-align: inherit; cursor: pointer; }
+button:disabled { cursor: default; opacity: .38; }
+:focus { outline: 0; }
+:focus-visible { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--accent) !important; }
+::-webkit-scrollbar { width: .4rem; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .12); border-radius: 1rem; }
+.num { font-family: Mono, ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }

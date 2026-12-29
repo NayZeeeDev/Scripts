@@ -34,8 +34,26 @@ function S.refundWaitingBookings(why)
     for _, cust in ipairs(list) do S.refundBooking(cust, why) end
 end
 
---- d.kind + d.req for one service, or d.bundle + d.items = { cut = req, ... }.
+--- d.kind + d.req for one service, or d.items = { cut = req, ... } for a visit
+--- with several. A visit that matches a bundle from the menu gets its price.
 local function orderItems(d)
+    if type(d.items) == 'table' and d.bundle == nil then
+        local kinds, off, title = {}, Config.OwnVisit.off, Config.OwnVisit.name
+        for _, k in ipairs({ 'cut', 'dye', 'nails', 'lash', 'facial' }) do if d.items[k] ~= nil then kinds[#kinds + 1] = k end end
+        if #kinds < 2 then return end
+        for _, b in ipairs(Config.Bundles) do
+            local all = #b.kinds == #kinds
+            for _, k in ipairs(b.kinds) do all = all and d.items[k] ~= nil end
+            if all then off, title = b.off, b.name end
+        end
+        local items = {}
+        for i, kind in ipairs(kinds) do
+            local req = Logic.cleanRequest(kind, d.items[kind])
+            if not req then return end
+            items[i] = { kind = kind, req = req, price = Logic.round(Logic.price(kind, req) * (1 - off)) }
+        end
+        return items, title
+    end
     if d.bundle == nil then
         local req = Logic.cleanRequest(d.kind, d.req)
         return req and { { kind = d.kind, req = req, price = Logic.price(d.kind, req) } }

@@ -51,7 +51,7 @@ c.bot.held = true
 local function left(k) local n = 0; for _, p in ipairs(sv.S.piles) do if p.k == k then n = n + 1 end end; return n end
 assert(Sim.untilTrue(function() for _, p in ipairs(sv.S.piles) do if p.k == 'f' then tp(1, p) return false end end return true end, 30000), 'floor not cleaned')
 check(left('f') == 0 and left('s') > 0, 'floor is clean, seat is not')
-tp(1, chair); press(1, 'Take off the extension', 'alt'); assert(Sim.untilTrue(function() return sv.S.vac.mode == 'hand' end, 5000), 'no handheld mode')
+tp(1, chair); press(1, 'Hold to vacuum', 'alt'); assert(Sim.untilTrue(function() return sv.S.vac.mode == 'hand' end, 5000), 'no handheld mode')
 tp(1, dock); refused(1, 'vac:dock', nil, 'docking without the extension')
 tp(1, chair); assert(Sim.untilTrue(function() return #sv.S.piles == 0 end, 20000), 'seat not cleaned'); eq(sv.S.cleanliness(), 100, 'back to 100%'); c.bot.held = false
 press(1, 'Attach the extension', 'alt'); assert(Sim.untilTrue(function() return sv.S.vac.mode == 'floor' end, 5000), 'extension not attached')

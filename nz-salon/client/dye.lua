@@ -29,7 +29,7 @@ local function wash(s)
         local cells = {}
         for i = 0, n - 1 do cells[#cells + 1] = { x = (i % 4 - 1.5) * 0.06, y = (math.floor(i / 4) - 1) * 0.06, v = 0.0 } end
         local skipped = false
-        Svc.hud({ step = 1, steps = 3, title = title, hint = hint, strip = false })
+        Svc.hud({ view = 'basin', step = 1, steps = 3, title = title, hint = hint, strip = false })
         Svc.loop(function(dt)
             local p = Stage.onPlane(head + vector3(0.0, 0.0, 0.05), vector3(0.0, 0.0, 1.0)) or head
             local tool = p - fwd * 0.10 + vector3(0.0, 0.0, water and 0.16 or 0.05)
@@ -95,7 +95,7 @@ local function mix(s)
     SetEntityHeading(me, shelf.w + 180.0)
     bowl = Props.hold(me, 'bowl')
     Stage.at('colour', shelf, { -0.25, 1.45, 1.55 }, { 0.0, 0.0, 1.18 }, 50.0)
-    Svc.hud({ step = 2, steps = 3, title = 'Mix the formula', hint = 'Pour pigments, then whisk. Nothing blends until you stir', strip = false, done = 0, total = 0 })
+    Svc.hud({ view = 'mix', step = 2, steps = 3, title = 'Mix the formula', hint = 'Pour pigments, then whisk. Nothing blends until you stir', strip = false, done = 0, total = 0 })
     mixing = true
     UI.send('mix', { stock = C.stock, shade = s.req.shade })
     UI.focus(true)
@@ -133,7 +133,7 @@ end))
 local function foils(s, ped, wet)
     Stage.setTool('foil')
     local placed, sending = {}, false
-    Svc.hud({ step = 3, steps = 3, title = 'Fold in the foils', hint = 'Click each marked strand', strip = false })
+    Svc.hud({ view = 'paint', step = 3, steps = 3, title = 'Fold in the foils', hint = 'Click each marked strand', strip = false })
     Svc.loop(function()
         local f = Hair.frame(ped)
         local p = Stage.onPlane(f.top + f.back * 0.03, f.back)
@@ -184,7 +184,7 @@ local function paint(s)
     -- The unpainted hair behind the wet patches, at the length she came in with.
     local lens = { BOTTOM / Config.Hair.metresPerCm, BOTTOM / Config.Hair.metresPerCm, BOTTOM / Config.Hair.metresPerCm }
     Hair.preview(ped, lens, s.rgb)
-    Svc.hud({ step = 3, steps = 3, title = 'Paint it through', hint = 'Hold left click and brush every part. Enter finishes early' })
+    Svc.hud({ view = 'paint', step = 3, steps = 3, title = 'Paint it through', hint = 'Hold left click and brush every part. Enter finishes early', strip = false })
     Svc.loop(function(dt)
         local f = Hair.frame(ped)
         local p = Stage.onPlane(f.top + f.back * 0.03, f.back)
@@ -210,7 +210,7 @@ local function paint(s)
         end
         coverage = total / #cells
         local pct = math.floor(coverage * 100)
-        Svc.hud({ done = pct, total = 100, strip = { { 'Coverage', pct .. '%' } } })
+        Svc.hud({ done = pct, total = 100, cover = pct / 100 })
         if Stage.enter and coverage < 0.4 then Toast('Cover at least 40% first.', 'warn') end
         return coverage >= 0.995 or (Stage.enter and coverage >= 0.4)
     end)

@@ -506,6 +506,7 @@ Config.Bundles = {
     { id = 'polished', name = 'Polished',      kinds = { 'nails', 'lash' },                 off = 0.10 },
     { id = 'full_day', name = 'The full day',  kinds = { 'cut', 'dye', 'nails', 'facial' }, off = 0.15 },
 }
+Config.OwnVisit = { name = 'Your visit', off = 0.10 }  -- two or more services put together by the customer
 Config.Loyalty = { every = 5, off = 0.20 }  -- every 5th visit costs 20% less
 
 Config.Gallery = { keep = 60, perPage = 6, revealMinutes = 10, maxBytes = 90000 }

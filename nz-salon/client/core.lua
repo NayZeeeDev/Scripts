@@ -328,7 +328,7 @@ UI.on('ready', function()
         finishes = Config.Finishes, bundles = Config.Bundles, boost = Config.FacialBoost.minutes, facialSteps = Config.FacialSteps, loyalty = Config.Loyalty, cuts = Config.Cuts, shades = Config.Shades,
         shapes = Config.Shapes, designs = Config.Designs, kiosk = Config.Kiosk, uses = Config.Uses, stock = Config.Stock, nailRange = Config.Nails.length,
         staff = { min = Config.Staff.minPercent, max = Config.Staff.maxPercent, note = Config.Staff.noteLength, maxLevel = Config.Staff.maxLevel },
-        dye = { max = Config.Dye.maxMeasures, strands = Config.Dye.strandTests }, minShare = Config.Pay.minShare,
+        dye = { max = Config.Dye.maxMeasures, strands = Config.Dye.strandTests }, minShare = Config.Pay.minShare, ownVisit = Config.OwnVisit,
     }
 end)
 

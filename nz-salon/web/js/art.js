@@ -151,7 +151,28 @@ const Art = (() => {
   /** Nail file kit: a zip case with two files and a buffer. */
   const kit = () => { const k = `k${++uid}`; return `<svg viewBox="0 0 100 150" aria-hidden="true"><defs><linearGradient id="${k}" x2="1" y2="1"><stop stop-color="#2ccabd"/><stop offset=".5" stop-color="#08afa2"/><stop offset="1" stop-color="#046b63"/></linearGradient></defs><ellipse cx="50" cy="139" rx="33" ry="4" fill="#000" opacity=".35"/><rect x="28" y="22" width="13" height="60" rx="6" fill="#c9b6a6"/><rect x="28" y="22" width="13" height="60" rx="6" fill="none" stroke="#8d7a6b"/><rect x="45" y="30" width="13" height="52" rx="6" fill="#e6a7ad"/><rect x="62" y="26" width="13" height="56" rx="3" fill="#f3f1ec"/><rect x="18" y="58" width="64" height="80" rx="9" fill="url(#${k})"/><path d="M24,68H76" stroke="#f1d6a4" stroke-width="2.500" stroke-dasharray="3 2"/><rect x="66" y="64" width="9" height="14" rx="2" fill="#e2bd80"/><rect x="33" y="88" width="34" height="26" rx="3" fill="#fbf8f3" opacity=".94"/><path d="M39,97H61M39,105H54" stroke="#046b63" stroke-width="2" stroke-linecap="round"/></svg>`; };
 
+  /** Five fingertips side by side, thumb first, for trying polish and shape. */
+  function fingers(opts, cls = '') {
+    const o = { shape: 'round', colour: [236, 36, 122], design: 'none', len: 16, skin: [222, 168, 134], ...opts }, s = o.skin, id = `g${++uid}`;
+    const dark = rgb(mixTo(s, [104, 52, 34], 0.5)), mid = rgb(s), light = rgb(mixTo(s, [255, 238, 222], 0.6));
+const row = [[120, 142, 108, -8], [288, 112, 100, -3], [456, 92, 102, 0], [622, 108, 98, 3], [778, 148, 86, 7]];
+    const crease = (y, w) => `<path d="M${-w * 0.34},${y}Q0,${y - 6} ${w * 0.34},${y}M${-w * 0.28},${y + 8}Q0,${y + 2} ${w * 0.28},${y + 8}" stroke="${dark}" stroke-opacity=".4" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    const one = ([x, y, w, a]) => {
+      const r = w / 2, bed = w * 0.8, nw = w * 0.68, h = Math.max(bed, (o.len / 16) * bed * 1.38);
+      return `<g transform="translate(${x} ${y}) rotate(${a} 0 220)"><path d="M${-r - 3},320V${r}A${r},${r * 1.12} 0 0 1 ${r},${r}V320Z" fill="url(#${id}f)"/><path d="M${-r * 0.5},${r * 0.5}Q0,${-r * 0.02} ${r * 0.5},${r * 0.5}" stroke="${light}" stroke-width="5" stroke-opacity=".45" fill="none" stroke-linecap="round" filter="url(#${id}b)"/>${crease(w * 1.62, w)}`
+        + `<g transform="translate(0 ${bed + 4})"><ellipse cx="0" cy="2" rx="${nw * 0.52}" ry="7" fill="${dark}" opacity=".35" filter="url(#${id}b)"/>${nail({ shape: o.shape, colour: o.colour, design: o.design, w: nw, h })}</g></g>`;
+    };
+    return `<svg class="${cls}" viewBox="0 0 900 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><defs><linearGradient id="${id}f" x2="1"><stop stop-color="${dark}"/><stop offset=".24" stop-color="${mid}"/><stop offset=".5" stop-color="${light}"/><stop offset=".78" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></linearGradient><radialGradient id="${id}g" cx=".5" cy=".3" r=".8"><stop stop-color="#2b343c"/><stop offset="1" stop-color="#0d1115"/></radialGradient><filter id="${id}b"><feGaussianBlur stdDeviation="3"/></filter></defs><rect width="900" height="300" fill="url(#${id}g)"/>${row.map(one).join('')}</svg>`;
+  }
+
+  /** Back of a head with one section of the hair lit: 0 left, 1 middle, 2 right. */
+  function section(at, colour = [150, 104, 72], cls = '') {
+    const id = `s${++uid}`, d = rgb(colour, 0.55), l = rgb(mixTo(colour, [255, 232, 210], 0.4)), body = 'M60,8C28,8 20,34 20,60V104Q40,114 60,114T100,104V60C100,34 92,8 60,8Z', x = [18, 46, 74][at];
+    const lines = Array.from({ length: 13 }, (_, i) => `<path d="M${60 + (i - 6) * 2.4},12C${60 + (i - 6) * 5},34 ${60 + (i - 6) * 6.4},60 ${60 + (i - 6) * 6.5},112" stroke="${i % 3 ? d : l}" stroke-opacity=".45" stroke-width="1.6" fill="none"/>`).join('');
+    return `<svg class="${cls}" viewBox="0 0 120 122" aria-hidden="true"><defs><linearGradient id="${id}" x2="1"><stop stop-color="${d}"/><stop offset=".5" stop-color="${l}"/><stop offset="1" stop-color="${d}"/></linearGradient><clipPath id="${id}c"><rect x="${x}" width="28" height="122"/></clipPath></defs><g opacity=".22"><path d="${body}" fill="#94a3b8"/></g><g clip-path="url(#${id}c)"><path d="${body}" fill="url(#${id})"/>${lines}</g></svg>`;
+  }
+
   // The same picture for the same input, so an unchanged preview is never redrawn.
   const memo = (fn) => { const seen = new Map(); return (...a) => { const k = JSON.stringify(a); if (!seen.has(k)) { if (seen.size > 400) seen.clear(); seen.set(k, fn(...a)); } return seen.get(k); }; };
-  return { rgb, nail, chip: memo(chip), hand: memo(hand), look: memo(look), lock: memo(lock), face: memo(face), bottle: memo(bottle), kit: memo(kit), DESIGN, nailPath };
+  return { rgb, nail, chip: memo(chip), hand: memo(hand), look: memo(look), lock: memo(lock), face: memo(face), bottle: memo(bottle), kit: memo(kit), fingers: memo(fingers), section: memo(section), mixTo, DESIGN, nailPath };
 })();

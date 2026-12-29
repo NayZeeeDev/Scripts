@@ -215,7 +215,7 @@ Interact.add(function()
     if not C.duty then return end
     local out, L = {}, C.layout
     local carry = LocalPlayer.state.nzCarry
-    out[1] = { p = L.door, r = 1.8, tag = 'Door sign', title = C.shift.open and 'Close the salon' or 'Open the salon', sub = 'Flip the sign',
+    out[1] = { p = L.door, r = 1.8, tag = 'Door sign', title = C.shift.open and 'Close Salon' or 'Open Salon', sub = 'Flip the sign',
         use = function()
             Anim(PlayerPedId(), 'flip', true)
             Call('shift:toggle')

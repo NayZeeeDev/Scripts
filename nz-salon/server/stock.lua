@@ -139,7 +139,7 @@ end
 RPC.on('stock:emergency', { staff = true }, function(src, d)
     local p, s = Logic.products[d.product], S.stock[d.product]
     if not p or p.kind == 'retail' then return nil, 'Unknown bottle.' end
-    if not S.sessions[src] then return nil, 'Only available while you are with a client.' end
+    if not next(S.sessions) then return nil, 'Only available while someone is with a client.' end
     if s.present and s.uses > 0 then return nil, 'There is still some left.' end
     local price = Logic.round(p.price * Config.Stock.emergencyMultiplier)
     if not Bridge.remove(src, price, 'salon-emergency-stock') then return nil, ('You need $%d in the bank.'):format(price) end
@@ -161,6 +161,13 @@ local function toKerb(id, items, count)
 end
 
 S.orders = {}
+--- What is on its way and what is on the kerb, for the Inventory tab.
+function S.deliveries()
+    local out = { road = 0, kerb = 0, boxes = #S.boxes }
+    for id in pairs(transit) do out.road = out.road + S.orders[id].count end
+    for _, b in ipairs(S.boxes) do out.kerb = out.kerb + b.count end
+    return out
+end
 function S.loadOrders(rows)
     for _, r in ipairs(rows) do toKerb(r.id, json.decode(r.items), r.count) end
 end

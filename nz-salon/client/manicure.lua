@@ -37,6 +37,8 @@ local function nearest(frames, reach, want)
     return at
 end
 
+--- Which of the ten nails are finished, thumb to little finger, left hand first.
+local function dots(test) local s = ''; for i = 1, 10 do s = s .. (test(st.nails[i]) and '1' or '0') end; return s end
 local function count(test) local n = 0; for i = 1, 10 do if test(st.nails[i]) then n = n + 1 end end; return n end
 
 local function followCursor(frames, roll)
@@ -79,7 +81,7 @@ local function fill(s, field, tool, seconds)
             last = at
         end
         local full = count(function(n) return n[field] >= 1 end)
-        Svc.hud({ done = full, total = 10, cursor = at and Stage.held and math.floor(st.nails[at][field] * 20) / 20 or false })
+        Svc.hud({ done = full, total = 10, dots = dots(function(x) return x[field] >= 1 end), cursor = at and Stage.held and math.floor(st.nails[at][field] * 20) / 20 or false })
         return full == 10
     end)
     Stage.setTool(nil)
@@ -112,7 +114,7 @@ local function tips(s)
             elseif Stage.reach(deskTop) < 0.10 then held = true end
         end
         local n = count(function(x) return x.tip end)
-        Svc.hud({ done = n, total = 10, hint = held and 'Now click a glued nail' or 'Click a tip in the tray' })
+        Svc.hud({ done = n, total = 10, dots = dots(function(x) return x.tip end), hint = held and 'Now click a glued nail' or 'Click a tip in the tray' })
         return n == 10
     end)
 end
@@ -135,7 +137,7 @@ local function lamp(s)
             cured = cured + dt * Svc.speed(s)
             DrawLightWithRange(c.x, c.y, c.z + 0.05, 130, 90, 255, 0.6, 14.0)
         end
-        Svc.hud({ done = math.floor(at >= 1.0 and cured / Config.Nails.cure * 10 or 0), total = 10,
+        Svc.hud({ done = math.floor(at >= 1.0 and cured / Config.Nails.cure * 10 or 0), total = 10, dots = ('1'):rep(math.min(10, math.floor(at >= 1.0 and cured / Config.Nails.cure * 10 or 0))),
             hint = at >= 1.0 and 'Curing. Hold still' or Config.NailSteps[4][2] })
         return cured >= Config.Nails.cure
     end)
@@ -175,7 +177,7 @@ local function cut(s)
             DrawLine(p.x - r.x, p.y - r.y, p.z - r.z, p.x + r.x, p.y + r.y, p.z + r.z, 8, 175, 162, 255)
         end
         local n = count(function(x) return x.cut end)
-        Svc.hud({ done = n, total = 10, strip = { { 'Length', at and ('%.1f mm'):format(len) or '--' }, { 'Target', ('%d mm'):format(s.req.length) } } })
+        Svc.hud({ done = n, total = 10, dots = dots(function(x) return x.cut end), strip = { { 'Length', at and ('%.1f mm'):format(len) or '--' }, { 'Target', ('%d mm'):format(s.req.length) } } })
         if Stage.click and at and not sending then
             sending = true
             local i, want = at, len
@@ -214,7 +216,7 @@ local function file(s)
         local closest
         for _, sh in ipairs(Config.Shapes) do if not closest or math.abs(sh.angle - angle) < math.abs(closest.angle - angle) then closest = sh end end
         local n = count(function(x) return x.filed >= 1 end)
-        Svc.hud({ done = n, total = 10, strip = { { 'File angle', ('%d°'):format(angle) }, { 'Gives', closest.name } } })
+        Svc.hud({ done = n, total = 10, dots = dots(function(x) return x.filed >= 1 end), strip = { { 'File angle', ('%d°'):format(angle) }, { 'Gives', closest.name } } })
         return n == 10 and pending == 0
     end)
     Stage.setTool(nil)

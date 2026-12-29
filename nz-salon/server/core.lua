@@ -116,6 +116,7 @@ function S.settlePending(src)
     -- Only what was read is taken off, so a credit landing in between is kept.
     if owed > 0 and MySQL.update.await('UPDATE nz_salon_pending SET amount = amount - ? WHERE identifier = ? AND amount >= ?', { owed, id, owed }) > 0 then
         if Bridge.add(src, owed, 'salon-pending') then
+            MySQL.update('UPDATE nz_salon_pending SET settled = ?, settled_at = CURRENT_TIMESTAMP WHERE identifier = ?', { owed, id })
             S.toast(src, ('$%d earned at the salon while you were away is in your bank.'):format(owed), 'good')
         else
             MySQL.update.await('UPDATE nz_salon_pending SET amount = amount + ? WHERE identifier = ?', { owed, id })

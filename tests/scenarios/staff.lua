@@ -45,11 +45,11 @@ tp(2, at(sv, 'rack')); press(2, 'Put away the box'); assert(Sim.untilTrue(functi
 eq(sv.S.stock.dye_ash.rack, rack + 4, 'stock room has 4 more Ash'); eq(Sim.sql('scalar', 'SELECT COUNT(*) FROM nz_salon_orders'), 0, 'order closed')
 -- moods and closing
 check(not sv.S.shift, 'salon closed itself when the last person left')
-tp(2, at(sv, 'door')); press(2, 'Open the salon'); assert(Sim.untilTrue(function() return sv.S.shift end, 6000), 'did not open')
+tp(2, at(sv, 'door')); press(2, 'Open Salon'); assert(Sim.untilTrue(function() return sv.S.shift end, 6000), 'did not open')
 sv.S.shift.nextAt = 0; local w = walkIn(sv, 'cut', { cut = 'metsi' }); w.patience = 45; Sim.untilTrue(function() return w.patience < 39 end, 60000, 100)
 local mood; for _, x in ipairs(sv.GlobalState.nzClients) do if x.id == w.id then mood = x.mood end end; eq(mood, 'Annoyed', 'mood follows patience')
 local rating = sv.S.rating(); w.patience = 0.3; Sim.untilTrue(function() return not sv.S.clients[w.id] end, 5000); check(sv.S.rating() < rating, 'a walk-out hurts the rating')
-local v = walkIn(sv, 'cut', { cut = 'metsi' }); tp(2, at(sv, 'door')); press(2, 'Close the salon'); assert(Sim.untilTrue(function() return not sv.S.shift end, 6000), 'did not close')
+local v = walkIn(sv, 'cut', { cut = 'metsi' }); tp(2, at(sv, 'door')); press(2, 'Close Salon'); assert(Sim.untilTrue(function() return not sv.S.shift end, 6000), 'did not close')
 check(sv.S.clients[v.id] == nil, 'closing sends waiting clients home')
 
 -- the owner's dashboard adds up

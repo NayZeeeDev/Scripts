@@ -88,10 +88,10 @@ Interact.add(function()
     for _, p in ipairs(C.piles) do if p.k == 's' then seat = seat + 1 else floor = floor + 1 end end
     if C.vac.mode == 'floor' then
         out[1] = { p = L.dock, tag = 'Vacuum', title = 'Put the vacuum on charge', first = true, use = function() Call('vac:dock') end }
-        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', title = 'Take off the extension', sub = ('Hold left click to clean the floor. %d floor, %d chair left'):format(floor, seat), alt = function() Call('vac:mode') end }
+        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', key = 'LMB', title = 'Hold to vacuum', sub = ('%d on the floor, %d on the chairs'):format(floor, seat), altText = 'Take off the extension', alt = function() Call('vac:mode') end }
     else
         out[1] = { p = C.vac.ext, r = 2.2, first = true, tag = 'Vacuum', title = 'Attach the extension', sub = 'Hold left click at a chair to clean the seat', alt = function() Call('vac:mode') end }
-        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', title = 'Hold left click at a chair', sub = ('%d chair piles left. The extension is where you left it'):format(seat), alt = function() Call('vac:mode') end }
+        out[2] = { p = L.door, r = Config.Radius.salon, tag = 'Vacuum', key = 'LMB', title = 'Hold at a chair seat', sub = ('%d on the chairs'):format(seat), altText = 'Attach the extension', alt = function() Call('vac:mode') end }
     end
     return out
 end)

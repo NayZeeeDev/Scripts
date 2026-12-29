@@ -74,6 +74,21 @@ Clock in at the reception desk, then flip the door sign. The salon closes by its
 
 Look-book pictures are illustrations. To use screenshots, put them in `web/img/looks/` and add `photo = 'file.webp'` to the cut.
 
+## The interface
+
+Open `nz-salon/web/index.html` in Chrome to see it without the game. A toolbar along the top switches between all 31 screens with sample data, and everything can be clicked. **Next step** moves an in-service screen on. The toolbar does not exist inside FiveM.
+
+| File in `web/` | Holds |
+|---|---|
+| `styles/tokens.css` | Every colour, radius, shadow and duration |
+| `styles/components.css`, `styles/kiosk.css` | The dark interface, and the bright nail machine |
+| `js/nui.js` | The contract with the game: messages in, JSON callbacks out |
+| `js/ui.js`, `js/art.js` | Shared components, and the drawn hands, hair and nails |
+| `js/screens/` | One file per area: HUD, service, mixing, consultation, results, desk, owner, booth, kiosk |
+| `js/mock.js` | Sample data and the toolbar |
+
+After changing prices or names in `config.lua`, run `python tests/ui_config.py` to bring the sample data up to date.
+
 ## How money is handled
 
 The server sets every price, length, colour, grade and payout. The client only reports single actions, such as "snip section 2 here", and the server refuses anything out of order, too fast or too far away. Score 0 pays 60% and score 100 pays 100%. The stylist gets their agreed share plus all tips, and the owner gets the rest. If the owner is offline, their share is held in `nz_salon_pending` and paid when they next log in. A booking's full price is held up front and the unearned part is returned.
@@ -87,5 +102,6 @@ python tests/run.py               # plays every service in a simulator against a
 python tests/natives.py node_modules
 python tests/mlo.py               # walking routes, floor and portals of the building
 blender -b -P tests/mlo_mesh.py   # flickering faces, gaps in walls, inside-out models
+python tests/contract.py          # page and game agree on every message and callback
 python tests/ui_config.py && node tests/ui.mjs <screenshot folder>    # needs playwright
 ```

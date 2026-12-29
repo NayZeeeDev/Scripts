@@ -113,6 +113,19 @@ UI.on('results:close', function(d)
     UI.focus(false)
     if d.next then CreateThread(function() local s = Call('svc:next'); if s then Svc.start(s) end end) end
 end)
+--- From a customer's results: point them at the ring light for their photo.
+UI.on('results:booth', function()
+    C.busy = false
+    UI.focus(false)
+    CreateThread(function()
+        local b, till = C.layout.booth, GetGameTimer() + 45000
+        Toast('The reveal booth is ready for you. Step onto the lit stage.', 'good')
+        while GetGameTimer() < till and #(GetEntityCoords(PlayerPedId()) - V.of(b)) > 1.6 do
+            DrawMarker(20, b.x + 0.0, b.y + 0.0, b.z + 1.2, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.24, 0.24, 0.24, 8, 175, 162, 190, true, true, 2, false, nil, nil, false)
+            Wait(0)
+        end
+    end)
+end)
 RegisterNetEvent('nz_salon:svc:stop', function(why)
     if Svc.active then Svc.active.stopped = true end
     UI.focus(false)

@@ -6,8 +6,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const web = new URL('../nz-salon/web/', import.meta.url).pathname;
 mkdirSync(`${web}img/nails`, { recursive: true });
 const b = await chromium.launch(), p = await b.newPage();
-const font = readFileSync(`${web}fonts/inter.woff2`).toString('base64');
-await p.setContent(`<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font});font-weight:100 900}body{margin:0;background:transparent;font-family:Inter}</style><div id="x"></div>`);
+const font = readFileSync(`${web}fonts/outfit.woff2`).toString('base64');
+await p.setContent(`<style>@font-face{font-family:Outfit;src:url(data:font/woff2;base64,${font});font-weight:100 900}body{margin:0;background:transparent;font-family:Outfit}</style><div id="x"></div>`);
 await p.addScriptTag({ path: `${web}js/art.js` });
 const shot = async (html, w, h, file) => {
   await p.setViewportSize({ width: w, height: h });
@@ -35,7 +35,7 @@ await p.evaluate(async () => { document.getElementById('x').innerHTML = `<svg wi
 await p.screenshot({ path: `${art}truck_livery_template.png` });
 // Inventory icons for the take-home products
 mkdirSync(`${art}items`, { recursive: true });
-const cfg = JSON.parse(readFileSync(new URL('../tests/ui-config.json', import.meta.url)));
+const cfg = JSON.parse(readFileSync(`${web}js/mock.js`, 'utf8').match(/config:start \*\/ (.*) \/\* config:end/)[1]);
 for (const [i, r] of cfg.retail.entries()) {
   const svg = (await p.evaluate(([c, k, kit]) => (kit ? Art.kit() : Art.bottle(c, k)), [r.rgb, i, !!r.prop])).replace('<svg ', '<svg width="128" height="128" ');
   await shot(svg, 128, 128, `../../../art/items/${r.item}.png`);

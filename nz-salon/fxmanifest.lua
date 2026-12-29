@@ -54,8 +54,8 @@ server_scripts {
 
 files {
     'web/index.html',
-    'web/css/*.css',
-    'web/js/*.js',
+    'web/styles/*.css',
+    'web/js/**/*.js',
     'web/fonts/*.woff2',
     'web/img/**/*',
     'stream/*.ytyp',

@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS `nz_salon_looks` (
 CREATE TABLE IF NOT EXISTS `nz_salon_pending` (
     `identifier` VARCHAR(80) NOT NULL,
     `amount` INT UNSIGNED NOT NULL DEFAULT 0,
+    `settled` INT UNSIGNED NOT NULL DEFAULT 0,
+    `settled_at` TIMESTAMP NULL DEFAULT NULL,
     PRIMARY KEY (`identifier`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

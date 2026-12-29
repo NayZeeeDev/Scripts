@@ -125,6 +125,7 @@ RPC.on('desk:open', { near = 'reception' }, function(src)
         canOrder = owner or (S.owner == nil and S.isStaff(src)),
         percent = S.percentFor(src), team = {}, apps = {}, bookings = {}, queue = {}, booking = nil, application = nil,
         visits = S.visits(id), every = Config.Loyalty.every, loyaltyOff = Config.Loyalty.off,
+        serving = next(S.sessions) ~= nil, deliveries = S.isStaff(src) and S.deliveries() or nil,
     }
     for _, r in pairs(S.staff) do
         local them = S.srcOf(r.identifier)
@@ -132,9 +133,14 @@ RPC.on('desk:open', { near = 'reception' }, function(src)
             identifier = owner and r.identifier or nil, name = r.name, owner = r.identifier == S.owner,
             percent = (owner or r.identifier == id) and r.percent or nil, portrait = r.portrait, served = r.served,
             duty = them ~= nil and S.duty[them] == true, you = r.identifier == id,
-            skills = {},
+            skills = {}, xp = {},   -- level, and how far along to the next
         }
-        for _, k in ipairs(SKILLS) do out.team[#out.team].skills[k] = Logic.level(r[k]) end
+        for _, k in ipairs(SKILLS) do
+            local l, X = Logic.level(r[k]), Config.Staff
+            local from, to = (l - 1) ^ 2 * X.xpBase, l ^ 2 * X.xpBase
+            out.team[#out.team].skills[k] = l
+            out.team[#out.team].xp[k] = l >= X.maxLevel and 1.0 or Logic.clamp(((r[k] or 0) - from) / (to - from), 0.0, 1.0)
+        end
     end
     if owner then for _, a in pairs(S.apps) do out.apps[#out.apps + 1] = a end end
     if S.duty[src] then
@@ -167,5 +173,6 @@ RPC.on('owner:report', { owner = true }, function()
     local function name(id) return S.staff[id] and S.staff[id].name or (id == '' and '') or 'Former staff' end
     for _, r in ipairs(pay) do r.name, r.stylist = name(r.stylist), nil end
     for _, r in ipairs(log) do r.name, r.stylist = name(r.stylist), nil end
-    return { today = os.date('%Y-%m-%d'), days = days, kinds = kinds, pay = pay, log = log }
+    local away = MySQL.query.await("SELECT settled AS amount, DATE_FORMAT(settled_at, '%d %b %H:%i') AS at FROM nz_salon_pending WHERE identifier = ? AND settled > 0", { S.owner })[1]
+    return { today = os.date('%Y-%m-%d'), days = days, kinds = kinds, pay = pay, log = log, away = away }
 end)

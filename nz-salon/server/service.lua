@@ -319,6 +319,7 @@ local function complete(s, score, detail)
     S.credit(S.owner, owners, 'salon-owner-cut')
     local look, more = resultLook(s), false
     if s.customer then more = S.finishBooking(s, gross, score, detail, look) end
+    local before = S.rating()
     S.rate(Logic.stars(score, patience, clean))
     if S.shift then S.shift.revenue = S.shift.revenue + gross + tip; S.shift.served = S.shift.served + 1 end
     S.pushShift()
@@ -345,7 +346,8 @@ local function complete(s, score, detail)
         SetTimeout(9000, function() if c then S.sendAway(c) end; release(s) end)
     end
     return { kind = s.kind, req = s.req, score = score, letter = Logic.letter(score), detail = detail, gross = gross, earned = mine, tip = tip,
-        total = mine + tip, percent = percent, level = S.levelFor(src, s.kind), finish = s.finish and s.finish.style, bought = bought, more = more }
+        total = mine + tip, percent = percent, level = S.levelFor(src, s.kind), finish = s.finish and s.finish.style, bought = bought, more = more,
+        rating = { before, S.rating() }, full = price, visits = s.customer and S.visits(S.ids[s.customer]) or nil, every = Config.Loyalty.every }
 end
 
 RPC.on('svc:finish', {}, function(src, d)

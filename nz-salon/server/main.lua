@@ -18,6 +18,8 @@ function S.start()
     if Config.AutoInstallSQL then
         installTables()
         addColumn('nz_salon_staff', 'esthetics', 'INT UNSIGNED NOT NULL DEFAULT 0 AFTER `manicure`')
+        addColumn('nz_salon_pending', 'settled', 'INT UNSIGNED NOT NULL DEFAULT 0')
+        addColumn('nz_salon_pending', 'settled_at', 'TIMESTAMP NULL DEFAULT NULL')
     end
     MySQL.insert.await('INSERT IGNORE INTO nz_salon (id) VALUES (1)')
     local row = MySQL.single.await('SELECT * FROM nz_salon WHERE id = 1')

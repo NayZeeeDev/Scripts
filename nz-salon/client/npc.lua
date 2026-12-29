@@ -69,6 +69,11 @@ Interact.add(function()
 end)
 
 UI.on('consult:close', function() C.busy = false; UI.focus(false) end)
+UI.on('consult:decline', function(d)
+    local ok, err = Call('client:decline', { id = d.id }, true)
+    if ok then C.busy = false; UI.focus(false) end
+    return { ok = ok, err = err }
+end)
 UI.on('consult:accept', function(d)
     local s, err = Call('client:accept', { id = d.id }, true)
     if not s then return { err = err } end
