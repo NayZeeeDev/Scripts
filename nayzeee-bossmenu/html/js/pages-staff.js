@@ -12,7 +12,7 @@ const ledgerRow = (row) => `<div class="item">
 /* Dashboard -------------------------------------------------------------- */
 
 Pages.dashboard = {
-  title: 'Dashboard', subtitle: 'Your company at a glance', icon: 'house', group: 'Overview', topics: ['finance', 'roster', 'grades', 'company'],
+  title: 'Dashboard', subtitle: 'Your company at a glance', icon: 'house', topics: ['finance', 'roster', 'grades', 'company'],
   mount(root) {
     this.search = { people: '', money: '' };
     root.innerHTML = `
@@ -106,7 +106,7 @@ function dutyChip(row) {
 const INBOX_ICONS = { alert: 'triangle-exclamation', hire: 'user-plus', fire: 'user-minus', delivery: 'truck', restock: 'boxes-stacked', transfer: 'right-left', payroll: 'money-check-dollar' };
 
 Pages.inbox = {
-  title: 'Inbox', subtitle: 'What happened while you were away', icon: 'inbox', group: 'Overview', topics: ['inbox'],
+  title: 'Inbox', subtitle: 'What happened while you were away', icon: 'inbox', topics: ['inbox'],
   mount(root) { root.innerHTML = '<div class="card grow"><div class="list scroll grow col" id="iList"></div></div>'; },
   async load(auto) {
     const data = await api('inbox:list', { auto });
@@ -123,7 +123,7 @@ Pages.inbox = {
 const STATUS_RANK = (row) => (row.online ? (row.onDuty ? (row.idle ? 2 : 3) : 1) : 0);
 
 Pages.employees = {
-  title: 'Employees', subtitle: 'Hire, promote, pay and let go', icon: 'user-group', group: 'Team', topics: ['roster', 'grades'],
+  title: 'Employees', subtitle: 'Hire, promote, pay and let go', icon: 'user-group', topics: ['roster', 'grades'],
   allowed: () => ['viewStats', 'hireEmployees', 'fireEmployees', 'promoteEmployees', 'manageSalaries'].some(can),
   columns: [
     { label: 'Name', key: 'name' }, { label: 'Grade ID', key: 'grade' }, { label: 'Grade name', key: 'gradeLabel' }, { label: 'Hours', key: 'seconds' },
@@ -293,7 +293,7 @@ Pages.employees = {
 /* Grades ----------------------------------------------------------------- */
 
 Pages.grades = {
-  title: 'Grades & permissions', subtitle: 'Rank order, pay and what each rank may do', icon: 'layer-group', group: 'Team', topics: ['grades', 'roster', 'company'],
+  title: 'Grades & permissions', subtitle: 'Rank order, pay and what each rank may do', icon: 'layer-group', topics: ['grades', 'roster', 'company'],
   allowed: () => ['viewStats', 'hireEmployees', 'promoteEmployees', 'manageSalaries'].some(can),
   mount(root) {
     this.search = '';
@@ -363,7 +363,7 @@ Pages.grades = {
 /* Payroll ---------------------------------------------------------------- */
 
 Pages.payroll = {
-  title: 'Payroll', subtitle: 'The next payday and bonuses', icon: 'money-check-dollar', group: 'Team', topics: ['roster', 'finance'],
+  title: 'Payroll', subtitle: 'The next payday and bonuses', icon: 'money-check-dollar', topics: ['roster', 'finance'],
   allowed: () => can('manageSalaries'),
   mount(root) {
     root.innerHTML = `<div class="tiles" id="pTiles"></div><div id="pNote"></div>

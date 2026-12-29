@@ -2,7 +2,7 @@
 // Rank uniforms: the outfit list, and the editor that shows changes live on the character.
 
 Pages.wardrobe = {
-  title: 'Wardrobe', subtitle: 'Uniforms for every rank', icon: 'shirt', group: 'Operations', topics: ['wardrobe', 'grades', 'company'],
+  title: 'Wardrobe', subtitle: 'Uniforms for every rank', icon: 'shirt', topics: ['wardrobe', 'grades', 'company'],
   allowed: () => can('manageOutfits') || UI.mode === 'wardrobe',
   mount(root) {
     this.search = '';

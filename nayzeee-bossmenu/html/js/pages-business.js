@@ -21,7 +21,7 @@ const Cart = {
 };
 
 Pages.store = {
-  title: 'Store', subtitle: 'Supplies, deliveries and restocking', icon: 'cart-shopping', group: 'Operations', topics: ['orders', 'finance', 'company'],
+  title: 'Store', subtitle: 'Supplies, deliveries and restocking', icon: 'cart-shopping', topics: ['orders', 'finance', 'company'],
   allowed: () => can('orderSupplies'),
   mount(root) {
     this.tab = 'catalog';
@@ -218,7 +218,7 @@ const FLOW = [
 ];
 
 Pages.finance = {
-  title: 'Safe & finances', subtitle: 'Balance, spending and every transaction', icon: 'vault', group: 'Finance', topics: ['finance', 'company'],
+  title: 'Safe & finances', subtitle: 'Balance, spending and every transaction', icon: 'vault', topics: ['finance', 'company'],
   allowed: () => can('viewTransactions') || can('withdrawFunds') || can('depositFunds'),
   mount(root) {
     this.filter = { search: '', type: '', from: '', to: '', page: 1 };

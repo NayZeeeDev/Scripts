@@ -23,7 +23,7 @@ document.addEventListener('click', (event) => {
 });
 
 Pages.companies = {
-  title: 'Job creator', subtitle: 'Every company on the server', icon: 'city', group: 'Job creator', mode: 'creator', topics: [],
+  title: 'Job creator', subtitle: 'Every company on the server', icon: 'city', mode: 'creator', topics: [],
   mount(root) {
     this.search = '';
     root.innerHTML = `<div class="bar-row">${searchBox('Company name or identifier')}<button class="btn primary" data-do="create">${icon('plus')}New company</button></div>
@@ -62,7 +62,7 @@ Pages.companies = {
 };
 
 Pages.general = {
-  title: 'General settings', subtitle: 'Identity, access and defaults', icon: 'sliders', group: 'Company setup', mode: 'creator', topics: [], saves: true,
+  title: 'General settings', subtitle: 'Identity, access and defaults', icon: 'sliders', mode: 'creator', topics: [], saves: true,
   mount(root) {
     root.innerHTML = `<div class="stack scroll grow" id="cForm" style="padding-right: calc(6 * var(--u))"></div>
       <div class="row" style="flex:none"><button class="btn danger" data-do="remove">${icon('trash')}Delete company</button><span class="grow"></span><button class="btn" data-do="open">${icon('up-right-from-square')}Open boss menu</button><button class="btn primary" data-do="save">Save changes</button></div>`;
@@ -83,7 +83,7 @@ Pages.general = {
 };
 
 Pages.catalog = {
-  title: 'Store catalog', subtitle: 'What this company can order', icon: 'tags', group: 'Company setup', mode: 'creator', topics: ['orders'],
+  title: 'Store catalog', subtitle: 'What this company can order', icon: 'tags', mode: 'creator', topics: ['orders'],
   mount(root) {
     this.search = '';
     root.innerHTML = `<div class="bar-row">${searchBox('Item name or category')}<button class="btn primary" data-do="add">${icon('plus')}Add item</button></div>
@@ -149,7 +149,7 @@ Pages.catalog = {
 };
 
 Pages.points = {
-  title: 'Placement', subtitle: 'Where staff interact in the world', icon: 'map-location-dot', group: 'Company setup', mode: 'creator', topics: ['company'],
+  title: 'Placement', subtitle: 'Where staff interact in the world', icon: 'map-location-dot', mode: 'creator', topics: ['company'],
   mount(root) {
     root.innerHTML = `<div class="bar-row"><div id="oNote" class="grow"></div>${Object.entries(POINT_KINDS).map(([key, kind]) => `<button class="btn" data-do="add" data-kind="${key}">${icon(kind.icon)}${kind.label}</button>`).join('')}</div>
       <div class="table scroll col"><table><thead><tr><th>Point</th><th>Appears as</th><th>Position</th><th>Minimum rank</th><th class="right">Actions</th></tr></thead><tbody id="oRows"></tbody></table><div id="oEmpty" class="col"></div></div>`;

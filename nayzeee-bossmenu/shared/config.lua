@@ -23,7 +23,7 @@ Config.currency = '$'
 
 --[[ Access -----------------------------------------------------------------]]
 Config.admin = {
-    command = 'jobcreator',
+    command = 'bosscreator',
     ace = 'bossmenu.admin',                          -- add_ace group.admin bossmenu.admin allow
     groups = { 'admin', 'superadmin', 'god' },       -- framework groups that also count as admin
 }

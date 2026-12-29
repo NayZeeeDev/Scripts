@@ -66,7 +66,7 @@ const Settings = {
 };
 
 Pages.profile = {
-  title: 'Company profile', subtitle: 'Branding, access and defaults', icon: 'building', group: 'Company', topics: [], saves: true,
+  title: 'Company profile', subtitle: 'Branding, access and defaults', icon: 'building', topics: [], saves: true,
   allowed: () => UI.me.isOwner,
   mount(root) {
     root.innerHTML = `<div class="tiles" id="cTiles"></div><div class="stack scroll grow" id="cForm" style="padding-right: calc(6 * var(--u))"></div>
@@ -99,7 +99,7 @@ const AUDIT = {
 };
 
 Pages.audit = {
-  title: 'Audit log', subtitle: 'A permanent record nobody can edit', icon: 'clipboard-list', group: 'Company', topics: ['audit'],
+  title: 'Audit log', subtitle: 'A permanent record nobody can edit', icon: 'clipboard-list', topics: ['audit'],
   allowed: () => UI.me.isOwner,
   mount(root) {
     this.filter = { search: '', alertsOnly: false, page: 1 };

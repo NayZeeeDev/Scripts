@@ -74,7 +74,6 @@ const App = {
     App.currentId = id;
     page.data = null;
     $('#title').textContent = page.title;
-    $('#subtitle').textContent = page.subtitle;
     // a fresh element drops the previous page's listeners
     const old = $('#page');
     const root = old.cloneNode(false);
@@ -85,26 +84,18 @@ const App = {
     App.updateHints();
   },
 
+  /** Icon rail beside the window, plus who is signed in and for which company in the header. */
   renderRail() {
-    const pages = App.visiblePages();
-    const groups = [];
-    pages.forEach((id) => {
-      const name = UI.mode === 'creator' && id === 'grades' ? 'Company setup' : Pages[id].group;
-      let group = groups.find((entry) => entry.name === name);
-      if (!group) groups.push(group = { name, ids: [] });
-      group.ids.push(id);
-    });
     const { me, job, config } = UI;
-    const item = (id) => `<button class="nav-item ${App.currentId === id ? 'active' : ''}" data-page="${id}">${icon(Pages[id].icon)}<span class="clip">${Pages[id].title}</span>${id === 'inbox' && App.unread ? `<span class="count hot">${App.unread}</span>` : ''}</button>`;
-    $('#rail').innerHTML = `
-      <div class="rail-top"><span class="logo">${picture(job?.logo, job ? 'building' : 'city')}</span><div class="grow"><div class="name clip">${esc(job ? job.label : 'All companies')}</div><div class="sub clip">${esc(job ? job.name : 'Server wide')}</div></div></div>
-      <nav class="nav scroll">${groups.map((group) => `<div class="nav-group"><span class="label">${group.name}</span><span class="count">${group.ids.length}</span></div>${group.ids.map(item).join('')}`).join('')}</nav>
-      <div class="rail-foot">
-        ${me.asAdmin && UI.mode === 'boss' ? `<button class="btn sm block" data-back>${icon('arrow-left')}Job creator</button>` : ''}
-        ${me.canToggleDuty ? `<button class="duty" data-duty><span>${me.onDuty ? 'On duty' : 'Off duty'}</span><span class="switch ${me.onDuty ? 'on' : ''}"></span></button>` : ''}
-        <div class="row"><span class="avatar">${esc(fmt.initials(me.name))}</span><div class="grow"><div class="clip" style="font-weight:600">${esc(me.name)}</div><div class="muted clip" style="font-size: calc(11 * var(--u))">${esc(me.gradeLabel)}</div></div></div>
-        <div class="row wrap" style="gap: calc(6 * var(--u))"><span class="chip" title="Framework">${icon('server')}${esc(config.framework)}</span><span class="chip" title="Banking">${icon('building-columns')}${esc(config.banking)}</span><span class="chip" title="Inventory">${icon('box')}${esc(config.inventory)}</span></div>
-      </div>`;
+    const button = (attributes, name, label, extra = '') => `<button ${attributes} aria-label="${esc(label)}">${icon(name)}<span class="name">${esc(label)}</span>${extra}</button>`;
+    const pages = App.visiblePages().map((id) => button(`class="nav-item ${App.currentId === id ? 'active' : ''}" data-page="${id}"`, Pages[id].icon, Pages[id].title,
+      id === 'inbox' && App.unread ? `<span class="count">${App.unread}</span>` : ''));
+    const back = me.asAdmin && UI.mode === 'boss' ? button('class="nav-item" data-back', 'arrow-left', 'Back to the creator') : '';
+    const duty = me.canToggleDuty ? button(`class="nav-item ${me.onDuty ? 'on-duty' : ''}" data-duty`, 'user-clock', me.onDuty ? 'On duty, click to clock out' : 'Off duty, click to clock in') : '';
+    $('#rail').innerHTML = `${back}${pages.join('')}<hr>${duty}${button('class="nav-item exit" data-exit', 'door-open', 'Close')}`;
+    $('#subtitle').textContent = job ? `${job.label} · ${App.current.subtitle}` : App.current.subtitle;
+    $('#who').innerHTML = `<div><div class="t">${esc(me.name)}</div><div class="m">${esc(me.gradeLabel)}</div></div><span class="logo">${picture(job?.logo, job ? 'building' : 'city')}</span>`;
+    $('#who').title = `${config.framework} · ${config.banking} banking · ${config.inventory} inventory`;
   },
 
   setUnread(count) {
@@ -218,6 +209,7 @@ const App = {
     $('#rail').addEventListener('click', (event) => {
       const page = event.target.closest('[data-page]');
       if (page) return App.go(page.dataset.page);
+      if (event.target.closest('[data-exit]')) return App.requestClose();
       if (event.target.closest('[data-back]')) { UI.mode = 'creator'; return App.go('general'); }
       const duty = event.target.closest('[data-duty]');
       if (!duty) return undefined;
