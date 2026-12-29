@@ -63,6 +63,3 @@ Hand-held props have their origin at the grip, with the tool pointing up Z. Furn
 ```
 
 8. **In the hand.** Bone and offset per tool are in `Config.Attach` (`custom` for these models, `native` for the fallbacks). Tune them in game with `/salonattach <prop>`.
-
-## Truck livery
-
