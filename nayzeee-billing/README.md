@@ -1,7 +1,7 @@
 # NAYZEEE Billing 1.0.0
 
 Personal and society billing, invoice templates, group permissions, pay by reference, physical invoices and cash registers for FiveM.
-Works on **ESX, QBCore and Qbox**. Pause-menu style UI that scales to any resolution (one `--u` unit, 1920x1080 base), Lexend and Font Awesome 6 bundled locally; every colour and every string is configurable.
+Works on **ESX, QBCore and Qbox** through **nayzeee-bridge**. Pause-menu style UI that scales to any resolution (one `--u` unit, 1920x1080 base), Lexend and Font Awesome 6 bundled locally; every colour and every string is configurable.
 
 Discord: discord.gg/nayzeeedev
 
@@ -59,9 +59,9 @@ Discord: discord.gg/nayzeeedev
 - **Cash registers** with a live customer display and checkout on the customer's screen
 - **Billing Admin** page (sidebar, or `/billingadmin`) with **register placement**: *Spawn prop* puts a till prop on the counter with a crosshair raycast for restaurants without a till; *Existing register* aims a ball at a till that's already in the map to set the third-eye target. A key bar at the bottom of the screen shows the controls. In-game registers can be moved the same way.
 - **F7 keymapping** (configurable and rebindable)
-- **Editable bridges**: framework, banking, inventory, notifications, logger
+- **nayzeee-bridge**: framework, inventory, target, key prompts, notifications and society money come from the shared NAYZEEE bridge
 - **JSON locales** (`locales/en.json`), **UI colours** from config
-- **Notifications** all go through `Config.Notify` (`auto`, ox_lib, ESX, QBCore, Qbox, okokNotify, mythic or your own), including the ones from inside the billing window
+- **Notifications** all go through the bridge's notification script (or `Config.Notify.Custom`), including the ones from inside the billing window
 - **Imports** from esx_billing, okokBilling and qb-phone
 - **Compatibility**: `esx_billing:sendBill` and the esx_billing callbacks keep working
 
@@ -69,19 +69,22 @@ Discord: discord.gg/nayzeeedev
 
 ## Installation
 
-1. Requirements: [ox_lib](https://github.com/overextended/ox_lib), [oxmysql](https://github.com/overextended/oxmysql), OneSync.
-2. Put `nayzeee-billing` in your resources and start it **after** your framework, inventory and banking:
+1. Requirements: [ox_lib](https://github.com/overextended/ox_lib), [oxmysql](https://github.com/overextended/oxmysql), **nayzeee-bridge 1.0.0 (build 10 or newer)**, OneSync.
+2. Put `nayzeee-billing` in your resources and start it **after** your framework, inventory, banking and nayzeee-bridge:
    ```cfg
    ensure ox_lib
    ensure oxmysql
    ensure es_extended        # or qb-core / qbx_core
    ensure ox_inventory
    ensure nayzeee-banking    # or your banking script
+   ensure nayzeee-bridge
    ensure nayzeee-billing
    add_ace group.admin nayzeee.billing.admin allow
    ```
 3. Configure `config.lua` and `presets.lua` (starting templates). Societies are **auto-detected** from your framework's jobs (every job with a boss grade); `societies.lua` only holds optional overrides such as VAT, tips, colours, grades, or `enabled = false` to leave a job out.
 4. Restart. Tables are created and upgraded automatically; data from older installs is kept.
+
+Type `nzbridge` in the server console to see which framework, inventory, target, notifications and banking the bridge found. Billing's own startup block shows the bridge version too. If the bridge is too old, billing stops with a message naming the function it needs.
 
 ### Items
 
@@ -97,30 +100,27 @@ billing_invoice = { name = 'billing_invoice', label = 'Invoice', weight = 5, typ
 billing_receipt = { name = 'billing_receipt', label = 'Receipt', weight = 5, type = 'item', image = 'billing_receipt.png', unique = true, useable = true, shouldClose = true, description = 'A payment receipt' },
 ```
 
-The default ESX inventory keeps no item metadata. Use ox_inventory, or set `Config.Items.Invoice.Enabled` / `Receipt.Enabled` to `false`.
+Any inventory nayzeee-bridge supports works (ox, qb, ps, lj, qs, codem, tgiann, origen, core, jaksam): papers are matched by their `reference` metadata, so paying an invoice takes the right paper back. On ox_inventory using the paper goes through the client export above; on the others billing registers the item through the bridge.
+
+The default ESX inventory keeps no item metadata, so billing hands out no papers there. Use an inventory script, or set `Config.Items.Invoice.Enabled` / `Receipt.Enabled` to `false`.
 
 ---
 
 ## Banking
 
-`Config.BankingIntegration = 'auto'` uses the first started backend:
+`Config.BankingIntegration = 'auto'` uses the society banking nayzeee-bridge found: `nayzeee-banking`, `qb-banking`, `okokBanking`, `Renewed-Banking`, `qb-management`, ESX shared accounts (`esx_addonaccount`), `wasabi_banking`, `fd_banking`, `jobs_creator`, `bcs_companymanager` and the others in its README. Name one of them to use it even when the bridge picked another (`'framework'` still means `esx_addonaccount`), or set `custom` (your own functions in `Config.Banking.Custom`) or `none`.
 
-1. `nayzeee-banking` (personal and society accounts; statements read "Invoice LSPD-7KQ2MZ4P · LSPD" under *Bill*)
-2. `qb-banking`
-3. `okokBanking`
-4. `Renewed-Banking`
-5. `qb-management`
-6. ESX shared accounts (`esx_addonaccount`, when `es_extended` runs)
-7. `wasabi_banking`
-8. `none`
+Billing adds on top of the bridge:
+- **nayzeee-banking personal accounts** (`Config.Banking.NayzeeePersonalAccounts`): statements read "Invoice LSPD-7KQ2MZ4P · LSPD" under *Bill*
+- **Bank statements** in `qb-banking` and `Renewed-Banking` (`Config.Banking.LogTransactions`)
 
-Personal invoices only need the framework. Society invoices need a society backend; without one, society money goes to the issuing employee. Invoices from scripts (no employee) are held and credited to the society account as soon as it can be reached.
+Personal invoices only need the framework. Society invoices need a society backend; without one, society money goes to the issuing employee. Invoices from scripts (no employee) are held and credited to the society account as soon as it can be reached. Amounts keep their cents.
 
-`fd_banking` and `custom` (your own functions in `Config.Banking.Custom`) can be selected explicitly.
+Offline characters are charged and paid through the bridge. Refund claw-backs and `Config.Overdue.AllowNegative = true` may take a bank balance below zero; the bridge never does that, so for those two billing writes the offline balance itself (ESX, QBCore, Qbox).
 
-> **wasabi_banking**: the adapter uses `AddMoney('society', job, amount)`, `RemoveMoney('society', job, amount)` and `GetAccountBalance(job, 'society')`. Check these against your version.
+Societies without a bank account get one at start (`Config.Banking.CreateSocietyAccounts`) in nayzeee-banking, Renewed-Banking, qb-banking and esx_addonaccount, so jobs no longer have to be listed in the banking script by hand.
 
-**nayzeee-banking**: list every society job in its `Config.Accounts.societyAccess` so the society account exists. If nayzeee-banking intercepts `esx_billing:sendBill` (its `Config.Bridge.events`), remove that entry so invoices aren't created twice.
+**nayzeee-banking**: if it intercepts `esx_billing:sendBill` (its `Config.Bridge.events`), remove that entry so invoices aren't created twice. intercepts `esx_billing:sendBill` (its `Config.Bridge.events`), remove that entry so invoices aren't created twice.
 
 ---
 
@@ -195,9 +195,10 @@ nayzeee-billing:server:invoiceRefunded  (ref, amount)
 
 - **Colours**: `Config.UI.Colors` (accent, chart colours, danger/warning/success, background). Any hex works; the accent becomes the `--a` triplet the UI uses. Red is only used for Close and destructive actions; warnings are amber.
 - **Text**: copy `locales/en.json` to `locales/<lang>.json`, translate it and set `Config.Locale`. Missing keys fall back to English.
-- **Framework**: `bridge/framework/esx.lua`, `qb.lua`, or implement `custom.lua` and set `Config.Framework = 'custom'`
-- **Notifications**: `Config.Notify.System` (or `custom` with your own function)
-- **Banking / inventory / notifications / logs**: `bridge/banking.lua`, `bridge/inventory.lua`, `bridge/client.lua`, `bridge/logger.lua`
+- **Framework, inventory, target, notifications**: nayzeee-bridge's `config/config.lua`; a framework or system it doesn't know goes in its `custom/server.lua` / `custom/client.lua`
+- **Notifications**: `Config.Notify.System = 'custom'` with your own function, else the bridge's
+- **Logs**: `Config.Logs.System`: `discord` (billing's own webhooks, per event and per society), `bridge` (the bridge's `config/server.lua`, channel `billing`), `ox_lib` or `custom`
+- **Billing's side of the bridge**: `bridge/framework.lua`, `bridge/banking.lua`, `bridge/inventory.lua`, `bridge/client.lua`, `bridge/logger.lua`
 
 ## Browser preview
 

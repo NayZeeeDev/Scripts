@@ -1,6 +1,6 @@
 --[[
     NAYZEEE BILLING - Logger bridge (server)
-    Editable. Discord webhooks, ox_lib logger (lib.logger) or your own function.
+    Editable. Discord webhooks, nayzeee-bridge logs, ox_lib logger (lib.logger) or your own function.
     Every log is also written to the nayzeee_billing_logs table (Activity page).
 ]]
 
@@ -35,6 +35,13 @@ function Logger.Send(event, source, data, extraWebhook)
         local title = Config.Logs.Name .. ' · ' .. event:gsub('_', ' '):upper()
         discord(url, title, fields)
         if extraWebhook and extraWebhook ~= url then discord(extraWebhook, title, fields) end
+    elseif system == 'bridge' then
+        -- nayzeee-bridge config/server.lua: Webhooks.billing, else Webhooks.default
+        local lines = { ('**Player:** %s%s'):format(name, (source and source > 0) and (' (' .. source .. ')') or '') }
+        for k, v in pairs(data or {}) do
+            if type(v) ~= 'table' then lines[#lines + 1] = ('**%s:** %s'):format(k, tostring(v)) end
+        end
+        NZBridge.Log('billing', Config.Logs.Name .. ' · ' .. event:gsub('_', ' '):upper(), table.concat(lines, '\n'), Config.Logs.Color)
     elseif system == 'ox_lib' and lib.logger then
         lib.logger(source or 0, event, json.encode(data or {}))
     elseif system == 'custom' and Config.Logs.Custom then

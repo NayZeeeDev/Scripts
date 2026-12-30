@@ -10,6 +10,7 @@ version '1.0.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
+    '@nayzeee-bridge/import.lua',
     'config.lua',
     'societies.lua',
     'presets.lua',
@@ -26,9 +27,7 @@ client_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/console.lua',
-    'bridge/framework/esx.lua',
-    'bridge/framework/qb.lua',
-    'bridge/framework/custom.lua',
+    'bridge/framework.lua',
     'bridge/banking.lua',
     'bridge/inventory.lua',
     'bridge/logger.lua',
@@ -64,4 +63,5 @@ dependencies {
     '/onesync',
     'ox_lib',
     'oxmysql',
+    'nayzeee-bridge',
 }

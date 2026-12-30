@@ -1,71 +1,42 @@
 --[[
-    NAYZEEE BILLING - Inventory bridge (server)
-    Editable. ox_inventory / qs-inventory / ps-inventory / qb-inventory / framework default.
+    NAYZEEE BILLING - Inventory (server)
+    Items go through nayzeee-bridge: ox, qb, ps, lj, qs, codem, tgiann, origen, core, jaksam, or the framework's own.
+    Invoice and receipt papers find each other by metadata.reference, so they need an inventory that keeps metadata.
 ]]
+
+NZBridge.Require('1.0.0', 'GetSystem', 'AddItem', 'RemoveItem', 'GetItemCount', 'GetItemInfo', 'GetItemList')
 
 Inventory = {}
 
-local function detect()
-    for _, name in ipairs({ 'ox_inventory', 'qs-inventory', 'ps-inventory', 'qb-inventory' }) do
-        if GetResourceState(name) == 'started' then return name end
-    end
-    return 'framework'
-end
+function Inventory.Name() return NZBridge.GetSystem('inventory') or 'framework' end
 
-function Inventory.Name()
-    Inventory.name = Inventory.name or detect()
-    return Inventory.name
-end
-
+-- Plain ESX without an inventory script keeps no metadata: the papers cannot be told apart there
 function Inventory.HasMetadata()
-    return Inventory.Name() ~= 'framework' or Shared.GetFramework() ~= 'esx'
+    local fw = NZBridge.GetFramework()
+    return Inventory.Name() ~= 'framework' or (fw ~= 'esx' and fw ~= 'standalone' and fw ~= 'none')
 end
 
-function Inventory.ImagePath()
-    local inv = Inventory.Name()
-    if inv == 'ox_inventory' then return 'nui://ox_inventory/web/images/%s.png' end
-    if inv == 'framework' then return 'nui://ox_inventory/web/images/%s.png' end
-    return ('nui://%s/html/images/%%s.png'):format(inv)
+-- true when the item exists in the inventory, false when it doesn't, nil when the inventory can't say
+function Inventory.ItemExists(item)
+    if NZBridge.GetItemInfo(item) then return true end
+    if next(NZBridge.GetItemList() or {}) then return false end
+    return nil
 end
 
+-- false when the player can't carry it or the item doesn't exist.
+-- A paper without its reference would be unreadable, so none is handed out where metadata is lost.
 function Inventory.AddItem(source, item, count, metadata)
-    local inv = Inventory.Name()
-    local ok, result = pcall(function()
-        if inv == 'ox_inventory' then
-            if not exports.ox_inventory:CanCarryItem(source, item, count, metadata) then return false end
-            return exports.ox_inventory:AddItem(source, item, count, metadata)
-        elseif inv == 'qs-inventory' then
-            return exports['qs-inventory']:AddItem(source, item, count, nil, metadata)
-        else
-            local p = Framework.GetPlayer(source)
-            if p and p.Functions and p.Functions.AddItem then
-                local added = p.Functions.AddItem(item, count, nil, metadata)
-                if added then TriggerClientEvent('inventory:client:ItemBox', source, item, 'add') end
-                return added
-            elseif p and p.addInventoryItem then
-                p.addInventoryItem(item, count)
-                return true
-            end
-        end
-        return false
-    end)
-    return ok and result and true or false
+    if metadata and not Inventory.HasMetadata() then return false end
+    return NZBridge.AddItem(source, item, count or 1, metadata) == true
 end
 
--- Removes one item carrying this reference (ox_inventory metadata match). Best effort elsewhere.
+-- Removes one paper carrying this reference
 function Inventory.RemoveByReference(source, item, reference)
-    local inv = Inventory.Name()
-    pcall(function()
-        if inv == 'ox_inventory' then
-            exports.ox_inventory:RemoveItem(source, item, 1, { reference = reference })
-        end
-    end)
+    if not Inventory.HasMetadata() then return false end
+    return NZBridge.RemoveItem(source, item, 1, { reference = reference }) == true
 end
 
 function Inventory.HasReference(source, item, reference)
-    if Inventory.Name() ~= 'ox_inventory' then return false end
-    local ok, count = pcall(function()
-        return exports.ox_inventory:Search(source, 'count', item, { reference = reference })
-    end)
-    return ok and (tonumber(count) or 0) > 0
+    if not Inventory.HasMetadata() then return false end
+    return (tonumber(NZBridge.GetItemCount(source, item, { reference = reference })) or 0) > 0
 end

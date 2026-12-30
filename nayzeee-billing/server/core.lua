@@ -500,7 +500,7 @@ end)
 
 Console.wait('startup')
 
-local FrameworkLabel = { esx = 'es_extended', qbcore = 'qb-core', qbox = 'qbx_core', custom = 'custom bridge' }
+local FrameworkLabel = { esx = 'es_extended', qbcore = 'qb-core', qbox = 'qbx_core', standalone = 'standalone (nayzeee-bridge)' }
 
 -- Invoice / receipt items exist in the inventory?
 local function checkItems()
@@ -509,21 +509,13 @@ local function checkItems()
     if Config.Items.Receipt.Enabled then names[#names + 1] = Config.Items.Receipt.Name end
     if #names == 0 then return Console.check('items', 'info', 'Items', 'invoice and receipt items are disabled') end
     if not Inventory.HasMetadata() then
-        return Console.check('items', 'warn', 'Items', 'this inventory keeps no item metadata: use ox_inventory or set Config.Items.Invoice / Receipt.Enabled = false')
+        return Console.check('items', 'warn', 'Items', 'this inventory keeps no item metadata (plain ESX): use an inventory script or set Config.Items.Invoice / Receipt.Enabled = false')
     end
     local missing, known = {}, false
-    if Inventory.Name() == 'ox_inventory' then
-        known = true
-        for _, n in ipairs(names) do
-            local ok, item = pcall(function() return exports.ox_inventory:Items(n) end)
-            if not ok or not item then missing[#missing + 1] = n end
-        end
-    elseif Framework.Name == 'qbcore' then
-        known = true
-        local ok, core = pcall(function() return exports['qb-core']:GetCoreObject() end)
-        for _, n in ipairs(names) do
-            if not (ok and core and core.Shared and core.Shared.Items and core.Shared.Items[n]) then missing[#missing + 1] = n end
-        end
+    for _, n in ipairs(names) do
+        local exists = Inventory.ItemExists(n)
+        if exists ~= nil then known = true end
+        if exists == false then missing[#missing + 1] = n end
     end
     if #missing > 0 then
         Console.check('items', 'warn', 'Items', ('%d item(s) missing from %s: add them from the README (Items section)'):format(#missing, Inventory.Name()))
@@ -569,6 +561,7 @@ local function refreshSocieties()
             if #added > 0 then
                 table.sort(added)
                 Console.log('info', 'New societies detected: %s', table.concat(added, ', '))
+                Banking.EnsureSocieties()
                 TriggerClientEvent('nayzeee-billing:client:refresh', -1)
             end
         end
@@ -590,12 +583,20 @@ end
 
 CreateThread(function()
     local dbOk = DB.Await()
-    if not Framework then
-        Console.check('framework', 'error', 'Framework', 'none found: start es_extended / qb-core / qbx_core first, or set Config.Framework')
+    -- the framework may start after the bridge: give it a moment, like the bridge does
+    for _ = 1, 30 do
+        Framework.Name = NZBridge.GetFramework()
+        if Framework.Name ~= 'none' then break end
+        Wait(1000)
+    end
+    Console.check('bridge', 'ok', 'Bridge', ('nayzeee-bridge %s build %s'):format(NZBridge.GetVersion(), tostring(NZBridge.GetBuild())))
+    local fwOk = Framework.Name ~= 'none'
+    if not fwOk then
+        Console.check('framework', 'error', 'Framework', 'none found: start es_extended / qb-core / qbx_core before nayzeee-bridge (type nzbridge in the console)')
     else
         Console.check('framework', 'ok', 'Framework', FrameworkLabel[Framework.Name] or tostring(Framework.Name))
     end
-    if not dbOk or not Framework then
+    if not dbOk or not fwOk then
         -- billing cannot run; the steps that wait for "ready" will never get it
         Console.done('registers')
         return Console.done('startup')
@@ -606,6 +607,11 @@ CreateThread(function()
     local ok, err = pcall(checkItems)
     if not ok then Console.check('items', 'warn', 'Items', 'could not check: ' .. tostring(err)) end
     checkSocieties(counts)
+    CreateThread(function()
+        for _ = 1, 20 do if Banking.IsAvailable() then break end Wait(500) end
+        local made = Banking.EnsureSocieties()
+        if made > 0 then Console.log('info', 'Opened %d society bank account(s) in %s', made, Banking.name) end
+    end)
     CreateThread(refreshSocieties)
     ok, err = pcall(checkPayouts)
     if not ok then Console.log('warn', 'payout check failed: %s', tostring(err)) end

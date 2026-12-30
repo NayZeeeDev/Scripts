@@ -29,7 +29,7 @@ local LEVEL = {
 }
 
 -- the order rows appear in, whatever order the checks finish in
-local ORDER = { 'ox_lib', 'oxmysql', 'framework', 'database', 'banking', 'inventory', 'items', 'societies', 'registers', 'payouts' }
+local ORDER = { 'ox_lib', 'oxmysql', 'bridge', 'framework', 'database', 'banking', 'inventory', 'items', 'societies', 'registers', 'payouts' }
 local rank = {}
 for i, k in ipairs(ORDER) do rank[k] = i end
 

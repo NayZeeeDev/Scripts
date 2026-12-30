@@ -22,7 +22,8 @@ Config = {}
 -- ╚██████╔╝███████╗██║ ╚████║███████╗██║  ██║██║  ██║███████╗
 --  ╚═════╝ ╚══════╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝
 
-Config.Framework = 'auto'      -- 'auto' / 'esx' / 'qbcore' / 'qbox' / 'custom' (bridge/framework/custom.lua)
+-- Framework, inventory, target, notifications and society money come from nayzeee-bridge
+-- (its config/config.lua; a framework it does not know goes in its custom/server.lua). Type nzbridge in the console to see what it found.
 Config.Locale = 'en'           -- locales/<Locale>.json
 Config.Currency = '$'
 Config.CurrencyPosition = 'before' -- 'before' ($100) or 'after' (100€)
@@ -177,20 +178,18 @@ Config.Overdue = {
 
 Config.BankingIntegration = 'auto'
 --[[
-    'auto' picks the first started:
-      1. nayzeee-banking       5. qb-management (qb-banking adapter)
-      2. qb-banking            6. ESX shared accounts ('framework', when es_extended runs)
-      3. okokBanking           7. wasabi_banking
-      4. Renewed-Banking       8. none
-    Or set one: 'nayzeee-banking' / 'qb-banking' / 'okokBanking' / 'Renewed-Banking' / 'qb-management'
-                'framework' / 'wasabi_banking' / 'fd_banking' / 'custom' / 'none'
+    'auto' uses the society banking nayzeee-bridge found (nayzeee-banking, qb-banking, okokBanking, Renewed-Banking,
+    qb-management, esx_addonaccount, wasabi_banking, fd_banking, jobs_creator, bcs_companymanager, ...).
+    Or name one of those to use it even when the bridge picked another ('framework' = esx_addonaccount),
+    'custom' for Config.Banking.Custom below, or 'none'.
 
     Personal invoices never need a banking resource. Society invoices need a society backend.
 ]]
 
 Config.Banking = {
-    EsxSocietyPrefix = 'society_',
+    EsxSocietyPrefix = 'society_',  -- esx_billing compatibility: 'society_police' is the police society
     LogTransactions = true,       -- write statements where the banking script supports it
+    CreateSocietyAccounts = true, -- open a bank account for societies that have none (nayzeee-banking, Renewed-Banking, qb-banking, esx_addonaccount)
 
     -- nayzeee-banking: charge personal bank money through its ledger (labelled "Invoice LSPD-7KQ2MZ4P")
     NayzeeePersonalAccounts = true,
@@ -228,7 +227,7 @@ Config.Items = {
 
 Config.Registers = {
     Enabled = true,
-    InteractionMethod = 'target', -- 'target' (ox_target / qb-target) or 'textui'
+    InteractionMethod = 'target', -- 'target' (any target script nayzeee-bridge finds) or 'textui' (key prompt)
     MaxCustomerDistance = 5.0,
     DeclineCancelsInvoice = true,
     LeaveKey = 'BACK',            -- customer key to leave the counter (rebindable)
@@ -238,7 +237,7 @@ Config.Registers = {
         CustomerIcon = 'fa-solid fa-receipt', CustomerLabel = 'View order',
     },
     Blip = { Enabled = false, Sprite = 52, Color = 2, Scale = 0.6 },
-    Debug = false,
+    Debug = false,                -- placement ray info in F8
 
     -- In-game placement (Billing Admin page, /billingadmin)
     --   Spawn prop: a till prop follows your crosshair (raycast); rotate it and place it on the counter
@@ -283,11 +282,10 @@ Config.Admin = {
 -- ╚═╝  ╚═══╝ ╚═════╝    ╚═╝   ╚═╝╚═╝        ╚═╝
 
 Config.Notify = {
-    -- 'auto' (ox_lib > qbx_core > qb-core > es_extended) / 'ox_lib' / 'esx' / 'qb' / 'qbx' / 'okokNotify' / 'mythic' / 'custom'
-    -- All billing notifications use this, including the ones from inside the billing window
+    -- 'auto': the notification script nayzeee-bridge uses (its Config.Systems.notify: ox_lib, ESX, QBCore, Qbox, okok, ...)
+    -- 'custom': Config.Notify.Custom below. All billing notifications use this, including the ones from inside the billing window
     System = 'auto',
     Duration = 5000,
-    Position = nil,               -- ox_lib only, e.g. 'top-right' (nil = ox_lib default)
     Sounds = true,
     Custom = function(title, message, kind) end,   -- kind: 'success' | 'error' | 'warning' | 'info'
 }
@@ -301,7 +299,7 @@ Config.Notify = {
 
 Config.Logs = {
     Enabled = true,
-    System = 'discord',           -- 'discord' / 'ox_lib' (lib.logger) / 'custom' / 'none'
+    System = 'discord',           -- 'discord' (webhooks below) / 'bridge' (nayzeee-bridge config/server.lua, channel 'billing') / 'ox_lib' / 'custom' / 'none'
     Webhook = '',                 -- default webhook
     Webhooks = {                  -- per event, falls back to Webhook
         invoice_created = '', invoice_paid = '', invoice_cancelled = '', invoice_refunded = '',

@@ -197,8 +197,8 @@ local function setupTellers()
         else
             lib.points.new({
                 coords = c, distance = 2.0,
-                onEnter = function() lib.showTextUI(L('target.collect_key', '[E] Collect invoice cash')) end,
-                onExit = function() lib.hideTextUI() end,
+                onEnter = function() ClientBridge.ShowPrompt(L('target.collect_key', '[E] Collect invoice cash')) end,
+                onExit = function() ClientBridge.HidePrompt() end,
                 nearby = function(p) if p.currentDistance < 1.6 and IsControlJustReleased(0, 38) then collectCash() end end,
             })
         end
@@ -206,7 +206,6 @@ local function setupTellers()
 end
 
 CreateThread(function()
-    ClientBridge.Init()
     Wait(1500)
     sendInit()
     setupTellers()

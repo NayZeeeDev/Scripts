@@ -56,24 +56,8 @@ end
 -- ██║     ██║  ██║██║  ██║██║ ╚═╝ ██║███████╗╚███╔███╔╝╚██████╔╝██║  ██║██║  ██╗
 -- ╚═╝     ╚═╝  ╚═╝╚═╝  ╚═╝╚═╝     ╚═╝╚══════╝ ╚══╝╚══╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
 
-Shared.Framework = nil
-
-function Shared.GetFramework()
-    if Shared.Framework then return Shared.Framework end
-    local forced = Config.Framework
-    if forced and forced ~= 'auto' then
-        Shared.Framework = forced
-    elseif GetResourceState('qbx_core') == 'started' then
-        Shared.Framework = 'qbox'
-    elseif GetResourceState('qb-core') == 'started' then
-        Shared.Framework = 'qbcore'
-    elseif GetResourceState('es_extended') == 'started' then
-        Shared.Framework = 'esx'
-    else
-        Shared.Framework = 'custom'
-    end
-    return Shared.Framework
-end
+-- 'esx' / 'qbcore' / 'qbox' / 'standalone' / 'none', as nayzeee-bridge found it
+function Shared.GetFramework() return NZBridge.GetFramework() end
 
 -- ██╗   ██╗████████╗██╗██╗     ███████╗
 -- ██║   ██║╚══██╔══╝██║██║     ██╔════╝

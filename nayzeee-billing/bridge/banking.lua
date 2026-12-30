@@ -1,14 +1,12 @@
 --[[
-    NAYZEEE BILLING - Banking bridge (server)
-    Editable. Society accounts + optional personal accounts, and the Money layer every payment uses.
-
-    Adapter shape:
-        add(society, amount, reason) -> bool
-        remove(society, amount, reason) -> bool   (false if it can't cover it)
-        balance(society) -> number|nil
-        log(data)                                 optional statements
-        personal = { balance(id), add(id, amount, reason), remove(id, amount, reason) }   optional
+    NAYZEEE BILLING - Banking (server)
+    Society money goes through nayzeee-bridge (nayzeee-banking, qb-banking, okokBanking, Renewed-Banking,
+    qb-management, esx_addonaccount, wasabi_banking, fd_banking, jobs_creator and more).
+    Kept here because the bridge has no such thing: bank statements (qb-banking, Renewed-Banking),
+    nayzeee-banking personal accounts, and Config.BankingIntegration = 'custom'.
 ]]
+
+NZBridge.Require('1.0.0', 'GetSystem', 'HasSociety', 'CreateSociety', 'GetSocietyMoney', 'AddSocietyMoney', 'RemoveSocietyMoney')
 
 Banking = { name = 'none' }
 
@@ -23,14 +21,27 @@ local function safe(fn, ...)
     return result
 end
 
-local Adapters = {}
+-- Config.BankingIntegration names that differ from the bridge's
+local BRIDGE_NAME = { framework = 'esx_addonaccount' }
 
--- nayzeee-banking (ESX / QBCore / Qbox) - its ledger records every movement with our label
+local system      -- the banking script to ask the bridge for, nil = the one the bridge picked
+
+local function society()
+    return {
+        add = function(s, a, r) return NZBridge.AddSocietyMoney(s, a, r, true, system) == true end,
+        remove = function(s, a, r) return NZBridge.RemoveSocietyMoney(s, a, r, true, system) == true end,
+        balance = function(s)
+            if not NZBridge.HasSociety(s, system) then return nil end
+            return tonumber(NZBridge.GetSocietyMoney(s, system))
+        end,
+    }
+end
+
+local Extras = {}
+
+-- nayzeee-banking - its ledger records every movement with our label
 local function nz() return exports['nayzeee-banking'] end
-Adapters['nayzeee-banking'] = {
-    add = function(s, a, r) return nz():addSocietyMoney(s, a, r) == true end,
-    remove = function(s, a, r) return nz():removeSocietyMoney(s, a, r) == true end,
-    balance = function(s) return tonumber(nz():getSocietyBalance(s)) end,
+Extras['nayzeee-banking'] = {
     personal = {
         enabled = function() return Config.Banking.NayzeeePersonalAccounts ~= false end,
         balance = function(id) return tonumber(nz():getBalance(id)) or 0 end,
@@ -39,11 +50,7 @@ Adapters['nayzeee-banking'] = {
     },
 }
 
--- qb-banking (current QBCore)
-Adapters['qb-banking'] = {
-    add = function(s, a, r) return exports['qb-banking']:AddMoney(s, a, r) ~= false end,
-    remove = function(s, a, r) return exports['qb-banking']:RemoveMoney(s, a, r) == true end,
-    balance = function(s) return tonumber(exports['qb-banking']:GetAccountBalance(s)) end,
+Extras['qb-banking'] = {
     log = function(d)
         -- qb-banking statements are created for an online player (server id)
         local src = d.identifier and Framework.GetSource(d.identifier)
@@ -52,73 +59,14 @@ Adapters['qb-banking'] = {
     end,
 }
 
-Adapters['okokBanking'] = {
-    add = function(s, a) exports['okokBanking']:AddMoney(s, a) return true end,
-    remove = function(s, a)
-        if (tonumber(exports['okokBanking']:GetAccount(s)) or 0) < a then return false end
-        exports['okokBanking']:RemoveMoney(s, a)
-        return true
-    end,
-    balance = function(s) return tonumber(exports['okokBanking']:GetAccount(s)) end,
-}
-
-Adapters['Renewed-Banking'] = {
-    add = function(s, a) return exports['Renewed-Banking']:addAccountMoney(s, a) ~= false end,
-    remove = function(s, a) return exports['Renewed-Banking']:removeAccountMoney(s, a) == true end,
-    balance = function(s) return tonumber(exports['Renewed-Banking']:getAccountMoney(s)) end,
+Extras['Renewed-Banking'] = {
     log = function(d)
         exports['Renewed-Banking']:handleTransaction(d.account or d.identifier, d.title, d.amount, d.description,
             d.issuer or 'Billing', d.receiver or 'Billing', d.type == 'deposit' and 'deposit' or 'withdraw')
     end,
 }
 
--- Older QBCore: qb-management exposes the same calls as the qb-banking adapter expects
-Adapters['qb-management'] = {
-    add = function(s, a) exports['qb-management']:AddMoney(s, a) return true end,
-    remove = function(s, a) return exports['qb-management']:RemoveMoney(s, a) == true end,
-    balance = function(s) return tonumber(exports['qb-management']:GetAccount(s)) end,
-}
-
--- ESX shared accounts (esx_addonaccount: society_<job>)
-local function esxAccount(society)
-    local prefix = Config.Banking.EsxSocietyPrefix or 'society_'
-    local name = society:sub(1, #prefix) == prefix and society or prefix .. society
-    if GetResourceState('esx_addonaccount') ~= 'started' then return nil end
-    local ok, acc = pcall(function() return exports.esx_addonaccount:GetSharedAccount(name) end)
-    if ok and acc then return acc end
-    local result
-    TriggerEvent('esx_addonaccount:getSharedAccount', name, function(a) result = a end)
-    return result
-end
-Adapters['framework'] = {
-    add = function(s, a) local acc = esxAccount(s) if not acc then return false end acc.addMoney(a) return true end,
-    remove = function(s, a)
-        local acc = esxAccount(s)
-        if not acc or (tonumber(acc.money) or 0) < a then return false end
-        acc.removeMoney(a)
-        return true
-    end,
-    balance = function(s) local acc = esxAccount(s) return acc and tonumber(acc.money) or nil end,
-}
-
--- wasabi_banking (verify these export names against your version)
-Adapters['wasabi_banking'] = {
-    add = function(s, a) return exports.wasabi_banking:AddMoney('society', s, a) ~= false end,
-    remove = function(s, a)
-        if (tonumber(exports.wasabi_banking:GetAccountBalance(s, 'society')) or 0) < a then return false end
-        return exports.wasabi_banking:RemoveMoney('society', s, a) ~= false
-    end,
-    balance = function(s) return tonumber(exports.wasabi_banking:GetAccountBalance(s, 'society')) end,
-}
-
-Adapters['fd_banking'] = {
-    add = function(s, a, r) return exports['fd_banking']:AddMoney(s, a, r) ~= false end,
-    remove = function(s, a, r)
-        if (tonumber(exports['fd_banking']:GetAccount(s)) or 0) < a then return false end
-        return exports['fd_banking']:RemoveMoney(s, a, r) ~= false
-    end,
-    balance = function(s) return tonumber(exports['fd_banking']:GetAccount(s)) end,
-}
+local Adapters = {}
 
 Adapters['custom'] = {
     add = function(s, a, r) return Config.Banking.Custom.AddMoney(s, a, r) == true end,
@@ -126,27 +74,25 @@ Adapters['custom'] = {
     balance = function(s) return tonumber(Config.Banking.Custom.GetBalance(s)) end,
 }
 
-local DetectOrder = {
-    { 'nayzeee-banking', 'nayzeee-banking' },
-    { 'qb-banking', 'qb-banking' },
-    { 'okokBanking', 'okokBanking' },
-    { 'Renewed-Banking', 'Renewed-Banking' },
-    { 'qb-management', 'qb-management' },
-    { 'framework', 'es_extended' },
-    { 'wasabi_banking', 'wasabi_banking' },
-}
-
 local function detect()
     local wanted = Config.BankingIntegration or 'auto'
     if wanted == 'none' then return 'none' end
+    if wanted == 'custom' then return 'custom' end
+    system = nil
     if wanted ~= 'auto' then
-        if Adapters[wanted] then return wanted end
-        Console.log('warn', 'Config.BankingIntegration "%s" is not a known backend, auto-detecting instead', tostring(wanted))
+        system = BRIDGE_NAME[wanted] or wanted
+        if GetResourceState(system) ~= 'started' then
+            Console.log('warn', 'Config.BankingIntegration "%s" is not running, using what nayzeee-bridge found instead', tostring(wanted))
+            system = nil
+        end
     end
-    for _, pair in ipairs(DetectOrder) do
-        if GetResourceState(pair[2]) == 'started' then return pair[1] end
-    end
-    return 'none'
+    local found = system or NZBridge.GetSystem('society')
+    if not found then return 'none' end
+    local a = society()
+    local extra = Extras[found] or {}
+    a.log, a.personal = extra.log, extra.personal
+    Adapters[found] = a
+    return found
 end
 
 local function adapter() return Adapters[Banking.name] end
@@ -181,6 +127,22 @@ function Banking.SocietyBalance(societyId)
     local a = adapter()
     if not a or not societyId then return nil end
     return safe(a.balance, Banking.Account(societyId))
+end
+
+-- Opens the bank account of every society that has none yet (nayzeee-banking, Renewed-Banking, qb-banking,
+-- esx_addonaccount: the ones nayzeee-bridge can create in). Returns how many were made.
+function Banking.EnsureSocieties()
+    if Config.Banking.CreateSocietyAccounts == false or not Adapters[Banking.name] or Banking.name == 'custom' then return 0 end
+    local made = 0
+    for id, s in pairs(Config.Societies or {}) do
+        if s.enabled ~= false then
+            local account = Banking.Account(id)
+            if not safe(NZBridge.HasSociety, account, system) and safe(NZBridge.CreateSociety, account, s.label or id, system) then
+                made = made + 1
+            end
+        end
+    end
+    return made
 end
 
 function Banking.Log(data)
@@ -246,7 +208,7 @@ function Money.DepositTo(identifier, amount, reason)
     if personal() then return safe(personal().add, identifier, amount, reason) == true end
     local src = Framework.GetSource(identifier)
     if src then return Money.Add(src, 'bank', amount, reason) end
-    return Framework.AddOfflineBank(identifier, amount) == true
+    return Framework.AddOfflineBank(identifier, amount, reason) == true
 end
 
 -- Bank charge on a character, online or offline (overdue collection)
@@ -260,7 +222,7 @@ function Money.ChargeBank(identifier, amount, reason, allowNegative, includeOffl
     end
     if src then return Money.Remove(src, 'bank', amount, reason) end
     if not includeOffline then return false end
-    return Framework.RemoveOfflineBank(identifier, amount, allowNegative) == true
+    return Framework.RemoveOfflineBank(identifier, amount, allowNegative, reason) == true
 end
 
 CreateThread(function()
@@ -269,7 +231,8 @@ CreateThread(function()
     if Banking.name == 'none' then
         Console.check('banking', 'warn', 'Banking', 'no society banking found: society invoices pay the issuing employee (set Config.BankingIntegration)')
     else
-        Console.check('banking', 'ok', 'Banking', Banking.name .. (Banking.HasPersonal() and ', personal accounts' or ', society accounts'))
+        Console.check('banking', 'ok', 'Banking', Banking.name .. (Banking.name ~= 'custom' and ' via nayzeee-bridge' or '')
+            .. (Banking.HasPersonal() and ', personal accounts' or ', society accounts'))
     end
     Console.done('banking')
 end)

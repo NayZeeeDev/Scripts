@@ -155,12 +155,12 @@ local function createZone(r)
               canInteract = function() return isEmployee(r) end, onSelect = function() openPos(r) end },
             { name = 'register_customer_' .. r.id, icon = cfg.Target.CustomerIcon, label = cfg.Target.CustomerLabel,
               canInteract = function() return not isEmployee(r) end, onSelect = function() viewOrder(r) end },
-        }, cfg.Debug)
+        })
     else
         zone.point = lib.points.new({
             coords = coords, distance = r.radius,
-            onEnter = function() lib.showTextUI(isEmployee(r) and cfg.TextUI.EmployeeText or cfg.TextUI.CustomerText) end,
-            onExit = function() lib.hideTextUI() end,
+            onEnter = function() ClientBridge.ShowPrompt(isEmployee(r) and cfg.TextUI.EmployeeText or cfg.TextUI.CustomerText) end,
+            onExit = function() ClientBridge.HidePrompt() end,
             nearby = function()
                 if not UI.open and IsControlJustReleased(0, cfg.TextUI.Key or 38) then
                     if isEmployee(r) then openPos(r) else viewOrder(r) end
