@@ -8,7 +8,6 @@
 -- /givebag    /givebag [id] [bag] [variant]
 -----------------------------------------------------------------
 
-local ox = exports.ox_inventory
 
 local function entryFor(key)
     local bag = Config.Backpacks[key]
@@ -33,13 +32,13 @@ lib.addCommand('bagitems', {
     if src ~= 0 and not Framework.isAdmin(src) then return end
     local missing, out = 0, {}
     for _, key in ipairs(Bags.keys()) do
-        if not Bags.def(key).converted and not ox:Items(key) then -- clothing bags share one item (below)
+        if not Bags.def(key).converted and not NZBridge.GetItemInfo(key) then -- clothing bags share one item (below)
             missing = missing + 1
             out[#out + 1] = entryFor(key)
         end
     end
     local cb = Config.ClothingBags
-    if cb and cb.enabled and not ox:Items(Bags.ITEM) then
+    if cb and cb.enabled and not NZBridge.GetItemInfo(Bags.ITEM) then
         missing = missing + 1
         out[#out + 1] = ("['%s'] = {\n    label = 'Backpack',\n    weight = 1000,\n    stack = false,\n    close = true,\n    description = 'A bag',\n    server = { export = '%s.use%s' },\n},"):format(
             Bags.ITEM, GetCurrentResourceName(), Bags.ITEM)
@@ -53,7 +52,7 @@ lib.addCommand('bagitems', {
             { lock.cutter and lock.cutter.item, 'Bolt Cutters', 2500, nil },
         }
         for _, e in ipairs(extra) do
-            if e[1] and not ox:Items(e[1]) then
+            if e[1] and not NZBridge.GetItemInfo(e[1]) then
                 missing = missing + 1
                 out[#out + 1] = ("['%s'] = {\n    label = '%s',\n    weight = %d,\n    stack = true,\n    close = true,%s\n},"):format(
                     e[1], e[2], e[3], e[4] and ('\n    ' .. e[4]:format(GetCurrentResourceName())) or '')
@@ -62,7 +61,7 @@ lib.addCommand('bagitems', {
     end
 
     local ob = Config.OutfitBag
-    if ob and ob.enabled and not ox:Items(ob.item) then
+    if ob and ob.enabled and not NZBridge.GetItemInfo(ob.item) then
         missing = missing + 1
         out[#out + 1] = ([[
 ['%s'] = {
@@ -118,10 +117,10 @@ CreateThread(function()
     Wait(3000)
     local missing = {}
     for _, key in ipairs(Bags.keys()) do
-        if not Bags.def(key).converted and not ox:Items(key) then missing[#missing + 1] = key end
+        if not Bags.def(key).converted and not NZBridge.GetItemInfo(key) then missing[#missing + 1] = key end
     end
     local cb = Config.ClothingBags
-    if cb and cb.enabled and not ox:Items(Bags.ITEM) then missing[#missing + 1] = Bags.ITEM .. ' (clothing bags)' end
+    if cb and cb.enabled and not NZBridge.GetItemInfo(Bags.ITEM) then missing[#missing + 1] = Bags.ITEM .. ' (clothing bags)' end
     if #missing == 0 then
         Console.check('items', 'ok', 'Items', 'every bag has its ox_inventory item')
     else

@@ -144,8 +144,8 @@ end
 -----------------------------------------------------------------
 
 CreateThread(function()
-    if GetResourceState('ox_target') ~= 'started' or not Config.Prompts.useTarget then
-        print('^3[nayzeee-backpack] ox_target not running; robbery uses /robbag instead^0')
+    if not NZBridge.HasTarget() or not Config.Prompts.useTarget then
+        print('^3[nayzeee-backpack] no target script; robbery uses /robbag instead^0')
         return
     end
 
@@ -153,7 +153,6 @@ CreateThread(function()
 
     if cfg.enabled then
         opts[#opts + 1] = {
-            name  = 'nayzeee_backpack_rob',
             label = Config.Prompts.rob,
             icon  = 'fa-solid fa-bag-shopping',
             distance = cfg.distance or 2.0,
@@ -170,7 +169,6 @@ CreateThread(function()
 
     if search.enabled then
         opts[#opts + 1] = {
-            name  = 'nayzeee_backpack_search',
             label = Config.Prompts.search,
             icon  = 'fa-solid fa-magnifying-glass',
             distance = search.distance or 2.0,
@@ -185,10 +183,10 @@ CreateThread(function()
         }
     end
 
-    if #opts > 0 then exports.ox_target:addGlobalPlayer(opts) end
+    if #opts > 0 then NZBridge.AddTargetPlayer('rob', opts) end
 end)
 
--- fallback for servers without ox_target
+-- fallback for servers without a target script
 local function closestPlayer(maxDist)
     local ped = PlayerPedId()
     local coords = GetEntityCoords(ped)
@@ -230,23 +228,12 @@ RegisterNetEvent('nayzeee-backpack:robbed', function()
 end)
 
 -----------------------------------------------------------------
--- dispatch (server tells the robber's client to raise it)
+-- street name for the police alert (the alert itself is made by the server)
 -----------------------------------------------------------------
 
-RegisterNetEvent('nayzeee-backpack:dispatch', function(coords)
-    coords = vec3(coords.x, coords.y, coords.z)
+RegisterNetEvent('nayzeee-backpack:dispatchStreet', function(coords)
     local s1, s2 = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
     local street = GetStreetNameFromHashKey(s1)
     if s2 and s2 ~= 0 then street = street .. ' / ' .. GetStreetNameFromHashKey(s2) end
-
-    local data = {
-        coords  = coords,
-        street  = street,
-        code    = '10-31',
-        title   = 'Bag Snatching',
-        message = ('Someone just had their bag taken on %s.'):format(street),
-        jobs    = search.jobs or { 'police' },
-    }
-
-    Integrations.first('dispatch', data)
+    TriggerServerEvent('nayzeee-backpack:dispatchStreet', street)
 end)

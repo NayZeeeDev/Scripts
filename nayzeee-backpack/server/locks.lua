@@ -16,7 +16,6 @@ Locks = {}
 
 local cfg = Config.Padlock or {}
 local enabled = cfg.enabled == true
-local ox = exports.ox_inventory
 
 local function S(key, ...) return select('#', ...) > 0 and Strings[key]:format(...) or Strings[key] end
 local function tell(src, key, kind, ...) TriggerClientEvent('nayzeee-backpack:notify', src, S(key, ...), kind or 'error') end
@@ -70,7 +69,7 @@ local function remember(src, bagid)
 end
 
 local function hasItem(src, name)
-    return name and (ox:Search(src, 'count', name) or 0) > 0
+    return name and (NZBridge.GetItemCount(src, name) or 0) > 0
 end
 
 -----------------------------------------------------------------
@@ -166,7 +165,7 @@ RegisterNetEvent('nayzeee-backpack:lock:try', function(method, value)
 
         -- every attempt wears the pick, a clean one included
         local broke = math.random(100) <= (lp.breakChance or 35) * (value == true and 0.5 or 1)
-        if broke then ox:RemoveItem(src, lp.item, 1) end
+        if broke then NZBridge.RemoveItem(src, lp.item, 1) end
 
         if value == true then
             sound('unlock', src)
@@ -221,11 +220,11 @@ RegisterNetEvent('nayzeee-backpack:lock:apply', function(code)
     if not bag then return tell(src, 'no_bag') end
     if Locks.isLocked(meta) then return tell(src, 'lk_already') end
     if Player(src).state.nb_open then return tell(src, 'ho_close_first') end
-    if not ox:RemoveItem(src, cfg.item, 1) then return tell(src, 'lk_no_padlock') end
+    if not NZBridge.RemoveItem(src, cfg.item, 1) then return tell(src, 'lk_no_padlock') end
 
     meta.lock = { h = hash(code, meta.bagid), owner = Framework.getIdentifier(src), at = os.time() }
     meta.description = BagDescription(Bags.keyOf(bag), meta)
-    ox:SetMetadata(src, bag.slot, meta)
+    NZBridge.SetItemMetadata(src, bag.slot, meta)
     known[meta.bagid] = nil
     remember(src, meta.bagid)
     RefreshBagState(src)
@@ -251,9 +250,9 @@ RegisterNetEvent('nayzeee-backpack:lock:manage', function(action, oldCode, newCo
     if action == 'remove' then
         meta.lock = nil
         meta.description = BagDescription(Bags.keyOf(bag), meta)
-        ox:SetMetadata(src, bag.slot, meta)
+        NZBridge.SetItemMetadata(src, bag.slot, meta)
         known[meta.bagid] = nil
-        if cfg.returnPadlock ~= false then ox:AddItem(src, cfg.item, 1) end
+        if cfg.returnPadlock ~= false then NZBridge.AddItem(src, cfg.item, 1) end
         RefreshBagState(src)
         sound('unlock', src)
         tell(src, 'lk_removed', 'success')
@@ -262,7 +261,7 @@ RegisterNetEvent('nayzeee-backpack:lock:manage', function(action, oldCode, newCo
         if not c then return tell(src, 'lk_bad_code', 'error', cfg.digits or 4) end
         meta.lock.h = hash(c, meta.bagid)
         meta.lock.owner = Framework.getIdentifier(src)
-        ox:SetMetadata(src, bag.slot, meta)
+        NZBridge.SetItemMetadata(src, bag.slot, meta)
         known[meta.bagid] = nil
         remember(src, meta.bagid)
         sound('lock', src)

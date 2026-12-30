@@ -746,9 +746,8 @@ CreateThread(function()
                 SetModelAsNoLongerNeeded(hash)
                 shopPeds[#shopPeds + 1] = ped
 
-                if Config.Prompts.useTarget and GetResourceState('ox_target') == 'started' then
-                    exports.ox_target:addLocalEntity(ped, {{
-                        name = 'nayzeee_bagshop',
+                if Config.Prompts.useTarget then
+                    NZBridge.AddTargetEntity('shop_' .. ped, ped, {{
                         label = 'Browse bags',
                         icon = 'fa-solid fa-bag-shopping',
                         distance = 2.5,
@@ -792,11 +791,11 @@ CreateThread(function()
     end
 end)
 
--- proximity prompt for markers, and for peds when ox_target is absent
+-- proximity prompt for markers, and for peds without a target script
 CreateThread(function()
     if not wantsWorld then return end
 
-    local hasTarget = Config.Prompts.useTarget and GetResourceState('ox_target') == 'started'
+    local hasTarget = Config.Prompts.useTarget and NZBridge.HasTarget()
     local showing = false
 
     while true do

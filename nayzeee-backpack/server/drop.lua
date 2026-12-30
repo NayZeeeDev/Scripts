@@ -158,7 +158,7 @@ function Drop.bag(src, bagKey, coords, skipLog)
         Logs.drop(src, bagKey, metadata, coords or GetEntityCoords(GetPlayerPed(src)), 'death')
     end
 
-    if not ox:RemoveItem(src, item.name, 1, metadata, item.slot) then
+    if not NZBridge.RemoveItem(src, item.name, 1, item.slot) then
         return nil
     end
 

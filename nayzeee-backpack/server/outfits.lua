@@ -14,7 +14,6 @@
 local cfg = Config.OutfitBag
 if not cfg or not cfg.enabled then return end
 
-local ox = exports.ox_inventory
 local ITEM = cfg.item or 'outfit_bag'
 
 local placed = {}     -- [src] = { object, metadata }
@@ -140,7 +139,7 @@ local function describe(meta)
 end
 
 local function findSlot(src)
-    local slots = ox:Search(src, 'slots', ITEM)
+    local slots = NZBridge.GetItems(src, ITEM)
     if slots and slots[1] then return slots[1].slot, slots[1].metadata or {} end
 end
 
@@ -177,7 +176,7 @@ local function removeBag(src, reason)
     -- the item to it: the KVP copy gives it back on their next login.
     if reason == 'dropped' then return true end
 
-    if ox:AddItem(src, ITEM, 1, describe(bag.metadata)) then
+    if NZBridge.AddItem(src, ITEM, 1, describe(bag.metadata)) then
         DeleteResourceKvp(kvpKey(src))
     else
         Console.log('warn', 'could not hand the outfit bag back to %s, it will be restored on login', src)
@@ -217,20 +216,20 @@ lib.callback.register('nayzeee-backpack:outfit:place', function(src, coords, slo
     if placed[src] then removeBag(src, 'pickup') end
     if type(coords) ~= 'table' and type(coords) ~= 'vector4' then return false end
 
-    local slotData = ox:GetSlot(src, tonumber(slot) or -1)
+    local slotData = NZBridge.GetItemBySlot(src, tonumber(slot) or -1)
     if not slotData or slotData.name ~= ITEM then return false end
 
     local ped = GetPlayerPed(src)
     if ped == 0 or #(GetEntityCoords(ped) - vector3(coords.x, coords.y, coords.z)) > 6.0 then return false end
 
     local metadata = slotData.metadata or {}
-    if not ox:RemoveItem(src, ITEM, 1, nil, slotData.slot) then return false end
+    if not NZBridge.RemoveItem(src, ITEM, 1, slotData.slot) then return false end
 
     local object = CreateObjectNoOffset(joaat(cfg.prop), coords.x, coords.y, coords.z, true, true, false)
     local deadline = GetGameTimer() + 5000
     while not DoesEntityExist(object) and GetGameTimer() < deadline do Wait(10) end
     if not DoesEntityExist(object) then
-        ox:AddItem(src, ITEM, 1, metadata)
+        NZBridge.AddItem(src, ITEM, 1, metadata)
         return false
     end
 
@@ -277,14 +276,14 @@ local function resolve(src, handle)
     end
 
     if handle.slot then
-        local slotData = ox:GetSlot(src, tonumber(handle.slot) or -1)
+        local slotData = NZBridge.GetItemBySlot(src, tonumber(handle.slot) or -1)
         if not slotData or slotData.name ~= ITEM then return nil end
         local meta = slotData.metadata or {}
         meta.outfits = meta.outfits or {}
         return {
             meta = meta, isOwner = true, owner = src,
             commit = function()
-                ox:SetMetadata(src, slotData.slot, describe(meta))
+                NZBridge.SetItemMetadata(src, slotData.slot, describe(meta))
                 TriggerClientEvent('nayzeee-backpack:outfit:sync', src, meta.outfits, meta.public == true)
             end,
         }
@@ -386,7 +385,7 @@ lib.callback.register('nayzeee-backpack:outfit:action', function(src, handle, ac
             meta.outfits = meta.outfits or {}
             if count(meta.outfits) >= cfg.maxOutfits then return { ok = false, msg = S('ob_your_full') } end
             meta.outfits[newId(meta.outfits)] = copy
-            ox:SetMetadata(src, slot, describe(meta))
+            NZBridge.SetItemMetadata(src, slot, describe(meta))
         end
         return { ok = true, msg = S('ob_copied', e.label) }
 
@@ -441,7 +440,7 @@ end)
 
 --- Outfits of a bag in your own inventory, for quick change
 lib.callback.register('nayzeee-backpack:outfit:slot', function(src, slot)
-    local slotData = ox:GetSlot(src, tonumber(slot) or -1)
+    local slotData = NZBridge.GetItemBySlot(src, tonumber(slot) or -1)
     if not slotData or slotData.name ~= ITEM then return nil end
     local meta = slotData.metadata or {}
     return { outfits = meta.outfits or {}, public = meta.public == true }
@@ -457,7 +456,7 @@ local function restore(src)
     local raw = GetResourceKvpString(key)
     if not raw then return end
     local ok, meta = pcall(json.decode, raw)
-    if ok and type(meta) == 'table' and ox:AddItem(src, ITEM, 1, describe(meta)) then
+    if ok and type(meta) == 'table' and NZBridge.AddItem(src, ITEM, 1, describe(meta)) then
         DeleteResourceKvp(key)
         TriggerClientEvent('nayzeee-backpack:notify', src, S('ob_restored'), 'success')
     end

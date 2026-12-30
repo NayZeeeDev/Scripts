@@ -28,8 +28,8 @@ Config = {}
 
 Config.Debug = false -- Console debug prints
 
--- 'auto' picks whichever is running: es_extended, qbx_core, qb-core, or none
-Config.Framework = 'auto'
+-- Framework, target, dispatch and notifications are found by nayzeee-bridge.
+-- To choose one yourself: nayzeee-bridge/config/config.lua
 
 -- The resource your bag models stream from. Only used for a startup check
 -- that warns when it isn't running. false = your props live elsewhere.
@@ -107,10 +107,9 @@ Config.Vehicle = {
 }
 
 -- Who counts as an admin for the studio (/bagstudio), live storage edits and /bagitems.
--- Either the ACE below, or one of the framework groups.
+-- Either the ACE below, or an admin of nayzeee-bridge.
 Config.Admin = {
-    ace    = 'nayzeee.backpack', -- add_ace group.admin nayzeee.backpack allow
-    groups = { 'admin', 'superadmin', 'god' },
+    ace = 'nayzeee.backpack', -- add_ace group.admin nayzeee.backpack allow
 }
 
 -- ███████╗████████╗ ██████╗ ██████╗  █████╗  ██████╗ ███████╗
@@ -317,8 +316,8 @@ Config.Robbery = {
 
     notifyVictim = true, -- Tell the victim their bag was taken
 
-    -- Police alert. 'auto' uses ps-dispatch / cd_dispatch / qs-dispatch /
-    -- wasabi_police if one is running. false = off. A string = your own
+    -- Police alert. 'auto' uses the MDT or dispatch script nayzeee-bridge
+    -- finds. false = off. A string = your own
     -- server event, fired as TriggerEvent(name, robberId, victimId, coords).
     dispatch = 'auto',
     dispatchChance = 100, -- % chance an alert goes out
@@ -475,7 +474,7 @@ Config.Handoff = {
     distance = 2.5,   -- Max meters between the two players
     timeout  = 10,    -- Seconds they have to accept
     jobBags  = false, -- Job-issued bags can be handed over
-    target   = true,  -- "Hand over bag" third-eye option on players (ox_target)
+    target   = true,  -- "Hand over bag" third-eye option on players
 
     -- Timing (ms). A bag you're wearing comes off your back first.
     takeOff = 1000,   -- Taking a worn bag off
@@ -668,7 +667,7 @@ Config.Jobs = {
 
 -- Every label the player sees. Rewrite or translate freely.
 Config.Prompts = {
-    useTarget = true, -- ox_target options on bags and placed props
+    useTarget = true, -- Third-eye options on bags and placed props
 
     menuTitle  = 'Backpack',        -- Context menu header fallback
     openWorn   = 'Open backpack',   -- Open the bag you're wearing
@@ -685,8 +684,8 @@ Config.Prompts = {
     keyPlace   = 'Place',          -- E while setting a bag down
     keyCancel  = 'Cancel',         -- G (or Backspace)
     keyRotate  = 'Rotate',         -- mouse wheel (hold Shift for fine steps)
-    keyUse     = 'Backpack',       -- E at a bag on the ground (no ox_target)
-    keyShop    = 'Browse bags',    -- E at a bag store (no ox_target)
+    keyUse     = 'Backpack',       -- E at a bag on the ground (no target script)
+    keyShop    = 'Browse bags',    -- E at a bag store (no target script)
 
     accessPrivate = 'Private',      -- Only the owner can use it
     accessPublic  = 'Public',       -- Anyone can use it
@@ -1587,11 +1586,7 @@ Config.Backpacks = {
 -- ╚═╝  ╚═══╝ ╚═════╝    ╚═╝   ╚═╝╚═╝        ╚═╝
 
 Config.Notify = function(msg, type)
-    lib.notify({
-        description = msg,
-        type = type or 'inform',
-        position = 'top',
-    })
+    NZBridge.Notify(msg, type or 'info')
 end
 
 -- ███████╗████████╗██████╗ ██╗███╗   ██╗ ██████╗ ███████╗

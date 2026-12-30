@@ -29,7 +29,7 @@ local LEVEL = {
 }
 
 -- the order rows appear in, whatever order the checks finish in
-local ORDER = { 'ox_lib', 'ox_inventory', 'oxmysql', 'framework', 'props', 'converter', 'bagprops', 'clothing', 'database', 'bags', 'items', 'placed', 'drops' }
+local ORDER = { 'ox_lib', 'ox_inventory', 'bridge', 'oxmysql', 'framework', 'props', 'converter', 'bagprops', 'clothing', 'database', 'bags', 'items', 'placed', 'drops' }
 local rank = {}
 for i, k in ipairs(ORDER) do rank[k] = i end
 
@@ -149,10 +149,11 @@ end
 
 dep('ox_lib', 'ox_lib', true, 'not running: the script cannot work without it')
 dep('ox_inventory', 'ox_inventory', true, 'not running: the script cannot work without it')
+dep('bridge', 'nayzeee-bridge', true, 'not running: ensure it above this script')
 dep('oxmysql', 'oxmysql', false, 'not running: set-down and dropped bags will not survive a restart')
 
-local fw = Framework and Framework.name or 'standalone'
-Console.check('framework', 'ok', 'Framework', ({ qbx = 'qbx_core', qb = 'qb-core', esx = 'es_extended' })[fw] or 'standalone (no framework)')
+local fw = ({ qbox = 'qbx_core', qbcore = 'qb-core', esx = 'es_extended', standalone = 'standalone (no framework)' })[NZBridge.GetFramework()]
+Console.check('framework', fw and 'ok' or 'warn', 'Framework', fw or "none found by nayzeee-bridge yet. Without one, set Config.Framework = 'standalone' in its config")
 
 local props = Config.PropsResource
 if props then

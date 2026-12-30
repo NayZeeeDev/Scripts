@@ -10,6 +10,36 @@ local ox = exports.ox_inventory
 local cfg = Config.Robbery
 local cooldowns = {}  -- [victimId] = os.time()
 
+-- The alert is made here. The robber's game is only asked for the street name, and
+-- when it stays silent the alert goes out without one.
+local waiting = {} -- [robberId] = coords
+
+local function sendAlert(robber, street)
+    local coords = waiting[robber]
+    if not coords then return end
+    waiting[robber] = nil
+    street = type(street) == 'string' and street:gsub('[%c<>]', ''):sub(1, 64) or ''
+    local data = {
+        coords  = coords,
+        street  = street ~= '' and street or nil,
+        code    = '10-31',
+        title   = 'Bag Snatching',
+        message = street ~= '' and ('Someone just had their bag taken on %s.'):format(street) or 'Someone just had their bag taken.',
+        jobs    = Config.Jobs and Config.Jobs.policeSearch and Config.Jobs.policeSearch.jobs or { 'police' },
+    }
+    if Integrations.first('dispatch', robber, data) then return end
+    data.type, data.priority, data.blip = 'robbery', 2, { sprite = 52, color = 1, scale = 1.0, seconds = 300 }
+    NZBridge.SendDispatch(robber, data)
+end
+
+RegisterNetEvent('nayzeee-backpack:dispatchStreet', function(street) sendAlert(source, street) end)
+
+local function alertPolice(robber, coords)
+    waiting[robber] = coords
+    TriggerClientEvent('nayzeee-backpack:dispatchStreet', robber, coords)
+    SetTimeout(1500, function() if waiting[robber] == coords then sendAlert(robber) end end)
+end
+
 RegisterNetEvent('nayzeee-backpack:rob', function(victimId)
     local src = source
     victimId = tonumber(victimId)
@@ -71,11 +101,11 @@ RegisterNetEvent('nayzeee-backpack:rob', function(victimId)
     else
         if Logs then Logs.rob(src, victimId, bagKey, metadata, false) end
 
-        if not ox:RemoveItem(victimId, item.name, 1, metadata, item.slot) then
+        if not NZBridge.RemoveItem(victimId, item.name, 1, item.slot) then
             return TriggerClientEvent('nayzeee-backpack:notify', src, Strings.rob_failed, 'error')
         end
 
-        if (Config.OneBagOnly and FindBagItem(src)) or not ox:AddItem(src, item.name, 1, metadata) then
+        if (Config.OneBagOnly and FindBagItem(src)) or not NZBridge.AddItem(src, item.name, 1, metadata) then
             -- robber already has a bag or is full, so it lands on the ground instead
             local at = GetEntityCoords(robberPed)
             local dropId = ox:CustomDrop(Bags.label(bagKey), { { item.name, 1, metadata } }, at,
@@ -98,7 +128,7 @@ RegisterNetEvent('nayzeee-backpack:rob', function(victimId)
         if type(cfg.dispatch) == 'string' and cfg.dispatch ~= 'auto' then
             TriggerEvent(cfg.dispatch, src, victimId, coords)
         else
-            TriggerClientEvent('nayzeee-backpack:dispatch', src, coords)
+            alertPolice(src, coords)
         end
     end
     if cfg.policeEvent then

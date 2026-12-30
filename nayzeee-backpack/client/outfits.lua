@@ -18,7 +18,6 @@ local known = {}        -- [netId] = { entity, state } bags on the ground we kno
 local myNetId = nil     -- our own bag on the ground
 local undo = nil        -- what we wore before the last change
 local watcher = false
-local targetSystem = nil
 
 local function notify(msg, kind) Config.Notify(msg, kind) end
 local function S(key, ...) return select('#', ...) > 0 and Strings[key]:format(...) or Strings[key] end
@@ -79,12 +78,7 @@ end
 
 local function saveSkin()
     if not cfg.saveSkin then return end
-    local ped = PlayerPedId()
-    if GetResourceState('illenium-appearance') == 'started' then
-        TriggerServerEvent('illenium-appearance:server:saveAppearance', exports['illenium-appearance']:getPedAppearance(ped))
-    elseif GetResourceState('fivem-appearance') == 'started' then
-        TriggerServerEvent('fivem-appearance:save', exports['fivem-appearance']:getPedAppearance(ped))
-    elseif GetResourceState('qb-clothing') == 'started' then
+    if not NZBridge.SaveOutfit() and GetResourceState('qb-clothing') == 'started' then
         TriggerEvent('qb-clothing:client:saveOutfit')
     end
 end
@@ -225,8 +219,7 @@ local function cleanup(netId)
     local b = known[netId]
     if not b then return end
     known[netId] = nil
-    if targetSystem == 'ox' then exports.ox_target:removeLocalEntity(b.entity)
-    elseif targetSystem == 'qb' then exports['qb-target']:RemoveTargetEntity(b.entity) end
+    NZBridge.RemoveTarget('outfitbag_' .. netId)
     if open and open.handle.netId == netId then closeMenu() end
     if myNetId == netId then myNetId = nil end
 end
@@ -263,11 +256,6 @@ local function pickup(netId)
 end
 
 local function addTarget(entity, netId)
-    targetSystem = targetSystem
-        or (GetResourceState('ox_target') == 'started' and 'ox')
-        or (GetResourceState('qb-target') == 'started' and 'qb') or 'none'
-    if targetSystem == 'none' then return end
-
     local me = GetPlayerServerId(PlayerId())
     local function canOpen()
         local b = known[netId]
@@ -279,24 +267,10 @@ local function addTarget(entity, netId)
         return b ~= nil and b.state.owner == me
     end
 
-    if targetSystem == 'ox' then
-        exports.ox_target:removeLocalEntity(entity)
-        exports.ox_target:addLocalEntity(entity, {
-            { name = 'nb_ob_open_' .. netId, icon = 'fa-solid fa-shirt', label = S('ob_open'),
-              distance = cfg.interactDistance, canInteract = canOpen, onSelect = function() openPlaced(netId) end },
-            { name = 'nb_ob_pickup_' .. netId, icon = 'fa-solid fa-hand', label = S('ob_pickup'),
-              distance = cfg.interactDistance, canInteract = isMine, onSelect = function() pickup(netId) end },
-        })
-    else
-        exports['qb-target']:RemoveTargetEntity(entity)
-        exports['qb-target']:AddTargetEntity(entity, {
-            options = {
-                { icon = 'fa-solid fa-shirt', label = S('ob_open'), canInteract = canOpen, action = function() openPlaced(netId) end },
-                { icon = 'fa-solid fa-hand', label = S('ob_pickup'), canInteract = isMine, action = function() pickup(netId) end },
-            },
-            distance = cfg.interactDistance,
-        })
-    end
+    NZBridge.AddTargetEntity('outfitbag_' .. netId, entity, {
+        { icon = 'fa-solid fa-shirt', label = S('ob_open'), distance = cfg.interactDistance, canInteract = canOpen, onSelect = function() openPlaced(netId) end },
+        { icon = 'fa-solid fa-hand', label = S('ob_pickup'), distance = cfg.interactDistance, canInteract = isMine, onSelect = function() pickup(netId) end },
+    })
 end
 
 AddStateBagChangeHandler('nb_outfitbag', nil, function(bagName, _, state)

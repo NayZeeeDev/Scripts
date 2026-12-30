@@ -12,14 +12,13 @@ end
 
 CreateThread(function()
     if not Config.Prompts.useTarget then return end
-    if GetResourceState('ox_target') ~= 'started' then
-        print('^3[nayzeee-backpack] ox_target not running; prompts disabled^0')
+    if not NZBridge.HasTarget() then
+        print('^3[nayzeee-backpack] no target script; prompts disabled^0')
         return
     end
 
-    exports.ox_target:addGlobalPlayer({
+    NZBridge.AddTargetPlayer('self', {
         {
-            name  = 'nayzeee_backpack_self_open',
             label = Config.Prompts.openWorn,
             icon  = 'fa-solid fa-box-open',
             distance = 1.5,
@@ -31,7 +30,6 @@ CreateThread(function()
             end,
         },
         {
-            name  = 'nayzeee_backpack_self_place',
             label = Config.Prompts.place,
             icon  = 'fa-solid fa-down-long',
             distance = 1.5,

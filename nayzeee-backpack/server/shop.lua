@@ -71,7 +71,7 @@ RegisterNetEvent('nayzeee-backpack:buy', function(bagKey, variant)
         return result(src, false, Strings.one_bag_only)
     end
 
-    if not ox:CanCarryItem(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, {})) then
+    if not NZBridge.CanCarry(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, {})) then
         return result(src, false, Strings.shop_full)
     end
 
@@ -91,7 +91,7 @@ RegisterNetEvent('nayzeee-backpack:buy', function(bagKey, variant)
     metadata.image = variantImage(bagKey, variant)
     Bags.stamp(bagKey, metadata) -- a clothing bag: which one, its name and picture
 
-    if not ox:AddItem(src, Bags.itemName(bagKey), 1, metadata) then
+    if not NZBridge.AddItem(src, Bags.itemName(bagKey), 1, metadata) then
         Framework.addMoney(src, account, price) -- refund rather than eat their money
         return result(src, false, Strings.shop_full)
     end
@@ -122,7 +122,7 @@ RegisterNetEvent('nayzeee-backpack:sell', function(bagKey)
         end
     end
 
-    if not ox:RemoveItem(src, item.name, 1, item.metadata, item.slot) then
+    if not NZBridge.RemoveItem(src, item.name, 1, item.slot) then
         return result(src, false, Strings.shop_nothing)
     end
 

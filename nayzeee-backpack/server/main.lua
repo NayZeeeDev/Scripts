@@ -13,7 +13,7 @@ local function stashId(bagid) return ('backpack_%s'):format(bagid) end
 
 --- First backpack item in a player's inventory, or nil.
 function FindBagItem(src)
-    local items = ox:GetInventoryItems(src)
+    local items = NZBridge.GetItems(src)
     if not items then return nil end
     local best
     for _, item in pairs(items) do
@@ -237,14 +237,14 @@ local function openBackpack(src, item)
     Locks.gate(src, meta, {
         bag = Bags.keyOf(item),
         open = function()
-            local now = ox:GetSlot(src, slot)
+            local now = NZBridge.GetItemBySlot(src, slot)
             if now and now.metadata and now.metadata.bagid == bagid then openUnlocked(src, now) end
         end,
         getMeta = function()
-            local now = ox:GetSlot(src, slot)
+            local now = NZBridge.GetItemBySlot(src, slot)
             return now and now.metadata
         end,
-        save = function(m) ox:SetMetadata(src, slot, m) RefreshBagState(src) end,
+        save = function(m) NZBridge.SetItemMetadata(src, slot, m) RefreshBagState(src) end,
     })
 end
 
@@ -264,7 +264,7 @@ openUnlocked = function(src, item)
     local desc = BagDescription(key, meta)
     if meta.description ~= desc then
         meta.description = desc
-        ox:SetMetadata(src, item.slot, meta)
+        NZBridge.SetItemMetadata(src, item.slot, meta)
     end
 
     AllowStash(src, id)
@@ -380,7 +380,7 @@ RegisterNetEvent('nayzeee-backpack:setStowed', function(stowed)
 
     local meta = item.metadata or {}
     meta.stowed = stowed and true or nil
-    ox:SetMetadata(src, item.slot, meta)
+    NZBridge.SetItemMetadata(src, item.slot, meta)
     RefreshBagState(src)
     if Sounds then Sounds.play('strap', src, 500) end
 
@@ -398,7 +398,7 @@ RegisterNetEvent('nayzeee-backpack:setPose', function(poseKey)
 
     local meta = item.metadata or {}
     meta.pose = poseKey
-    ox:SetMetadata(src, item.slot, meta)
+    NZBridge.SetItemMetadata(src, item.slot, meta)
     RefreshBagState(src)
     TriggerClientEvent('nayzeee-backpack:notify', src, Strings.pose_set, 'success')
 end)
@@ -456,5 +456,5 @@ exports('GiveBag', function(src, bagKey, variant)
     if not Config.Backpacks[bagKey] then return false end
     local meta = {}
     if variant and Bags.variant(bagKey, variant) then meta.variant = tonumber(variant) end
-    return ox:AddItem(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, meta)) and true or false
+    return NZBridge.AddItem(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, meta)) and true or false
 end)

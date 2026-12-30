@@ -7,7 +7,6 @@
 -----------------------------------------------------------------
 
 local cfg = Config.NameTags or {}
-local ox = exports.ox_inventory
 
 --- Short string that changes whenever the tag looks different.
 function TagSig(t)
@@ -72,7 +71,7 @@ local function wornBag(src)
 end
 
 local function hasItem(src)
-    return (ox:Search(src, 'count', cfg.item) or 0) > 0
+    return (NZBridge.GetItemCount(src, cfg.item) or 0) > 0
 end
 
 local function openEditor(src)
@@ -106,12 +105,12 @@ RegisterNetEvent('nayzeee-backpack:tag:save', function(raw)
     local charge = not meta.tag or cfg.editFree == false
     if charge then
         if not hasItem(src) then return tell(src, 'nt_need_item') end
-        if not ox:RemoveItem(src, cfg.item, 1) then return tell(src, 'nt_need_item') end
+        if not NZBridge.RemoveItem(src, cfg.item, 1) then return tell(src, 'nt_need_item') end
     end
 
     meta.tag = tag
     if cfg.renameItem ~= false then meta.label = tag.t end
-    ox:SetMetadata(src, bag.slot, meta)
+    NZBridge.SetItemMetadata(src, bag.slot, meta)
     RefreshBagState(src)
     tell(src, 'nt_saved', 'success')
     if Sounds then Sounds.play('rustle', src) end
@@ -125,7 +124,7 @@ RegisterNetEvent('nayzeee-backpack:tag:remove', function()
     meta.tag = nil
     meta.label = nil
     Bags.stamp(Bags.keyOf(bag), meta) -- a clothing bag gets its own name back
-    ox:SetMetadata(src, bag.slot, meta)
+    NZBridge.SetItemMetadata(src, bag.slot, meta)
     RefreshBagState(src)
     tell(src, 'nt_removed', 'inform')
 end)

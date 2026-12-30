@@ -24,7 +24,7 @@ local function giveKit(bagKey, bagid)
     local id = PrepareStash(bagKey, bagid)
     for _, entry in ipairs(bag.kit) do
         local name, count = entry[1] or entry.name, entry[2] or entry.count or 1
-        if name and ox:Items(name) then
+        if name and NZBridge.GetItemInfo(name) then
             ox:AddItem(id, name, count)
         elseif name then
             Console.log('warn', 'kit item "%s" for %s does not exist in ox_inventory, skipped', name, bagKey)
@@ -47,7 +47,7 @@ function IssueJobBag(src, bagKey, variant)
     local meta = { bagid = bagid, issued = true }
     if variant and Bags.variant(bagKey, variant) then meta.variant = tonumber(variant) end
 
-    if not ox:AddItem(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, meta)) then return false end
+    if not NZBridge.AddItem(src, Bags.itemName(bagKey), 1, Bags.stamp(bagKey, meta)) then return false end
 
     SetResourceKvp(key, bagid)
     if fresh then giveKit(bagKey, bagid) end
@@ -58,13 +58,13 @@ end
 
 --- Take a job bag back in. The stash is kept for next shift.
 function ReturnJobBag(src, bagKey)
-    local items = ox:GetInventoryItems(src) or {}
+    local items = NZBridge.GetItems(src) or {}
     for _, item in pairs(items) do
         if Bags.keyOf(item) == bagKey then
             if item.metadata and item.metadata.bagid then
                 SetResourceKvp(kvpKey(src, bagKey), item.metadata.bagid)
             end
-            return ox:RemoveItem(src, item.name, 1, item.metadata, item.slot)
+            return NZBridge.RemoveItem(src, item.name, 1, item.slot)
         end
     end
     return false
@@ -151,7 +151,7 @@ RegisterNetEvent('nayzeee-backpack:policeSearch', function(targetId)
             return a2 ~= 0 and b2 ~= 0 and #(GetEntityCoords(a2) - GetEntityCoords(b2)) <= (search.distance or 2.0) + 1.5
         end,
         open = function()
-            local now = ox:GetSlot(targetId, slot)
+            local now = NZBridge.GetItemBySlot(targetId, slot)
             if not now or not now.metadata or now.metadata.bagid ~= bagid then return end
             local a2, b2 = GetPlayerPed(src), GetPlayerPed(targetId)
             if a2 == 0 or b2 == 0 or #(GetEntityCoords(a2) - GetEntityCoords(b2)) > (search.distance or 2.0) + 1.5 then return end
@@ -163,11 +163,11 @@ RegisterNetEvent('nayzeee-backpack:policeSearch', function(targetId)
             TriggerClientEvent('nayzeee-backpack:open', src, stash)
         end,
         getMeta = function()
-            local now = ox:GetSlot(targetId, slot)
+            local now = NZBridge.GetItemBySlot(targetId, slot)
             return now and now.metadata
         end,
         save = function(m)
-            ox:SetMetadata(targetId, slot, m)
+            NZBridge.SetItemMetadata(targetId, slot, m)
             RefreshBagState(targetId)
         end,
     })

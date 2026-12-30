@@ -37,7 +37,7 @@ end
 local function itemFor(src, slot)
     local item
     if slot then
-        item = ox:GetSlot(src, tonumber(slot) or -1)
+        item = NZBridge.GetItemBySlot(src, tonumber(slot) or -1)
     else
         item = FindBagItem(src)
     end
@@ -69,7 +69,7 @@ local function blocked(src, taker, item)
         if Config.OneBagOnly and FindBagItem(taker) then return 'ho_has_bag' end
         if not ServerCanUseBag(taker, key) then return 'ho_cant_use' end
     end
-    if not ox:CanCarryItem(taker, item.name, 1, item.metadata) then return 'ho_cant_carry' end
+    if not NZBridge.CanCarry(taker, item.name, 1, item.metadata) then return 'ho_cant_carry' end
 end
 
 RegisterNetEvent('nayzeee-backpack:handoff:offer', function(taker, slot)
@@ -110,10 +110,10 @@ local function transfer(src, taker, item)
     local key = Bags.keyOf(item)
     if key then meta.stowed = nil end
 
-    if not ox:RemoveItem(src, item.name, 1, item.metadata, item.slot) then return false end
-    if ox:AddItem(taker, item.name, 1, meta) then return true end
+    if not NZBridge.RemoveItem(src, item.name, 1, item.slot) then return false end
+    if NZBridge.AddItem(taker, item.name, 1, meta) then return true end
 
-    if not ox:AddItem(src, item.name, 1, meta) then
+    if not NZBridge.AddItem(src, item.name, 1, meta) then
         local at = GetEntityCoords(GetPlayerPed(src))
         local dropId = ox:CustomDrop(label(item), { { item.name, 1, meta } }, at)
         if Drop and key then Drop.track(dropId, key, meta, at) end -- survives a restart

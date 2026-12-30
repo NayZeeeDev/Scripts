@@ -6,12 +6,13 @@
     ██║██║ ╚████║   ██║   ███████╗╚██████╔╝██║  ██║██║  ██║   ██║   ██║╚██████╔╝██║ ╚████║███████║
     ╚═╝╚═╝  ╚═══╝   ╚═╝   ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝ ╚═════╝ ╚═╝  ╚═══╝╚══════╝
 
-    Job, medical, police and dispatch systems plug in here.
+    Job, medical and police systems plug in here.
 
     Built in (switch on automatically when the resource is running):
       wasabi_ambulance, wasabi_police, qb-ambulancejob, qb-policejob,
-      qbx_medical, qbx_police, esx_ambulancejob, esx_policejob,
-      ps-dispatch, cd_dispatch, qs-dispatch, core_dispatch
+      qbx_medical, qbx_police, esx_ambulancejob, esx_policejob
+
+    Police alerts go through nayzeee-bridge.
 
     ------------------------------------------------------------------
     FOR OTHER CREATORS
@@ -26,8 +27,6 @@
                 isDead   = function() return MyScript.dead end,      -- local player dead/downed?
                 isCuffed = function() return MyScript.cuffed end,    -- local player restrained?
                 isOnDuty = function(job) return MyScript.duty end,   -- nil = no opinion
-                dispatch = function(data) end,                       -- send a police alert
-                                                                     -- data = { coords, street, title, message, code, jobs }
             },
 
             server = {
@@ -35,6 +34,8 @@
                 canWear  = function(src, bagKey) return true end,    -- false blocks wearing
                 onIssue  = function(src, bagKey, stashId) end,       -- a job bag was handed out
                 onRobbed = function(robber, victim, bagKey) end,
+                dispatch = function(robber, data) return true end,   -- your own police alert instead of the bridge's
+                                                                     -- data = { coords, street, title, message, code, jobs }
             },
         })
 
@@ -241,83 +242,6 @@ Integrations.register('esx_policejob', {
     client = {
         isCuffed = function()
             return IsEntityPlayingAnim(PlayerPedId(), 'mp_arresting', 'idle', 3) or nil
-        end,
-    },
-})
-
------------------------------------------------------------------
--- DISPATCH (called on the robber's client after a robbery)
------------------------------------------------------------------
-
-Integrations.register('ps-dispatch', {
-    resource = 'ps-dispatch',
-    client = {
-        dispatch = function(d)
-            exports['ps-dispatch']:CustomAlert({
-                coords = d.coords,
-                message = d.title,
-                dispatchCode = d.code,
-                code = d.code,
-                description = d.message,
-                icon = 'fas fa-bag-shopping',
-                priority = 2,
-                radius = 0,
-                sprite = 52,
-                color = 1,
-                scale = 1.0,
-                length = 3,
-                jobs = { 'leo' },
-            })
-            return true
-        end,
-    },
-})
-
-Integrations.register('cd_dispatch', {
-    resource = 'cd_dispatch',
-    client = {
-        dispatch = function(d)
-            local info = exports['cd_dispatch']:GetPlayerInfo()
-            TriggerServerEvent('cd_dispatch:AddNotification', {
-                job_table = d.jobs,
-                coords = info and info.coords or d.coords,
-                title = ('%s - %s'):format(d.code, d.title),
-                message = d.message,
-                flash = 0,
-                unique_id = info and info.unique_id or tostring(math.random(100000, 999999)),
-                sound = 1,
-                blip = { sprite = 52, scale = 1.0, colour = 1, flashes = false, text = d.title, time = 5, radius = 0 },
-            })
-            return true
-        end,
-    },
-})
-
-Integrations.register('qs-dispatch', {
-    resource = 'qs-dispatch',
-    client = {
-        dispatch = function(d)
-            TriggerServerEvent('qs-dispatch:server:CreateDispatchCall', {
-                job = d.jobs,
-                callLocation = d.coords,
-                callCode = { code = d.code, snippet = d.title },
-                message = d.message,
-                flashes = false,
-                blip = { sprite = 52, scale = 1.0, colour = 1, flashes = true, text = d.title, time = 300000 },
-            })
-            return true
-        end,
-    },
-})
-
-Integrations.register('core_dispatch', {
-    resource = 'core_dispatch',
-    client = {
-        dispatch = function(d)
-            exports['core_dispatch']:addCall(d.code, d.title,
-                { { icon = 'fa-bag-shopping', info = d.message } },
-                { d.coords.x, d.coords.y, d.coords.z }, d.jobs[1] or 'police', 3000, 52, 1)
-            return true
         end,
     },
 })

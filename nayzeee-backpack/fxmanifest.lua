@@ -4,14 +4,15 @@ lua54 'yes'
 
 author 'NayZeee Development'
 description 'Backpacks, purses & job bags for ox_inventory (ESX / Qbox / QBCore / standalone), props or bag clothing'
-version '1.0.3'
+version '1.0.0'
 
 shared_scripts {
+    '@nayzeee-bridge/import.lua',
     '@ox_lib/init.lua',
     'config.lua',
     'shared/bags.lua',
     'shared/skeleton.lua',
-    'bridge/framework.lua',
+    'shared/players.lua',
     'integrations.lua',
 }
 
@@ -86,6 +87,7 @@ dependencies {
     '/assetpacks',       -- needed once the resource is escrowed through Tebex
     'ox_lib',
     'ox_inventory',
+    'nayzeee-bridge',
     'screenshot-basic',  -- icon studio
 }
 
@@ -94,7 +96,7 @@ dependencies {
 escrow_ignore {
     'config.lua',
     'integrations.lua',
-    'bridge/*.lua',
+    'shared/players.lua',
     'install.sql',
     'install/*.lua',
     'INSTALL.md',

@@ -6,7 +6,6 @@
 
 if not Config.Placement or not Config.Placement.enabled then return end
 
-local ox = exports.ox_inventory
 local cfg = Config.Placement
 
 local placed = {}   -- [id] = { id, bag, metadata, coords, heading, owner, variant, at }
@@ -214,7 +213,7 @@ RegisterNetEvent('nayzeee-backpack:place', function(bagKey, coords, heading, acc
     end
 
     local metadata = item.metadata or {}
-    if not ox:RemoveItem(src, item.name, 1, metadata, item.slot) then
+    if not NZBridge.RemoveItem(src, item.name, 1, item.slot) then
         return TriggerClientEvent('nayzeee-backpack:notify', src, Strings.place_bad, 'error')
     end
 
@@ -329,7 +328,7 @@ RegisterNetEvent('nayzeee-backpack:pickup', function(id)
         return TriggerClientEvent('nayzeee-backpack:notify', src, Strings.one_bag_only, 'error')
     end
 
-    if not ox:AddItem(src, Bags.itemName(entry.bag), 1, Bags.stamp(entry.bag, entry.metadata)) then
+    if not NZBridge.AddItem(src, Bags.itemName(entry.bag), 1, Bags.stamp(entry.bag, entry.metadata)) then
         return TriggerClientEvent('nayzeee-backpack:notify', src, Strings.place_bad, 'error')
     end
 

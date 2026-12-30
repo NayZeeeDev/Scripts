@@ -18,7 +18,7 @@ local placing = false
 
 local placed = {}      -- [placedId] = entity (only bags in render range)
 local placedData = {}  -- [placedId] = entry from the server
-local placedZones = {} -- [placedId] = ox_target zone id
+local placedZones = {} -- [placedId] = true, it has a target
 
 -----------------------------------------------------------------
 -- placement mode
@@ -210,7 +210,7 @@ local function despawnPlaced(id)
     placed[id] = nil
 
     if placedZones[id] then
-        exports.ox_target:removeZone(placedZones[id])
+        NZBridge.RemoveTarget('placed_' .. id)
         placedZones[id] = nil
     end
 end
@@ -221,55 +221,48 @@ local function removePlaced(id)
 end
 
 local function addZone(data)
-    if not (Config.Prompts.useTarget and GetResourceState('ox_target') == 'started') then return end
+    if not (Config.Prompts.useTarget and NZBridge.HasTarget()) then return end
 
     -- A sphere zone, not addLocalEntity. These models are converted from
-    -- clothing, which strips their physics bounds, so ox_target's raycast
+    -- clothing, which strips their physics bounds, so the target's raycast
     -- passes straight through the prop and no options would ever appear.
-    placedZones[data.id] = exports.ox_target:addSphereZone({
-        coords = data.centre,
-        radius = 0.6,
-        debug  = Config.Debug,
-        options = {
-            {
-                name = 'nayzeee_placed_open_' .. data.id,
-                label = Config.Prompts.openPlaced,
-                icon = 'fa-solid fa-box-open',
-                distance = 2.0,
-                canInteract = function()
-                    return data.access ~= 'private' or data.mine == true
-                end,
-                onSelect = function()
-                    TriggerServerEvent('nayzeee-backpack:openPlaced', data.id)
-                end,
-            },
-            {
-                name = 'nayzeee_placed_pickup_' .. data.id,
-                label = Config.Prompts.pickup,
-                icon = 'fa-solid fa-hand',
-                distance = 2.0,
-                canInteract = function()
-                    if not cfg.pickupAnyone then return data.mine == true end
-                    if data.access == 'private' then return data.mine == true end
-                    return true
-                end,
-                onSelect = function()
-                    TriggerServerEvent('nayzeee-backpack:pickup', data.id)
-                end,
-            },
-            {
-                name = 'nayzeee_placed_access_' .. data.id,
-                label = data.access == 'private' and Config.Prompts.makePublic or Config.Prompts.makePrivate,
-                icon = data.access == 'private' and 'fa-solid fa-lock-open' or 'fa-solid fa-lock',
-                distance = 2.0,
-                canInteract = function()
-                    return cfg.allowRetoggle and data.mine == true
-                end,
-                onSelect = function()
-                    TriggerServerEvent('nayzeee-backpack:toggleAccess', data.id)
-                end,
-            },
-        }
+    placedZones[data.id] = true
+    NZBridge.AddTargetZone('placed_' .. data.id, data.centre, 0.6, {
+        {
+            label = Config.Prompts.openPlaced,
+            icon = 'fa-solid fa-box-open',
+            distance = 2.0,
+            canInteract = function()
+                return data.access ~= 'private' or data.mine == true
+            end,
+            onSelect = function()
+                TriggerServerEvent('nayzeee-backpack:openPlaced', data.id)
+            end,
+        },
+        {
+            label = Config.Prompts.pickup,
+            icon = 'fa-solid fa-hand',
+            distance = 2.0,
+            canInteract = function()
+                if not cfg.pickupAnyone then return data.mine == true end
+                if data.access == 'private' then return data.mine == true end
+                return true
+            end,
+            onSelect = function()
+                TriggerServerEvent('nayzeee-backpack:pickup', data.id)
+            end,
+        },
+        {
+            label = data.access == 'private' and Config.Prompts.makePublic or Config.Prompts.makePrivate,
+            icon = data.access == 'private' and 'fa-solid fa-lock-open' or 'fa-solid fa-lock',
+            distance = 2.0,
+            canInteract = function()
+                return cfg.allowRetoggle and data.mine == true
+            end,
+            onSelect = function()
+                TriggerServerEvent('nayzeee-backpack:toggleAccess', data.id)
+            end,
+        },
     })
 end
 
@@ -394,11 +387,11 @@ end)
 -----------------------------------------------------------------
 -- Proximity fallback
 --
--- Without ox_target a placed bag would be unreachable, so this gives
+-- Without a target script a placed bag would be unreachable, so this gives
 -- every placed bag a prompt and a menu regardless.
 -----------------------------------------------------------------
 
-local usingTarget = Config.Prompts.useTarget and GetResourceState('ox_target') == 'started'
+local usingTarget = Config.Prompts.useTarget and NZBridge.HasTarget()
 
 --- Nearest spawned placed bag within reach, or nil.
 local function nearestPlaced()
@@ -475,7 +468,7 @@ end, false)
 
 RegisterKeyMapping('bagnearby', 'Use a placed backpack', 'keyboard', '')
 
--- floating prompt when ox_target isn't handling it
+-- floating prompt when no target script is handling it
 if not usingTarget then
     -- Two-tier loop: a cheap 800ms scan that costs nothing when no bags are
     -- placed nearby, dropping into a per-frame loop only while one is in reach.

@@ -132,10 +132,9 @@ RegisterCommand('handbag', function() Handoff.offerNearest() end, false)
 -- third-eye another player
 if cfg.target and Config.Prompts.useTarget then
     CreateThread(function()
-        if GetResourceState('ox_target') ~= 'started' then return end
-        exports.ox_target:addGlobalPlayer({
+        if not NZBridge.HasTarget() then return end
+        NZBridge.AddTargetPlayer('handoff', {
             {
-                name = 'nayzeee_handoff',
                 icon = 'fa-solid fa-hand-holding',
                 label = Config.Prompts.handoffTarget,
                 distance = cfg.distance,

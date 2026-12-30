@@ -4,12 +4,13 @@
 
 | Required | Optional |
 |---|---|
-| `ox_lib`, `ox_inventory` | `ox_target` (third-eye options) |
+| `nayzeee-bridge` (build 6 or newer), `ox_lib`, `ox_inventory` | `ox_target` or `qb-target` (third-eye options) |
 | one of `es_extended`, `qbx_core`, `qb-core` (or none) | `oxmysql` (placed bags survive restarts, wardrobe import) |
 | | `illenium-appearance` (outfit bag wardrobe import) |
 | | `screenshot-basic` (icon studio) |
 
-The framework is detected automatically (`Config.Framework = 'auto'`).
+`nayzeee-bridge` finds the framework, target and dispatch script. On a server without a
+framework set `Config.Framework = 'standalone'` in its config.
 
 It comes as **two folders**: put both in `resources/`.
 
@@ -26,11 +27,12 @@ ensure ox_lib
 ensure ox_inventory
 ensure ox_target
 ensure screenshot-basic
+ensure nayzeee-bridge
 ensure nayzeee-backpack-props
 ensure nayzeee-backpack
 ```
 
-Give your admins the studio permission (or keep them in an `admin` group):
+Give your admins the studio permission (or make them admins in nayzeee-bridge):
 
 ```
 add_ace group.admin nayzeee.backpack allow
@@ -478,9 +480,9 @@ Bags with `job = 'ambulance'` (or a list) are job bags:
 ### Integrations
 
 `integrations.lua` ships with wasabi_ambulance, wasabi_police, qb-ambulancejob,
-qb-policejob, qbx_medical, qbx_police, esx_ambulancejob, esx_policejob and the
-ps / cd / qs / core dispatch scripts. They switch on when their resource is
-running. Other creators can register their own from their resource:
+qb-policejob, qbx_medical, qbx_police, esx_ambulancejob and esx_policejob. They
+switch on when their resource is running. Police alerts go to the MDT or
+dispatch script nayzeee-bridge finds. Other creators can register their own from their resource:
 
 ```lua
 exports['nayzeee-backpack']:RegisterIntegration('my_script', {
@@ -518,7 +520,7 @@ exports['nayzeee-backpack']:GiveBag(src, key, variant)
 | `/bagmenu` `/openbag` `/placebag` `/bagnearby` | everyone | bindable in key settings (defaults: `Config.Keybinds`) |
 | `/mybags` | everyone | find bags you've set down |
 | `/handbag` | everyone | hand your bag to the closest player |
-| `/robbag` `/searchbag` | everyone / police | fallbacks without ox_target |
+| `/robbag` `/searchbag` | everyone / police | fallbacks without a target script |
 | `/bagstore` | everyone | when `Config.Shop.openMode` is `command` or `both` |
 
 ## Performance
@@ -542,7 +544,7 @@ Every loop idles and only goes per-frame while it has work:
 ## Escrow
 
 Both manifests already have `escrow_ignore` and the `/assetpacks` dependency:
-the script leaves config, integrations and the framework bridge readable, and
+the script leaves config, integrations and `shared/players.lua` readable, and
 the props resource leaves BzZz's duffel props and animation unescrowed (his
 licence). Escrow only encrypts `.lua` files, so `web/` and `server/icons.js`
 ship readable.
