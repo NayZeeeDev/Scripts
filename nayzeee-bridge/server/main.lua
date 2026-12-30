@@ -10,6 +10,7 @@ local SERVER_KINDS = { 'inventory', 'society', 'dispatch', 'housing', 'phone', '
 local function status()
     local out = { version = Core.Version, build = Core.Build, framework = Core.Framework, systems = {}, scripts = {} }
     for _, kind in ipairs(SERVER_KINDS) do out.systems[kind] = Core.Pick(kind) or false end
+    for _, kind in ipairs({ 'target', 'fuel', 'clothing', 'notify', 'prompt', 'progress' }) do out.systems[kind] = Core.Pick(kind) or false end      -- they run in the player's game
     if out.systems.housing then out.systems.housing = table.concat(Core.All('housing'), ', ') end
     for name in pairs(connected) do
         if Core.Started(name) then
@@ -46,7 +47,7 @@ RegisterCommand(Config.Command, function(src)
     end
     local s = status()
     print(('^6nayzeee-bridge %s build %d^7   framework: ^2%s^7'):format(s.version, s.build, s.framework))
-    for _, kind in ipairs(SERVER_KINDS) do
+    for _, kind in ipairs({ 'inventory', 'society', 'dispatch', 'housing', 'phone', 'keys', 'target', 'fuel', 'clothing', 'multijob', 'voice' }) do
         print(('  %-10s %s^7'):format(kind, s.systems[kind] and '^2' .. s.systems[kind] or '^3not found'))
     end
     print(('  %d script%s connected'):format(#s.scripts, #s.scripts == 1 and '' or 's'))

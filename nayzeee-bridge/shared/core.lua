@@ -9,7 +9,7 @@ Core = {
 -- Adapters.<system>[resource name] = functions for that resource
 Adapters = {
     inventory = {}, society = {}, dispatch = {}, phone = {}, housing = {}, keys = {}, fuel = {},
-    target = {}, clothing = {}, notify = {}, prompt = {}, progress = {}, multijob = {}, voice = {}
+    target = {}, clothing = {}, notify = {}, prompt = {}, progress = {}, multijob = {}, voice = {}, medical = {}, police = {}
 }
 
 -- 'auto' takes the first one that runs. Resources that pretend to be another one
@@ -34,7 +34,9 @@ local ORDER = {
     prompt    = { 'nayzeee-notify' },
     progress  = {},
     multijob  = { 'nayzeee-multijob', 'ps-multijob', 'esx_multijob', 'qb-multijob' },
-    voice     = { 'pma-voice' }
+    voice     = { 'pma-voice' },
+    medical   = { 'wasabi_ambulance' },
+    police    = { 'nayzeee-police', 'wasabi_police' }
 }
 
 -- These run in the player's game. The server only knows their names, for GetSystem.
@@ -240,6 +242,11 @@ function Core.Picture(base, file)
         file = base .. '/' .. (file:match('%.%w+$') and file or file .. '.png')
     end
     return (file:match('^nui://') or file:match('^https://')) and file or nil
+end
+
+function Core.SplitFolder(base)
+    local res, path = tostring(base or ''):match('^nui://([^/]+)/(.+)$')
+    return res and { res, path } or nil
 end
 
 -- the ammunition item of a gun: ox says it, QBCore names a kind (AMMO_SNIPER) whose item is snp_ammo

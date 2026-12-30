@@ -1,6 +1,6 @@
 -- Stashes, searching somebody and what lies in a vehicle (server)
 --   register(id, stash)   stash(src, id, stash)   player(src, target)      stash = { label, slots, weight, jobs, coords, owner }
---   items(id, stash)   add(id, item, count, metadata, stash)   take(id, item, count, slot, stash)
+--   items(id, stash)   add(id, item, count, metadata, stash, slot)   take(id, item, count, slot, stash)   resize(id, stash)   clear(id)
 local S = {}
 
 local function legacy(src, kind, id, data) TriggerClientEvent('nayzeee-bridge:openLegacy', src, kind, id, data) return true end
@@ -9,7 +9,12 @@ local function size(s) return { maxweight = s.weight, slots = s.slots, label = s
 S['ox_inventory'] = {
     register = function(id, s) exports.ox_inventory:RegisterStash(id, s.label, s.slots, s.weight, s.owner, s.jobs, s.coords) end,
     items = function(id) return exports.ox_inventory:GetInventoryItems(id) end,
-    add = function(id, item, n, meta) return exports.ox_inventory:CanCarryItem(id, item, n, meta) and exports.ox_inventory:AddItem(id, item, n, meta) end,
+    add = function(id, item, n, meta, _, slot) return exports.ox_inventory:CanCarryItem(id, item, n, meta) and exports.ox_inventory:AddItem(id, item, n, meta, slot) end,
+    clear = function(id) exports.ox_inventory:ClearInventory(id) end,
+    resize = function(id, s)      -- also while it is open
+        exports.ox_inventory:SetSlotCount(id, s.slots)
+        exports.ox_inventory:SetMaxWeight(id, s.weight)
+    end,
     take = function(id, item, n, slot) return exports.ox_inventory:RemoveItem(id, item, n, nil, slot) end,
     stash = function(src, id) exports.ox_inventory:forceOpenInventory(src, 'stash', id) return true end,
     player = function(src, target) exports.ox_inventory:forceOpenInventory(src, 'player', target) return true end
@@ -19,10 +24,12 @@ S['qb-inventory'] = {      -- 2.0 opens from the server, older ones from the pla
         local inv = exports['qb-inventory']:GetInventory(id)
         return inv and inv.items or {}      -- it makes a stash when something is put in
     end,
-    add = function(id, item, n, meta, s)
+    add = function(id, item, n, meta, s, slot)
         exports['qb-inventory']:CreateInventory(id, size(s))
-        return exports['qb-inventory']:CanAddItem(id, item, n) and exports['qb-inventory']:AddItem(id, item, n, false, meta or false, Core.Name)
+        return exports['qb-inventory']:CanAddItem(id, item, n) and exports['qb-inventory']:AddItem(id, item, n, slot or false, meta or false, Core.Name)
     end,
+    clear = function(id) exports['qb-inventory']:ClearStash(id) end,
+    resize = function(id, s) exports['qb-inventory']:CreateInventory(id, size(s)) end,
     take = function(id, item, n, slot) return exports['qb-inventory']:RemoveItem(id, item, n, slot, Core.Name) end,
     stash = function(src, id, s)
         if pcall(function() exports['qb-inventory']:OpenInventory(src, id, size(s)) end) then return true end
@@ -184,35 +191,55 @@ local function inside(id)
     local ok, list = Core.Try(name .. ' stash items', fn, id, stashes[id])
     return ok and type(list) == 'table' and Core.Items(list) or nil
 end
-local function amount(id, item)
+local function same(meta, want)
+    for k, v in pairs(want or {}) do if meta[k] ~= v then return false end end
+    return true
+end
+local function amount(id, item, meta)
     local list = inside(id)
     if not list or type(item) ~= 'string' then return nil end
     local n = 0
-    for _, i in ipairs(list) do if i.name:lower() == item:lower() then n = n + i.count end end
+    for _, i in ipairs(list) do if i.name:lower() == item:lower() and same(i.metadata, meta) then n = n + i.count end end
     return math.floor(n)
 end
 Core.Expose('GetStashItems', inside)
 Core.Expose('GetStashItemCount', amount)      -- nil when it cannot be asked: that is not the same as empty
 
--- false when it does not fit, or when this inventory cannot do it
-Core.ExposeFor('AddStashItem', function(id, item, n, meta)
+-- For a stash that was registered: another size, also while it is open. The rest stays as it was.
+Core.Expose('ResizeStash', function(id, slots, weight)
+    local s = stashes[id]
+    if not s then return false end
+    s.slots, s.weight = Core.Amount(slots) or s.slots, Core.Amount(weight) or s.weight
+    register(id, s)
+    local name, fn = within('resize')
+    if fn then return (Core.Try(name .. ' resize stash', fn, id, s)) end
+    return true
+end)
+
+-- false when it does not fit, or when this inventory cannot do it. Second value: the item with its slot and metadata.
+-- slot = where to put it. When something else is there it goes to a free one.
+Core.ExposeFor('AddStashItem', function(id, item, n, meta, slot)
     n = Core.Amount(n or 1)
     local name, fn = within('add')
     if type(id) ~= 'string' or id == '' or type(item) ~= 'string' or not n or not fn then return false end
     if not stashes[id] then API.RegisterStash(id) end
-    local before = amount(id, item) or 0
-    local ok, done = Core.Try(name .. ' add to stash', fn, id, item, n, meta, stashes[id])
-    return ok and done ~= false and done ~= nil and (amount(id, item) or 0) >= before + n
+    local list, before = inside(id), amount(id, item) or 0
+    slot = Core.Amount(slot)
+    for _, i in ipairs(slot and list or {}) do if i.slot == slot then slot = nil break end end
+    local ok, done = Core.Try(name .. ' add to stash', fn, id, item, n, meta, stashes[id], slot)
+    if not ok or not done or (amount(id, item) or 0) < before + n then return false end
+    return true, Core.NewItem(list, inside(id), item)
 end)
 
--- false, and nothing is taken, when there is less than n
-Core.ExposeFor('RemoveStashItem', function(id, item, n)
+-- false, and nothing is taken, when there is less than n. where = a slot number, or a table of metadata the item must have
+Core.ExposeFor('RemoveStashItem', function(id, item, n, where)
     local list, name, fn = inside(id), within('take')
     n = Core.Amount(n or 1)
     if not list or not fn or not n or type(item) ~= 'string' then return false end
     local from, left = {}, n
     for _, i in ipairs(list) do
-        if left > 0 and i.name:lower() == item:lower() then
+        local here = where == nil or type(where) == 'number' and i.slot == where or type(where) == 'table' and same(i.metadata, where)
+        if left > 0 and here and i.name:lower() == item:lower() then
             local take = math.min(left, i.count)
             from[#from + 1] = { name = i.name, slot = i.slot, n = take }
             left = left - take
@@ -224,6 +251,42 @@ Core.ExposeFor('RemoveStashItem', function(id, item, n)
         if not ok or not done then return false end
     end
     return true
+end)
+
+-- keep = item names that stay. true when nothing else is left.
+Core.ExposeFor('ClearStash', function(id, keep)
+    local list = inside(id)
+    if not list then return false end
+    local stay = {}
+    for _, item in ipairs(type(keep) == 'table' and keep or { keep }) do stay[tostring(item):lower()] = true end
+    local name, fn = within('clear')
+    if fn and not next(stay) and #list > 0 then
+        Core.Try(name .. ' clear stash', fn, id)
+        list = inside(id) or list
+    end
+    for _, i in ipairs(list) do if not stay[i.name:lower()] and not API.RemoveStashItem(id, i.name, i.count, i.slot) then return false end end
+    return true
+end)
+
+-- Puts items on the ground, for everybody. items = { { name, count, metadata } }, o = { label, model, slots, weight, bucket }
+-- Returns the name of the drop: it can be read like a stash (GetStashItems). nil when this inventory cannot do it: only ox_inventory can.
+Core.Expose('DropItems', function(coords, items, o)
+    if Core.Pick('inventory') ~= 'ox_inventory' or type(items) ~= 'table' or not coords then return nil end
+    if items.name then items = { items } end
+    o = type(o) == 'table' and o or {}
+    local list = {}
+    for _, i in ipairs(items) do
+        local n = Core.Amount(i.count or 1)
+        if type(i.name) ~= 'string' or not n or not API.GetItemInfo(i.name) then return nil end      -- all of it or nothing
+        list[#list + 1] = { API.GetItemInfo(i.name).name, n, i.metadata }
+    end
+    if #list == 0 then return nil end
+    local model = type(o.model) == 'string' and joaat(o.model) or o.model
+    local ok, id = Core.Try('ox_inventory drop', function()
+        return exports.ox_inventory:CustomDrop(tostring(o.label or 'Drop'), list, vector3(coords.x + 0.0, coords.y + 0.0, coords.z + 0.0), Core.Amount(o.slots), Core.Amount(o.weight),
+            tonumber(o.bucket), model)
+    end)
+    return ok and id or nil
 end)
 
 -- the names of all stashes that were ever saved, without boots and gloveboxes. ox, qb, ps and lj.

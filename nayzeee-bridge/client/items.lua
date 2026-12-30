@@ -62,5 +62,7 @@ AddEventHandler('onClientResourceStart', function() list = nil end)
 local function info(item) return type(item) == 'string' and (all()[item] or lower[item:lower()]) or nil end
 Core.Expose('GetItemList', all)
 Core.Expose('GetItemInfo', info)
+-- { resource, folder }, like { 'qb-inventory', 'html/images' }
+Core.Expose('GetItemImageFolder', function() return Core.SplitFolder((GlobalState.nayzeee_bridge or {}).images) end)
 Core.Expose('GetItemLabel', function(item) local i = info(item) return i and i.label or item end)
 Core.Expose('GetItemImage', function(item) local i = info(item) return i and i.image or nil end)

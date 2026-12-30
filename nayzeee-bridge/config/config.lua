@@ -21,6 +21,8 @@ Config.Systems = {
     clothing  = 'auto',     -- illenium-appearance, fivem-appearance, qb-clothing, esx_skin, 'native'
     multijob  = 'auto',     -- ps-multijob, nayzeee-multijob, esx_multijob, qb-multijob. Qbox has several jobs itself
     voice     = 'auto',     -- pma-voice, for phone calls
+    medical   = 'auto',     -- wasabi_ambulance. Others are recognised by what they set on the player
+    police    = 'auto',     -- nayzeee-police, wasabi_police: who is cuffed. Others the same way
     notify    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokNotify, ...
     prompt    = 'auto',     -- 'auto' = nayzeee-notify if you own it, else the bridge's own. Or ox_lib, okokTextUI
     progress  = 'auto'      -- 'auto' = the bridge's own. Or ox_lib

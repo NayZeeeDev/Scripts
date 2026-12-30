@@ -40,7 +40,17 @@ A['ox_inventory'] = {
     items = function(src) return exports.ox_inventory:GetInventoryItems(src) end,
     add = function(src, item, n, meta, slot) return exports.ox_inventory:AddItem(src, item, n, meta, slot) end,
     remove = function(src, item, n, slot) return exports.ox_inventory:RemoveItem(src, item, n, nil, slot) end,
-    carry = function(src, item, n, meta) return exports.ox_inventory:CanCarryItem(src, item, n, meta) end,
+    carry = function(src, item, n, meta)
+        if exports.ox_inventory:CanCarryItem(src, item, n, meta) then return true end
+        local _, reason = pcall(function()      -- it does not say why. No means no, also when this fails
+            local def = exports.ox_inventory:Items(item)
+            if not def then return 'unknown_item' end
+            local inv = exports.ox_inventory:GetInventory(src, false)
+            local weight = inv.weight + (tonumber(type(meta) == 'table' and meta.weight or def.weight) or 0) * n
+            return weight > inv.maxWeight and 'weight' or 'slots'
+        end)
+        return false, (reason == 'weight' or reason == 'slots' or reason == 'unknown_item') and reason or nil
+    end,
     meta = function(src, slot, meta) exports.ox_inventory:SetMetadata(src, slot, meta) return true end,
     list = function() return exports.ox_inventory:Items() end,
     images = function() return GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images') end, pictures = oxPictures,
@@ -78,7 +88,7 @@ A['qb-inventory'] = {
     items = qbItems,
     add = function(src, item, n, meta, slot) return exports['qb-inventory']:AddItem(src, item, n, slot or false, meta or false, why()) end,
     remove = function(src, item, n, slot) return exports['qb-inventory']:RemoveItem(src, item, n, slot or false, why()) end,
-    carry = function(src, item, n) return (exports['qb-inventory']:CanAddItem(src, item, n)) end,
+    carry = function(src, item, n) return exports['qb-inventory']:CanAddItem(src, item, n) end,
     meta = function(src, slot, meta, item) return exports['qb-inventory']:SetItemData(src, item, 'info', meta, slot) end,
     list = sharedItems, images = folder('qb-inventory/html/images')
 }
@@ -204,8 +214,8 @@ A['framework'] = {
     carry = function(src, item, n)
         local p = Core.RawPlayer(src)
         if not Core.ESX or not p then return true end
-        if isWeapon(item) then return n == 1 and not p.hasWeapon(item) end
-        return p.canCarryItem(item, n)
+        if isWeapon(item) then return n == 1 and not p.hasWeapon(item), 'slots' end
+        return p.canCarryItem(item, n), 'weight'
     end,
     meta = function(src, slot, meta) return not Core.ESX and qbMeta(src, slot, meta) end,
     list = sharedItems
@@ -250,16 +260,27 @@ Core.Expose('GetItemBySlot', function(src, slot)
     for _, i in ipairs(items(src)) do if i.slot == tonumber(slot) then return i end end
 end)
 
+-- true, or false and why: 'weight', 'slots', 'unknown_item'. nil when the inventory does not say why.
+local info
 local function carry(src, item, n, meta)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
     if not a or not Core.Src(src) or type(item) ~= 'string' or not n then return false end
     item = nameOf(item)
     if not a.carry then return true end      -- this inventory answers when the item is added
-    local ok, can = try(name .. ' can carry', a.carry, Core.Src(src), item, n, meta)
-    return not ok or can ~= false
+    local ok, can, reason = try(name .. ' can carry', a.carry, Core.Src(src), item, n, meta)
+    if not ok or can ~= false then return true end
+    if not info(item) and next(API.GetItemList()) then reason = 'unknown_item' end
+    return false, type(reason) == 'string' and reason or nil
 end
 Core.Expose('CanCarry', carry)
+
+-- which entry of `after` is new or has more in it than `before`
+function Core.NewItem(before, after, item)
+    local was = {}
+    for _, i in ipairs(before or {}) do was[i.slot or i.name] = i.name:lower() == item:lower() and i.count or 0 end
+    for _, i in ipairs(after or {}) do if i.name:lower() == item:lower() and i.count > (was[i.slot or i.name] or 0) then return i end end
+end
 
 -- the little picture at the side of the screen: ox and the others show it themselves, these leave it to the script
 local BOX = { ['qb-inventory'] = 'qb-inventory:client:ItemBox', ['ps-inventory'] = 'ps-inventory:client:ItemBox', ['lj-inventory'] = 'inventory:client:ItemBox' }
@@ -273,16 +294,23 @@ end
 
 -- false when the player cannot carry it, already has that gun (plain ESX), or the item does not exist
 -- slot = where to put it. When something else is there it goes to a free one.
+-- Second value: the item with its slot and metadata, or why not ('weight', 'slots', 'unknown_item').
 Core.ExposeFor('AddItem', function(src, item, n, meta, slot)
     local name, a = Core.Pick('inventory')
     n = Core.Amount(n or 1)
-    if not a or type(item) ~= 'string' or not n or not carry(src, item, n, meta) then return false end
+    if not a or type(item) ~= 'string' or not n then return false end
+    local fits, reason = carry(src, item, n, meta)
+    if not fits then return false, reason end
     item, slot = nameOf(item), Core.Amount(slot)
     local there = slot and API.GetItemBySlot(src, slot)
     if there and (there.name ~= item or not same(there.metadata, meta) or not same(meta or {}, there.metadata)) then slot = nil end
-    local got = yes(try(name .. ' add item', a.add, Core.Src(src), item, n, meta, slot))
-    if got then popup(name, src, item, 'add', n) end
-    return got
+    local own = name == 'ox_inventory'      -- it answers with the slot, the others are compared
+    local before = not own and items(src)
+    local ok, done, made = try(name .. ' add item', a.add, Core.Src(src), item, n, meta, slot)
+    if not yes(ok, done) then return false end
+    popup(name, src, item, 'add', n)
+    if own then made = type(made) == 'table' and Core.Item(made.name and made or made[1]) else made = Core.NewItem(before, items(src), item) end
+    return true, made or nil
 end)
 
 -- false, and nothing is taken, when the player has less than n.
@@ -380,12 +408,14 @@ local function all()
     return list
 end
 
-local function info(item)       -- WEAPON_PISTOL and weapon_pistol are the same item
+function info(item)       -- WEAPON_PISTOL and weapon_pistol are the same item
     if type(item) ~= 'string' then return nil end
     return all()[item] or lower[item:lower()]
 end
 Core.Expose('GetItemList', all)
 Core.Expose('GetItemInfo', info)
+-- { resource, folder }, like { 'qb-inventory', 'html/images' }. nil when the pictures are not in a resource.
+Core.Expose('GetItemImageFolder', function() return Core.SplitFolder(Core.ImageFolder()) end)
 Core.Expose('GetItemLabel', function(item) local i = info(item) return i and i.label or item end)
 Core.Expose('GetItemImage', function(item) local i = info(item) return i and i.image or nil end)
 

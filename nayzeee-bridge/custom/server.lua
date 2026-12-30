@@ -27,6 +27,9 @@ Adapters.phone['my_phone'] = {          -- to = { id = identifier, src = source 
     mail    = function(to, sender, subject, message) return exports.my_phone:Mail(to.src, sender, subject, message) end
 }
 
+Adapters.medical['my_ambulance'] = function(src) return exports.my_ambulance:IsDown(src) end      -- true, false, or nil for "no idea"
+Adapters.police['my_police'] = function(src) return exports.my_police:IsCuffed(src) end
+
 Adapters.dispatch['my_dispatch'] = function(a)      -- a.title, a.message, a.code, a.coords, a.jobs, a.priority, a.blip
     exports.my_dispatch:Alert(a.title, a.message, a.coords, a.jobs)
     return true

@@ -61,22 +61,26 @@ end)
 | `IsAdmin(src)` | `Config.AdminGroups` or the ACE `nayzeee.admin` |
 | `GetGroups(src)` | the staff groups as `{ admin = true }`, for scripts with more than one kind of staff |
 | `GetItems(src, item)` `GetItem(src, item, metadata)` `GetItemBySlot(src, slot)` | `{ name, label, count, slot, metadata }` |
-| `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count, metadata)` | |
-| `AddItem(src, item, count, metadata, slot)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX. When something else is in that slot it goes to a free one |
+| `GetItemCount(src, item, metadata)` `HasItem(src, item, count, metadata)` `CanCarry(src, item, count, metadata)` | `CanCarry` has a second value when it is false: `weight`, `slots` or `unknown_item`. nil when the inventory does not say why |
+| `AddItem(src, item, count, metadata, slot)` | false when the player did not get it: cannot carry it, no such item, or already has that gun on plain ESX. When something else is in that slot it goes to a free one. Second value: the item `{ name, count, slot, metadata }`, or the reason like `CanCarry` |
 | `RemoveItem(src, item, count, where)` | where: nothing, a slot, or a metadata table. Takes nothing when there is too little |
 | `SetItemMetadata(src, slot, metadata)` | |
 | `ClearInventory(src, keep)` | takes everything. keep: item names that stay |
 | `GetOfflineItems(identifier)` `SetOfflineItems(identifier, items)` | ox, qb, ps and lj. nil when it cannot be read. Setting replaces everything, and is refused for somebody online |
 | `GetCurrentWeapon(src)` `GetAmmoItem(weapon)` | the gun in their hands `{ name, label, slot, metadata, serial }`, and the item that is its ammunition. With two of the same gun only ox knows which one it is |
-| `OnItemAdded` `OnItemMove` `OnItemUsed` `OnItemBought` `OnItemCrafted` | see Item events |
+| `OnItemAdded` `OnItemRemoved` `OnItemMove` `OnItemCreate` `OnItemUsed` `OnItemBought` `OnItemCrafted` `OnInventoryOpen` `OnInventoryClosed` | see Item events |
+| `IsDead(src)` `IsCuffed(src)` | dead also means: down and waiting for a medic. With esx_policejob only the client knows who is cuffed |
+| `OnPlayerDied(fn)` `OnPlayerRevived(fn)` | fn(source), within about a second |
 | `RegisterStash(id, label, slots, weight, lock)` `OpenStash(src, id)` | weight in grams. false without an inventory script that has stashes. lock: see Stashes |
-| `GetStashItems(id)` `GetStashItemCount(id, item)` | nil when this inventory cannot be asked, which is not the same as empty |
-| `AddStashItem(id, item, count, metadata)` `RemoveStashItem(id, item, count)` | false when it does not fit or there is too little |
+| `ResizeStash(id, slots, weight)` | also while it is open |
+| `GetStashItems(id)` `GetStashItemCount(id, item, metadata)` | nil when this inventory cannot be asked, which is not the same as empty |
+| `AddStashItem(id, item, count, metadata, slot)` `RemoveStashItem(id, item, count, where)` `ClearStash(id, keep)` | false when it does not fit or there is too little. where: a slot, or a metadata table |
+| `DropItems(coords, items, { label, model, slots, weight, bucket })` | puts `{ { name, count, metadata } }` on the ground and returns the name of the drop. ox_inventory only, else nil |
 | `GetStashes()` | the names of all stashes. ox, qb, ps, lj |
 | `OpenPlayerInventory(src, target)` | searching someone. Same |
 | `GetVehicleItems(plate)` | `{ trunk = items, glovebox = items }`. nil when the inventory cannot be asked. ox, qb, ps and lj can. origen, tgiann, core and jaksam are asked too, but could not be confirmed |
 | `GetItemList()` | every item: `{ [name] = { name, label, image, weight, stack, weapon, description, ammo } }`. Kept for ten minutes |
-| `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
+| `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` `GetItemImageFolder()` | the folder as `{ resource, path }`: `{ 'qb-inventory', 'html/images' }`. image: an address for an `<img>`, from the inventory's own folder (`Config.ItemImages`). nil when unknown |
 | `RegisterUsableItem(item, function(src, item) end)` | |
 | `HasSociety(job)` | true when there is an account money can go to, also when it is empty |
 | `GetSocietyMoney(job)` `AddSocietyMoney(job, amount, reason, cents)` `RemoveSocietyMoney(...)` | |
@@ -108,7 +112,7 @@ end)
 | --- | --- |
 | `IsLoaded()` `GetPlayer()` `GetIdentifier()` `GetJob()` `GetGang()` `HasJob(jobs, onDuty)` | |
 | `GetItemCount(item)` `HasItem(item, count)` | to show or hide things. Check again on the server |
-| `GetItemList()` `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` | like on the server. On ESX only with ox_inventory |
+| `GetItemList()` `GetItemInfo(item)` `GetItemLabel(item)` `GetItemImage(item)` `GetItemImageFolder()` | like on the server. On ESX only with ox_inventory |
 | `Notify(message, kind, title, duration)` | |
 | `GetNotifyArea()` | how far down the bridge's notifications reach: 0 = none, 0.25 = a quarter of the screen height. Second value: the position |
 | `SetNotifyArea(bottom, position)` | for nayzeee-notify, so it can report its height the same way |
@@ -123,6 +127,7 @@ end)
 | `SetClothes({ components, props })` | uniforms: face, hair and tattoos stay. Pieces: `{ 11, 5, 0 }` = number, style, texture. Style -1 takes a prop off |
 | `SaveOutfit(part)` | what the player wears now is what they log in with. part: `'hair'`, `'chain'` and so on, or nothing for everything |
 | `GetMetadata(key)` | QBCore and Qbox |
+| `IsDead()` `IsCuffed()` | the player themself, on every framework |
 
 Target option: `{ label, icon, onSelect = function(data) end, canInteract = function(entity, distance) end, distance, jobs, onDuty, item, bones }`.
 
@@ -157,13 +162,17 @@ end)
 
 | | e |
 | --- | --- |
-| `OnItemAdded` | `{ source, item, count, how, by, from }`. how: `created` or `moved`. by: the script that gave it |
-| `OnItemMove` | `{ source, item, count, from, to, swap }`. from and to: `{ type, id }`, type is `player`, `stash`, `trunk`, `glovebox`, `drop` and so on |
+| `OnItemAdded` | `{ source, item, count, how, by, from }`. how: `created`, `moved` or `changed`. by: the script that gave it |
+| `OnItemRemoved` | `{ source, item, count, how, by, to }`. With ox_inventory only what the player moves away, not what a script takes |
+| `OnItemCreate` | `{ item, count, to, by }`, before an item is made. Return a table and it becomes the metadata |
+| `OnItemMove` | `{ source, item, count, from, to, swap, action }`. action: `move`, `swap`, `stack` or `give`. from and to: `{ type, id }`, type is `player`, `stash`, `trunk`, `glovebox`, `drop` and so on |
 | `OnItemUsed` | `{ source, item }` |
 | `OnItemBought` | `{ source, item, count, price, currency, shop, shopId }` |
 | `OnItemCrafted` | `{ source, item, count, bench }`. Only newer versions of ox_inventory |
+| `OnInventoryOpen(fn)` | `{ source, inventory = { type, id } }`, before a stash, a boot or somebody else is opened. false: it stays closed |
+| `OnInventoryClosed(fn)` | `{ source, inventory = { id } }`. The inventory only with ox_inventory. Also works with ps and lj |
 
-- They work with `ox_inventory` and `qb-inventory` 2.2 or newer, and return false with every other one. Else a number: `RemoveItemWatch(id)` stops it. A script that stops is removed by itself.
+- They work with `ox_inventory` and `qb-inventory` 2.2 or newer. `OnItemAdded` and `OnItemRemoved` also work with older qb, ps, lj and without an inventory script: how is `changed` there, and nothing can be refused. When it cannot work the answer is false. Else it is a number: `RemoveItemWatch(id)` stops it. A script that stops is removed by itself.
 - `OnItemMove` is about moves between two places, not inside one. It has to answer at once: do not wait in it.
 - `OnItemAdded` comes a moment later, when the item is really there. Look at what the player has instead of adding up the events.
 

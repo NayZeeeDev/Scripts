@@ -1,6 +1,7 @@
--- What happens to items (server): received, moved, used, bought and crafted. ox_inventory, and qb-inventory 2.2 or newer.
+-- What happens to items (server): received, gone, moved, used, bought, crafted, and inventories that open and close.
+-- ox_inventory, and qb-inventory 2.2 or newer. Received and gone also without them: H['compare'].
 --   NZBridge.OnItemMove({ 'lockpick' }, function(e) return false end)      items can be left out: then it is about every item
-local W = { added = {}, move = {}, used = {}, bought = {}, crafted = {} }      -- [kind][id] = { owner, items, fn }
+local W = { added = {}, move = {}, used = {}, bought = {}, crafted = {}, removed = {}, create = {}, open = {}, closed = {} }      -- [kind][id] = { owner, items, fn }
 local nextId = 0
 
 local function wanted(list)      -- 'a', { 'a', 'b' } or { a = true }  →  { a = true }
@@ -16,9 +17,11 @@ end
 local function fire(kind, e)
     local fine = true
     for _, w in pairs(W[kind]) do
-        if e.item and type(e.item.name) == 'string' and (not w.items or w.items[e.item.name:lower()]) then
+        local name = e.item and e.item.name
+        if not w.items or type(name) == 'string' and w.items[name:lower()] then
             local ok, answer = Core.Try(w.owner .. ' item ' .. kind, w.fn, e)
             if ok and answer == false then fine = false end
+            if ok and kind == 'create' and type(answer) == 'table' then fine, e.item.metadata = answer, answer end
         end
     end
     return fine
@@ -39,10 +42,29 @@ local function received(src, item, from, how, by)
     end)
 end
 
+-- It left the pockets: a moment later, and only when there really is less of it
+local function gone(src, item, to, how, by, was)
+    src = Core.Src(src)
+    if not src or not item or not next(W.removed) then return end
+    was = was or API.GetItemCount(src, item.name)
+    SetTimeout(200, function()
+        if API.GetItemCount(src, item.name) < was then fire('removed', { source = src, item = item, count = item.count, to = to, how = how, by = by }) end
+    end)
+end
+
 -- one item from one place to another. from, to = { type, id }. Returns false when it was refused.
-local function moved(src, item, from, to, swap)
+local function moved(src, item, from, to, swap, action)
     if not item or from.type == to.type and tostring(from.id) == tostring(to.id) then return true end
-    return fire('move', { source = src, item = item, count = item.count, from = from, to = to, swap = swap })
+    if not fire('move', { source = src, item = item, count = item.count, from = from, to = to, swap = swap == true, action = action }) then return false end
+    if from.type == 'player' then gone(from.id, item, to, 'moved') end
+    return true
+end
+
+-- An item is made. Who watches can give it other metadata by returning a table.
+local function created(place, item, by)
+    if not item or not next(W.create) then return nil end
+    local meta = fire('create', { item = item, count = item.count, to = place, by = by })
+    return type(meta) == 'table' and meta or nil
 end
 
 local function by(res) return res == Core.Name and API.GetCaller() or res end
@@ -54,10 +76,10 @@ H['ox_inventory'] = {
     move = function()
         exports.ox_inventory:registerHook('swapItems', function(p)
             local from = { type = p.fromType, id = p.fromInventory }
-            local to = { type = p.toType == 'newdrop' and 'drop' or p.toType, id = p.toInventory }
+            local to = { type = p.toType == 'newdrop' and 'drop' or p.toType, id = p.dropId or p.toInventory }
             local item = itemOf(p.fromSlot, p.count)
             local back = p.action == 'swap' and type(p.toSlot) == 'table' and itemOf(p.toSlot) or nil
-            if not moved(p.source, item, from, to, back ~= nil) or back and not moved(p.source, back, to, from, true) then return false end
+            if not moved(p.source, item, from, to, back ~= nil, p.action) or back and not moved(p.source, back, to, from, true, p.action) then return false end
             if p.action == 'give' or from.type == to.type and from.id == to.id then return end      -- what is given is made again: created below
             if to.type == 'player' then received(to.id, item, from, 'moved') end
             if back and from.type == 'player' then received(from.id, back, to, 'moved') end
@@ -65,7 +87,15 @@ H['ox_inventory'] = {
     end,
     added = function()
         exports.ox_inventory:registerHook('createItem', function(p)
-            if type(p.inventoryId) == 'number' then received(p.inventoryId, itemOf(p.item, p.count, p.metadata), nil, 'created', by(p.resource)) end
+            local person, item = type(p.inventoryId) == 'number', itemOf(p.item, p.count, p.metadata)
+            local meta = created({ type = person and 'player' or 'other', id = p.inventoryId }, item, by(p.resource))
+            if person then received(p.inventoryId, item, nil, 'created', by(p.resource)) end
+            return meta
+        end, { print = false })
+    end,
+    open = function()
+        exports.ox_inventory:registerHook('openInventory', function(p)
+            if not fire('open', { source = p.source, inventory = { type = p.inventoryType, id = p.inventoryId }, slot = p.slot }) then return false end
         end, { print = false })
     end,
     bought = function()
@@ -89,6 +119,10 @@ AddEventHandler('ox_inventory:usedItem', function(src, name, slot, meta)
     fire('used', { source = src, item = itemOf({ name = name, slot = slot, metadata = type(meta) == 'table' and meta or nil }, 1) })
 end)
 
+AddEventHandler('ox_inventory:closedInventory', function(src, id)
+    if next(W.closed) and Core.Src(src) then fire('closed', { source = Core.Src(src), inventory = id and { id = id } or nil }) end
+end)
+
 -- qb-inventory --------------------------------------------------------------
 local KIND = { inventory = 'stash' }
 local function slotOf(inv, slot)
@@ -101,7 +135,11 @@ local function before(place, inv, slot)
     return raw and itemOf(raw) or nil
 end
 local viewing = {}      -- [who is searched] = who does it
-local function qb(what, kind, fn) return exports['qb-inventory'][what](nil, kind, fn) ~= nil end
+local function qb(what, kind, fn)      -- false for versions before 2.2
+    local ok, id = pcall(function() return exports['qb-inventory'][what](nil, kind, fn) end)
+    return ok and id ~= nil
+end
+local ACTION = { given = 'give', swapped = 'swap', stacked = 'stack' }
 H['qb-inventory'] = {
     move = function()
         qb('AddListener', 'InventoryOpened', function(_, d)
@@ -110,7 +148,7 @@ H['qb-inventory'] = {
         end)
         qb('AddHook', 'ItemDropped', function(_, d)
             local item = type(d) == 'table' and itemOf(d.item, d.amount)
-            if item and not moved(d.source, item, { type = 'player', id = d.source }, { type = 'drop', id = 'new' }) then return false end
+            if item and not moved(d.source, item, { type = 'player', id = d.source }, { type = 'drop', id = 'new' }, false, 'move') then return false end
         end)
         return qb('AddHook', 'ItemMoved', function(sub, d)
             if type(d) ~= 'table' then return end
@@ -120,10 +158,29 @@ H['qb-inventory'] = {
             local item = before(from, d.fromInventory, d.fromSlot)
             local back = sub == 'swapped' and before(to, d.toInventory, d.toSlot) or nil
             if item and not back then item.count = math.floor(tonumber(d.amount) or item.count) end      -- a swap moves all of it
-            if not moved(src, item, from, to, back ~= nil) or back and not moved(src, back, to, from, true) then return false end
+            local action = ACTION[sub] or 'move'
+            if not moved(src, item, from, to, back ~= nil, action) or back and not moved(src, back, to, from, true, action) then return false end
             if sub == 'given' or from.type == to.type and from.id == to.id then return end
             if to.type == 'player' then received(to.id, item, from, 'moved') end
             if back and from.type == 'player' then received(from.id, back, to, 'moved') end
+        end)
+    end,
+    create = function()
+        return qb('AddHook', 'ItemAdded', function(_, d)
+            if type(d) == 'table' then return created({ type = KIND[d.toType] or d.toType, id = d.toId }, itemOf(d.item, d.amount), by(d.resource)) end
+        end)
+    end,
+    removed = function()
+        return qb('AddListener', 'ItemRemoved', function(_, d)
+            if type(d) ~= 'table' or d.fromType ~= 'player' then return end
+            local item = itemOf(d.item, d.amount)
+            fire('removed', { source = tonumber(d.fromId), item = item, count = d.amount, how = 'removed', by = by(d.resource) })
+        end)
+    end,
+    open = function()
+        return qb('AddHook', 'InventoryOpened', function(kind, d)
+            if type(d) ~= 'table' or d.inventoryId == nil then return end      -- their own pockets
+            if not fire('open', { source = d.source, inventory = { type = KIND[kind] or kind, id = tonumber(d.inventoryId) or d.inventoryId } }) then return false end
         end)
     end,
     added = function()
@@ -145,6 +202,65 @@ H['qb-inventory'] = {
     end
 }
 
+-- without hooks ----------------------------------------------------------------
+-- QBCore says when the player data changes, ESX when an item count changes. What was there before is compared with what is there now.
+-- For qb (before 2.2), ps, lj and an inventory that is the framework's own. Nothing can be refused this way.
+local pockets, looking = {}, {}      -- [source] = { [item] = { count, item } }
+local function look(src)
+    local out = {}
+    for _, i in ipairs(API.GetItems(src)) do
+        local o = out[i.name]
+        if o then o.count = o.count + i.count else out[i.name] = { count = i.count, item = i } end
+    end
+    return out
+end
+local function compare(src)
+    src = Core.Src(src)
+    if not src or looking[src] or not next(W.added) and not next(W.removed) then return end
+    looking[src] = true
+    SetTimeout(150, function()      -- several changes at once are looked at once
+        looking[src] = nil
+        if not API.IsLoaded(src) then pockets[src] = nil return end
+        local was, now = pockets[src], look(src)
+        pockets[src] = now
+        if not was then return end
+        for name, n in pairs(now) do
+            local more = n.count - (was[name] and was[name].count or 0)
+            if more > 0 then fire('added', { source = src, item = n.item, count = more, how = 'changed' }) end
+        end
+        for name, w in pairs(was) do
+            local less = w.count - (now[name] and now[name].count or 0)
+            if less > 0 then fire('removed', { source = src, item = w.item, count = less, how = 'changed' }) end
+        end
+    end)
+end
+local COMPARED = { ['framework'] = true, ['qb-inventory'] = true, ['ps-inventory'] = true, ['lj-inventory'] = true }
+local comparing = false
+local function startCompare()
+    if Core.Alone or not COMPARED[Core.Pick('inventory')] then return false end
+    if comparing then return true end
+    comparing = true
+    for _, p in ipairs(API.GetPlayers()) do pockets[p.source] = look(p.source) end
+    AddEventHandler('QBCore:Player:SetPlayerData', function(d) if type(d) == 'table' then compare(d.source) end end)
+    AddEventHandler('esx:onAddInventoryItem', compare)
+    AddEventHandler('esx:onRemoveInventoryItem', compare)
+    AddEventHandler('nayzeee-bridge:playerLoaded', function(src) pockets[src] = look(src) end)
+    AddEventHandler('nayzeee-bridge:playerUnloaded', function(src) pockets[src] = nil end)
+    return true
+end
+
+-- qb, ps and lj tell on the player that their inventory is open
+local opened = {}
+AddStateBagChangeHandler('inv_busy', '', function(bag, _, value)
+    local src = tonumber(tostring(bag):match('^player:(%d+)$'))
+    if not src or not next(W.closed) then return end
+    if value == true then opened[src] = true
+    elseif opened[src] then
+        opened[src] = nil
+        fire('closed', { source = src })
+    end
+end)
+
 -- ═══════════════════════════════════════════════════════════
 local hooked = {}      -- [inventory:kind] = true. One hook for all scripts, made when the first one asks.
 
@@ -162,7 +278,14 @@ local function hook(kind)
 end
 local function hookFor(kind)
     -- received also means: taken from a stash, the ground or somebody else
-    if kind == 'added' then return hook('added') and hook('move') end
+    local name = Core.Pick('inventory')
+    if kind == 'added' then return hook('added') and hook('move') or startCompare() end
+    if kind == 'removed' then
+        if name == 'ox_inventory' then return hook('move') end      -- it does not tell what a script takes
+        return hook('removed') and hook('move') or startCompare()
+    end
+    if kind == 'create' and name == 'ox_inventory' then return hook('added') end      -- the same hook
+    if kind == 'closed' then return name == 'ox_inventory' or name == 'qb-inventory' or name == 'ps-inventory' or name == 'lj-inventory' end
     return hook(kind)
 end
 
@@ -178,7 +301,15 @@ local function watch(kind, items, fn)
 end
 -- e = { source, item, count, from, how, by }    how: 'created' or 'moved'. by: the script that gave it. from: { type, id } when it was moved
 Core.Expose('OnItemAdded', function(items, fn) return watch('added', items, fn) end)
--- e = { source, item, count, from, to, swap }   type: player, stash, trunk, glovebox, drop ...   return false = it stays where it is
+-- It left their pockets. e = { source, item, count, to, how, by }    ox_inventory: only what the player moves, not what a script takes
+Core.Expose('OnItemRemoved', function(items, fn) return watch('removed', items, fn) end)
+-- Before an item is made, for pockets and stashes. e = { item, count, to, by }   return a table = its metadata
+Core.Expose('OnItemCreate', function(items, fn) return watch('create', items, fn) end)
+-- Before a stash, a boot or somebody else is opened. e = { source, inventory = { type, id } }   return false = it stays closed
+Core.Expose('OnInventoryOpen', function(fn) return watch('open', nil, fn) end)
+-- e = { source, inventory = { id } }   inventory only with ox_inventory
+Core.Expose('OnInventoryClosed', function(fn) return watch('closed', nil, fn) end)
+-- e = { source, item, count, from, to, swap, action }   type: player, stash, trunk, glovebox, drop ...   return false = it stays where it is
 Core.Expose('OnItemMove', function(items, fn) return watch('move', items, fn) end)
 -- e = { source, item }
 Core.Expose('OnItemUsed', function(items, fn) return watch('used', items, fn) end)
@@ -201,4 +332,7 @@ AddEventHandler('onResourceStart', function(res)      -- the inventory was resta
     if not H[res] then return end
     SetTimeout(1000, function() for kind, list in pairs(W) do if next(list) then hookFor(kind) end end end)
 end)
-AddEventHandler('playerDropped', function() viewing[tonumber(source) or 0] = nil end)
+AddEventHandler('playerDropped', function()
+    local src = tonumber(source) or 0
+    viewing[src], opened[src], pockets[src] = nil, nil, nil
+end)
